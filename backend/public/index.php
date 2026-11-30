@@ -6,6 +6,7 @@ require __DIR__ . '/db.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/schema.php';
 require __DIR__ . '/lib/account_deletion.php';
+require __DIR__ . '/lib/comments.php';
 require __DIR__ . '/lib/moderation.php';
 require __DIR__ . '/lib/messaging.php';
 require __DIR__ . '/lib/admin_notifications.php';
@@ -470,11 +471,23 @@ try {
   }
   if (preg_match('#^memories/(\d+)/comments$#',$path,$m) && $method==='GET') {
     $mid=(int)$m[1]; $viewer=ben_optional_user_id($pdo);
-    $visible=$pdo->prepare("SELECT 1 FROM memories m WHERE m.id=? AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP) AND (m.privacy='public' OR m.user_id=? OR (m.privacy='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=m.user_id)))");
-    $visible->execute([$mid,$viewer,$viewer]);
+    $visible=$pdo->prepare("SELECT 1 FROM memories m WHERE m.id=? AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP) AND (m.privacy='public' OR m.user_id=? OR (m.privacy='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=m.user_id))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=m.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=?))");
+    $visible->execute([$mid,$viewer,$viewer,$viewer,$viewer]);
     if(!$visible->fetchColumn()){ben_error('Anı bulunamadı veya görüntüleme yetkin yok.',404,'MEMORY_NOT_FOUND');}
-    $s=$pdo->prepare('SELECT c.id,c.memory_id,c.user_id,c.body,c.updated_at,u.username,u.avatar_url FROM comments c LEFT JOIN users u ON u.id=c.user_id WHERE c.memory_id=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.user_id) OR (b.blocker_id=c.user_id AND b.blocked_id=?)) ORDER BY c.id ASC');
-    $s->execute([$mid,$viewer,$viewer]); echo json_encode($s->fetchAll()); exit;
+    $s=$pdo->prepare('SELECT c.id,c.memory_id,c.user_id,c.body,c.updated_at,u.username,u.avatar_url,(SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id=c.id) AS likes_count,EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id=c.id AND cl.user_id=?) AS liked FROM comments c LEFT JOIN users u ON u.id=c.user_id WHERE c.memory_id=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.user_id) OR (b.blocker_id=c.user_id AND b.blocked_id=?)) ORDER BY c.id ASC');
+    $s->execute([$viewer,$mid,$viewer,$viewer]); echo json_encode($s->fetchAll()); exit;
+  }
+  if (preg_match('#^comments/(\d+)/like$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'comment-like-user:'.$uid, 300, 3600);
+    try {
+      $result = ben_toggle_comment_like($pdo, (int)$m[1], $uid);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error($error->getMessage(), $status, $status === 404 ? 'COMMENT_NOT_FOUND' : 'COMMENT_LIKE_FORBIDDEN');
+    }
+    ben_json(['ok'=>true] + $result);
   }
   if ($path === 'comments' && $method === 'POST') {
     $mid=(int)($input['memory_id']??0); $uid=ben_require_user_id($pdo);

@@ -39,8 +39,8 @@ class _Comment {
         memoryId: int.tryParse('${json['memory_id'] ?? json['memoryId'] ?? ''}'),
         username: '${json['username'] ?? 'BEN'}',
         createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
-        likes: int.tryParse('${json['likes'] ?? 0}') ?? 0,
-        liked: json['liked'] == true,
+        likes: int.tryParse('${json['likes_count'] ?? json['likes'] ?? 0}') ?? 0,
+        liked: json['liked'] == true || json['liked'] == 1 || json['liked'] == '1',
       );
 }
 
@@ -74,9 +74,12 @@ class _CommentsScreenState extends State<CommentsScreen> {
   // Comments are isolated by the immutable memory id whenever one exists.
   // Never fall back to a title for a persisted comment collection: titles are
   // not unique and can cause comments from another memory to appear here.
-  String get _storeKey => widget.memoryId != null
-      ? 'ben_comments_memory_${widget.memoryId}'
-      : 'ben_comments_key_${widget.memoryKey ?? widget.title}';
+  String get _storeKey {
+    final accountId = AuthService.currentUser?.id ?? 0;
+    return widget.memoryId != null
+        ? 'ben_comments_memory_${widget.memoryId}_user_$accountId'
+        : 'ben_comments_key_${widget.memoryKey ?? widget.title}_user_$accountId';
+  }
   String get _currentName => AuthService.currentUser?.username.trim().isNotEmpty == true
       ? AuthService.currentUser!.username
       : 'BEN';
@@ -90,52 +93,49 @@ class _CommentsScreenState extends State<CommentsScreen> {
   Future<void> _loadComments() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_storeKey);
+    final cached = <_Comment>[];
     if (raw != null) {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is List) {
           for (final rawComment in decoded.whereType<Map>()) {
             final comment = _Comment.fromJson(Map<String, dynamic>.from(rawComment));
-            // Legacy records from older builds did not carry memory_id. Do not
-            // import them into a real memory's collection: they are exactly
-            // the stale comments that can leak between memories.
             if (widget.memoryId != null && comment.memoryId != widget.memoryId) continue;
             if (comment.text.trim().isEmpty) continue;
-            _comments.add(comment);
+            cached.add(comment);
           }
         }
       } catch (_) {}
     }
 
     final id = widget.memoryId;
-    if (id != null) {
+    if (id == null) {
+      _comments.addAll(cached);
+    } else {
       try {
         final json = await _api.get('memories/$id/comments');
         final rows = json is List
             ? json
-            : (json is Map && json['data'] is List ? json['data'] as List : const []);
+            : (json is Map && json['data'] is List
+                ? json['data'] as List
+                : const []);
         for (final rawRow in rows.whereType<Map>()) {
           final row = Map<String, dynamic>.from(rawRow);
-
-          // Some API versions return the memory id on each comment. If it is
-          // present, enforce it. This prevents a malformed/aggregated API
-          // response from leaking comments belonging to another memory.
           final rawMemoryId = row['memory_id'] ?? row['memoryId'];
-          // The comments endpoint must identify the memory. If the backend
-          // omits memory_id, reject the row rather than trusting a potentially
-          // aggregated response containing comments from other memories.
-          if (rawMemoryId == null) continue;
-          final rowMemoryId = int.tryParse('$rawMemoryId');
-          if (rowMemoryId != widget.memoryId) continue;
-
+          if (rawMemoryId == null ||
+              int.tryParse('$rawMemoryId') != widget.memoryId) {
+            continue;
+          }
           final incoming = _Comment.fromJson(row);
-          final exists = _comments.any((c) =>
-              c.text.trim() == incoming.text.trim() &&
-              c.username.trim() == incoming.username.trim() &&
-              c.createdAt == incoming.createdAt);
-          if (!exists && incoming.text.trim().isNotEmpty) _comments.add(incoming);
+          if (incoming.id != null && incoming.text.trim().isNotEmpty) {
+            _comments.add(incoming);
+          }
         }
-      } catch (_) {}
+      } catch (_) {
+        // Offline fallback only uses comments that were confirmed by the
+        // server previously. Old local-only failed sends are not shown as live.
+        _comments.addAll(cached.where((comment) => comment.id != null));
+      }
     }
 
     if (!mounted) return;
@@ -173,7 +173,6 @@ class _CommentsScreenState extends State<CommentsScreen> {
           )
         : _comments[editingIndex];
 
-    // Persisted comments are edited on the server before the local copy changes.
     if (editingIndex != null && comment.id != null) {
       setState(() => _sending = true);
       try {
@@ -182,16 +181,37 @@ class _CommentsScreenState extends State<CommentsScreen> {
           body: {'body': text},
         );
       } catch (error) {
-        if (mounted) {
-          setState(() => _sending = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Yorum düzenlenemedi: $error')),
-          );
-        }
+        if (!mounted) return;
+        setState(() => _sending = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Yorum düzenlenemedi: $error')),
+        );
         return;
       }
     }
 
+    if (editingIndex == null && widget.memoryId != null) {
+      setState(() => _sending = true);
+      try {
+        final response = await _api.post('comments', body: {
+          'memory_id': widget.memoryId,
+          'body': text,
+        });
+        if (response is! Map || int.tryParse('${response['id']}') == null) {
+          throw const ApiException('Sunucu yorumu kaydettiğini doğrulamadı.');
+        }
+        comment.id = int.parse('${response['id']}');
+      } catch (error) {
+        if (!mounted) return;
+        setState(() => _sending = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Yorum gönderilemedi: $error')),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
     setState(() {
       if (editingIndex == null) {
         _comments.add(comment);
@@ -202,44 +222,40 @@ class _CommentsScreenState extends State<CommentsScreen> {
         _editingIndex = null;
       }
       _controller.clear();
-      _sending = widget.memoryId != null && editingIndex == null;
+      _sending = false;
     });
     FocusManager.instance.primaryFocus?.unfocus();
     await _persistLocal();
-
-    if (widget.memoryId != null && editingIndex == null) {
-      try {
-        final response = await _api.post('comments', body: {
-          'memory_id': widget.memoryId,
-          'body': text,
-        });
-        if (response is Map) {
-          comment.id = int.tryParse('${response['id']}');
-          await _persistLocal();
-        }
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Yorum cihazında saklandı ancak sunucuya gönderilemedi: $error',
-              ),
-            ),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _sending = false);
-      }
-    } else if (editingIndex != null && comment.id != null) {
-      if (mounted) setState(() => _sending = false);
-    }
   }
 
   Future<void> _toggleCommentLike(int index) async {
+    final comment = _comments[index];
+    if (widget.memoryId != null && comment.id != null) {
+      try {
+        final response = await _api.post('comments/${comment.id}/like');
+        if (response is! Map || response['active'] is! bool) {
+          throw const ApiException('Sunucu beğeni durumunu doğrulamadı.');
+        }
+        if (!mounted) return;
+        setState(() {
+          comment.liked = response['active'] as bool;
+          comment.likes = int.tryParse('${response['count'] ?? comment.likes}') ?? comment.likes;
+        });
+        await _persistLocal();
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Yorum beğenisi kaydedilemedi: $error')),
+        );
+      }
+      return;
+    }
+
     setState(() {
-      final c = _comments[index];
-      c.liked = !c.liked;
-      c.likes = (c.likes + (c.liked ? 1 : -1)).clamp(0, 1 << 30).toInt();
+      comment.liked = !comment.liked;
+      comment.likes = (comment.likes + (comment.liked ? 1 : -1))
+          .clamp(0, 1 << 30)
+          .toInt();
     });
     await _persistLocal();
   }

@@ -80,6 +80,10 @@ function ben_migrate(PDO $pdo): void {
       'CREATE INDEX IF NOT EXISTS idx_notification_devices_user ON notification_devices(user_id, enabled)',
       'CREATE INDEX IF NOT EXISTS idx_notifications_user_cursor ON notifications(user_id, id)',
     ],
+    '010_comment_likes' => [
+      "CREATE TABLE IF NOT EXISTS comment_likes (comment_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(comment_id,user_id))",
+      'CREATE INDEX IF NOT EXISTS idx_comment_likes_user ON comment_likes(user_id, comment_id)',
+    ],
   ];
 
   foreach ($migrations as $version => $statements) {

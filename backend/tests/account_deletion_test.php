@@ -41,6 +41,8 @@ $pdo->exec("INSERT INTO comments(id,memory_id,user_id,body) VALUES
 
 $pdo->exec("INSERT INTO memory_likes(memory_id,user_id) VALUES
   (11,2),(22,1),(22,3)");
+$pdo->exec("INSERT INTO comment_likes(comment_id,user_id) VALUES
+  (101,2),(102,3),(202,1),(202,3)");
 $pdo->exec("INSERT INTO memory_saves(memory_id,user_id) VALUES
   (11,2),(22,1),(22,3)");
 
@@ -106,6 +108,8 @@ try {
   expect_true(row_count($pdo,'memories','id=22') === 1, 'Unrelated memory was removed.');
   expect_true(row_count($pdo,'comments','user_id=1 OR memory_id=11') === 0, 'Owned comments or comments on owned memories remain.');
   expect_true(row_count($pdo,'comments','id=202') === 1, 'Unrelated comment was removed.');
+  expect_true(row_count($pdo,'comment_likes','comment_id IN (101,102) OR user_id=1') === 0, 'Comment reactions tied to the deleted account remain.');
+  expect_true(row_count($pdo,'comment_likes','comment_id=202 AND user_id=3') === 1, 'Unrelated comment reaction was removed.');
   expect_true(row_count($pdo,'memory_likes','user_id=1 OR memory_id=11') === 0, 'Like records remain.');
   expect_true(row_count($pdo,'memory_saves','user_id=1 OR memory_id=11') === 0, 'Save records remain.');
   expect_true(row_count($pdo,'messages','sender_id=1 OR receiver_id=1') === 0, 'Direct messages remain.');

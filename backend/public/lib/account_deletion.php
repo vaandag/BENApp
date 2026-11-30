@@ -48,6 +48,14 @@ function ben_delete_account_data(
     )->execute([$userId, $userId, $userId, $userId, $userId, $userId]);
 
     $pdo->prepare(
+      'DELETE FROM comment_likes
+       WHERE user_id=? OR comment_id IN (
+         SELECT id FROM comments
+         WHERE user_id=? OR memory_id IN (SELECT id FROM memories WHERE user_id=?)
+       )'
+    )->execute([$userId, $userId, $userId]);
+
+    $pdo->prepare(
       'DELETE FROM comments
        WHERE user_id=? OR memory_id IN (SELECT id FROM memories WHERE user_id=?)'
     )->execute([$userId, $userId]);
