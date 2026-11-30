@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../public/lib/schema.php';
 require __DIR__ . '/../public/lib/notifications.php';
+require __DIR__ . '/../public/lib/notification_engine.php';
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
