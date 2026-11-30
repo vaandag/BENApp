@@ -164,8 +164,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _loadSocialState() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedLikes = prefs.getStringList('ben_liked_memories') ?? const <String>[];
-    final savedItems = prefs.getStringList('ben_saved_memories') ?? const <String>[];
+    final accountId = widget.currentUser?.id ?? AuthService.currentUser?.id ?? 0;
+    final savedLikes =
+        prefs.getStringList('ben_liked_memories_$accountId') ?? const <String>[];
+    final savedItems =
+        prefs.getStringList('ben_saved_memories_$accountId') ?? const <String>[];
     if (!mounted) return;
     setState(() {
       _liked.addAll(savedLikes);
@@ -176,8 +179,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _persistSocialState() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('ben_liked_memories', _liked.toList());
-    await prefs.setStringList('ben_saved_memories', _saved.toList());
+    final accountId = widget.currentUser?.id ?? AuthService.currentUser?.id ?? 0;
+    await prefs.setStringList('ben_liked_memories_$accountId', _liked.toList());
+    await prefs.setStringList('ben_saved_memories_$accountId', _saved.toList());
   }
 
   void _syncServerSocialState() {
@@ -1031,7 +1035,8 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
   bool _sending = false;
   int _commentCount = 0;
 
-  String get _key => 'ben_comments_memory_${widget.item.id}';
+  String get _key =>
+      'ben_comments_memory_${widget.item.id}_user_${AuthService.currentUser?.id ?? 0}';
   String get _name => AuthService.currentUser?.username.trim().isNotEmpty == true ? AuthService.currentUser!.username : 'BEN';
 
   @override
@@ -1075,9 +1080,6 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
     final list = <_InlineComment>[];
     var loadedFromServer = false;
 
-    // Published memories use server comments as the single source of truth.
-    // Merging the phone cache with the response counted the same sent comment
-    // twice when local and server timestamps differed.
     if (id != null) {
       try {
         final json = await _api.get('memories/$id/comments');
@@ -1089,16 +1091,16 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
         for (final rawRow in rows.whereType<Map>()) {
           final row = Map<String, dynamic>.from(rawRow);
           final rawMemoryId = row['memory_id'] ?? row['memoryId'];
-          if (rawMemoryId != null && '$rawMemoryId' != widget.item.id) {
+          if (rawMemoryId == null || '$rawMemoryId' != widget.item.id) {
             continue;
           }
           final comment = _InlineComment.fromJson(row);
-          if (comment.text.trim().isEmpty) continue;
+          if (comment.id == null || comment.text.trim().isEmpty) continue;
           list.add(comment);
         }
         loadedFromServer = true;
       } catch (_) {
-        // Keep local comments as an offline fallback.
+        // Keep only comments previously confirmed by the backend.
       }
     }
 
@@ -1115,6 +1117,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
               );
               if (comment.memoryId != widget.item.id) continue;
               if (comment.text.trim().isEmpty) continue;
+              if (id != null && comment.id == null) continue;
               list.add(comment);
             }
           }
@@ -1154,10 +1157,14 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
     if (serverBacked) {
       setState(() => _sending = true);
       try {
-        await _api.post(
+        final response = await _api.post(
           'comments',
           body: {'memory_id': id, 'body': text},
         );
+        if (response is! Map || int.tryParse('${response['id']}') == null) {
+          throw const ApiException('Sunucu yorumu kaydettiğini doğrulamadı.');
+        }
+        comment.id = int.parse('${response['id']}');
       } catch (_) {
         if (!mounted) return;
         setState(() => _sending = false);
@@ -1334,15 +1341,24 @@ class _InlineComment {
   final String username;
   final String? memoryId;
   final DateTime createdAt;
-  const _InlineComment(this.text, {this.memoryId, required this.username, required this.createdAt});
+  final int? id;
+  const _InlineComment(
+    this.text, {
+    this.id,
+    this.memoryId,
+    required this.username,
+    required this.createdAt,
+  });
   Map<String, dynamic> toJson() => {
         'body': text,
         'username': username,
         'created_at': createdAt.toIso8601String(),
+        if (id != null) 'id': id,
         if (memoryId != null) 'memory_id': memoryId,
       };
   factory _InlineComment.fromJson(Map<String, dynamic> json) => _InlineComment(
         '${json['body'] ?? ''}',
+        id: int.tryParse('${json['id'] ?? ''}'),
         memoryId: '${json['memory_id'] ?? json['memoryId'] ?? ''}'.trim().isEmpty ? null : '${json['memory_id'] ?? json['memoryId']}',
         username: '${json['username'] ?? 'BEN'}',
         createdAt: DateTime.tryParse('${json['created_at'] ?? json['updated_at'] ?? ''}') ?? DateTime.now(),
