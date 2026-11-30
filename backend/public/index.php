@@ -11,6 +11,7 @@ require __DIR__ . '/lib/messaging.php';
 require __DIR__ . '/lib/admin_notifications.php';
 require __DIR__ . '/lib/live_sessions.php';
 require __DIR__ . '/lib/notifications.php';
+require __DIR__ . '/lib/notification_engine.php';
 require __DIR__ . '/lib/coins.php';
 
 $requestId = ben_bootstrap_http();
@@ -104,7 +105,7 @@ try {
     exit;
   }
 
-  if ($path === 'health' || $path === '') { echo json_encode(['ok'=>true,'service'=>'BEN API','version'=>'199']); exit; }
+  if ($path === 'health' || $path === '') { echo json_encode(['ok'=>true,'service'=>'BEN API','version'=>'200']); exit; }
   if ($path === 'account/delete' && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     $password = (string)($input['password'] ?? '');
@@ -574,6 +575,36 @@ try {
     if ($e->fetchColumn()) { $s=$pdo->prepare('DELETE FROM follows WHERE follower_id=? AND following_id=?'); $s->execute([$from,$to]); $active=false; }
     else { $s=$pdo->prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)'); $s->execute([$from,$to]); $active=true; $n=$pdo->prepare("INSERT INTO notifications(user_id,type,text) VALUES(?,?,?)"); $who=$pdo->prepare('SELECT username FROM users WHERE id=?'); $who->execute([$from]); $name=(string)$who->fetchColumn(); $n->execute([$to,'follow',$name.' seni takip etti.']); }
     echo json_encode(['ok'=>true,'active'=>$active]); exit;
+  }
+  if ($path === 'notifications/devices/register' && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'notification-device-register:'.$uid, 30, 3600);
+    ben_json(ben_notification_register_device(
+      $pdo, $uid,
+      (string)($input['device_id'] ?? ''),
+      (string)($input['platform'] ?? ''),
+      (string)($input['label'] ?? '')
+    ));
+  }
+  if ($path === 'notifications/devices/unregister' && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $deviceId = trim((string)($input['device_id'] ?? ''));
+    if ($deviceId === '') ben_error('Cihaz kimliği gerekli.', 422, 'INVALID_DEVICE_ID');
+    $statement = $pdo->prepare('UPDATE notification_devices SET enabled=0 WHERE user_id=? AND device_id=?');
+    $statement->execute([$uid, $deviceId]);
+    ben_ok(['unregistered' => $statement->rowCount() > 0]);
+  }
+  if ($path === 'notifications/feed' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    $afterId = max(0, (int)($_GET['after_id'] ?? 0));
+    $limit = max(1, min(100, (int)($_GET['limit'] ?? 30)));
+    ben_json(ben_notification_feed($pdo, $uid, $afterId, $limit));
+  }
+  if (preg_match('#^notifications/(\\d+)/read$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $statement = $pdo->prepare('UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?');
+    $statement->execute([(int)$m[1], $uid]);
+    ben_ok(['read' => $statement->rowCount() > 0]);
   }
   if ($path === 'notifications/unread-count' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
