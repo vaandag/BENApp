@@ -22,6 +22,7 @@ enum MemoryActionType { text, photo, video, location }
 class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   final _title = TextEditingController();
   final _body = TextEditingController();
+  final _tags = TextEditingController();
   final _media = MediaService();
   final _location = LocationService();
   late MemoryActionType _type;
@@ -51,6 +52,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   void dispose() {
     _title.dispose();
     _body.dispose();
+    _tags.dispose();
     super.dispose();
   }
 
@@ -100,6 +102,18 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       _snack('Önce bir medya seç.');
       return;
     }
+    final tags = _tags.text
+        .split(RegExp(r'[,\\s]+'))
+        .map((tag) => tag.trim().replaceFirst(RegExp(r'^#+'), ''))
+        .where((tag) => tag.isNotEmpty)
+        .toSet()
+        .toList();
+    if (tags.length > 12 ||
+        tags.any((tag) => tag.length > 32 ||
+            !RegExp(r'^[\\p{L}\\p{N}_-]+$', unicode: true).hasMatch(tag))) {
+      _snack('En fazla 12 etiket ekleyebilirsin. Etiketler 32 karakteri geçmemeli.');
+      return;
+    }
     final choice = await _showPublishTypeChooser();
     if (!mounted || choice == null) return;
     setState(() => _busy = true);
@@ -109,10 +123,10 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
     final expiresAt = isStory ? DateTime.now().add(const Duration(hours: 24)) : null;
     final privacy = _privacy == 'Takipçiler' ? 'followers' : _privacy == 'Sadece BEN' ? 'private' : 'public';
     final memory = switch (_type) {
-      MemoryActionType.text => Memory.text(text: _body.text.trim(), location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, postType: choice, expiresAt: expiresAt),
-      MemoryActionType.photo => Memory.photo(photo: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, postType: choice, expiresAt: expiresAt),
-      MemoryActionType.video => Memory.video(video: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, postType: choice, expiresAt: expiresAt),
-      MemoryActionType.location => Memory.location(latitude: _latLng?.latitude ?? 0, longitude: _latLng?.longitude ?? 0, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, postType: choice, expiresAt: expiresAt),
+      MemoryActionType.text => Memory.text(text: _body.text.trim(), location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
+      MemoryActionType.photo => Memory.photo(photo: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
+      MemoryActionType.video => Memory.video(video: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
+      MemoryActionType.location => Memory.location(latitude: _latLng?.latitude ?? 0, longitude: _latLng?.longitude ?? 0, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
     };
     if (!mounted) return;
     Navigator.pop(context, memory);
@@ -239,6 +253,17 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           TextField(controller: _title, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Başlık', hintText: 'Bu ana bir isim ver')),
           const SizedBox(height: 12),
           TextField(controller: _body, minLines: 5, maxLines: 10, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: _type == MemoryActionType.location ? 'Not' : 'Anlat', hintText: 'Bu an hakkında ne söylemek istersin?')),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _tags,
+            textCapitalization: TextCapitalization.none,
+            decoration: const InputDecoration(
+              labelText: 'Etiketler',
+              hintText: '#istanbul, #sahil, #anı',
+              prefixIcon: Icon(Icons.tag_rounded),
+              helperText: 'Virgülle ayır • En fazla 12 etiket',
+            ),
+          ),
           const SizedBox(height: 16),
           _optionTile(Icons.location_on_rounded, 'Konum', _latLng == null ? 'Konum alınamadı — tekrar dene' : 'Otomatik konum hazır • ${_latLng!.latitude.toStringAsFixed(5)}, ${_latLng!.longitude.toStringAsFixed(5)}', _addLocation),
           const SizedBox(height: 10),

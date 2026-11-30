@@ -88,6 +88,9 @@ function ben_migrate(PDO $pdo): void {
       'ALTER TABLE comments ADD COLUMN parent_comment_id INTEGER',
       'CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_comment_id, id)',
     ],
+    '012_memory_tags' => [
+      "ALTER TABLE memories ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+    ],
   ];
 
   foreach ($migrations as $version => $statements) {

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../../core/network/api_client.dart';
 import '../../../models/memory.dart';
 
@@ -39,6 +40,7 @@ class PhpMemoryRepository {
         if (memory.latitude != null) 'lat': memory.latitude,
         if (memory.longitude != null) 'lng': memory.longitude,
         if (memory.locationAccuracy != null) 'location_accuracy': memory.locationAccuracy,
+        'tags': memory.tags,
       });
     if (result is Map) return int.tryParse('${result['id']}');
     return null;
@@ -55,6 +57,7 @@ class PhpMemoryRepository {
     return Memory(
       id: row['id'].toString(), ownerId: int.tryParse('${row['user_id'] ?? row['owner_id'] ?? ''}'), ownerUsername: row['username']?.toString(), ownerAvatarUrl: row['avatar_url']?.toString(), type: type,
       title: row['title']?.toString(),
+      tags: _tags(row['tags']),
       mediaUrl: mediaUrl,
       video: type == MemoryType.video ? mediaUrl : null,
       text: row['body']?.toString(),
@@ -71,6 +74,23 @@ class PhpMemoryRepository {
  DateTime.tryParse(row['created_at']?.toString() ?? '') ?? DateTime.now(),
     );
   }
+  List<String> _tags(Object? value) {
+    if (value is List) {
+      return value.whereType<String>().toList(growable: false);
+    }
+    if (value is String && value.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is List) {
+          return decoded.whereType<String>().toList(growable: false);
+        }
+      } catch (_) {
+        // Malformed legacy rows simply have no tags.
+      }
+    }
+    return const <String>[];
+  }
+
   int _integer(Object? value) => value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
   double? _number(Object? value) => value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');
   String _typeTitle(MemoryType type) => '${type.name[0].toUpperCase()}${type.name.substring(1)} anısı';

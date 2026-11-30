@@ -345,8 +345,20 @@ try {
     }
     $requestedUserId=(int)($_GET['user_id']??0);
     if($requestedUserId>0){$where.=" AND m.user_id=$requestedUserId";}
+    $searchQuery=trim((string)($_GET['q']??''));
+    if(strlen($searchQuery)>80){$searchQuery=substr($searchQuery,0,80);}
+    if($searchQuery!==''){
+      $where.=" AND (
+        instr(lower(COALESCE(m.title,'')),lower(?))>0
+        OR instr(lower(COALESCE(m.body,'')),lower(?))>0
+        OR instr(lower(COALESCE(m.tags,'')),lower(?))>0
+        OR instr(lower(COALESCE(u.username,'')),lower(?))>0
+      )";
+    }
     $sql="SELECT m.*,u.username AS username,u.avatar_url AS avatar_url,(SELECT COUNT(*) FROM memory_likes l WHERE l.memory_id=m.id) AS likes_count,(SELECT COUNT(*) FROM memory_saves s WHERE s.memory_id=m.id) AS saves_count,(SELECT COUNT(*) FROM comments c WHERE c.memory_id=m.id) AS comments_count FROM memories m LEFT JOIN users u ON u.id=m.user_id WHERE $where ORDER BY m.id DESC LIMIT $limit";
-    $rows = $pdo->query($sql)->fetchAll();
+    $statement=$pdo->prepare($sql);
+    $statement->execute($searchQuery!==''?[$searchQuery,$searchQuery,$searchQuery,$searchQuery]:[]);
+    $rows=$statement->fetchAll();
     $likeStmt=$pdo->prepare('SELECT 1 FROM memory_likes WHERE memory_id=? AND user_id=?');
     $saveStmt=$pdo->prepare('SELECT 1 FROM memory_saves WHERE memory_id=? AND user_id=?');
     foreach ($rows as &$r) {
@@ -381,6 +393,18 @@ try {
     $privacy=(string)($input['privacy']??'public');
     $postType=(string)($input['post_type']??'memory');
     $mediaUrl=trim((string)($input['media_url']??''));
+    $rawTags=$input['tags']??[];
+    if(!is_array($rawTags)||count($rawTags)>12){ben_error('Bir anıya en fazla 12 etiket ekleyebilirsin.',422,'INVALID_MEMORY_TAGS');}
+    $tags=[];$seenTags=[];
+    foreach($rawTags as $rawTag){
+      if(!is_string($rawTag)){ben_error('Etiket biçimi geçersiz.',422,'INVALID_MEMORY_TAGS');}
+      $tag=trim(preg_replace('/^#+/u','',$rawTag)??'');
+      if($tag==='')continue;
+      if(!preg_match('/^[\p{L}\p{N}_-]{1,32}$/u',$tag)){ben_error('Etiketler 1-32 karakter olmalı.',422,'INVALID_MEMORY_TAGS');}
+      $normalized=function_exists('mb_strtolower')?mb_strtolower($tag,'UTF-8'):strtolower($tag);
+      if(isset($seenTags[$normalized]))continue;
+      $seenTags[$normalized]=true;$tags[]=$normalized;
+    }
     $lat=$input['lat']??null;
     $lng=$input['lng']??null;
     if($title===''||strlen($title)>160||strlen($body)>10000){ben_error('Anı başlığı veya metni geçersiz.',422,'INVALID_MEMORY');}
@@ -406,7 +430,7 @@ try {
       $expiresAt=date('Y-m-d H:i:s',strtotime((string)$expiresAt));
     }
 
-    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,media_type,privacy,post_type,expires_at,media_url) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)';
+    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,media_type,privacy,post_type,expires_at,media_url,tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)';
     try {
       $s = $pdo->prepare($sql);
       $s->execute([
@@ -422,6 +446,7 @@ try {
         $postType,
         $expiresAt,
         $mediaUrl,
+        json_encode($tags, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
       ]);
     } catch (PDOException $e) {
       // If two retries race, the unique index can reject the second insert.

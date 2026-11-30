@@ -24,6 +24,7 @@ import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import 'live_screen.dart';
+import 'global_search_screen.dart';
 
 class MainScreen extends StatefulWidget {
   final ThemeMode themeMode;
@@ -765,26 +766,8 @@ class _MainScreenState
   }
 
   void _showGlobalSearch(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => SafeArea(
-        child: Container(
-          padding: EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 24),
-          decoration: BoxDecoration(
-            color: Theme.of(sheetContext).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: TextField(
-            autofocus: true,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search_rounded),
-              hintText: 'Ara...',
-            ),
-          ),
-        ),
-      ),
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const GlobalSearchScreen()),
     );
   }
 

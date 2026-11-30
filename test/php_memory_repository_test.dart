@@ -21,6 +21,7 @@ void main() {
             'body': '',
             'media_type': 'photo',
             'media_url': '/api/media/old_photo.jpg',
+            'tags': '["istanbul","sahil"]',
             'created_at': '2026-01-01 10:00:00',
           },
           {
@@ -58,6 +59,7 @@ void main() {
       expect(memories, hasLength(3));
       expect(memories[0].type, MemoryType.photo);
       expect(memories[0].mediaUrl, '/api/media/old_photo.jpg');
+      expect(memories[0].tags, ['istanbul', 'sahil']);
       expect(memories[1].type, MemoryType.video);
       expect(memories[1].video, '/api/media/old_video.mp4');
       expect(memories[2].type, MemoryType.text);
