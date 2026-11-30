@@ -18,6 +18,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _loading = true;
   bool _refreshing = false;
   Timer? _pollTimer;
+  int _unreadCount = 0;
 
   @override
   void initState() {
@@ -47,26 +48,57 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final items = rows
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
-          .toList();
+          .toList()
+        ..sort((a, b) {
+          final aId = int.tryParse('${a['id']}') ?? 0;
+          final bId = int.tryParse('${b['id']}') ?? 0;
+          return bId.compareTo(aId);
+        });
 
       if (!mounted) return;
       setState(() {
         _items = items;
+        _unreadCount = items.where(_isUnread).length;
         _loading = false;
-      });
-
-      await _api.post('notifications/read', body: {'user_id': id});
-      if (!mounted) return;
-      setState(() {
-        _items = _items
-            .map((item) => {...item, 'is_read': 1})
-            .toList();
       });
     } catch (_) {
       // Keep the last successful notification list during temporary outages.
       if (mounted) setState(() => _loading = false);
     } finally {
       _refreshing = false;
+    }
+  }
+
+  bool _isUnread(Map<String, dynamic> item) {
+    final value = item['is_read'];
+    return value == 0 || value == '0' || value == false;
+  }
+
+  Future<void> _markRead(Map<String, dynamic> notification) async {
+    if (!_isUnread(notification)) return;
+    final id = int.tryParse('${notification['id']}');
+    if (id == null || id <= 0) return;
+
+    setState(() {
+      _items = _items.map((item) {
+        if ('${item['id']}' == '$id') return {...item, 'is_read': 1};
+        return item;
+      }).toList();
+      _unreadCount = (_unreadCount - 1).clamp(0, 1 << 30);
+    });
+
+    try {
+      await _api.post('notifications/$id/read');
+    } catch (_) {
+      // Restore the unread state if the server could not save the change.
+      if (!mounted) return;
+      setState(() {
+        _items = _items.map((item) {
+          if ('${item['id']}' == '$id') return {...item, 'is_read': 0};
+          return item;
+        }).toList();
+        _unreadCount++;
+      });
     }
   }
 
@@ -90,7 +122,32 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Bildirimler', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Bildirimler',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+            ),
+            if (_unreadCount > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$_unreadCount yeni',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -109,8 +166,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final notification = _items[index];
-                        final readValue = notification['is_read'];
-                        final unread = readValue == 0 || readValue == '0' || readValue == false;
+                        final unread = _isUnread(notification);
                         final textValue = '${notification['text'] ?? ''}';
                         final isAnnouncement =
                             notification['type'] == 'announcement';
@@ -120,11 +176,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             ? parts.skip(1).join(String.fromCharCode(10))
                             : null;
                         return ListTile(
-                          tileColor: Theme.of(context).colorScheme.surface,
+                          onTap: () => _markRead(notification),
+                          tileColor: unread
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: .08)
+                              : Theme.of(context).colorScheme.surface,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),
                           leading: CircleAvatar(
+                            backgroundColor: unread
+                                ? Theme.of(context).colorScheme.primary.withValues(alpha: .16)
+                                : null,
                             child: Icon(_icon('${notification['type']}')),
                           ),
                           title: Text(
@@ -147,6 +209,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               Text('${notification['created_at'] ?? ''}'),
                             ],
                           ),
+                          trailing: unread
+                              ? Icon(
+                                  Icons.circle,
+                                  size: 9,
+                                  color: Theme.of(context).colorScheme.primary,
+                                )
+                              : null,
                         );
                       },
                     ),
