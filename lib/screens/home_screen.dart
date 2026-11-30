@@ -1341,7 +1341,7 @@ class _InlineComment {
   final String username;
   final String? memoryId;
   final DateTime createdAt;
-  final int? id;
+  int? id;
   const _InlineComment(
     this.text, {
     this.id,
