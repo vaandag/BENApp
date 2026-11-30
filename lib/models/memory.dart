@@ -162,6 +162,8 @@ class Memory {
       description: description,
       tags: List.unmodifiable(tags),
       privacy: privacy,
+      postType: postType,
+      expiresAt: expiresAt,
       createdAt: now,
       updatedAt: now,
     );
@@ -190,6 +192,8 @@ class Memory {
       description: description,
       tags: List.unmodifiable(tags),
       privacy: privacy,
+      postType: postType,
+      expiresAt: expiresAt,
       createdAt: now,
       updatedAt: now,
     );
