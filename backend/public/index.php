@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/lib/http.php';
+require __DIR__ . '/lib/media_access.php';
 require __DIR__ . '/db.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/schema.php';
@@ -55,9 +56,9 @@ try {
     $viewerId = ben_require_user_id($pdo);
     $filename = basename($mediaMatch[1]);
     $mediaPath = '/api/media/' . $filename;
-    $visible = $pdo->prepare("SELECT 1 FROM memories m WHERE instr(m.media_url,?)>0 AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP) AND (m.privacy='public' OR m.user_id=? OR (m.privacy='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=m.user_id))) LIMIT 1");
-    $visible->execute([$mediaPath, $viewerId, $viewerId]);
-    if (!$visible->fetchColumn()) ben_error('Medya bulunamadı veya görüntüleme yetkin yok.',404,'MEDIA_NOT_FOUND');
+    if (!ben_media_is_visible($pdo, $mediaPath, $viewerId)) {
+      ben_error('Medya bulunamadı veya görüntüleme yetkin yok.',404,'MEDIA_NOT_FOUND');
+    }
 
     $mediaFile = $privateMediaDir . '/' . $filename;
     if (!is_file($mediaFile) || !is_readable($mediaFile)) ben_error('Medya dosyası bulunamadı.',404,'MEDIA_NOT_FOUND');
@@ -444,9 +445,10 @@ try {
   if (preg_match('#^memories/(\d+)$#',$path,$m) && $method==='DELETE') {
     $uid=ben_require_user_id($pdo);
     $memoryId=(int)$m[1];
-    $exists=$pdo->prepare('SELECT id FROM memories WHERE id=? AND user_id=?');
+    $exists=$pdo->prepare('SELECT id,media_url FROM memories WHERE id=? AND user_id=?');
     $exists->execute([$memoryId,$uid]);
-    if(!$exists->fetchColumn()){ben_error('Anı bulunamadı veya silme yetkin yok.',404,'MEMORY_NOT_FOUND');}
+    $memoryToDelete=$exists->fetch(PDO::FETCH_ASSOC);
+    if(!$memoryToDelete){ben_error('Anı bulunamadı veya silme yetkin yok.',404,'MEMORY_NOT_FOUND');}
     $pdo->beginTransaction();
     try {
       $pdo->prepare('DELETE FROM memory_likes WHERE memory_id=?')->execute([$memoryId]);
@@ -454,6 +456,11 @@ try {
       $pdo->prepare('DELETE FROM comments WHERE memory_id=?')->execute([$memoryId]);
       $pdo->prepare('DELETE FROM memories WHERE id=? AND user_id=?')->execute([$memoryId,$uid]);
       $pdo->commit();
+      ben_cleanup_unreferenced_media(
+        $pdo,
+        (string)($memoryToDelete['media_url'] ?? ''),
+        $privateMediaDir
+      );
       ben_ok();
     } catch(Throwable $e) {
       if($pdo->inTransaction())$pdo->rollBack();
