@@ -1342,7 +1342,7 @@ class _InlineComment {
   final String? memoryId;
   final DateTime createdAt;
   int? id;
-  const _InlineComment(
+  _InlineComment(
     this.text, {
     this.id,
     this.memoryId,
