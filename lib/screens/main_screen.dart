@@ -437,6 +437,7 @@ class _MainScreenState
         connectionMemories: _connectionMemories,
         currentUser: widget.currentUser,
         onDelete: _deleteMemory,
+        onRefresh: _refreshMemories,
         onCreate: _openMemoryMenu,
         onOpenLive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveScreen())),
         onOpenMap: (memory) => setState(() {

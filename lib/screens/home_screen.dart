@@ -13,6 +13,7 @@ import '../core/network/api_client.dart';
 import '../models/memory.dart';
 import 'memory_map_detail_screen.dart';
 import 'memory_fullscreen_viewer.dart';
+import '../features/messages/presentation/messages_screen.dart';
 
 /// BEN ana akışı. Gerçek backend anıları kaynak veridir; demo/bot içerik eklenmez.
 class HomeScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onCreate;
   final VoidCallback? onOpenLive;
   final ValueChanged<Memory>? onOpenMap;
+  final Future<void> Function()? onRefresh;
   final BenUser? currentUser;
 
   const HomeScreen({
@@ -32,6 +34,7 @@ class HomeScreen extends StatefulWidget {
     this.onCreate,
     this.onOpenLive,
     this.onOpenMap,
+    this.onRefresh,
     this.currentUser,
   });
 
@@ -239,10 +242,7 @@ class _HomeScreenState extends State<HomeScreen>
             bottom: false,
             child: RefreshIndicator(
               color: BenTokens.gold,
-              onRefresh: () async {
-                await Future<void>.delayed(const Duration(milliseconds: 500));
-                if (mounted) setState(() {});
-              },
+              onRefresh: widget.onRefresh ?? () async {},
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 slivers: [
@@ -499,7 +499,19 @@ class _HomeScreenState extends State<HomeScreen>
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Align(alignment: Alignment.centerLeft, child: Text('Anıyı paylaş', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
             const SizedBox(height: 12),
-            ListTile(leading: const Icon(Icons.people_alt_rounded), title: const Text('BEN’de gönder'), subtitle: const Text('Bağlarından birine gönder'), onTap: () { Navigator.pop(sheetContext); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('BEN’de gönderim için kişi seçme ekranı hazırlanıyor.'))); }),
+            ListTile(
+              leading: const Icon(Icons.people_alt_rounded),
+              title: const Text('BEN’de gönder'),
+              subtitle: const Text('Bir konuşmaya veya kişiye gönder'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => MessagesScreen(memoryToShare: memory),
+                  ),
+                );
+              },
+            ),
             ListTile(leading: const Icon(Icons.ios_share_rounded), title: const Text('Diğer uygulamalar'), subtitle: const Text('WhatsApp ve diğer paylaşım seçenekleri'), onTap: () async { Navigator.pop(sheetContext); await SharePlus.instance.share(ShareParams(text: 'BEN’de bir anı: ${item.text}\n${item.place}')); }),
           ]),
         ),
@@ -509,31 +521,45 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _toggleRemote(_FeedMemory item, {required bool like}) async {
     final id = int.tryParse(item.id);
-    if (id == null) {
+    final serverBacked = id != null && item.memory?.ownerId != null;
+    final set = like ? _liked : _saved;
+
+    // Pending local drafts have no server owner yet. Published memories always
+    // use the authenticated backend as the source of truth.
+    if (!serverBacked) {
+      if (!mounted) return;
       setState(() {
-        final set = like ? _liked : _saved;
         if (!set.add(item.id)) set.remove(item.id);
       });
       await _persistSocialState();
       return;
     }
+
     try {
-      await _api.post('memories/$id/${like ? 'like' : 'save'}', body: {'user_id': AuthService.currentUser?.id ?? 1});
+      final result = await _api.post('memories/$id/${like ? 'like' : 'save'}');
       if (!mounted) return;
+      final active = result is Map && result['active'] is bool
+          ? result['active'] as bool
+          : !set.contains(item.id);
       setState(() {
-        final set = like ? _liked : _saved;
-        if (!set.add(item.id)) set.remove(item.id);
+        if (active) {
+          set.add(item.id);
+        } else {
+          set.remove(item.id);
+        }
       });
       await _persistSocialState();
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        final set = like ? _liked : _saved;
-        if (!set.add(item.id)) set.remove(item.id);
-      });
-      await _persistSocialState();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sunucuya ulaşılamadı; değişiklik bu oturumda gösteriliyor.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            like
+                ? 'Beğeni kaydedilemedi. Bağlantını kontrol edip tekrar dene.'
+                : 'Kaydetme işlemi tamamlanamadı. Tekrar dene.',
+          ),
+        ),
+      );
     }
   }
 
@@ -1115,21 +1141,43 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
   Future<void> _submitComment() async {
     final text = _commentController.text.trim();
     if (text.isEmpty || _sending) return;
-    final c = _InlineComment(text, memoryId: widget.item.id, username: _name, createdAt: DateTime.now());
+
+    final id = int.tryParse(widget.item.id);
+    final serverBacked = id != null && widget.item.memory?.ownerId != null;
+    final comment = _InlineComment(
+      text,
+      memoryId: widget.item.id,
+      username: _name,
+      createdAt: DateTime.now(),
+    );
+
+    if (serverBacked) {
+      setState(() => _sending = true);
+      try {
+        await _api.post(
+          'comments',
+          body: {'memory_id': id, 'body': text},
+        );
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _sending = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Yorum gönderilemedi. Metnin korunuyor; tekrar deneyebilirsin.'),
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
     setState(() {
-      _comments.add(c);
+      _comments.add(comment);
       _commentCount++;
       _commentController.clear();
-      _sending = true;
+      _sending = false;
     });
     await _persistComments();
-    final id = int.tryParse(widget.item.id);
-    if (id != null) {
-      try {
-        await _api.post('comments', body: {'memory_id': id, 'user_id': AuthService.currentUser?.id ?? 1, 'body': text});
-      } catch (_) {}
-    }
-    if (mounted) setState(() => _sending = false);
     FocusManager.instance.primaryFocus?.unfocus();
   }
 

@@ -35,6 +35,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   MapLibreMapController? _controller;
   bool _loading3D = false;
   bool _styleReady = false;
+  bool _styleLoading = false;
+  bool _markerImageLoaded = false;
+  Future<void> _annotationQueue = Future<void>.value();
   bool _showMemoryLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
@@ -99,6 +102,21 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (mounted) setState(() {});
   }
 
+  bool _isUsableController(MapLibreMapController controller) =>
+      mounted && identical(_controller, controller) && !controller.isDisposed;
+
+  Future<void> _enqueueAnnotationUpdate(
+    MapLibreMapController controller,
+    Future<void> Function() update,
+  ) {
+    final scheduled = _annotationQueue.then((_) async {
+      if (!_isUsableController(controller) || !_styleReady) return;
+      await update();
+    });
+    _annotationQueue = scheduled.catchError((Object _) {});
+    return scheduled;
+  }
+
   String _markerSignature(List<Memory> memories) => memories
       .where((memory) => memory.hasLocation && !memory.isExpired)
       .map((memory) =>
@@ -121,9 +139,13 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         _styleReady && _showMemoryLayer) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final controller = _controller;
-        if (mounted && controller != null && !controller.isDisposed) {
-          _addBenMemoryLayer(controller);
-        }
+        if (controller == null) return;
+        unawaited(
+          _enqueueAnnotationUpdate(
+            controller,
+            () => _addBenMemoryLayer(controller),
+          ).catchError((Object _) {}),
+        );
       });
     }
   }
@@ -181,7 +203,12 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   zoomGesturesEnabled: true,
                   myLocationEnabled: false,
                   myLocationTrackingMode: MyLocationTrackingMode.none,
-                  onMapCreated: (controller) => _controller = controller,
+                  onMapCreated: (controller) {
+                    _controller = controller;
+                    _styleReady = false;
+                    _styleLoading = false;
+                    _markerImageLoaded = false;
+                  },
                   onStyleLoadedCallback: _onStyleLoaded,
                   onCameraMove: (position) {
                     _zoom = position.zoom;
@@ -350,9 +377,16 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   Future<void> _onStyleLoaded() async {
     final controller = _controller;
-    if (controller == null || !mounted) return;
+    if (controller == null ||
+        !_isUsableController(controller) ||
+        _styleLoading) {
+      return;
+    }
 
-    setState(() => _loading3D = true);
+    _styleLoading = true;
+    _styleReady = false;
+    _markerImageLoaded = false;
+    if (mounted) setState(() => _loading3D = true);
     var buildingsReady = false;
     try {
       try {
@@ -428,8 +462,14 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         );
       } catch (_) {}
 
+      if (!_isUsableController(controller)) return;
       _styleReady = true;
-      if (_showMemoryLayer) await _addBenMemoryLayer(controller);
+      if (_showMemoryLayer) {
+        await _enqueueAnnotationUpdate(
+          controller,
+          () => _addBenMemoryLayer(controller),
+        );
+      }
 
       if (!buildingsReady && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -437,27 +477,36 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         );
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || !_isUsableController(controller)) return;
       _styleReady = true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('3D şehir hazırlanamadı: $error')),
       );
     } finally {
+      _styleLoading = false;
       if (mounted) setState(() => _loading3D = false);
     }
   }
 
-  Future<void> _addBenMemoryLayer(MapLibreMapController controller) async {
-    // Clear old annotations first. This prevents duplicate or stale pins when
-    // the feed refreshes, the map is revisited, or the style reloads.
+  Future<void> _clearMemoryAnnotations(
+    MapLibreMapController controller,
+  ) async {
+    if (!_isUsableController(controller)) return;
     controller.onSymbolTapped.remove(_onSymbolTapped);
     controller.onCircleTapped.remove(_onCircleTapped);
     try {
       await controller.clearSymbols();
     } catch (_) {}
+    if (!_isUsableController(controller)) return;
     try {
       await controller.clearCircles();
     } catch (_) {}
+  }
+
+  Future<void> _addBenMemoryLayer(MapLibreMapController controller) async {
+    if (!_isUsableController(controller) || !_styleReady) return;
+    await _clearMemoryAnnotations(controller);
+    if (!_isUsableController(controller)) return;
 
     final located = _locatedMemories;
     if (located.isEmpty) return;
@@ -480,15 +529,21 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         )).toList(),
         data,
       );
+      if (!_isUsableController(controller)) return;
       controller.onCircleTapped.add(_onCircleTapped);
       haloReady = true;
     } catch (_) {}
 
     try {
-      final bytes = (await rootBundle.load('assets/branding/ben_master_logo.png'))
-          .buffer
-          .asUint8List();
-      await controller.addImage('ben-master-marker', bytes);
+      if (!_markerImageLoaded) {
+        final bytes = (await rootBundle.load('assets/branding/ben_master_logo.png'))
+            .buffer
+            .asUint8List();
+        if (!_isUsableController(controller)) return;
+        await controller.addImage('ben-master-marker', bytes);
+        _markerImageLoaded = true;
+      }
+      if (!_isUsableController(controller)) return;
 
       final options = located.map((memory) => SymbolOptions(
         geometry: LatLng(memory.latitude!, memory.longitude!),
@@ -505,10 +560,12 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       )).toList();
 
       await controller.addSymbols(options, data);
+      if (!_isUsableController(controller)) return;
       controller.onSymbolTapped.add(_onSymbolTapped);
     } catch (_) {
       // Keep the halo pins as a usable fallback if the bundled logo cannot load.
       if (!haloReady) {
+        if (!_isUsableController(controller)) return;
         await controller.addCircles(
           located.map((memory) => CircleOptions(
             geometry: LatLng(memory.latitude!, memory.longitude!),
@@ -521,6 +578,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           )).toList(),
           data,
         );
+        if (!_isUsableController(controller)) return;
         controller.onCircleTapped.add(_onCircleTapped);
       }
     }
@@ -538,42 +596,49 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   void _selectMemory(String memoryId) {
     final memory = _locatedMemories.firstOrNullWhere((item) => item.id == memoryId);
-    if (memory == null || !mounted) return;
+    final controller = _controller;
+    if (memory == null ||
+        controller == null ||
+        !_isUsableController(controller)) {
+      return;
+    }
     setState(() => _selectedMemory = memory);
-    _controller?.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: LatLng(memory.latitude!, memory.longitude!),
-          zoom: _streetMode ? 18.7 : 17.3,
-          tilt: _streetMode ? 74 : 62,
-          bearing: _bearing,
+    unawaited(
+      controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: LatLng(memory.latitude!, memory.longitude!),
+            zoom: _streetMode ? 18.7 : 17.3,
+            tilt: _streetMode ? 74 : 62,
+            bearing: _bearing,
+          ),
         ),
-      ),
-      duration: const Duration(milliseconds: 1050),
+        duration: const Duration(milliseconds: 1050),
+      ).catchError((Object _) {}),
     );
   }
 
   Future<void> _toggleStreetMode() async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
     final next = !_streetMode;
     setState(() => _streetMode = next);
-    final controller = _controller;
-    if (controller == null) return;
-
     final target = _selectedMemory == null
         ? _target
         : LatLng(_selectedMemory!.latitude!, _selectedMemory!.longitude!);
-
-    await controller.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: target,
-          zoom: next ? math.max(_zoom, 18.4) : math.min(_zoom, 16.0),
-          tilt: next ? 74 : 58,
-          bearing: _bearing,
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: target,
+            zoom: next ? math.max(_zoom, 18.4) : math.min(_zoom, 16.0),
+            tilt: next ? 74 : 58,
+            bearing: _bearing,
+          ),
         ),
-      ),
-      duration: const Duration(milliseconds: 900),
-    );
+        duration: const Duration(milliseconds: 900),
+      );
+    } catch (_) {}
   }
 
   Future<void> _walk(int direction) async {
@@ -627,22 +692,18 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   Future<void> _toggleMemoryLayer() async {
     final controller = _controller;
-    if (controller == null || controller.isDisposed) return;
-
+    if (controller == null || !_isUsableController(controller)) return;
     final show = !_showMemoryLayer;
     setState(() => _showMemoryLayer = show);
-
     try {
-      if (show) {
-        await _addBenMemoryLayer(controller);
-      } else {
-        // Markers in this screen are annotation-manager objects, not a style
-        // layer. Clear both possible annotation types and detach their taps.
-        await controller.clearSymbols();
-        await controller.clearCircles();
-        controller.onSymbolTapped.remove(_onSymbolTapped);
-        controller.onCircleTapped.remove(_onCircleTapped);
-      }
+      await _enqueueAnnotationUpdate(controller, () async {
+        if (!_isUsableController(controller)) return;
+        if (show) {
+          await _addBenMemoryLayer(controller);
+        } else {
+          await _clearMemoryAnnotations(controller);
+        }
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() => _showMemoryLayer = !show);
