@@ -84,7 +84,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if ('${item['id']}' == '$id') return {...item, 'is_read': 1};
         return item;
       }).toList();
-      _unreadCount = (_unreadCount - 1).clamp(0, 1 << 30);
+      if (_unreadCount > 0) _unreadCount--;
     });
 
     try {
