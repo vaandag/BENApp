@@ -4,12 +4,12 @@ This branch keeps the existing five-item navigation and BEN visual system. The f
 
 ## Public API
 
-Set the GitHub repository Actions secret:
+Set the GitHub repository Actions secrets:
 
 - `BEN_API_URL`: the public HTTPS API root, for example `https://api.example.com/api`.
 - `BEN_MAPTILER_KEY`: the MapTiler key used by the map build, when MapTiler is enabled.
 
-The iOS IPA workflow is started manually after the CI analysis and tests pass. It stops before building when `BEN_API_URL` is missing or is not HTTPS. Release builds no longer fall back to a private LAN address.
+The iOS SideStore package workflow is started manually after CI analysis and tests pass. It uses the workflow's `api_url` input when provided; otherwise it uses the `BEN_API_URL` repository secret. The build refuses empty, non-HTTPS, local/private-network and non-`/api` URLs. The Flutter app configuration independently refuses HTTP URLs in release mode. Debug builds retain their local emulator/simulator defaults.
 
 For local Android development, the debug build uses the emulator URL `http://10.0.2.2:8080/api`; the iOS simulator uses `http://127.0.0.1:8080/api`. Set `BEN_API_URL` explicitly to your computer's LAN address when testing on a physical Android or iPhone device.
 
@@ -66,3 +66,21 @@ The API stores only hashed rate-limit bucket keys and counters in SQLite. The cu
 - Comments: 80 per user per hour; messages: 120 per user per hour.
 
 The PHP rate limiter uses `REMOTE_ADDR`. When running behind a reverse proxy or load balancer, configure the web server's trusted client-IP handling so PHP receives the real client address. Do not blindly trust arbitrary `X-Forwarded-For` headers.
+
+
+## iOS SideStore package
+
+1. Open GitHub Actions and run **BENApp CI and iOS IPA Build** on `ui/ben-design-system-v1`.
+2. Leave `api_url` blank to use the repository secret `BEN_API_URL`, or enter the same public HTTPS API root for one run.
+3. Download the `BENApp-iOS-unsigned` artifact from the successful workflow run.
+4. The workflow creates an unsigned IPA for SideStore-style sideloading. This is not an App Store-signed distribution package. App Store distribution requires Apple Developer signing and provisioning.
+
+## Pre-release blockers
+
+- Deploy and verify the production PHP API and SQLite migration before connecting release clients.
+- Configure public HTTPS, writable private database/media storage, backups and monitoring.
+- Configure TURN credentials and relay ports before advertising reliable live video across mobile networks.
+- Set `BEN_ADMIN_USER_IDS` only after confirming the intended administrator account IDs.
+- Replace every bracketed placeholder in the public privacy policy and terms with the real operator, support, retention, hosting and subprocessors information. Obtain legal review before publication.
+- Test login, upload, privacy/blocked-media access, Story expiry, search, comments/replies, messaging, notifications and MapLibre 3D pins on physical iPhone and Android devices.
+- iOS unsigned IPA is for sideload testing; App Store submission requires Apple signing. Android Play release requires a private upload keystore and signing configuration; never commit those secrets.
