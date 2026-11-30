@@ -510,6 +510,22 @@ try {
     }
     ben_json(['ok'=>true,'id'=>$commentId,'parent_comment_id'=>$parentCommentId]);
   }
+  if (preg_match('#^comments/(\\d+)/edit$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $commentId = (int)$m[1];
+    $body = trim((string)($input['body'] ?? ''));
+    if ($body === '' || strlen($body) > 5000) {
+      ben_error('Yorum 1-5000 karakter arasında olmalı.', 422, 'INVALID_COMMENT');
+    }
+    $owner = $pdo->prepare('SELECT user_id FROM comments WHERE id=?');
+    $owner->execute([$commentId]);
+    $ownerId = $owner->fetchColumn();
+    if ($ownerId === false) ben_error('Yorum bulunamadı.', 404, 'COMMENT_NOT_FOUND');
+    if ((int)$ownerId !== $uid) ben_error('Bu yorumu düzenleme yetkin yok.', 403, 'COMMENT_FORBIDDEN');
+    $pdo->prepare('UPDATE comments SET body=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?')
+      ->execute([$body,$commentId,$uid]);
+    ben_ok();
+  }
   if (preg_match('#^comments/(\\d+)$#', $path, $m) && $method === 'DELETE') {
     $uid = ben_require_user_id($pdo);
     $commentId = (int)$m[1];
