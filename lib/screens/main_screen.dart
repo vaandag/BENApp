@@ -25,6 +25,7 @@ import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import 'live_screen.dart';
 import 'global_search_screen.dart';
+import 'trust_safety_screen.dart';
 
 class MainScreen extends StatefulWidget {
   final ThemeMode themeMode;
@@ -780,7 +781,19 @@ class _MainScreenState
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Ayarlar'), onTap: () { Navigator.pop(sheetContext); Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(themeMode: widget.themeMode, onThemeChanged: widget.onThemeChanged))); }),
-            ListTile(leading: const Icon(Icons.lock_outline_rounded), title: const Text('Gizlilik ve güvenlik'), onTap: () => Navigator.pop(sheetContext)),
+            ListTile(
+              leading: const Icon(Icons.lock_outline_rounded),
+              title: const Text('Gizlilik ve güvenlik'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const TrustSafetyScreen(),
+                  ),
+                );
+              },
+            ),
             ListTile(leading: const Icon(Icons.logout_rounded), title: const Text('Çıkış yap'), onTap: () { Navigator.pop(sheetContext); widget.onLogout(); }),
             const SizedBox(height: 8),
           ],
