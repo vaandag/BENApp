@@ -335,12 +335,19 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
     if (!mounted) return;
     setState(() {
-      _comments.removeAt(index);
-      if (_editingIndex == index) {
+      final removedId = comment.id;
+      if (comment.parentCommentId == null && removedId != null) {
+        // The API removes replies together with their parent comment.
+        _comments.removeWhere(
+          (item) => item.id == removedId || item.parentCommentId == removedId,
+        );
+      } else {
+        _comments.removeAt(index);
+      }
+      // List positions may have shifted after removing a parent and its thread.
+      if (_editingIndex != null) {
         _editingIndex = null;
         _controller.clear();
-      } else if (_editingIndex != null && _editingIndex! > index) {
-        _editingIndex = _editingIndex! - 1;
       }
     });
     await _persistLocal();
