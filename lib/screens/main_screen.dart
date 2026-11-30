@@ -64,7 +64,19 @@ class _MainScreenState
   List<Memory> _connectionMemories = [];
   Memory? _mapFocusMemory;
 
+  static const int _feedPageSize = 30;
+  int? _discoverBeforeId;
+  int? _followingBeforeId;
+  bool _hasMoreDiscover = true;
+  bool _hasMoreFollowing = true;
+  bool _loadingMoreDiscover = false;
+  bool _loadingMoreFollowing = false;
+  int _feedGeneration = 0;
+
   bool _loadingMemories = true;
+
+  int? _lastRemoteMemoryId(List<Memory> memories) =>
+      memories.isEmpty ? null : int.tryParse(memories.last.id);
 
   @override
   void initState() {
@@ -118,9 +130,11 @@ class _MainScreenState
   }
 
   Future<void> _loadMemories() async {
+    final generation = ++_feedGeneration;
     try {
       final remote = await _phpRepository.list(scope: 'discover');
       final connections = await _phpRepository.list(scope: 'following');
+      if (!mounted || generation != _feedGeneration) return;
       final local = await _repository.getAll();
       final pendingIds = await _pendingMemorySync.ids();
       final pendingLocal = local.where((memory) => pendingIds.contains(memory.id));
@@ -133,10 +147,17 @@ class _MainScreenState
       setState(() {
         _memories = visible.where((m) => !m.isExpired).toList();
         _connectionMemories = connections.where((m) => !m.isExpired).toList();
+        _discoverBeforeId = _lastRemoteMemoryId(remote);
+        _followingBeforeId = _lastRemoteMemoryId(connections);
+        _hasMoreDiscover = remote.length == 50;
+        _hasMoreFollowing = connections.length == 50;
+        _loadingMoreDiscover = false;
+        _loadingMoreFollowing = false;
         _loadingMemories = false;
       });
       unawaited(_syncPendingMemories());
     } catch (_) {
+      if (!mounted || generation != _feedGeneration) return;
       // Network failure must not erase the local memory map. Keep previously
       // stored memories available so location pins remain visible offline.
       final local = await _repository.getAll();
@@ -151,9 +172,11 @@ class _MainScreenState
   }
 
   Future<void> _refreshMemories() async {
+    final generation = ++_feedGeneration;
     try {
       final remote = await _phpRepository.list(scope: 'discover');
       final connections = await _phpRepository.list(scope: 'following');
+      if (!mounted || generation != _feedGeneration) return;
       final local = await _repository.getAll();
       final pendingIds = await _pendingMemorySync.ids();
       final pendingLocal = local.where((memory) => pendingIds.contains(memory.id));
@@ -166,15 +189,84 @@ class _MainScreenState
       setState(() {
         _memories = visible.where((m) => !m.isExpired).toList();
         _connectionMemories = connections.where((m) => !m.isExpired).toList();
+        _discoverBeforeId = _lastRemoteMemoryId(remote);
+        _followingBeforeId = _lastRemoteMemoryId(connections);
+        _hasMoreDiscover = remote.length == 50;
+        _hasMoreFollowing = connections.length == 50;
+        _loadingMoreDiscover = false;
+        _loadingMoreFollowing = false;
       });
       unawaited(_syncPendingMemories());
     } catch (_) {
+      if (!mounted || generation != _feedGeneration) return;
       final local = await _repository.getAll();
       if (mounted) {
         setState(() {
           _memories = local.where((m) => !m.isExpired).toList();
         });
         unawaited(_syncPendingMemories());
+      }
+    }
+  }
+
+  Future<bool?> _loadMoreFeed(int filter) async {
+    final following = filter == 1;
+    final busy = following ? _loadingMoreFollowing : _loadingMoreDiscover;
+    final hasMore = following ? _hasMoreFollowing : _hasMoreDiscover;
+    final beforeId = following ? _followingBeforeId : _discoverBeforeId;
+    if (busy) return null;
+    if (!hasMore || beforeId == null) return false;
+
+    final generation = _feedGeneration;
+    setState(() {
+      if (following) {
+        _loadingMoreFollowing = true;
+      } else {
+        _loadingMoreDiscover = true;
+      }
+    });
+
+    try {
+      final page = await _phpRepository.list(
+        scope: following ? 'following' : 'discover',
+        limit: _feedPageSize,
+        beforeId: beforeId,
+      );
+      if (!mounted || generation != _feedGeneration) return null;
+
+      final current = following ? _connectionMemories : _memories;
+      final existingIds = current.map((memory) => memory.id).toSet();
+      final additions = page
+          .where((memory) =>
+              !memory.isExpired && !existingIds.contains(memory.id))
+          .toList();
+
+      setState(() {
+        if (following) {
+          _connectionMemories = [..._connectionMemories, ...additions];
+          _followingBeforeId =
+              _lastRemoteMemoryId(page) ?? _followingBeforeId;
+          _hasMoreFollowing = page.length == _feedPageSize;
+        } else {
+          _memories = [..._memories, ...additions];
+          _discoverBeforeId =
+              _lastRemoteMemoryId(page) ?? _discoverBeforeId;
+          _hasMoreDiscover = page.length == _feedPageSize;
+        }
+      });
+      return page.length == _feedPageSize;
+    } catch (_) {
+      // The cursor is unchanged, so the same page can be retried.
+      return null;
+    } finally {
+      if (mounted && generation == _feedGeneration) {
+        setState(() {
+          if (following) {
+            _loadingMoreFollowing = false;
+          } else {
+            _loadingMoreDiscover = false;
+          }
+        });
       }
     }
   }
@@ -438,6 +530,7 @@ class _MainScreenState
         currentUser: widget.currentUser,
         onDelete: _deleteMemory,
         onRefresh: _refreshMemories,
+        onLoadMore: _loadMoreFeed,
         onCreate: _openMemoryMenu,
         onOpenLive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveScreen())),
         onOpenMap: (memory) => setState(() {

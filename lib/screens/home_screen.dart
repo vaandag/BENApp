@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io';
 import '../services/auth_service.dart';
@@ -24,6 +25,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenLive;
   final ValueChanged<Memory>? onOpenMap;
   final Future<void> Function()? onRefresh;
+  final Future<bool?> Function(int filter)? onLoadMore;
   final BenUser? currentUser;
 
   const HomeScreen({
@@ -35,6 +37,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenLive,
     this.onOpenMap,
     this.onRefresh,
+    this.onLoadMore,
     this.currentUser,
   });
 
@@ -48,6 +51,9 @@ class _HomeScreenState extends State<HomeScreen>
   late final AnimationController _ambient;
   int _activeFilter = 0;
   int _page = 0;
+  bool _loadingMore = false;
+  bool _canLoadMore = true;
+  String? _lastLoadRequestKey;
 
   final Set<String> _liked = <String>{};
   final Set<String> _saved = <String>{};
@@ -204,6 +210,48 @@ class _HomeScreenState extends State<HomeScreen>
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncServerSocialState();
+    if (oldWidget.memories.length != widget.memories.length ||
+        oldWidget.connectionMemories.length != widget.connectionMemories.length) {
+      _lastLoadRequestKey = null;
+    }
+  }
+
+  Future<void> _refreshFeed() async {
+    await widget.onRefresh?.call();
+    if (!mounted) return;
+    setState(() {
+      _canLoadMore = true;
+      _lastLoadRequestKey = null;
+    });
+  }
+
+  Future<void> _loadMoreIfNeeded(int index, int count) async {
+    if (count == 0 ||
+        index < count - 1 ||
+        _loadingMore ||
+        !_canLoadMore ||
+        widget.onLoadMore == null) {
+      return;
+    }
+    final requestKey = '$_activeFilter:$count';
+    if (_lastLoadRequestKey == requestKey) return;
+    _lastLoadRequestKey = requestKey;
+    setState(() => _loadingMore = true);
+    try {
+      final hasMore = await widget.onLoadMore!(_activeFilter);
+      if (!mounted) return;
+      setState(() {
+        if (hasMore == null) {
+          _lastLoadRequestKey = null;
+        } else {
+          _canLoadMore = hasMore;
+        }
+      });
+    } catch (_) {
+      _lastLoadRequestKey = null;
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   @override
@@ -246,7 +294,7 @@ class _HomeScreenState extends State<HomeScreen>
             bottom: false,
             child: RefreshIndicator(
               color: BenTokens.gold,
-              onRefresh: widget.onRefresh ?? () async {},
+              onRefresh: _refreshFeed,
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 slivers: [
@@ -263,7 +311,10 @@ class _HomeScreenState extends State<HomeScreen>
                               controller: _pageController,
                               physics: const BouncingScrollPhysics(),
                               itemCount: feed.length,
-                              onPageChanged: (value) => setState(() => _page = value),
+                              onPageChanged: (value) {
+                                setState(() => _page = value);
+                                unawaited(_loadMoreIfNeeded(value, feed.length));
+                              },
                               itemBuilder: (context, index) {
                                 final item = feed[index];
                                 return AnimatedBuilder(
@@ -431,6 +482,8 @@ class _HomeScreenState extends State<HomeScreen>
             onTap: () => setState(() {
               _activeFilter = index;
               _page = 0;
+              _canLoadMore = true;
+              _lastLoadRequestKey = null;
               if (_pageController.hasClients) _pageController.jumpToPage(0);
             }),
             child: AnimatedContainer(
@@ -464,6 +517,17 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(width: 8),
           const Text('CANLI AKIŞ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
           const Spacer(),
+          if (_loadingMore) ...[
+            const SizedBox(
+              width: 13,
+              height: 13,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: BenTokens.cyanBright,
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
           Text('$count an', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .45))),
         ],
       ),

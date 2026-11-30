@@ -331,7 +331,9 @@ try {
     $uid=ben_optional_user_id($pdo);
     $scope=trim((string)($_GET['scope']??'discover'));
     $limit=max(1,min(100,(int)($_GET['limit']??50)));
+    $beforeId=max(0,(int)($_GET['before_id']??0));
     $where="(m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)";
+    if($beforeId>0){$where.=" AND m.id < $beforeId";}
     $where .= " AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$uid AND b.blocked_id=m.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=$uid))";
     if($scope==='following') {
       // The following feed may show public and follower-only posts from followed

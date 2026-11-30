@@ -6,12 +6,19 @@ class PhpMemoryRepository {
   PhpMemoryRepository(this._api);
   final ApiClient _api;
 
-  Future<List<Memory>> list({String query = '', int? userId, String scope = 'mine', int limit = 50}) async {
+  Future<List<Memory>> list({
+    String query = '',
+    int? userId,
+    String scope = 'mine',
+    int limit = 50,
+    int? beforeId,
+  }) async {
     final json = await _api.get('memories', query: {
       'q': query,
       'scope': scope,
       'limit': '$limit',
       if (userId != null) 'user_id': '$userId',
+      if (beforeId != null && beforeId > 0) 'before_id': '$beforeId',
     });
     final rows = json is List ? json : (json is Map && json['data'] is List ? json['data'] as List : <dynamic>[]);
     return rows.whereType<Map>().map(_memoryFromJson).toList();
