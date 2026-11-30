@@ -103,14 +103,13 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       return;
     }
     final tags = _tags.text
-        .split(RegExp(r'[,\\s]+'))
+        .split(RegExp('[,\\\\s]+'))
         .map((tag) => tag.trim().replaceFirst(RegExp(r'^#+'), ''))
         .where((tag) => tag.isNotEmpty)
         .toSet()
         .toList();
-    if (tags.length > 12 ||
-        tags.any((tag) => tag.length > 32 ||
-            !RegExp(r'^[\\p{L}\\p{N}_-]+$', unicode: true).hasMatch(tag))) {
+    // The API performs the authoritative Unicode/character validation.
+    if (tags.length > 12 || tags.any((tag) => tag.length > 32)) {
       _snack('En fazla 12 etiket ekleyebilirsin. Etiketler 32 karakteri geçmemeli.');
       return;
     }

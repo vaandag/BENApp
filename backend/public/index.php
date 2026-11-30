@@ -347,6 +347,8 @@ try {
     if($requestedUserId>0){$where.=" AND m.user_id=$requestedUserId";}
     $searchQuery=trim((string)($_GET['q']??''));
     if(strlen($searchQuery)>80){$searchQuery=substr($searchQuery,0,80);}
+    $tagSearchQuery=ltrim($searchQuery,'#');
+    if($tagSearchQuery===''){$tagSearchQuery=$searchQuery;}
     if($searchQuery!==''){
       $where.=" AND (
         instr(lower(COALESCE(m.title,'')),lower(?))>0
@@ -357,7 +359,7 @@ try {
     }
     $sql="SELECT m.*,u.username AS username,u.avatar_url AS avatar_url,(SELECT COUNT(*) FROM memory_likes l WHERE l.memory_id=m.id) AS likes_count,(SELECT COUNT(*) FROM memory_saves s WHERE s.memory_id=m.id) AS saves_count,(SELECT COUNT(*) FROM comments c WHERE c.memory_id=m.id) AS comments_count FROM memories m LEFT JOIN users u ON u.id=m.user_id WHERE $where ORDER BY m.id DESC LIMIT $limit";
     $statement=$pdo->prepare($sql);
-    $statement->execute($searchQuery!==''?[$searchQuery,$searchQuery,$searchQuery,$searchQuery]:[]);
+    $statement->execute($searchQuery!==''?[$searchQuery,$searchQuery,$tagSearchQuery,$searchQuery]:[]);
     $rows=$statement->fetchAll();
     $likeStmt=$pdo->prepare('SELECT 1 FROM memory_likes WHERE memory_id=? AND user_id=?');
     $saveStmt=$pdo->prepare('SELECT 1 FROM memory_saves WHERE memory_id=? AND user_id=?');
