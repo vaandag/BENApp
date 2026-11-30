@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -614,7 +615,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           ),
         ),
         duration: const Duration(milliseconds: 1050),
-      ).catchError((Object _) {}),
+      ).catchError((Object _) => false),
     );
   }
 
