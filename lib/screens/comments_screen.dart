@@ -14,10 +14,11 @@ class _Comment {
   int? id;
   final int? userId;
   final int? memoryId;
+  final int? parentCommentId;
   DateTime createdAt;
   int likes;
   bool liked;
-  _Comment(this.text, {this.id, this.userId, this.memoryId, String? username, DateTime? createdAt, this.likes = 0, this.liked = false})
+  _Comment(this.text, {this.id, this.userId, this.memoryId, this.parentCommentId, String? username, DateTime? createdAt, this.likes = 0, this.liked = false})
       : username = username ?? (AuthService.currentUser?.username ?? 'BEN'),
         createdAt = createdAt ?? DateTime.now();
 
@@ -30,6 +31,7 @@ class _Comment {
         'likes': likes,
         'liked': liked,
         if (memoryId != null) 'memory_id': memoryId,
+        if (parentCommentId != null) 'parent_comment_id': parentCommentId,
       };
 
   factory _Comment.fromJson(Map<String, dynamic> json) => _Comment(
@@ -37,6 +39,7 @@ class _Comment {
         id: int.tryParse('${json['id'] ?? ''}'),
         userId: int.tryParse('${json['user_id'] ?? json['userId'] ?? ''}'),
         memoryId: int.tryParse('${json['memory_id'] ?? json['memoryId'] ?? ''}'),
+        parentCommentId: int.tryParse('${json['parent_comment_id'] ?? json['parentCommentId'] ?? ''}'),
         username: '${json['username'] ?? 'BEN'}',
         createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
         likes: int.tryParse('${json['likes_count'] ?? json['likes'] ?? 0}') ?? 0,
@@ -68,6 +71,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
   final ApiClient _api = ApiClient();
   final List<_Comment> _comments = <_Comment>[];
   int? _editingIndex;
+  int? _replyingToId;
+  String? _replyingToName;
   bool _loading = true;
   bool _sending = false;
 
@@ -170,6 +175,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
             memoryId: widget.memoryId,
             username: _currentName,
             userId: AuthService.currentUser?.id,
+            parentCommentId: _replyingToId,
           )
         : _comments[editingIndex];
 
@@ -196,6 +202,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
         final response = await _api.post('comments', body: {
           'memory_id': widget.memoryId,
           'body': text,
+          if (_replyingToId != null) 'parent_comment_id': _replyingToId,
         });
         if (response is! Map || int.tryParse('${response['id']}') == null) {
           throw const ApiException('Sunucu yorumu kaydettiğini doğrulamadı.');
@@ -222,6 +229,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
         _editingIndex = null;
       }
       _controller.clear();
+      _replyingToId = null;
+      _replyingToName = null;
       _sending = false;
     });
     FocusManager.instance.primaryFocus?.unfocus();
@@ -261,9 +270,18 @@ class _CommentsScreenState extends State<CommentsScreen> {
   }
 
   void _replyTo(int index) {
-    final name = _comments[index].username.trim().isEmpty ? 'BEN' : _comments[index].username.trim();
+    final selected = _comments[index];
+    final parent = selected.parentCommentId == null
+        ? selected
+        : _comments.firstWhere(
+            (comment) => comment.id == selected.parentCommentId,
+            orElse: () => selected,
+          );
+    final name = parent.username.trim().isEmpty ? 'BEN' : parent.username.trim();
     setState(() {
       _editingIndex = null;
+      _replyingToId = parent.id;
+      _replyingToName = name;
       _controller.text = '@$name ';
     });
     _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
@@ -271,7 +289,11 @@ class _CommentsScreenState extends State<CommentsScreen> {
   }
 
   void _edit(int index) {
-    setState(() => _editingIndex = index);
+    setState(() {
+      _editingIndex = index;
+      _replyingToId = null;
+      _replyingToName = null;
+    });
     _controller.text = _comments[index].text;
     _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
   }
@@ -400,6 +422,26 @@ class _CommentsScreenState extends State<CommentsScreen> {
     return '${d.inDays} gün önce';
   }
 
+
+  List<_Comment> get _orderedComments {
+    final roots = _comments.where((comment) => comment.parentCommentId == null).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final ordered = <_Comment>[];
+    final placed = <_Comment>{};
+    for (final root in roots) {
+      ordered.add(root);
+      placed.add(root);
+      final replies = _comments
+          .where((comment) => root.id != null && comment.parentCommentId == root.id)
+          .toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      ordered.addAll(replies);
+      placed.addAll(replies);
+    }
+    ordered.addAll(_comments.where((comment) => !placed.contains(comment)));
+    return ordered;
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -436,24 +478,37 @@ class _CommentsScreenState extends State<CommentsScreen> {
                     : ListView.builder(
                         physics: const BouncingScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-                        itemCount: _comments.length,
-                        itemBuilder: (_, index) => _CommentCard(
-                          comment: _comments[index],
-                          time: _time(_comments[index].createdAt),
-                          dark: dark,
-                          currentUser: _currentName,
-                          onMenu: () => _menu(index),
-                          onLike: () => _toggleCommentLike(index),
-                          onReply: () => _replyTo(index),
-                        ),
+                        itemCount: _orderedComments.length,
+                        itemBuilder: (_, displayIndex) {
+                          final comment = _orderedComments[displayIndex];
+                          final index = _comments.indexOf(comment);
+                          final isReply = comment.parentCommentId != null;
+                          return Padding(
+                            padding: EdgeInsets.only(left: isReply ? 34 : 0),
+                            child: _CommentCard(
+                              comment: comment,
+                              time: _time(comment.createdAt),
+                              dark: dark,
+                              currentUser: _currentName,
+                              onMenu: () => _menu(index),
+                              onLike: () => _toggleCommentLike(index),
+                              onReply: () => _replyTo(index),
+                            ),
+                          );
+                        },
                       ),
           ),
           _Composer(
             controller: _controller,
             focusNode: _commentFocusNode,
             editing: _editingIndex != null,
+            replyTo: _replyingToName,
             sending: _sending,
             onSubmit: _submit,
+            onCancelReply: () => setState(() {
+              _replyingToId = null;
+              _replyingToName = null;
+            }),
             onCancelEdit: () => setState(() {
               _editingIndex = null;
               _controller.clear();
@@ -589,10 +644,12 @@ class _Composer extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool editing;
+  final String? replyTo;
   final bool sending;
   final VoidCallback onSubmit;
   final VoidCallback onCancelEdit;
-  const _Composer({required this.controller, required this.focusNode, required this.editing, required this.sending, required this.onSubmit, required this.onCancelEdit});
+  final VoidCallback onCancelReply;
+  const _Composer({required this.controller, required this.focusNode, required this.editing, required this.replyTo, required this.sending, required this.onSubmit, required this.onCancelEdit, required this.onCancelReply});
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -607,6 +664,7 @@ class _Composer extends StatelessWidget {
         ),
         child: Column(children: [
           if (editing) Row(children: [const Icon(Icons.edit_rounded, size: 14, color: BenTokens.cyanBright), const SizedBox(width: 6), const Expanded(child: Text('Yorum düzenleniyor', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))), TextButton(onPressed: onCancelEdit, child: const Text('İptal'))]),
+          if (!editing && replyTo != null) Row(children: [const Icon(Icons.reply_rounded, size: 14, color: BenTokens.cyanBright), const SizedBox(width: 6), Expanded(child: Text('@$replyTo kişisine yanıt veriyorsun', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))), TextButton(onPressed: onCancelReply, child: const Text('İptal'))]),
           Row(children: [
             Expanded(
               child: TextField(

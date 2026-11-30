@@ -84,6 +84,10 @@ function ben_migrate(PDO $pdo): void {
       "CREATE TABLE IF NOT EXISTS comment_likes (comment_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(comment_id,user_id))",
       'CREATE INDEX IF NOT EXISTS idx_comment_likes_user ON comment_likes(user_id, comment_id)',
     ],
+    '011_comment_replies' => [
+      'ALTER TABLE comments ADD COLUMN parent_comment_id INTEGER',
+      'CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_comment_id, id)',
+    ],
   ];
 
   foreach ($migrations as $version => $statements) {

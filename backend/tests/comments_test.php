@@ -21,6 +21,29 @@ $pdo->exec("INSERT INTO comments(id,memory_id,user_id,body) VALUES
   (101,11,2,'Public comment'),
   (102,12,2,'Private comment')");
 
+$replyId = ben_create_comment($pdo, 11, 3, 'A reply to the public comment', 101);
+$reply = $pdo->prepare('SELECT memory_id,user_id,parent_comment_id,body FROM comments WHERE id=?');
+$reply->execute([$replyId]);
+$replyRow = $reply->fetch();
+if ((int)$replyRow['memory_id'] !== 11 || (int)$replyRow['user_id'] !== 3 ||
+    (int)$replyRow['parent_comment_id'] !== 101 || $replyRow['body'] !== 'A reply to the public comment') {
+  throw new RuntimeException('A reply was not persisted against its parent comment.');
+}
+$replyNotice = $pdo->query("SELECT user_id,type,text FROM notifications ORDER BY id DESC LIMIT 1")->fetch();
+if ((int)$replyNotice['user_id'] !== 2 || $replyNotice['type'] !== 'comment_reply' ||
+    !str_contains($replyNotice['text'], 'yanıt verdi.')) {
+  throw new RuntimeException('A reply did not notify the parent comment author.');
+}
+$wrongParentRejected = false;
+try {
+  ben_create_comment($pdo, 11, 3, 'Wrong thread', 102);
+} catch (DomainException $error) {
+  $wrongParentRejected = (int)$error->getCode() === 404;
+}
+if (!$wrongParentRejected) {
+  throw new RuntimeException('A comment from another memory was accepted as a reply parent.');
+}
+
 $first = ben_toggle_comment_like($pdo, 101, 3);
 if (($first['active'] ?? false) !== true || ($first['count'] ?? 0) !== 1) {
   throw new RuntimeException('A visible comment reaction was not created.');

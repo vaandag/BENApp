@@ -95,3 +95,84 @@ function ben_toggle_comment_like(PDO $pdo, int $commentId, int $userId): array {
     throw $error;
   }
 }
+
+
+/**
+ * Create a top-level comment or a single-level reply.
+ * Replies must target a top-level comment on the same visible memory.
+ */
+function ben_create_comment(PDO $pdo, int $memoryId, int $userId, string $body, ?int $parentCommentId = null): int {
+  $body = trim($body);
+  if ($memoryId <= 0 || $userId <= 0 || $body === '' || strlen($body) > 5000) {
+    throw new DomainException('Geçerli bir anı ve 1-5000 karakterlik yorum gerekli.', 422);
+  }
+
+  $memoryQuery = $pdo->prepare(
+    "SELECT m.user_id FROM memories m
+     WHERE m.id=?
+       AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP)
+       AND (m.privacy='public' OR m.user_id=? OR
+         (m.privacy='followers' AND EXISTS(
+           SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=m.user_id
+         )))
+       AND NOT EXISTS(
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=? AND b.blocked_id=m.user_id)
+            OR (b.blocker_id=m.user_id AND b.blocked_id=?)
+       )"
+  );
+  $memoryQuery->execute([$memoryId, $userId, $userId, $userId, $userId]);
+  $memoryOwnerId = (int)$memoryQuery->fetchColumn();
+  if ($memoryOwnerId <= 0) {
+    throw new DomainException('Anı bulunamadı veya yorum yapma yetkin yok.', 404);
+  }
+
+  $notificationTarget = $memoryOwnerId;
+  if ($parentCommentId !== null) {
+    if ($parentCommentId <= 0) {
+      throw new DomainException('Yanıtlanacak yorum geçersiz.', 422);
+    }
+    $parentQuery = $pdo->prepare(
+      'SELECT user_id FROM comments WHERE id=? AND memory_id=? AND parent_comment_id IS NULL'
+    );
+    $parentQuery->execute([$parentCommentId, $memoryId]);
+    $parentOwnerId = (int)$parentQuery->fetchColumn();
+    if ($parentOwnerId <= 0) {
+      throw new DomainException('Yanıtlanacak ana yorum bulunamadı.', 404);
+    }
+    $blocked = $pdo->prepare(
+      'SELECT 1 FROM user_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)'
+    );
+    $blocked->execute([$userId, $parentOwnerId, $parentOwnerId, $userId]);
+    if ($blocked->fetchColumn()) {
+      throw new DomainException('Engelleme nedeniyle bu yoruma yanıt veremezsin.', 403);
+    }
+    $notificationTarget = $parentOwnerId;
+  }
+
+  $ownsTransaction = !$pdo->inTransaction();
+  if ($ownsTransaction) $pdo->beginTransaction();
+  try {
+    $insert = $pdo->prepare('INSERT INTO comments(memory_id,user_id,parent_comment_id,body) VALUES(?,?,?,?)');
+    $insert->execute([$memoryId, $userId, $parentCommentId, $body]);
+    $commentId = (int)$pdo->lastInsertId();
+
+    if ($notificationTarget > 0 && $notificationTarget !== $userId) {
+      $who = $pdo->prepare('SELECT username FROM users WHERE id=?');
+      $who->execute([$userId]);
+      $username = (string)$who->fetchColumn();
+      $isReply = $parentCommentId !== null;
+      $text = $isReply
+        ? '@' . $username . ' yorumuna yanıt verdi.'
+        : '@' . $username . ' anına yorum yaptı.';
+      $pdo->prepare('INSERT INTO notifications(user_id,type,text) VALUES(?,?,?)')
+        ->execute([$notificationTarget, $isReply ? 'comment_reply' : 'comment', $text]);
+    }
+
+    if ($ownsTransaction) $pdo->commit();
+    return $commentId;
+  } catch (Throwable $error) {
+    if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
+    throw $error;
+  }
+}
