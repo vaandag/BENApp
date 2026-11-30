@@ -75,6 +75,11 @@ function ben_migrate(PDO $pdo): void {
       'CREATE INDEX IF NOT EXISTS idx_admin_announcements_created ON admin_announcements(id DESC)',
       'CREATE INDEX IF NOT EXISTS idx_admin_announcements_target ON admin_announcements(target_user_id, id DESC)',
     ],
+    '009_first_party_notification_engine' => [
+      "CREATE TABLE IF NOT EXISTS notification_devices (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, device_id TEXT NOT NULL UNIQUE, platform TEXT NOT NULL CHECK(platform IN ('ios','android')), label TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1, last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+      'CREATE INDEX IF NOT EXISTS idx_notification_devices_user ON notification_devices(user_id, enabled)',
+      'CREATE INDEX IF NOT EXISTS idx_notifications_user_cursor ON notifications(user_id, id)',
+    ],
   ];
 
   foreach ($migrations as $version => $statements) {
