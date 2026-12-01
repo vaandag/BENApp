@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -38,6 +39,7 @@ class ProfileScreen extends StatefulWidget {
   final VoidCallback onLogout;
   final BenUser? currentUser;
   final VoidCallback onOpenMap;
+  final Uint8List? mapPreviewImage;
 
   const ProfileScreen({
     super.key,
@@ -47,6 +49,7 @@ class ProfileScreen extends StatefulWidget {
     required this.onLogout,
     this.currentUser,
     required this.onOpenMap,
+    this.mapPreviewImage,
   });
 
   @override
@@ -149,6 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           'Bican',
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
       onOpenMap: widget.onOpenMap,
+      mapPreviewImage: widget.mapPreviewImage,
     );
   }
 }
@@ -163,6 +167,7 @@ class _ProfileExperience extends StatefulWidget {
   final String username;
   final int? currentUserId;
   final VoidCallback onOpenMap;
+  final Uint8List? mapPreviewImage;
 
   const _ProfileExperience({
     required this.memories,
@@ -174,6 +179,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.username,
     required this.currentUserId,
     required this.onOpenMap,
+    this.mapPreviewImage,
   });
 
   @override
@@ -964,7 +970,22 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
         fit: StackFit.expand,
         children: [
           // Darkened OSM tiles keep the map real and do not require a map API key.
-          FlutterMap(
+          if (widget.mapPreviewImage != null)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onOpenMap,
+                child: Image.memory(
+                  widget.mapPreviewImage!,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.high,
+                ),
+              ),
+            )
+          else
+            FlutterMap(
             options: MapOptions(
               initialCenter: mapCenter,
               initialZoom: mapZoom,
