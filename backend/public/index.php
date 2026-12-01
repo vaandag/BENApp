@@ -498,6 +498,7 @@ try {
     try {
       $pdo->prepare('DELETE FROM memory_likes WHERE memory_id=?')->execute([$memoryId]);
       $pdo->prepare('DELETE FROM memory_saves WHERE memory_id=?')->execute([$memoryId]);
+      $pdo->prepare('DELETE FROM comment_likes WHERE comment_id IN (SELECT id FROM comments WHERE memory_id=?)')->execute([$memoryId]);
       $pdo->prepare('DELETE FROM comments WHERE memory_id=?')->execute([$memoryId]);
       $pdo->prepare('DELETE FROM memories WHERE id=? AND user_id=?')->execute([$memoryId,$uid]);
       $pdo->commit();
