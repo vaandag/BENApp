@@ -4,6 +4,7 @@ import 'core/di/app_dependencies.dart';
 import 'core/navigation/ben_page_transitions.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/account_entry_screen.dart';
+import 'screens/ben_particle_splash_screen.dart';
 import 'screens/main_screen.dart';
 import 'services/auth_service.dart';
 
@@ -20,6 +21,7 @@ class _BENAppState extends State<BENApp> {
   bool _authenticated = false;
   BenUser? _user;
   bool _booting = true;
+  bool _splashFinished = false;
 
   @override
   void initState() {
@@ -63,21 +65,7 @@ class _BENAppState extends State<BENApp> {
   @override
   Widget build(BuildContext context) {
     final Widget home;
-    if (_booting) {
-      home = const ColoredBox(
-        color: Color(0xFF07110F),
-        child: Center(
-          child: Image(
-            key: ValueKey('ben-startup-mark'),
-            image: AssetImage('assets/branding/ben_pin_glossy_transparent.png'),
-            width: 132,
-            height: 132,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.high,
-          ),
-        ),
-      );
-    } else if (!_authenticated || _user == null) {
+    if (!_authenticated || _user == null) {
       home = AccountEntryScreen(
         auth: _deps.auth,
         onAuthenticated: _onAuthenticated,
@@ -102,7 +90,15 @@ class _BENAppState extends State<BENApp> {
       darkTheme: AppTheme.dark()
           .copyWith(pageTransitionsTheme: BENPageTransitionsTheme.value),
       themeMode: _themeMode,
-      home: home,
+      home: (_booting || !_splashFinished)
+          ? BENParticleSplashScreen(
+              onFinished: () {
+                if (mounted && !_splashFinished) {
+                  setState(() => _splashFinished = true);
+                }
+              },
+            )
+          : home,
     );
   }
 }
