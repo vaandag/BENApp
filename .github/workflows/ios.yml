@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: "Production HTTPS BEN API root. Leave blank to use the repository secret BEN_API_URL."
+        description: "Production HTTPS BEN API root for the BENApp server."
         required: false
         type: string
-        default: ""
+        default: "https://api.bicanem.store/api"
 
 concurrency:
   group: benapp-ci-${{ github.ref }}
