@@ -822,17 +822,23 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     );
   }
 
-  void _showMemory(Memory memory) {
-    Navigator.push(
+  Future<void> _refreshProfileMemories() async {
+    await widget.onRefreshMemories?.call();
+    await _loadOwnMemories();
+  }
+
+  Future<void> _showMemory(Memory memory) async {
+    final deleted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => MemoryDetailScreen(
           memory: memory,
           onDelete: widget.onDeleteMemory,
-          onRefresh: widget.onRefreshMemories,
+          onRefresh: _refreshProfileMemories,
         ),
       ),
     );
+    if (deleted == true && mounted) await _loadOwnMemories();
   }
 
   Future<void> _showMemoryGroup(String title, List<Memory> memories) async {
