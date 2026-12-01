@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,16 +29,11 @@ void main() {
     expect(app.title, 'BEN');
 
     expect(find.byType(BENParticleSplashScreen), findsOneWidget);
-    expect(find.text('BEN'), findsOneWidget);
-    expect(find.text('İNSAN  •  ZAMAN  •  YER  •  ANI'), findsOneWidget);
-    expect(find.text('Anıların dünyası hazırlanıyor'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Semantics && widget.properties.label == 'BEN yükleniyor',
-      ),
-      findsOneWidget,
-    );
+    expect(find.byType(Image), findsOneWidget);
+    final logo = tester.widget<Image>(find.byType(Image));
+    expect((logo.image as AssetImage).assetName,
+        'assets/branding/ben_pin_glossy_transparent.png');
+    expect(find.text('İNSAN  •  ZAMAN  •  YER  •  ANI'), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 }
