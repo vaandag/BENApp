@@ -452,7 +452,7 @@ class _MainScreenState
       if (!isPendingLocal && memory.ownerId != null) {
         final id = int.tryParse(memory.id);
         if (id == null || id <= 0) {
-          throw const ApiException('Anı kimliği geçersiz; sunucudan silinemedi.');
+          throw StateError('Anı kimliği geçersiz; sunucudan silinemedi.');
         }
         await _api.delete('memories/$id');
       }
