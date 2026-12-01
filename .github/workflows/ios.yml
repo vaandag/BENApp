@@ -79,6 +79,15 @@ jobs:
       - name: Tests
         run: flutter test
 
+      - name: Build Android debug APK
+        run: flutter build apk --debug --no-pub
+
+      - name: Upload Android compatibility APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BENApp-Android-debug-compatibility
+          path: build/app/outputs/flutter-apk/app-debug.apk
+
   build-ios:
     name: Build unsigned iOS IPA for SideStore
     if: github.event_name == 'workflow_dispatch'
