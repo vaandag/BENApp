@@ -444,32 +444,32 @@ class _MainScreenState
     unawaited(_syncPendingMemories(feedbackId: memory.id));
   }
 
-  Future<void> _deleteMemory(
-    Memory memory,
-  ) async {
+  Future<bool> _deleteMemory(Memory memory) async {
     final pendingIds = await _pendingMemorySync.ids();
     final isPendingLocal = pendingIds.contains(memory.id);
 
     try {
-      final id = int.tryParse(memory.id);
-      if (!isPendingLocal && id != null && id > 0 && memory.ownerId != null) {
+      if (!isPendingLocal && memory.ownerId != null) {
+        final id = int.tryParse(memory.id);
+        if (id == null || id <= 0) {
+          throw const ApiException('Anı kimliği geçersiz; sunucudan silinemedi.');
+        }
         await _api.delete('memories/$id');
       }
-    } catch (_) {
-      _showMessage('Anı sunucudan silinemedi. Tekrar deneyebilirsin.');
-      return;
+      await _pendingMemorySync.remove(memory.id);
+      await _repository.remove(memory.id);
+      await _refreshMemories();
+      if (mounted) _showMessage('Anı silindi.');
+      return true;
+    } catch (error) {
+      if (mounted) {
+        _showMessage(error.toString().replaceFirst(
+          'ApiException: ',
+          'Anı silinemedi: ',
+        ));
+      }
+      return false;
     }
-
-    await _pendingMemorySync.remove(memory.id);
-    await _repository.remove(memory.id);
-
-    await _refreshMemories();
-
-    if (!mounted) return;
-
-    _showMessage(
-      'Anı silindi.',
-    );
   }
 
   Future<void> _openMemoryMenu() async {
@@ -556,6 +556,8 @@ class _MainScreenState
                 if (!mounted) return;
                 setState(() => _profileMapPreviewBytes = bytes);
               },
+              onDelete: _deleteMemory,
+              onRefresh: _refreshMemories,
             )
           : const SizedBox.shrink(key: PageStorageKey('ben-world-map-placeholder')),
       const SizedBox.shrink(key: PageStorageKey('ben-create-placeholder')),
@@ -571,6 +573,8 @@ class _MainScreenState
           _mapInitialized = true;
           _selectedIndex = 1;
         }),
+        onDeleteMemory: _deleteMemory,
+        onRefreshMemories: _refreshMemories,
         mapPreviewImage: _profileMapPreviewBytes,
       ),
     ];
