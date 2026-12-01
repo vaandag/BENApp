@@ -24,6 +24,8 @@ class Ben3DMapScreen extends StatefulWidget {
   final bool embedded;
   final Memory? focusMemory;
   final ValueChanged<Uint8List>? onPreviewImage;
+  final Future<bool> Function(Memory memory)? onDelete;
+  final Future<void> Function()? onRefresh;
 
   const Ben3DMapScreen({
     super.key,
@@ -31,6 +33,8 @@ class Ben3DMapScreen extends StatefulWidget {
     this.embedded = false,
     this.focusMemory,
     this.onPreviewImage,
+    this.onDelete,
+    this.onRefresh,
   });
 
   @override
@@ -394,6 +398,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                             builder: (_) => MemoryFullscreenViewer(
                               memory: _selectedMemory!,
                               memories: widget.memories,
+                              onDelete: widget.onDelete,
+                              onRefresh: widget.onRefresh,
                             ),
                           ),
                         ),
