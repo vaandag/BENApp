@@ -41,11 +41,12 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 900));
-    final loading = tester.widget<FractionallySizedBox>(
+    final loading = tester.widget<LinearProgressIndicator>(
       find.byKey(const ValueKey('ben-loading-progress')),
     );
-    expect(loading.widthFactor, greaterThan(0.20));
-    expect(loading.widthFactor, lessThan(0.92));
+    expect(loading.value, greaterThan(0.20));
+    expect(loading.value, lessThan(0.92));
+    expect(loading.valueColor!.value, Colors.white);
     expect(finished, isFalse);
 
     await tester.pumpWidget(
@@ -57,10 +58,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final complete = tester.widget<FractionallySizedBox>(
+    final complete = tester.widget<LinearProgressIndicator>(
       find.byKey(const ValueKey('ben-loading-progress')),
     );
-    expect(complete.widthFactor, 1);
+    expect(complete.value, 1);
     expect(finished, isTrue);
   });
 }

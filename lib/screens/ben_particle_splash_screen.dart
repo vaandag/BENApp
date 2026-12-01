@@ -106,25 +106,14 @@ class _BENParticleSplashScreenState extends State<BENParticleSplashScreen>
                           child: SizedBox(
                             key: const ValueKey('ben-loading-track'),
                             height: 3,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                const ColoredBox(color: Color(0xFF263A35)),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FractionallySizedBox(
-                                    key: const ValueKey('ben-loading-progress'),
-                                    widthFactor: progress.clamp(0.0, 1.0),
-                                    child: const DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          colors: [Color(0xFF35D6C0), Color(0xFFE4C879)],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: LinearProgressIndicator(
+                              key: const ValueKey('ben-loading-progress'),
+                              value: progress.clamp(0.0, 1.0),
+                              minHeight: 3,
+                              backgroundColor: const Color(0xFF263A35),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           ),
                         ),
