@@ -842,7 +842,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
         ),
       ),
     );
-    if (deleted == true && mounted) await _loadOwnMemories();
+    if (deleted == true && mounted) await widget.onRefreshMemories?.call();
   }
 
   Future<void> _showMemoryGroup(String title, List<Memory> memories) async {
