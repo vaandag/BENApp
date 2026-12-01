@@ -117,7 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadSocial() async {
-    final userId = widget.currentUser?.id;
+    final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
     if (userId == null || userId <= 0) return;
 
     try {
@@ -144,7 +144,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       themeMode: widget.themeMode,
       onThemeChanged: widget.onThemeChanged,
       onLogout: widget.onLogout,
-      username: widget.currentUser?.username ?? 'Bican',
+      username: widget.currentUser?.username ??
+          AuthService.currentUser?.username ??
+          'Bican',
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
       onOpenMap: widget.onOpenMap,
     );
@@ -1469,7 +1471,7 @@ class _ProfileMapLegend extends StatelessWidget {
               const Icon(Icons.location_on_rounded, color: _teal, size: 15),
               const SizedBox(width: 7),
               const Text(
-                'KİŞİSEL HARİTA',
+                '3D HARİTADA GÖR',
                 style: TextStyle(
                   color: _tealSoft,
                   fontSize: 9,
