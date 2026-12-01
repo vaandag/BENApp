@@ -40,6 +40,8 @@ class ProfileScreen extends StatefulWidget {
   final BenUser? currentUser;
   final VoidCallback onOpenMap;
   final Uint8List? mapPreviewImage;
+  final Future<bool> Function(Memory memory)? onDeleteMemory;
+  final Future<void> Function()? onRefreshMemories;
 
   const ProfileScreen({
     super.key,
@@ -50,6 +52,8 @@ class ProfileScreen extends StatefulWidget {
     this.currentUser,
     required this.onOpenMap,
     this.mapPreviewImage,
+    this.onDeleteMemory,
+    this.onRefreshMemories,
   });
 
   @override
@@ -153,6 +157,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
       onOpenMap: widget.onOpenMap,
       mapPreviewImage: widget.mapPreviewImage,
+      onDeleteMemory: widget.onDeleteMemory,
+      onRefreshMemories: widget.onRefreshMemories,
     );
   }
 }
@@ -168,6 +174,8 @@ class _ProfileExperience extends StatefulWidget {
   final int? currentUserId;
   final VoidCallback onOpenMap;
   final Uint8List? mapPreviewImage;
+  final Future<bool> Function(Memory memory)? onDeleteMemory;
+  final Future<void> Function()? onRefreshMemories;
 
   const _ProfileExperience({
     required this.memories,
@@ -180,6 +188,8 @@ class _ProfileExperience extends StatefulWidget {
     required this.currentUserId,
     required this.onOpenMap,
     this.mapPreviewImage,
+    this.onDeleteMemory,
+    this.onRefreshMemories,
   });
 
   @override
@@ -815,7 +825,13 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   void _showMemory(Memory memory) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => MemoryDetailScreen(memory: memory)),
+      MaterialPageRoute(
+        builder: (_) => MemoryDetailScreen(
+          memory: memory,
+          onDelete: widget.onDeleteMemory,
+          onRefresh: widget.onRefreshMemories,
+        ),
+      ),
     );
   }
 
