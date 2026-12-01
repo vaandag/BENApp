@@ -194,19 +194,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  int get _revisitCount {
-    final places = <String, int>{};
-    for (final memory in _pins) {
-      final key =
-          '${memory.latitude!.toStringAsFixed(2)},${memory.longitude!.toStringAsFixed(2)}';
-      places.update(key, (count) => count + 1, ifAbsent: () => 1);
-    }
-    return places.values.fold<int>(
-      0,
-      (sum, count) => sum + (count > 1 ? count - 1 : 0),
-    );
-  }
-
   TextStyle _bioStyle({double size = 13}) {
     final family = switch (_bioFont) {
       'serif' => 'serif',
@@ -454,6 +441,20 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 ),
               ),
               const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.groups_2_outlined, color: _teal),
+                title: const Text('Topluluk', style: TextStyle(color: _white)),
+                subtitle: const Text(
+                  'BEN topluluğunu keşfet',
+                  style: TextStyle(color: _muted),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CommunityScreen()),
+                  );
+                },
+              ),
               if (_isAdmin)
                 ListTile(
                   leading: const Icon(Icons.admin_panel_settings_outlined, color: _gold),
@@ -493,14 +494,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 onTap: () {
                   Navigator.pop(sheetContext);
                   setState(() => _editing = true);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.ios_share_rounded, color: _teal),
-                title: const Text('Profili paylaş', style: TextStyle(color: _white)),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _showProfileShareSheet();
                 },
               ),
               const Padding(
@@ -758,7 +751,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   Widget build(BuildContext context) {
     final pins = _pins;
     final routes = _makeRoutes();
-    final photoCount = widget.memories.where((m) => m.type == MemoryType.photo).length;
     final visibleMarkers = pins.take(120).toList();
     final mapCenter = pins.isEmpty
         ? const LatLng(41.0082, 28.9784)
@@ -920,15 +912,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   ),
                   const SizedBox(width: 8),
                   _RoundAction(
-                    icon: Icons.groups_2_outlined,
-                    tooltip: 'Topluluk',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const CommunityScreen()),
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  _RoundAction(
                     icon: Icons.settings_outlined,
                     tooltip: 'Profil ayarları',
                     onTap: _showProfileOptions,
@@ -953,15 +936,15 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
           ),
           DraggableScrollableSheet(
             controller: _sheetController,
-            initialChildSize: .50,
-            minChildSize: .42,
+            initialChildSize: .47,
+            minChildSize: .39,
             maxChildSize: .94,
             snap: true,
-            snapSizes: const [.50, .72, .94],
+            snapSizes: const [.47, .70, .94],
             builder: (context, scrollController) {
               return Container(
                 decoration: BoxDecoration(
-                  color: _panel.withValues(alpha: .985),
+                  color: const Color(0xF20E2023),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
                   border: Border.all(color: _line, width: 1.4),
                   boxShadow: const [
@@ -977,7 +960,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   child: SingleChildScrollView(
                     controller: scrollController,
                     physics: const ClampingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(15, 11, 15, 30),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -991,20 +974,65 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 22),
-                        Center(
-                          child: GestureDetector(
-                            onTap: _editing ? _showBioEditor : null,
-                            child: Text(
-                              _bio.isEmpty ? '$_name’in dünyası' : _bio,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: _bioStyle(size: 15),
-                            ),
+                        const SizedBox(height: 16),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(14, 12, 12, 13),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF14272A),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0xFF294246)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Text(
+                                    'HAKKINDA',
+                                    style: TextStyle(
+                                      color: _tealSoft,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (_editing)
+                                    InkWell(
+                                      onTap: _showBioEditor,
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.edit_rounded,
+                                          size: 15,
+                                          color: _teal,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 7),
+                              GestureDetector(
+                                onTap: _editing ? _showBioEditor : null,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    _bio.trim().isEmpty
+                                        ? '$_name’in dünyası'
+                                        : _bio,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.start,
+                                    style: _bioStyle(size: 13),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 19),
+                        const SizedBox(height: 14),
                         if (_editing) ...[
                           _ProfileEditPanel(
                             name: _name,
@@ -1025,58 +1053,15 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         ],
                         _StatsPanel(
                           items: [
-                            _ProfileMetric('${pins.length}', 'PINS'),
-                            _ProfileMetric('${routes.length}', 'ROTA GÜNÜ'),
                             _ProfileMetric('${widget.memories.length}', 'ANILAR'),
+                            _ProfileMetric('${pins.length}', 'KONUM'),
+                            _ProfileMetric('${widget.followers}', 'TAKİPÇİ'),
+                            _ProfileMetric('${widget.followingCount}', 'TAKİP'),
                           ],
                         ),
-                        const SizedBox(height: 14),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _InfoChip(
-                                icon: Icons.verified_user_rounded,
-                                value: '${pins.length}',
-                                label: 'konumlu',
-                              ),
-                              const SizedBox(width: 7),
-                              _InfoChip(
-                                icon: Icons.flight_takeoff_rounded,
-                                value: '${routes.length}',
-                                label: 'rota günü',
-                              ),
-                              const SizedBox(width: 7),
-                              _InfoChip(
-                                icon: Icons.repeat_rounded,
-                                value: '$_revisitCount',
-                                label: 'tekrar ziyaret',
-                                valueColor: _gold,
-                              ),
-                              const SizedBox(width: 7),
-                              _InfoChip(
-                                icon: Icons.photo_camera_outlined,
-                                value: '$photoCount',
-                                label: 'fotoğraf',
-                              ),
-                              const SizedBox(width: 7),
-                              _InfoChip(
-                                icon: Icons.people_alt_outlined,
-                                value: '${widget.followers}',
-                                label: 'takipçi',
-                              ),
-                              const SizedBox(width: 7),
-                              _InfoChip(
-                                icon: Icons.person_add_alt_1_outlined,
-                                value: '${widget.followingCount}',
-                                label: 'takip',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 23),
                         _SectionHeading(
-                          title: 'Öne çıkan rotalar',
+                          title: 'Anı rotaları',
                           icon: Icons.flight_takeoff_rounded,
                           count: '${routes.length}',
                         ),
@@ -1089,7 +1074,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           )
                         else
                           SizedBox(
-                            height: 191,
+                            height: 176,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: routes.length > 8 ? 8 : routes.length,
@@ -1108,7 +1093,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           ),
                         const SizedBox(height: 22),
                         _SectionHeading(
-                          title: 'Öne çıkan pinler',
+                          title: 'Harita pinleri',
                           icon: Icons.location_on_rounded,
                           count: '${pins.length}',
                         ),
@@ -1121,7 +1106,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           )
                         else
                           SizedBox(
-                            height: 152,
+                            height: 137,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: pins.length > 10 ? 10 : pins.length,
@@ -1144,7 +1129,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         ),
                         const SizedBox(height: 11),
                         _BadgePreview(onTap: _showBadges),
-                        const SizedBox(height: 20),
                         const SizedBox(height: 18),
                         Align(
                           alignment: Alignment.center,
@@ -1265,7 +1249,7 @@ class _PinDensityLegend extends StatelessWidget {
     return Row(
       children: [
         const Text(
-          'PIN DENSITY',
+          'PIN YOĞUNLUĞU',
           style: TextStyle(
             color: _tealSoft,
             fontSize: 9,
@@ -1338,11 +1322,11 @@ class _StatsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(5, 18, 5, 17),
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 13),
       decoration: BoxDecoration(
-        color: const Color(0xFF171717),
-        borderRadius: BorderRadius.circular(23),
-        border: Border.all(color: _line),
+        color: const Color(0xFF14272A),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF294246)),
       ),
       child: Row(
         children: [
@@ -1356,7 +1340,7 @@ class _StatsPanel extends StatelessWidget {
                     items[i].value,
                     style: const TextStyle(
                       color: _teal,
-                      fontSize: 27,
+                      fontSize: 23,
                       height: 1.1,
                       fontWeight: FontWeight.w900,
                     ),
@@ -1367,8 +1351,8 @@ class _StatsPanel extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: _tealSoft,
-                      fontSize: 9,
-                      letterSpacing: 1.1,
+                      fontSize: 8,
+                      letterSpacing: .75,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -1376,48 +1360,6 @@ class _StatsPanel extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color valueColor;
-
-  const _InfoChip({
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.valueColor = _teal,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-      decoration: BoxDecoration(
-        color: const Color(0xFF222222),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _line),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: valueColor, size: 14),
-          const SizedBox(width: 5),
-          Text(
-            value,
-            style: TextStyle(color: valueColor, fontSize: 12, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700),
-          ),
         ],
       ),
     );
