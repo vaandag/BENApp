@@ -15,6 +15,7 @@ require __DIR__ . '/lib/live_sessions.php';
 require __DIR__ . '/lib/notifications.php';
 require __DIR__ . '/lib/notification_engine.php';
 require __DIR__ . '/lib/coins.php';
+require __DIR__ . '/lib/memories.php';
 
 $requestId = ben_bootstrap_http();
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -469,6 +470,23 @@ try {
     exit;
   }
   
+  if (preg_match('#^memories/(\\d+)/edit$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $memoryId = (int)$m[1];
+    try {
+      ben_update_memory($pdo, $memoryId, $uid, $input);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error(
+        $error->getMessage(),
+        $status,
+        $status === 404 ? 'MEMORY_NOT_FOUND' : 'INVALID_MEMORY_UPDATE'
+      );
+    }
+    ben_ok(['updated' => true, 'id' => $memoryId]);
+  }
+
   if (preg_match('#^memories/(\d+)$#',$path,$m) && $method==='DELETE') {
     $uid=ben_require_user_id($pdo);
     $memoryId=(int)$m[1];
