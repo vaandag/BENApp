@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latlong2/latlong.dart';
 
 import 'package:benapp/core/map/memory_grid_layout.dart';
 import 'package:benapp/models/memory.dart';
@@ -42,7 +41,7 @@ void main() {
       expect(first, hasLength(4));
       expect(first.every((placement) => !placement.isCluster), isTrue);
       expect(
-        first.map((placement) => placement.position).toSet(),
+        first.map((placement) => '${placement.position.latitude.toStringAsFixed(8)},${placement.position.longitude.toStringAsFixed(8)}').toSet(),
         hasLength(4),
       );
 
