@@ -10,30 +10,22 @@ const _secureStorageChannel =
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-      _secureStorageChannel,
-      (call) async => null,
-    );
+        .setMockMethodCallHandler(_secureStorageChannel, (call) async => null);
   });
 
-  testWidgets('BENApp shows wordmark and loading bar on startup', (tester) async {
+  testWidgets('BENApp shows only BEN APP label and loading bar', (tester) async {
     await tester.pumpWidget(const BENApp());
-
     expect(find.byType(MaterialApp), findsOneWidget);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'BEN');
-
     expect(find.byType(BENParticleSplashScreen), findsOneWidget);
-    expect(find.text('BEN'), findsNWidgets(2));
-    expect(find.byKey(const ValueKey('ben-startup-wordmark')), findsOneWidget);
-    expect(find.byWidgetPredicate(
-      (widget) => widget is Semantics &&
-          widget.properties.label == 'BEN yükleniyor',
-    ), findsOneWidget);
+    expect(find.text('BEN APP.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ben-startup-label')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ben-loading-track')), findsOneWidget);
+    expect(find.text('BEN'), findsNothing);
     expect(find.byType(Image), findsNothing);
   });
 }
