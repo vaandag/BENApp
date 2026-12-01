@@ -14,6 +14,7 @@ import '../core/network/api_client.dart';
 import '../models/memory.dart';
 import 'memory_map_detail_screen.dart';
 import 'memory_fullscreen_viewer.dart';
+import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
 /// BEN ana akışı. Gerçek backend anıları kaynak veridir; demo/bot içerik eklenmez.
@@ -339,6 +340,10 @@ class _HomeScreenState extends State<HomeScreen>
                                       onOpen: () => _openMemory(context, item),
                                       onOpenMap: item.memory?.hasLocation == true ? () => _openMemoryMap(context, item) : null,
                                       onShare: () => _shareMemory(context, item),
+                                      canManage: item.memory != null &&
+                                          _canManageFeedMemory(item.memory!),
+                                      onEdit: () => _editFeedMemory(context, item),
+                                      onDelete: () => _deleteFeedMemory(context, item),
                                     ),
                                   ),
                                 );
@@ -552,6 +557,62 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
     if (deleted != true) await widget.onRefresh?.call();
+  }
+
+  bool _canManageFeedMemory(Memory memory) {
+    final accountId = widget.currentUser?.id ?? AuthService.currentUser?.id;
+    return memory.ownerId == null ||
+        (accountId != null && accountId > 0 && memory.ownerId == accountId);
+  }
+
+  Future<void> _editFeedMemory(BuildContext context, _FeedMemory item) async {
+    final memory = item.memory;
+    if (memory == null || !_canManageFeedMemory(memory)) return;
+
+    final updated = await Navigator.of(context).push<Memory>(
+      MaterialPageRoute(builder: (_) => EditMemoryScreen(memory: memory)),
+    );
+    if (!mounted || updated == null) return;
+    await widget.onRefresh?.call();
+  }
+
+  Future<void> _deleteFeedMemory(BuildContext context, _FeedMemory item) async {
+    final memory = item.memory;
+    final delete = widget.onDelete;
+    if (memory == null || delete == null || !_canManageFeedMemory(memory)) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Gönderi silinsin mi?'),
+        content: const Text(
+          'Gönderi ve ona bağlı yorumlar kaldırılır. Bu işlem geri alınamaz.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: BenTokens.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final deleted = await delete(memory);
+    if (!mounted) return;
+    if (!deleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gönderi silinemedi. Tekrar deneyebilirsin.')),
+      );
+    }
   }
 
   void _openMemoryMap(BuildContext context, _FeedMemory item) {
@@ -1092,8 +1153,24 @@ class _LiveMemoryCard extends StatefulWidget {
   final VoidCallback onOpen;
   final VoidCallback? onOpenMap;
   final VoidCallback onShare;
+  final bool canManage;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
-  const _LiveMemoryCard({super.key, required this.item, required this.liked, required this.saved, required this.onLike, required this.onSave, required this.onOpen, required this.onShare, this.onOpenMap});
+  const _LiveMemoryCard({
+    super.key,
+    required this.item,
+    required this.liked,
+    required this.saved,
+    required this.onLike,
+    required this.onSave,
+    required this.onOpen,
+    required this.onShare,
+    required this.canManage,
+    required this.onEdit,
+    required this.onDelete,
+    this.onOpenMap,
+  });
 
   @override
   State<_LiveMemoryCard> createState() => _LiveMemoryCardState();
@@ -1328,7 +1405,103 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                   else
                     CustomPaint(painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon)),
                   DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
-                  Positioned(top: 12, left: 13, right: 13, child: Row(children: [_Avatar(name: widget.item.user, avatarUrl: widget.item.avatarUrl), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.item.user, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w900, letterSpacing: -.1)), Text(widget.item.time, style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w700))])), Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .30), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white24)), child: Text(_typeLabel(widget.item.kind), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))) ])),
+                  Positioned(
+                    top: 12,
+                    left: 13,
+                    right: 13,
+                    child: Row(
+                      children: [
+                        _Avatar(name: widget.item.user, avatarUrl: widget.item.avatarUrl),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.item.user,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -.1,
+                                ),
+                              ),
+                              Text(
+                                widget.item.time,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .30),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: Text(
+                            _typeLabel(widget.item.kind),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        if (widget.canManage) ...[
+                          const SizedBox(width: 3),
+                          PopupMenuButton<String>(
+                            tooltip: 'Gönderi seçenekleri',
+                            padding: EdgeInsets.zero,
+                            iconSize: 20,
+                            color: BenTokens.panel,
+                            icon: const Icon(
+                              Icons.more_horiz_rounded,
+                              color: Colors.white,
+                            ),
+                            onSelected: (value) {
+                              if (value == 'edit') {
+                                widget.onEdit();
+                              } else if (value == 'delete') {
+                                widget.onDelete();
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem<String>(
+                                value: 'edit',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit_outlined, size: 18),
+                                    SizedBox(width: 9),
+                                    Text('Düzenle'),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                      color: BenTokens.danger,
+                                    ),
+                                    SizedBox(width: 9),
+                                    Text('Sil'),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                   Positioned(left: 15, right: 15, bottom: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [const Icon(Icons.place_rounded, color: BenTokens.gold, size: 15), const SizedBox(width: 5), Expanded(child: Text(widget.item.place, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis))]), const SizedBox(height: 5), Text(widget.item.text, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis)])),
                   if (widget.item.kind == MemoryType.video) const Center(child: _PlayOrb()),
                   ],

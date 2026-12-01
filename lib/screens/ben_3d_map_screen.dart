@@ -300,40 +300,24 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
                   child: Row(
                     children: [
-                      _GlassButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.pop(context)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _GlassHeader(
-                          title: _streetMode ? 'BEN WORLD • STREET' : 'BEN WORLD',
-                          subtitle: _streetMode
-                              ? 'Sokak kamerası • yürüme modu • ${_locatedMemories.length} anı'
-                              : '${_locatedMemories.length} anı • 3D şehir • keşif modu',
-                        ),
-                      ),
-                      const SizedBox(width: 10),
                       _GlassButton(
-                        icon: _streetMode ? Icons.explore_rounded : Icons.directions_walk_rounded,
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () => Navigator.pop(context),
+                      ),
+                      const Spacer(),
+                      _GlassButton(
+                        icon: _streetMode
+                            ? Icons.explore_rounded
+                            : Icons.directions_walk_rounded,
                         onTap: _toggleStreetMode,
                       ),
                     ],
                   ),
                 ),
               ),
-            )
-          else
-            Positioned(
-              left: 14,
-              top: 12,
-              child: SafeArea(
-                bottom: false,
-                child: _GlassHeader(
-                  title: _streetMode ? 'STREET' : '3D WORLD',
-                  subtitle: _streetMode ? 'Yürüme modu' : '${_locatedMemories.length} BEN anısı',
-                ),
-              ),
             ),
           Positioned(
-            top: widget.embedded ? 82 : 108,
+            top: widget.embedded ? 14 : 76,
             right: 14,
             child: SafeArea(
               top: false,
@@ -373,14 +357,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             ),
-          Positioned(
-            right: 16,
-            bottom: 168,
-            child: SafeArea(
-              top: false,
-              child: _ModeBadge(streetMode: _streetMode, zoom: _zoom),
-            ),
-          ),
           Positioned(
             left: 14,
             right: 14,
@@ -1166,33 +1142,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 }
 
-class _GlassHeader extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  const _GlassHeader({required this.title, required this.subtitle});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-        decoration: BoxDecoration(
-          color: const Color(0xED081117),
-          borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: BenTokens.cyan.withValues(alpha: .24)),
-          boxShadow: const [
-            BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 8)),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: .8)),
-            const SizedBox(height: 2),
-            Text(subtitle, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: .62))),
-          ],
-        ),
-      );
-}
-
 class _GlassButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -1211,26 +1160,6 @@ class _GlassButton extends StatelessWidget {
             height: 46,
             child: Icon(icon, color: BenTokens.cyan, size: 22),
           ),
-        ),
-      );
-}
-
-class _ModeBadge extends StatelessWidget {
-  final bool streetMode;
-  final double zoom;
-  const _ModeBadge({required this.streetMode, required this.zoom});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xD9081117),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
-        ),
-        child: Text(
-          streetMode ? 'SOKAK • ${zoom.toStringAsFixed(1)}x' : '3D • ${zoom.toStringAsFixed(1)}x',
-          style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: .4),
         ),
       );
 }
@@ -1585,7 +1514,6 @@ class _Memory3DCard extends StatelessWidget {
                                 child: Text(_kindLabel, style: const TextStyle(color: BenTokens.cyan, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
                               ),
                               const SizedBox(width: 6),
-                              const Text('BEN WORLD', style: TextStyle(color: Colors.white54, fontSize: 8, fontWeight: FontWeight.w800)),
                               const Spacer(),
                               const Icon(Icons.open_in_full_rounded, color: BenTokens.cyan, size: 17),
                             ],
