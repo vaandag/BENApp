@@ -363,7 +363,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                     ? (_visibleDiscoveryMemories.isEmpty
                         ? _WorldHint(
                             key: const ValueKey('world-hint'),
-                            onTap: _flyToFirstMemory,
+                            onTap: _flyToNearestMemory,
                             count: _locatedMemories.length,
                           )
                         : _NearbyMemoriesShelf(
@@ -384,6 +384,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                             ),
                           ),
                         ),
+                        onClose: _clearSelectedMemory,
                       ),
               ),
             ),
@@ -540,7 +541,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   void _clearVisibleDiscoveries() {
     _discoveryRequestId++;
     if (!mounted ||
-        (_visibleDiscoveryMemories.isEmpty && _visibleDiscoveryCount == 0)) {
+        (_visibleDiscoveryMemories.isEmpty &&
+            _visibleDiscoveryCount == 0 &&
+            _visibleDiscoverySignature.isEmpty)) {
       return;
     }
     setState(() {
@@ -1069,6 +1072,21 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
+  void _clearSelectedMemory() {
+    if (!mounted || _selectedMemory == null) return;
+    setState(() => _selectedMemory = null);
+    unawaited(_refreshVisibleDiscoveries());
+  }
+
+  Future<void> _flyToNearestMemory() async {
+    final memories = _locatedMemories;
+    if (memories.isEmpty) return;
+    final nearest = memories.reduce(
+      (a, b) => _distanceFromCamera(a) <= _distanceFromCamera(b) ? a : b,
+    );
+    _selectMemory(nearest.id);
+  }
+
   Future<void> _flyToFirstMemory() async {
     final controller = _controller;
     if (controller == null) return;
@@ -1432,9 +1450,9 @@ class _WorldHint extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('BEN izlerini keşfet', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                      const Text('Bu bölgede henüz anı yok', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
                       const SizedBox(height: 3),
-                      Text('$count konumlu anı • sokak seviyesine yaklaş', style: TextStyle(color: Colors.white.withValues(alpha: .60), fontSize: 10.5, fontWeight: FontWeight.w700)),
+                      Text('$count konumlu anı • en yakın anıyı keşfet', style: TextStyle(color: Colors.white.withValues(alpha: .60), fontSize: 10.5, fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),
@@ -1449,7 +1467,13 @@ class _WorldHint extends StatelessWidget {
 class _Memory3DCard extends StatelessWidget {
   final Memory memory;
   final VoidCallback onOpen;
-  const _Memory3DCard({super.key, required this.memory, required this.onOpen});
+  final VoidCallback onClose;
+  const _Memory3DCard({
+    super.key,
+    required this.memory,
+    required this.onOpen,
+    required this.onClose,
+  });
 
   String get _kindLabel {
     switch (memory.type) {
@@ -1471,58 +1495,74 @@ class _Memory3DCard extends StatelessWidget {
         color: const Color(0xF20A1218),
         borderRadius: BorderRadius.circular(25),
         elevation: 18,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(25),
-          onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                _MemoryThumb(memory: memory),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+        child: Stack(
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(25),
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 42, 12),
+                child: Row(
+                  children: [
+                    _MemoryThumb(memory: memory),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            decoration: BoxDecoration(color: BenTokens.cyan.withValues(alpha: .13), borderRadius: BorderRadius.circular(7), border: Border.all(color: BenTokens.cyan.withValues(alpha: .16))),
-                            child: Text(_kindLabel, style: const TextStyle(color: BenTokens.cyan, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(color: BenTokens.cyan.withValues(alpha: .13), borderRadius: BorderRadius.circular(7), border: Border.all(color: BenTokens.cyan.withValues(alpha: .16))),
+                                child: Text(_kindLabel, style: const TextStyle(color: BenTokens.cyan, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
+                              ),
+                              const SizedBox(width: 6),
+                              const Text('BEN WORLD', style: TextStyle(color: Colors.white54, fontSize: 8, fontWeight: FontWeight.w800)),
+                              const Spacer(),
+                              const Icon(Icons.open_in_full_rounded, color: BenTokens.cyan, size: 17),
+                            ],
                           ),
-                          const SizedBox(width: 6),
-                          const Text('BEN WORLD', style: TextStyle(color: Colors.white54, fontSize: 8, fontWeight: FontWeight.w800)),
-                          const Spacer(),
-                          const Icon(Icons.open_in_full_rounded, color: BenTokens.cyan, size: 17),
+                          const SizedBox(height: 6),
+                          Text(memory.title ?? 'BEN Anısı', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                          const SizedBox(height: 3),
+                          Text(memory.hasText ? memory.text! : 'Bu konumda bırakılmış bir BEN anısı.', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .62), fontSize: 11, fontWeight: FontWeight.w600, height: 1.25)),
+                          const SizedBox(height: 9),
+                          Row(
+                            children: [
+                              Icon(Icons.favorite_rounded, color: Colors.white70, size: 13),
+                              SizedBox(width: 4),
+                              Text('${memory.likesCount} beğeni', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                              SizedBox(width: 10),
+                              Icon(Icons.chat_bubble_rounded, color: Colors.white70, size: 13),
+                              SizedBox(width: 4),
+                              Text('${memory.commentsCount} yorum', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                              SizedBox(width: 10),
+                              Icon(Icons.bookmark_rounded, color: Colors.white70, size: 13),
+                              SizedBox(width: 4),
+                              Text('${memory.savesCount} kayıt', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(memory.title ?? 'BEN Anısı', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
-                      const SizedBox(height: 3),
-                      Text(memory.hasText ? memory.text! : 'Bu konumda bırakılmış bir BEN anısı.', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .62), fontSize: 11, fontWeight: FontWeight.w600, height: 1.25)),
-                      const SizedBox(height: 9),
-                      Row(
-                        children: [
-                          Icon(Icons.favorite_rounded, color: Colors.white70, size: 13),
-                          SizedBox(width: 4),
-                          Text('${memory.likesCount} beğeni', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
-                          SizedBox(width: 10),
-                          Icon(Icons.chat_bubble_rounded, color: Colors.white70, size: 13),
-                          SizedBox(width: 4),
-                          Text('${memory.commentsCount} yorum', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
-                          SizedBox(width: 10),
-                          Icon(Icons.bookmark_rounded, color: Colors.white70, size: 13),
-                          SizedBox(width: 4),
-                          Text('${memory.savesCount} kayıt', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            Positioned(
+              top: 2,
+              right: 2,
+              child: IconButton(
+                tooltip: 'Keşfe dön',
+                onPressed: onClose,
+                icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 18),
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                padding: EdgeInsets.zero,
+              ),
+            ),
+          ],
         ),
       );
 }
