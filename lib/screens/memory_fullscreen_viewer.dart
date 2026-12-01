@@ -433,7 +433,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                   _GlassAction(icon: Icons.close_rounded, onTap: () => Navigator.pop(context)),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(AuthService.currentUser?.username ?? 'BEN', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    Text(memory.ownerUsername ?? AuthService.currentUser?.username ?? 'BEN', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                     if (memory.title?.isNotEmpty == true) Text(memory.title!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
                   ])),
                   if (_canManageMemory || int.tryParse(memory.id) != null)
