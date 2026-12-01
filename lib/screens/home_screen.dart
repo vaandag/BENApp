@@ -540,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _openMemory(BuildContext context, _FeedMemory item) async {
     final memory = item.memory;
     if (memory == null) return;
-    await Navigator.push<bool>(
+    final deleted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => MemoryFullscreenViewer(
@@ -551,6 +551,7 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       ),
     );
+    if (deleted != true) await widget.onRefresh?.call();
   }
 
   void _openMemoryMap(BuildContext context, _FeedMemory item) {
