@@ -157,6 +157,11 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
           _memory = _memory.copyWith(isFavorite: _liked);
         });
       }
+      try {
+        await widget.onRefresh?.call();
+      } catch (_) {
+        // The action already succeeded; retain local viewer state if refresh fails.
+      }
     } catch (error) {
       _showActionMessage(error.toString().replaceFirst('ApiException: ', 'Beğeni kaydedilemedi: '));
     } finally {
@@ -191,6 +196,11 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
           _pinned = !_pinned;
           _memory = _memory.copyWith(isPinned: _pinned);
         });
+      }
+      try {
+        await widget.onRefresh?.call();
+      } catch (_) {
+        // The action already succeeded; retain local viewer state if refresh fails.
       }
     } catch (error) {
       _showActionMessage(error.toString().replaceFirst('ApiException: ', 'Kaydetme işlemi başarısız: '));
@@ -489,7 +499,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                   const SizedBox(width: 8),
                   _BottomAction(icon: Icons.chat_bubble_outline_rounded, label: 'Yorum', onTap: _openComments),
                   const SizedBox(width: 8),
-                  _BottomAction(icon: _pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined, label: 'Sabitle', active: _pinned, onTap: _togglePin),
+                  _BottomAction(icon: _pinned ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, label: 'Kaydet', active: _pinned, onTap: _togglePin),
                   const SizedBox(width: 8),
                   _BottomAction(icon: Icons.ios_share_rounded, label: 'Paylaş', onTap: _share),
                 ]),
