@@ -547,7 +547,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
             .where((placement) => !placement.isCluster)
             .map((placement) => MapEntry(
                   placement.memory!.id,
-                  placement.position,
+                  LatLng(placement.position.latitude, placement.position.longitude),
                 )),
       );
 
@@ -579,7 +579,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   ? 7.5
                   : 10.5;
           return CircleOptions(
-            geometry: placement.position,
+            geometry: LatLng(placement.position.latitude, placement.position.longitude),
             circleRadius: radius,
             circleColor: isCluster ? '#0B2529' : '#19D9D1',
             circleOpacity: isCluster ? .96 : .20,
@@ -609,7 +609,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         final isCluster = placement.isCluster;
         final dense = placement.cellCount >= 5;
         return SymbolOptions(
-          geometry: placement.position,
+          geometry: LatLng(placement.position.latitude, placement.position.longitude),
           iconImage: isCluster ? null : 'ben-master-marker',
           iconSize: isCluster ? null : dense ? .105 : .145,
           iconOpacity: isCluster ? null : .99,
