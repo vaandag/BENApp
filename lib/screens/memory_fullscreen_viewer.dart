@@ -146,7 +146,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
           _liked = active;
           _memory = _memory.copyWith(
             isFavorite: active,
-            likesCount: count ?? (_memory.likesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff),
+            likesCount: count ?? (_memory.likesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff).toInt(),
           );
         });
       } else {
@@ -181,7 +181,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
           _pinned = active;
           _memory = _memory.copyWith(
             isPinned: active,
-            savesCount: count ?? (_memory.savesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff),
+            savesCount: count ?? (_memory.savesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff).toInt(),
           );
         });
       } else {
@@ -436,24 +436,43 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                     Text(AuthService.currentUser?.username ?? 'BEN', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                     if (memory.title?.isNotEmpty == true) Text(memory.title!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
                   ])),
-                  if (int.tryParse(memory.id) != null)
+                  if (_canManageMemory || int.tryParse(memory.id) != null)
                     PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
                       color: const Color(0xFF142D28),
                       onSelected: (value) {
-                        if (value == 'report') {
-                          TrustSafetyActions.report(
-                            context,
-                            targetType: 'memory',
-                            targetId: int.parse(memory.id),
-                          );
+                        switch (value) {
+                          case 'edit':
+                            _editMemory();
+                            break;
+                          case 'delete':
+                            _deleteMemory();
+                            break;
+                          case 'report':
+                            TrustSafetyActions.report(
+                              context,
+                              targetType: 'memory',
+                              targetId: int.parse(memory.id),
+                            );
+                            break;
                         }
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'report',
-                          child: Text('Anıyı şikâyet et', style: TextStyle(color: Colors.white)),
-                        ),
+                      itemBuilder: (_) => [
+                        if (_canManageMemory)
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Anıyı düzenle', style: TextStyle(color: Colors.white)),
+                          ),
+                        if (_canManageMemory)
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Anıyı sil', style: TextStyle(color: Colors.redAccent)),
+                          ),
+                        if (!_canManageMemory && int.tryParse(memory.id) != null)
+                          const PopupMenuItem(
+                            value: 'report',
+                            child: Text('Anıyı şikâyet et', style: TextStyle(color: Colors.white)),
+                          ),
                       ],
                     ),
                   _GlassAction(icon: Icons.ios_share_rounded, onTap: _share),
