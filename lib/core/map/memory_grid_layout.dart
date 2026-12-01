@@ -1,16 +1,21 @@
 import 'dart:math' as math;
 
-import 'package:latlong2/latlong.dart';
-
 import '../../models/memory.dart';
 
 /// A pin after its visual position has been arranged inside an invisible cell.
 ///
 /// The original latitude/longitude stored on [memory] is never modified.
+class MemoryGridCoordinate {
+  final double latitude;
+  final double longitude;
+
+  const MemoryGridCoordinate(this.latitude, this.longitude);
+}
+
 class MemoryGridPlacement {
   final Memory? memory;
   final List<Memory> clusteredMemories;
-  final LatLng position;
+  final MemoryGridCoordinate position;
   final String cellKey;
   final int cellCount;
 
@@ -104,7 +109,7 @@ abstract final class MemoryGridLayout {
       if (members.length == 1) {
         placements.add(MemoryGridPlacement.pin(
           memory: members.first.memory,
-          position: LatLng(
+          position: MemoryGridCoordinate(
             members.first.memory.latitude!,
             members.first.memory.longitude!,
           ),
@@ -165,14 +170,14 @@ abstract final class MemoryGridLayout {
     return _ProjectedMemory(memory: memory, x: x, y: y);
   }
 
-  static LatLng _unproject(double x, double y) {
+  static MemoryGridCoordinate _unproject(double x, double y) {
     final longitude = x / _earthRadiusMeters * 180.0 / math.pi;
     final wrappedLongitude = ((longitude + 540.0) % 360.0) - 180.0;
     final latitude =
         (2.0 * math.atan(math.exp(y / _earthRadiusMeters)) - math.pi / 2.0) *
             180.0 /
             math.pi;
-    return LatLng(
+    return MemoryGridCoordinate(
       latitude.clamp(-_maxMercatorLatitude, _maxMercatorLatitude).toDouble(),
       wrappedLongitude,
     );
