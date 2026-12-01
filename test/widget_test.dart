@@ -29,6 +29,16 @@ void main() {
     expect(app.title, 'BEN');
 
     expect(find.byType(BENParticleSplashScreen), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('BEN'), findsOneWidget);
+    expect(find.text('İNSAN  •  ZAMAN  •  YER  •  ANI'), findsOneWidget);
+    expect(find.text('Anıların dünyası hazırlanıyor'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics && widget.properties.label == 'BEN yükleniyor',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 }
