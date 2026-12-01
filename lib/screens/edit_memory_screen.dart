@@ -1,0 +1,263 @@
+import 'package:flutter/material.dart';
+
+import '../core/network/api_client.dart';
+import '../core/theme/app_tokens.dart';
+import '../models/memory.dart';
+import '../services/memory_repository.dart';
+
+class EditMemoryScreen extends StatefulWidget {
+  final Memory memory;
+
+  const EditMemoryScreen({super.key, required this.memory});
+
+  @override
+  State<EditMemoryScreen> createState() => _EditMemoryScreenState();
+}
+
+class _EditMemoryScreenState extends State<EditMemoryScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _bodyController = TextEditingController();
+  final _tagsController = TextEditingController();
+  final _api = ApiClient();
+  final _localRepository = MemoryRepository();
+
+  late String _privacy;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController.text = widget.memory.title ?? '';
+    _bodyController.text =
+        widget.memory.text ?? widget.memory.description ?? '';
+    _tagsController.text = widget.memory.tags.join(', ');
+    _privacy = widget.memory.privacy;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _bodyController.dispose();
+    _tagsController.dispose();
+    super.dispose();
+  }
+
+  List<String> _readTags() => _tagsController.text
+      .split(RegExp(r'[,;\n]+'))
+      .map((tag) => tag.trim().replaceFirst(RegExp(r'^#+'), ''))
+      .where((tag) => tag.isNotEmpty)
+      .toSet()
+      .toList(growable: false);
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final title = _titleController.text.trim();
+    final body = _bodyController.text.trim();
+    final tags = _readTags();
+    if (tags.length > 12 || tags.any((tag) => tag.length > 32)) {
+      _showMessage('En fazla 12 etiket kullanabilirsin; her etiket 32 karakteri geçmemeli.');
+      return;
+    }
+
+    setState(() => _saving = true);
+    final updated = widget.memory.copyWith(
+      title: title,
+      text: body,
+      tags: tags,
+      privacy: _privacy,
+      updatedAt: DateTime.now(),
+    );
+
+    try {
+      final id = int.tryParse(widget.memory.id);
+      final isServerMemory = widget.memory.ownerId != null && id != null;
+      if (isServerMemory) {
+        await _api.post(
+          'memories/$id/edit',
+          body: {
+            'title': title,
+            'body': body,
+            'privacy': _privacy,
+            'tags': tags,
+          },
+        );
+      } else {
+        await _localRepository.replace(updated);
+      }
+
+      if (!mounted) return;
+      Navigator.of(context).pop<Memory>(updated);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _showMessage(error.toString().replaceFirst('ApiException: ', ''));
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text('Anıyı düzenle'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Kaydet'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: dark ? BenTokens.panel : Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: theme.colorScheme.outline.withValues(alpha: .18),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'İÇERİK',
+                    style: TextStyle(
+                      color: BenTokens.cyan,
+                      fontSize: 10,
+                      letterSpacing: 1.4,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _titleController,
+                    maxLength: 160,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Başlık',
+                      hintText: 'Anına bir başlık ver',
+                    ),
+                    validator: (value) {
+                      final text = value?.trim() ?? '';
+                      if (text.isEmpty) return 'Başlık boş bırakılamaz.';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _bodyController,
+                    minLines: 5,
+                    maxLines: 10,
+                    maxLength: 10000,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Açıklama',
+                      alignLabelWithHint: true,
+                      hintText: 'Anının ayrıntılarını yaz…',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _tagsController,
+                    maxLength: 400,
+                    decoration: const InputDecoration(
+                      labelText: 'Etiketler',
+                      hintText: 'istanbul, arkadaşlar, yaz',
+                      helperText: 'Etiketleri virgülle ayır. En fazla 12 etiket.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: dark ? BenTokens.panel : Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: theme.colorScheme.outline.withValues(alpha: .18),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'GİZLİLİK',
+                    style: TextStyle(
+                      color: BenTokens.cyan,
+                      fontSize: 10,
+                      letterSpacing: 1.4,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _privacy,
+                    decoration: const InputDecoration(
+                      labelText: 'Kimler görebilir?',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'public',
+                        child: Text('Herkese açık'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'followers',
+                        child: Text('Takipçilerim'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'private',
+                        child: Text('Sadece ben'),
+                      ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) {
+                            if (value != null) setState(() => _privacy = value);
+                          },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: const Icon(Icons.check_rounded),
+              label: Text(_saving ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Medya, konum ve Story süresi korunur. Bu ekranda yalnızca yazı, etiket ve gizlilik bilgileri değişir.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: .55),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
