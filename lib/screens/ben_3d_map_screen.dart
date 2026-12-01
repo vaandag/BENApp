@@ -201,6 +201,12 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   styleString: _style,
                   compassEnabled: false,
                   trackCameraPosition: true,
+                  annotationOrder: const [
+                    AnnotationType.line,
+                    AnnotationType.circle,
+                    AnnotationType.symbol,
+                    AnnotationType.fill,
+                  ],
                   rotateGesturesEnabled: true,
                   tiltGesturesEnabled: true,
                   scrollGesturesEnabled: true,
