@@ -561,6 +561,10 @@ class _MainScreenState
         themeMode: widget.themeMode,
         onThemeChanged: widget.onThemeChanged,
         onLogout: widget.onLogout,
+        onOpenMap: () => setState(() {
+          _mapInitialized = true;
+          _selectedIndex = 1;
+        }),
       ),
     ];
 
