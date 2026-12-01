@@ -168,7 +168,12 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     _bioColor = user?.bioColor ?? 0xFFF4F4F4;
   }
 
-  List<Memory> get _pins => widget.memories.where((memory) {
+  List<Memory> get _personalMemories => widget.memories
+      .where((memory) =>
+          memory.ownerId == null || memory.ownerId == widget.currentUserId)
+      .toList();
+
+  List<Memory> get _pins => _personalMemories.where((memory) {
     if (!memory.hasLocation ||
         !memory.latitude!.isFinite ||
         !memory.longitude!.isFinite ||
@@ -426,9 +431,10 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       isScrollControlled: true,
       backgroundColor: _panel,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-          child: Column(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -597,7 +603,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   if (confirmed == true) widget.onLogout();
                 },
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1053,7 +1060,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         ],
                         _StatsPanel(
                           items: [
-                            _ProfileMetric('${widget.memories.length}', 'ANILAR'),
+                            _ProfileMetric('${_personalMemories.length}', 'ANILAR'),
                             _ProfileMetric('${pins.length}', 'KONUM'),
                             _ProfileMetric('${widget.followers}', 'TAKİPÇİ'),
                             _ProfileMetric('${widget.followingCount}', 'TAKİP'),
