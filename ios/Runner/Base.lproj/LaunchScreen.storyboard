@@ -11,33 +11,24 @@
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="BEN" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="BEN-wordmark">
-                                <fontDescription key="fontDescription" type="system" weight="heavy" pointSize="48"/>
-                                <color key="textColor" red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="BEN APP." textAlignment="left" translatesAutoresizingMaskIntoConstraints="NO" id="BEN-app-label">
+                                <fontDescription key="fontDescription" type="system" weight="heavy" pointSize="10"/>
+                                <color key="textColor" red="0.208" green="0.839" blue="0.753" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                             </label>
                             <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="BEN-progress-track">
                                 <color key="backgroundColor" red="0.149" green="0.227" blue="0.208" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                <subviews>
-                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="BEN-progress-fill">
-                                        <color key="backgroundColor" red="0.208" green="0.839" blue="0.753" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                    </view>
-                                </subviews>
-                                <constraints>
-                                    <constraint firstItem="BEN-progress-fill" firstAttribute="leading" secondItem="BEN-progress-track" secondAttribute="leading" id="fill-leading"/>
-                                    <constraint firstItem="BEN-progress-fill" firstAttribute="top" secondItem="BEN-progress-track" secondAttribute="top" id="fill-top"/>
-                                    <constraint firstItem="BEN-progress-fill" firstAttribute="bottom" secondItem="BEN-progress-track" secondAttribute="bottom" id="fill-bottom"/>
-                                    <constraint firstAttribute="width" constant="24" id="fill-width"/>
-                                </constraints>
                             </view>
                         </subviews>
                         <color key="backgroundColor" red="0.027" green="0.067" blue="0.059" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
-                            <constraint firstItem="BEN-wordmark" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="word-center-x"/>
-                            <constraint firstItem="BEN-wordmark" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" constant="-28" id="word-center-y"/>
                             <constraint firstItem="BEN-progress-track" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="bar-center-x"/>
-                            <constraint firstItem="BEN-progress-track" firstAttribute="top" secondItem="BEN-wordmark" secondAttribute="bottom" constant="42" id="bar-top"/>
+                            <constraint firstItem="BEN-progress-track" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="bar-center-y"/>
                             <constraint firstItem="BEN-progress-track" firstAttribute="width" constant="196" id="bar-width"/>
                             <constraint firstItem="BEN-progress-track" firstAttribute="height" constant="3" id="bar-height"/>
+                            <constraint firstItem="BEN-app-label" firstAttribute="leading" secondItem="BEN-progress-track" secondAttribute="leading" id="label-leading"/>
+                            <constraint firstItem="BEN-app-label" firstAttribute="bottom" secondItem="BEN-progress-track" secondAttribute="top" constant="-9" id="label-bottom"/>
+                            <constraint firstItem="BEN-app-label" firstAttribute="width" secondItem="BEN-progress-track" secondAttribute="width" id="label-width"/>
+                            <constraint firstItem="BEN-app-label" firstAttribute="height" constant="12" id="label-height"/>
                         </constraints>
                     </view>
                 </viewController>
