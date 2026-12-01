@@ -119,11 +119,14 @@ class _BENParticleSplashScreenState extends State<BENParticleSplashScreen>
                         width: barWidth,
                         child: Column(
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
-                              child: SizedBox(
-                                height: 4,
-                                child: Stack(
+                            Semantics(
+                              label: 'BEN yükleniyor',
+                              value: '${(_controller.value * 100).round()}%',
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(99),
+                                child: SizedBox(
+                                  height: 4,
+                                  child: Stack(
                                   fit: StackFit.expand,
                                   children: [
                                     const ColoredBox(
@@ -145,7 +148,8 @@ class _BENParticleSplashScreenState extends State<BENParticleSplashScreen>
                                         ),
                                       ),
                                     ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
