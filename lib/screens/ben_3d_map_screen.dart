@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -22,8 +23,15 @@ class Ben3DMapScreen extends StatefulWidget {
   final List<Memory> memories;
   final bool embedded;
   final Memory? focusMemory;
+  final ValueChanged<Uint8List>? onPreviewImage;
 
-  const Ben3DMapScreen({super.key, required this.memories, this.embedded = false, this.focusMemory});
+  const Ben3DMapScreen({
+    super.key,
+    required this.memories,
+    this.embedded = false,
+    this.focusMemory,
+    this.onPreviewImage,
+  });
 
   @override
   State<Ben3DMapScreen> createState() => _Ben3DMapScreenState();
@@ -40,6 +48,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _styleLoading = false;
   bool _markerImageLoaded = false;
   Future<void> _annotationQueue = Future<void>.value();
+  Timer? _previewSnapshotTimer;
+  bool _previewSnapshotRunning = false;
   bool _showMemoryLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
@@ -166,6 +176,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       controller.onSymbolTapped.remove(_onSymbolTapped);
       controller.onCircleTapped.remove(_onCircleTapped);
     }
+    _previewSnapshotTimer?.cancel();
     _pulseController.dispose();
     super.dispose();
   }
@@ -512,29 +523,62 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     } finally {
       _styleLoading = false;
       if (mounted) setState(() => _loading3D = false);
+      _schedulePreviewSnapshot(controller);
+    }
+  }
+
+  void _schedulePreviewSnapshot(MapLibreMapController controller) {
+    if (!widget.embedded || widget.onPreviewImage == null) return;
+    _previewSnapshotTimer?.cancel();
+    _previewSnapshotTimer = Timer(const Duration(milliseconds: 1400), () {
+      unawaited(_capturePreviewSnapshot(controller));
+    });
+  }
+
+  Future<void> _capturePreviewSnapshot(MapLibreMapController controller) async {
+    if (_previewSnapshotRunning ||
+        !_isUsableController(controller) ||
+        !_styleReady) {
+      return;
+    }
+    _previewSnapshotRunning = true;
+    try {
+      final bytes = await controller.takeSnapshot();
+      if (!mounted || bytes.isEmpty || !_isUsableController(controller)) return;
+      widget.onPreviewImage?.call(bytes);
+    } catch (_) {
+      // The profile preview is optional; the primary 3D map remains usable.
+    } finally {
+      _previewSnapshotRunning = false;
     }
   }
 
   void _onCameraIdle() {
     if (!_styleReady || !mounted) return;
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
 
     if (_showMemoryLayer) {
       unawaited(_refreshVisibleDiscoveries());
     } else {
       _clearVisibleDiscoveries();
+      _schedulePreviewSnapshot(controller);
       return;
     }
 
     final zoomBucket = (_zoom * 2).round();
-    if (zoomBucket == _lastGridZoomBucket) return;
+    if (zoomBucket == _lastGridZoomBucket) {
+      _schedulePreviewSnapshot(controller);
+      return;
+    }
 
-    final controller = _controller;
-    if (controller == null || !_isUsableController(controller)) return;
     unawaited(
       _enqueueAnnotationUpdate(
         controller,
         () => _addBenMemoryLayer(controller),
-      ).catchError((Object _) {}),
+      ).then((_) {
+        _schedulePreviewSnapshot(controller);
+      }).catchError((Object _) {}),
     );
   }
 
