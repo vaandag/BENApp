@@ -76,6 +76,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadOwnMemories();
   }
 
+  Future<void> _refreshProfileMemoryData() async {
+    await widget.onRefreshMemories?.call();
+    await _loadOwnMemories();
+  }
+
   Future<void> _loadOwnMemories() async {
     final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
     if (userId == null || userId <= 0) {
@@ -158,7 +163,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       onOpenMap: widget.onOpenMap,
       mapPreviewImage: widget.mapPreviewImage,
       onDeleteMemory: widget.onDeleteMemory,
-      onRefreshMemories: widget.onRefreshMemories,
+      onRefreshMemories: _refreshProfileMemoryData,
     );
   }
 }
@@ -824,7 +829,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
 
   Future<void> _refreshProfileMemories() async {
     await widget.onRefreshMemories?.call();
-    await _loadOwnMemories();
   }
 
   Future<void> _showMemory(Memory memory) async {
