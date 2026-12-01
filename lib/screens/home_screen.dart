@@ -20,7 +20,7 @@ import '../features/messages/presentation/messages_screen.dart';
 class HomeScreen extends StatefulWidget {
   final List<Memory> memories;
   final List<Memory> connectionMemories;
-  final ValueChanged<Memory>? onDelete;
+  final Future<bool> Function(Memory memory)? onDelete;
   final VoidCallback? onCreate;
   final VoidCallback? onOpenLive;
   final ValueChanged<Memory>? onOpenMap;
@@ -336,7 +336,6 @@ class _HomeScreenState extends State<HomeScreen>
                                       saved: _saved.contains(item.id),
                                       onLike: () => _toggleRemote(item, like: true),
                                       onSave: () => _toggleRemote(item, like: false),
-                                      onComment: () {},
                                       onOpen: () => _openMemory(context, item),
                                       onOpenMap: item.memory?.hasLocation == true ? () => _openMemoryMap(context, item) : null,
                                       onShare: () => _shareMemory(context, item),
@@ -538,10 +537,20 @@ class _HomeScreenState extends State<HomeScreen>
     return Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.auto_awesome_rounded, color: BenTokens.gold, size: 42), const SizedBox(height: 12), const Text('Akış sessiz.', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)), const SizedBox(height: 6), const Text('İlk anını bırak ve BEN dünyasını başlat.', textAlign: TextAlign.center), const SizedBox(height: 18), FilledButton.icon(onPressed: widget.onCreate, icon: const Icon(Icons.auto_awesome_rounded), label: const Text('İlk anını bırak'))])));
   }
 
-  void _openMemory(BuildContext context, _FeedMemory item) {
+  Future<void> _openMemory(BuildContext context, _FeedMemory item) async {
     final memory = item.memory;
     if (memory == null) return;
-    Navigator.push(context, MaterialPageRoute(builder: (_) => MemoryFullscreenViewer(memory: memory, memories: widget.memories)));
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MemoryFullscreenViewer(
+          memory: memory,
+          memories: widget.memories,
+          onDelete: widget.onDelete,
+          onRefresh: widget.onRefresh,
+        ),
+      ),
+    );
   }
 
   void _openMemoryMap(BuildContext context, _FeedMemory item) {
@@ -1079,12 +1088,11 @@ class _LiveMemoryCard extends StatefulWidget {
   final bool saved;
   final VoidCallback onLike;
   final VoidCallback onSave;
-  final VoidCallback onComment;
   final VoidCallback onOpen;
   final VoidCallback? onOpenMap;
   final VoidCallback onShare;
 
-  const _LiveMemoryCard({super.key, required this.item, required this.liked, required this.saved, required this.onLike, required this.onSave, required this.onComment, required this.onOpen, required this.onShare, this.onOpenMap});
+  const _LiveMemoryCard({super.key, required this.item, required this.liked, required this.saved, required this.onLike, required this.onSave, required this.onOpen, required this.onShare, this.onOpenMap});
 
   @override
   State<_LiveMemoryCard> createState() => _LiveMemoryCardState();
