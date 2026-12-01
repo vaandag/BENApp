@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/network/api_client.dart';
 import '../core/config/map_config.dart';
+import '../core/map/memory_grid_layout.dart';
 import '../features/memories/data/php_memory_repository.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
@@ -810,13 +811,117 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     );
   }
 
+  Future<void> _showMemoryGroup(String title, List<Memory> memories) async {
+    if (memories.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _panel,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .62,
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_on_rounded, color: _teal),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          color: _white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                  itemCount: memories.length,
+                  separatorBuilder: (_, __) => Divider(
+                    color: Colors.white.withValues(alpha: .08),
+                    height: 1,
+                  ),
+                  itemBuilder: (_, index) {
+                    final memory = memories[index];
+                    final label = memory.title?.trim().isNotEmpty == true
+                        ? memory.title!.trim()
+                        : _memoryTypeLabel(memory.type);
+                    return ListTile(
+                      leading: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: _teal.withValues(alpha: .12),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _teal.withValues(alpha: .30),
+                          ),
+                        ),
+                        child: Icon(
+                          _memoryTypeIcon(memory.type),
+                          color: _teal,
+                          size: 19,
+                        ),
+                      ),
+                      title: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      subtitle: Text(
+                        _formatDate(memory.createdAt),
+                        style: const TextStyle(color: _muted, fontSize: 11),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: _teal,
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _showMemory(memory);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   List<_RouteGroup> _makeRoutes() => _routes;
 
   @override
   Widget build(BuildContext context) {
     final pins = _pins;
     final routes = _makeRoutes();
-    final visibleMarkers = pins.take(120).toList();
     final mapCenter = pins.isEmpty
         ? const LatLng(41.0082, 28.9784)
         : LatLng(
@@ -847,6 +952,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         : span > .25
                             ? 8.0
                             : 10.0;
+    final mapPlacements = MemoryGridLayout.arrange(pins, zoom: mapZoom)
+        .take(120)
+        .toList(growable: false);
 
     return ColoredBox(
       color: _night,
@@ -858,7 +966,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
             options: MapOptions(
               initialCenter: mapCenter,
               initialZoom: mapZoom,
-              interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
+              interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
             ),
             children: [
               TileLayer(
@@ -866,23 +974,42 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 userAgentPackageName: 'com.benapp.mobile',
                 tileBuilder: (context, tileWidget, _) => ColorFiltered(
                   colorFilter: const ColorFilter.matrix(<double>[
-                    -0.22, -0.08, -0.08, 0, 72,
-                    -0.08, -0.18, -0.08, 0, 92,
-                    -0.06, -0.08, -0.20, 0, 112,
+                    0.16, 0.05, 0.02, 0, 8,
+                    0.03, 0.22, 0.12, 0, 18,
+                    0.02, 0.16, 0.25, 0, 26,
                     0, 0, 0, 1, 0,
                   ]),
                   child: tileWidget,
                 ),
               ),
               MarkerLayer(
-                markers: visibleMarkers.map((memory) {
+                markers: mapPlacements.map((placement) {
+                  final isCluster = placement.isCluster;
                   return Marker(
-                    point: LatLng(memory.latitude!, memory.longitude!),
-                    width: 28,
-                    height: 34,
-                    child: const _ProfileMapPin(),
+                    point: LatLng(
+                      placement.position.latitude,
+                      placement.position.longitude,
+                    ),
+                    width: isCluster ? 42 : 28,
+                    height: isCluster ? 42 : 34,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (isCluster) {
+                          _showMemoryGroup(
+                            '${placement.cellCount} konumlu anı',
+                            placement.clusteredMemories,
+                          );
+                        } else {
+                          _showMemory(placement.memory!);
+                        }
+                      },
+                      child: _ProfileMapPin(
+                        count: isCluster ? placement.cellCount : null,
+                      ),
+                    ),
                   );
-                }).toList(),
+                }).toList(growable: false),
               ),
               RichAttributionWidget(
                 attributions: [
@@ -892,18 +1019,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
             ],
           ),
           const _MapAtmosphere(),
-          const Positioned(
-            left: 12,
-            top: 142,
-            child: Text(
-              '© OpenStreetMap contributors',
-              style: TextStyle(
-                color: Color(0x99B0B0B0),
-                fontSize: 8,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
           Positioned(
             left: 12,
             right: 12,
@@ -997,7 +1112,10 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
             left: 46,
             right: 24,
             top: 91,
-            child: const _PinDensityLegend(),
+            child: _ProfileMapLegend(
+              pinCount: pins.length,
+              onTap: widget.onOpenMap,
+            ),
           ),
           DraggableScrollableSheet(
             controller: _sheetController,
@@ -1143,10 +1261,10 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                                 final route = routes[index];
                                 return _RouteCard(
                                   route: route,
-                                  onTap: () {
-                                    final memory = route.memories.first;
-                                    _showMemory(memory);
-                                  },
+                                  onTap: () => _showMemoryGroup(
+                                    'Anı rotası • ${_formatDate(route.date)}',
+                                    route.memories,
+                                  ),
                                 );
                               },
                             ),
@@ -1239,29 +1357,50 @@ class _MapAtmosphere extends StatelessWidget {
 }
 
 class _ProfileMapPin extends StatelessWidget {
-  const _ProfileMapPin();
+  final int? count;
+  const _ProfileMapPin({this.count});
 
   @override
   Widget build(BuildContext context) {
+    final clustered = count != null;
     return Center(
       child: Container(
-        width: 19,
-        height: 19,
+        width: clustered ? 36 : 19,
+        height: clustered ? 36 : 19,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: _teal.withValues(alpha: .25),
-          boxShadow: const [BoxShadow(color: Color(0x55FFFFFF), blurRadius: 14)],
-          border: Border.all(color: _teal.withValues(alpha: .8), width: 1),
+          color: clustered
+              ? const Color(0xF20D3438)
+              : _teal.withValues(alpha: .25),
+          boxShadow: [
+            BoxShadow(
+              color: _teal.withValues(alpha: clustered ? .30 : .20),
+              blurRadius: clustered ? 16 : 12,
+            ),
+          ],
+          border: Border.all(
+            color: _teal.withValues(alpha: clustered ? .95 : .8),
+            width: clustered ? 1.5 : 1,
+          ),
         ),
         child: Center(
-          child: Container(
-            width: 8,
-            height: 8,
-            decoration: const BoxDecoration(
-              color: _teal,
-              shape: BoxShape.circle,
-            ),
-          ),
+          child: clustered
+              ? Text(
+                  '$count',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                  ),
+                )
+              : Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: _teal,
+                    shape: BoxShape.circle,
+                  ),
+                ),
         ),
       ),
     );
@@ -1301,70 +1440,58 @@ class _RoundAction extends StatelessWidget {
   }
 }
 
-class _PinDensityLegend extends StatelessWidget {
-  const _PinDensityLegend();
+class _ProfileMapLegend extends StatelessWidget {
+  final int pinCount;
+  final VoidCallback onTap;
+
+  const _ProfileMapLegend({
+    required this.pinCount,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const Text(
-          'PIN YOĞUNLUĞU',
-          style: TextStyle(
-            color: _tealSoft,
-            fontSize: 9,
-            letterSpacing: 1.15,
-            fontWeight: FontWeight.w900,
+    return Material(
+      color: const Color(0xE90E2023),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _teal.withValues(alpha: .32)),
           ),
-        ),
-        const SizedBox(width: 8),
-        const Expanded(
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              _DensityEntry(color: Color(0xFF333333), label: '1'),
-              SizedBox(width: 6),
-              _DensityEntry(color: Color(0xFF777777), label: '2–4'),
-              SizedBox(width: 6),
-              _DensityEntry(color: Color(0xFFB8B8B8), label: '5–10'),
-              SizedBox(width: 6),
-              _DensityEntry(color: Color(0xFFF0F0F0), label: '11+'),
+              const Icon(Icons.location_on_rounded, color: _teal, size: 15),
+              const SizedBox(width: 7),
+              const Text(
+                'KİŞİSEL HARİTA',
+                style: TextStyle(
+                  color: _tealSoft,
+                  fontSize: 9,
+                  letterSpacing: .8,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$pinCount pin',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Icons.open_in_new_rounded, color: _teal, size: 14),
             ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _DensityEntry extends StatelessWidget {
-  final Color color;
-  final String label;
-  const _DensityEntry({required this.color, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 22,
-          height: 7,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            color: _muted,
-            fontSize: 8,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
