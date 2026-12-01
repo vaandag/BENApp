@@ -148,6 +148,21 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   @override
   void didUpdateWidget(covariant Ben3DMapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    final selectedId = _selectedMemory?.id;
+    if (selectedId != null) {
+      Memory? refreshedSelection;
+      for (final memory in widget.memories) {
+        if (memory.id == selectedId && !memory.isExpired) {
+          refreshedSelection = memory;
+          break;
+        }
+      }
+      // Keep the selected info card in sync after editing, or close it when
+      // the selected memory was deleted from the server.
+      _selectedMemory = refreshedSelection;
+    }
+
     final next = widget.focusMemory;
     if (next != null && next.id != oldWidget.focusMemory?.id && next.hasLocation) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
