@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../core/theme/app_tokens.dart';
+import '../core/map/memory_grid_layout.dart';
 import '../models/memory.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -49,6 +50,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   final LocationService _locationService = LocationService();
 
   double _zoom = 15.2;
+  int _lastGridZoomBucket = -1;
+  final Map<String, LatLng> _displayPositionByMemoryId = <String, LatLng>{};
   double _bearing = 22;
   double _tilt = 58;
   LatLng _target = const LatLng(41.0082, 28.9784);
@@ -209,6 +212,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                     _styleReady = false;
                     _styleLoading = false;
                     _markerImageLoaded = false;
+                    _lastGridZoomBucket = -1;
                   },
                   onStyleLoadedCallback: _onStyleLoaded,
                   onCameraMove: (position) {
@@ -217,6 +221,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                     _tilt = position.tilt;
                     _target = position.target;
                   },
+                  onCameraIdle: _onCameraIdle,
                 );
               },
             ),
@@ -489,6 +494,21 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
+  void _onCameraIdle() {
+    if (!_styleReady || !_showMemoryLayer || !mounted) return;
+    final zoomBucket = (_zoom * 2).round();
+    if (zoomBucket == _lastGridZoomBucket) return;
+
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    unawaited(
+      _enqueueAnnotationUpdate(
+        controller,
+        () => _addBenMemoryLayer(controller),
+      ).catchError((Object _) {}),
+    );
+  }
+
   Future<void> _clearMemoryAnnotations(
     MapLibreMapController controller,
   ) async {
@@ -502,6 +522,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     try {
       await controller.clearCircles();
     } catch (_) {}
+    _displayPositionByMemoryId.clear();
   }
 
   Future<void> _addBenMemoryLayer(MapLibreMapController controller) async {
@@ -510,29 +531,67 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_isUsableController(controller)) return;
 
     final located = _locatedMemories;
-    if (located.isEmpty) return;
+    if (located.isEmpty) {
+      _lastGridZoomBucket = (_zoom * 2).round();
+      return;
+    }
 
-    final data = located.map((memory) => {'memoryId': memory.id}).toList();
-    var haloReady = false;
+    // The grid is a display-only spatial layout. Every Memory retains its
+    // original GPS coordinates in the model and in the backend.
+    final placements = MemoryGridLayout.arrange(located, zoom: _zoom);
+    _lastGridZoomBucket = (_zoom * 2).round();
+    _displayPositionByMemoryId
+      ..clear()
+      ..addEntries(
+        placements
+            .where((placement) => !placement.isCluster)
+            .map((placement) => MapEntry(
+                  placement.memory!.id,
+                  placement.position,
+                )),
+      );
 
-    // A soft cyan halo keeps BEN locations visible against both dark roads
-    // and bright building faces. The circles also provide a generous tap area.
+    final annotationData = placements.map((placement) {
+      if (placement.isCluster) {
+        return <String, dynamic>{
+          'memoryIds': placement.clusteredMemories
+              .map((memory) => memory.id)
+              .toList(growable: false),
+          'gridCell': placement.cellKey,
+        };
+      }
+      return <String, dynamic>{'memoryId': placement.memory!.id};
+    }).toList(growable: false);
+
+    // Soft halos are kept separate from the BEN logo symbols. Dense cells
+    // receive smaller individual halos; overflow cells become count markers.
     try {
       await controller.addCircles(
-        located.map((memory) => CircleOptions(
-          geometry: LatLng(memory.latitude!, memory.longitude!),
-          circleRadius: 14,
-          circleColor: '#19D9D1',
-          circleOpacity: .22,
-          circleStrokeColor: '#48EAE2',
-          circleStrokeWidth: 1.8,
-          circleStrokeOpacity: .82,
-        )).toList(),
-        data,
+        placements.map((placement) {
+          final isCluster = placement.isCluster;
+          final dense = placement.cellCount >= 5;
+          final radius = isCluster
+              ? math.min(
+                  26.0,
+                  18.0 + math.log(placement.cellCount + 1) * 1.7,
+                )
+              : dense
+                  ? 7.5
+                  : 10.5;
+          return CircleOptions(
+            geometry: placement.position,
+            circleRadius: radius,
+            circleColor: isCluster ? '#0B2529' : '#19D9D1',
+            circleOpacity: isCluster ? .96 : .20,
+            circleStrokeColor: '#48EAE2',
+            circleStrokeWidth: isCluster ? 2.4 : 1.5,
+            circleStrokeOpacity: isCluster ? 1 : .82,
+          );
+        }).toList(growable: false),
+        annotationData,
       );
       if (!_isUsableController(controller)) return;
       controller.onCircleTapped.add(_onCircleTapped);
-      haloReady = true;
     } catch (_) {}
 
     try {
@@ -546,53 +605,193 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
       if (!_isUsableController(controller)) return;
 
-      final options = located.map((memory) => SymbolOptions(
-        geometry: LatLng(memory.latitude!, memory.longitude!),
-        iconImage: 'ben-master-marker',
-        iconSize: _zoom >= 17 ? .20 : .16,
-        iconOpacity: .99,
-        textField: memory.title?.trim().isNotEmpty == true
-            ? memory.title
-            : 'BEN',
-        textSize: 10,
-        textColor: '#FFFFFF',
-        textHaloColor: '#061116',
-        textHaloWidth: 1.8,
-      )).toList();
+      final options = placements.map((placement) {
+        final isCluster = placement.isCluster;
+        final dense = placement.cellCount >= 5;
+        return SymbolOptions(
+          geometry: placement.position,
+          iconImage: isCluster ? null : 'ben-master-marker',
+          iconSize: isCluster ? null : dense ? .105 : .145,
+          iconOpacity: isCluster ? null : .99,
+          textField: isCluster ? '${placement.cellCount}' : null,
+          textSize: isCluster ? 13 : null,
+          textAnchor: isCluster ? 'center' : null,
+          textColor: isCluster ? '#FFFFFF' : null,
+          textHaloColor: isCluster ? '#061116' : null,
+          textHaloWidth: isCluster ? 2.2 : null,
+          zIndex: isCluster ? 1000 : placement.cellCount,
+        );
+      }).toList(growable: false);
 
-      await controller.addSymbols(options, data);
+      await controller.addSymbols(options, annotationData);
       if (!_isUsableController(controller)) return;
       controller.onSymbolTapped.add(_onSymbolTapped);
     } catch (_) {
-      // Keep the halo pins as a usable fallback if the bundled logo cannot load.
-      if (!haloReady) {
-        if (!_isUsableController(controller)) return;
-        await controller.addCircles(
-          located.map((memory) => CircleOptions(
-            geometry: LatLng(memory.latitude!, memory.longitude!),
-            circleRadius: 12,
-            circleColor: '#19D9D1',
-            circleOpacity: .96,
-            circleStrokeColor: '#061116',
-            circleStrokeWidth: 3,
-            circleStrokeOpacity: 1,
-          )).toList(),
-          data,
-        );
-        if (!_isUsableController(controller)) return;
-        controller.onCircleTapped.add(_onCircleTapped);
-      }
+      // The circles remain interactive if the bundled logo cannot load.
+      if (!_isUsableController(controller)) return;
     }
   }
 
   void _onSymbolTapped(Symbol symbol) {
-    final memoryId = symbol.data?['memoryId']?.toString();
-    if (memoryId != null) _selectMemory(memoryId);
+    _handleMemoryAnnotationTap(symbol.data);
   }
 
   void _onCircleTapped(Circle circle) {
-    final memoryId = circle.data?['memoryId']?.toString();
-    if (memoryId != null) _selectMemory(memoryId);
+    _handleMemoryAnnotationTap(circle.data);
+  }
+
+  void _handleMemoryAnnotationTap(dynamic data) {
+    if (data is! Map) return;
+
+    final rawMemoryIds = data['memoryIds'];
+    if (rawMemoryIds is List) {
+      _openGridCluster(
+        rawMemoryIds.map((value) => value.toString()).toList(),
+      );
+      return;
+    }
+
+    final memoryId = data['memoryId']?.toString();
+    if (memoryId != null && memoryId.isNotEmpty) {
+      _selectMemory(memoryId);
+    }
+  }
+
+  void _openGridCluster(List<String> memoryIds) {
+    final ids = memoryIds.toSet();
+    final memories = _locatedMemories
+        .where((memory) => ids.contains(memory.id))
+        .toList(growable: false);
+    if (memories.isEmpty || !mounted) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xF20A1218),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .68,
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.grid_view_rounded,
+                        color: BenTokens.cyan, size: 20),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        '${memories.length} BEN anısı',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Bu alandaki pinler',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .52),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
+                  itemCount: memories.length,
+                  separatorBuilder: (_, _) => Divider(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: .07),
+                  ),
+                  itemBuilder: (_, index) {
+                    final memory = memories[index];
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      leading: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: BenTokens.cyan.withValues(alpha: .12),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: BenTokens.cyan.withValues(alpha: .30),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: BenTokens.cyan,
+                          size: 19,
+                        ),
+                      ),
+                      title: Text(
+                        memory.title?.trim().isNotEmpty == true
+                            ? memory.title!.trim()
+                            : 'BEN Anısı',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                      subtitle: Text(
+                        memory.ownerUsername?.trim().isNotEmpty == true
+                            ? memory.ownerUsername!.trim()
+                            : 'BEN World',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .52),
+                          fontSize: 11,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: BenTokens.cyan,
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => MemoryFullscreenViewer(
+                              memory: memory,
+                              memories: widget.memories,
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _selectMemory(String memoryId) {
@@ -608,7 +807,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       controller.animateCamera(
         CameraUpdate.newCameraPosition(
           CameraPosition(
-            target: LatLng(memory.latitude!, memory.longitude!),
+            target: _displayPositionByMemoryId[memoryId] ??
+                LatLng(memory.latitude!, memory.longitude!),
             zoom: _streetMode ? 18.7 : 17.3,
             tilt: _streetMode ? 74 : 62,
             bearing: _bearing,
@@ -626,7 +826,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     setState(() => _streetMode = next);
     final target = _selectedMemory == null
         ? _target
-        : LatLng(_selectedMemory!.latitude!, _selectedMemory!.longitude!);
+        : (_displayPositionByMemoryId[_selectedMemory!.id] ??
+            LatLng(_selectedMemory!.latitude!, _selectedMemory!.longitude!));
     try {
       await controller.animateCamera(
         CameraUpdate.newCameraPosition(
