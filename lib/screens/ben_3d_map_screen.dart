@@ -52,6 +52,10 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   double _zoom = 15.2;
   int _lastGridZoomBucket = -1;
   final Map<String, LatLng> _displayPositionByMemoryId = <String, LatLng>{};
+  List<Memory> _visibleDiscoveryMemories = const <Memory>[];
+  int _visibleDiscoveryCount = 0;
+  String _visibleDiscoverySignature = '';
+  int _discoveryRequestId = 0;
   double _bearing = 22;
   double _tilt = 58;
   LatLng _target = const LatLng(41.0082, 28.9784);
@@ -150,6 +154,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
             () => _addBenMemoryLayer(controller),
           ).catchError((Object _) {}),
         );
+        unawaited(_refreshVisibleDiscoveries());
       });
     }
   }
@@ -355,11 +360,18 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 child: _selectedMemory == null
-                    ? _WorldHint(
-                        key: const ValueKey('world-hint'),
-                        onTap: _flyToFirstMemory,
-                        count: _locatedMemories.length,
-                      )
+                    ? (_visibleDiscoveryMemories.isEmpty
+                        ? _WorldHint(
+                            key: const ValueKey('world-hint'),
+                            onTap: _flyToFirstMemory,
+                            count: _locatedMemories.length,
+                          )
+                        : _NearbyMemoriesShelf(
+                            key: const ValueKey('nearby-memory-shelf'),
+                            memories: _visibleDiscoveryMemories,
+                            count: _visibleDiscoveryCount,
+                            onSelect: (memory) => _selectMemory(memory.id),
+                          ))
                     : _Memory3DCard(
                         key: ValueKey(_selectedMemory!.id),
                         memory: _selectedMemory!,
@@ -483,6 +495,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         );
       }
 
+      unawaited(_refreshVisibleDiscoveries());
+
       if (!buildingsReady && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('3D bina katmanı yüklenemedi; harita kullanılabilir durumda.')),
@@ -501,7 +515,15 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   void _onCameraIdle() {
-    if (!_styleReady || !_showMemoryLayer || !mounted) return;
+    if (!_styleReady || !mounted) return;
+
+    if (_showMemoryLayer) {
+      unawaited(_refreshVisibleDiscoveries());
+    } else {
+      _clearVisibleDiscoveries();
+      return;
+    }
+
     final zoomBucket = (_zoom * 2).round();
     if (zoomBucket == _lastGridZoomBucket) return;
 
@@ -513,6 +535,114 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         () => _addBenMemoryLayer(controller),
       ).catchError((Object _) {}),
     );
+  }
+
+  void _clearVisibleDiscoveries() {
+    _discoveryRequestId++;
+    if (!mounted ||
+        (_visibleDiscoveryMemories.isEmpty && _visibleDiscoveryCount == 0)) {
+      return;
+    }
+    setState(() {
+      _visibleDiscoveryMemories = const <Memory>[];
+      _visibleDiscoveryCount = 0;
+      _visibleDiscoverySignature = '';
+    });
+  }
+
+  Future<void> _refreshVisibleDiscoveries() async {
+    if (!_styleReady || !_showMemoryLayer || !mounted) return;
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    final requestId = ++_discoveryRequestId;
+    try {
+      final bounds = await controller.getVisibleRegion();
+      if (!_isUsableController(controller) ||
+          requestId != _discoveryRequestId) {
+        return;
+      }
+
+      final visible = _locatedMemories
+          .where((memory) => _isInsideVisibleRegion(memory, bounds))
+          .toList(growable: true)
+        ..sort((a, b) {
+          final distance = _distanceFromCamera(a).compareTo(
+            _distanceFromCamera(b),
+          );
+          if (distance != 0) return distance;
+          return b.createdAt.compareTo(a.createdAt);
+        });
+
+      final cards = visible.take(8).toList(growable: false);
+      final signature =
+          '${visible.length}:${cards.map((memory) => memory.id).join('|')}';
+      if (!mounted || signature == _visibleDiscoverySignature) return;
+
+      setState(() {
+        _visibleDiscoveryMemories = cards;
+        _visibleDiscoveryCount = visible.length;
+        _visibleDiscoverySignature = signature;
+      });
+    } catch (_) {
+      // The map remains fully usable if the native viewport query fails.
+    }
+  }
+
+  bool _isInsideVisibleRegion(Memory memory, LatLngBounds bounds) {
+    final latitude = memory.latitude;
+    final longitude = memory.longitude;
+    if (latitude == null ||
+        longitude == null ||
+        !latitude.isFinite ||
+        !longitude.isFinite) {
+      return false;
+    }
+
+    final south = math.min(
+      bounds.southwest.latitude,
+      bounds.northeast.latitude,
+    );
+    final north = math.max(
+      bounds.southwest.latitude,
+      bounds.northeast.latitude,
+    );
+    final latitudePadding = (north - south).abs() * .08;
+    if (latitude < south - latitudePadding ||
+        latitude > north + latitudePadding) {
+      return false;
+    }
+
+    final west = bounds.southwest.longitude;
+    final east = bounds.northeast.longitude;
+    final rawSpan = east - west;
+    final longitudeSpan = rawSpan >= 359.5
+        ? 360.0
+        : ((rawSpan % 360.0) + 360.0) % 360.0;
+    if (longitudeSpan >= 359.5 || longitudeSpan < .0001) return true;
+
+    final longitudePadding = math.min(
+      (360.0 - longitudeSpan) / 2,
+      longitudeSpan * .08,
+    );
+    final start = ((west - longitudePadding + 540.0) % 360.0) - 180.0;
+    final offset = ((longitude - start + 360.0) % 360.0);
+    return offset <= longitudeSpan + longitudePadding * 2;
+  }
+
+  double _distanceFromCamera(Memory memory) {
+    final latitudeA = _target.latitude * math.pi / 180.0;
+    final latitudeB = memory.latitude! * math.pi / 180.0;
+    final deltaLatitude = latitudeB - latitudeA;
+    final deltaLongitude =
+        (memory.longitude! - _target.longitude) * math.pi / 180.0;
+    final haversine = math.pow(math.sin(deltaLatitude / 2), 2) +
+        math.cos(latitudeA) *
+            math.cos(latitudeB) *
+            math.pow(math.sin(deltaLongitude / 2), 2);
+    return 6371000 *
+        2 *
+        math.asin(math.sqrt(haversine.clamp(0.0, 1.0)));
   }
 
   Future<void> _clearMemoryAnnotations(
@@ -908,8 +1038,10 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         if (!_isUsableController(controller)) return;
         if (show) {
           await _addBenMemoryLayer(controller);
+          unawaited(_refreshVisibleDiscoveries());
         } else {
           await _clearMemoryAnnotations(controller);
+          _clearVisibleDiscoveries();
         }
       });
     } catch (error) {
@@ -1073,6 +1205,201 @@ class _WalkButton extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: onTap,
             child: SizedBox(width: 42, height: 42, child: Icon(icon, color: Colors.white, size: 25)),
+          ),
+        ),
+      );
+}
+
+class _NearbyMemoriesShelf extends StatelessWidget {
+  final List<Memory> memories;
+  final int count;
+  final ValueChanged<Memory> onSelect;
+
+  const _NearbyMemoriesShelf({
+    super.key,
+    required this.memories,
+    required this.count,
+    required this.onSelect,
+  });
+
+  Widget _thumbnail(Memory memory) {
+    if (memory.photo != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.file(
+          memory.photo!,
+          width: 48,
+          height: 58,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _placeholder(memory),
+        ),
+      );
+    }
+    return _placeholder(memory);
+  }
+
+  Widget _placeholder(Memory memory) {
+    final icon = switch (memory.type) {
+      MemoryType.photo => Icons.photo_rounded,
+      MemoryType.video => Icons.play_circle_fill_rounded,
+      MemoryType.text => Icons.article_rounded,
+      MemoryType.music => Icons.music_note_rounded,
+      MemoryType.location => Icons.place_rounded,
+    };
+    return Container(
+      width: 48,
+      height: 58,
+      decoration: BoxDecoration(
+        color: BenTokens.cyan.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
+      ),
+      child: Icon(icon, color: BenTokens.cyan, size: 23),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xF20A1218),
+        borderRadius: BorderRadius.circular(22),
+        elevation: 16,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.explore_rounded,
+                    color: BenTokens.cyan,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 7),
+                  const Text(
+                    'BU BÖLGEDE KEŞFET',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .65,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '$count anı',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .62),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.swipe_rounded,
+                    color: Colors.white.withValues(alpha: .48),
+                    size: 15,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              SizedBox(
+                height: 78,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: memories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final memory = memories[index];
+                    final title = memory.title?.trim().isNotEmpty == true
+                        ? memory.title!.trim()
+                        : memory.hasText
+                            ? memory.text!.trim()
+                            : 'BEN Anısı';
+                    final owner =
+                        memory.ownerUsername?.trim().isNotEmpty == true
+                            ? '@${memory.ownerUsername!.trim()}'
+                            : 'Yakınlarda paylaşıldı';
+
+                    return Material(
+                      color: const Color(0xFF14242B),
+                      borderRadius: BorderRadius.circular(15),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(15),
+                        onTap: () => onSelect(memory),
+                        child: Container(
+                          width: 198,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: BenTokens.cyan.withValues(alpha: .16),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              _thumbnail(memory),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      owner,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: .58,
+                                        ),
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Row(
+                                      children: [
+                                        Text(
+                                          'Anıyı keşfet',
+                                          style: TextStyle(
+                                            color: BenTokens.cyan,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        SizedBox(width: 3),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          color: BenTokens.cyan,
+                                          size: 11,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       );
