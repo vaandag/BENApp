@@ -219,13 +219,22 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     final id = int.tryParse(_memory.id);
     if (id == null || !mounted) return;
     try {
-      final rows = await _api.get('memories/$id/comments');
-      final count = rows is List ? rows.length : _memory.commentsCount;
-      if (mounted) {
-        setState(() => _memory = _memory.copyWith(commentsCount: count));
+      final response = await _api.get('memories/$id/comments');
+      final rows = response is List
+          ? response
+          : response is Map && response['data'] is List
+              ? response['data'] as List
+              : null;
+      if (rows != null && mounted) {
+        setState(() => _memory = _memory.copyWith(commentsCount: rows.length));
       }
     } catch (_) {
       // The comment screen retains its own last confirmed view on offline use.
+    }
+    try {
+      await widget.onRefresh?.call();
+    } catch (_) {
+      // Keep the comment experience responsive if the feed refresh fails.
     }
   }
 
