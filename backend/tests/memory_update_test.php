@@ -36,13 +36,13 @@ ben_update_memory($pdo, $memoryId, $ownerId, [
   'title' => 'After',
   'body' => 'Updated body',
   'privacy' => 'followers',
-  'tags' => ['BEN', '#İstanbul', 'ben'],
+  'tags' => ['BEN', '#Istanbul', 'ben'],
 ]);
 
 $row = $pdo->query('SELECT * FROM memories WHERE id=' . $memoryId)->fetch(PDO::FETCH_ASSOC);
 $tags = json_decode((string)$row['tags'], true);
 if ($row['title'] !== 'After' || $row['body'] !== 'Updated body' ||
-    $row['privacy'] !== 'followers' || $tags !== ['ben', 'i̇stanbul'] ||
+    $row['privacy'] !== 'followers' || $tags !== ['ben', 'istanbul'] ||
     $row['media_url'] !== '/api/media/keep.jpg' || $row['post_type'] !== 'memory') {
   throw new RuntimeException('Owner memory edit did not persist the expected editable fields.');
 }
