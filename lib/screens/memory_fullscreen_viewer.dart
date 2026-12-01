@@ -11,6 +11,7 @@ import '../models/memory.dart';
 import '../services/auth_service.dart';
 import '../services/memory_repository.dart';
 import '../services/trust_safety_actions.dart';
+import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
 /// A single, immersive viewer for every memory type.
@@ -19,8 +20,16 @@ import '../features/messages/presentation/messages_screen.dart';
 class MemoryFullscreenViewer extends StatefulWidget {
   final Memory memory;
   final List<Memory> memories;
+  final Future<bool> Function(Memory memory)? onDelete;
+  final Future<void> Function()? onRefresh;
 
-  const MemoryFullscreenViewer({super.key, required this.memory, required this.memories});
+  const MemoryFullscreenViewer({
+    super.key,
+    required this.memory,
+    required this.memories,
+    this.onDelete,
+    this.onRefresh,
+  });
 
   @override
   State<MemoryFullscreenViewer> createState() => _MemoryFullscreenViewerState();
@@ -29,8 +38,10 @@ class MemoryFullscreenViewer extends StatefulWidget {
 class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   final MemoryRepository _repository = MemoryRepository();
   final ApiClient _api = ApiClient();
+  late Memory _memory;
   late bool _liked;
   late bool _pinned;
+  bool _actionBusy = false;
   VideoPlayerController? _video;
   bool _videoReady = false;
   bool _videoLoading = false;
@@ -39,13 +50,14 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   @override
   void initState() {
     super.initState();
-    _liked = widget.memory.isFavorite;
-    _pinned = widget.memory.isPinned;
+    _memory = widget.memory;
+    _liked = _memory.isFavorite;
+    _pinned = _memory.isPinned;
     _prepareVideo();
   }
 
   Future<void> _prepareVideo() async {
-    final source = widget.memory.video ?? widget.memory.mediaUrl;
+    final source = _memory.video ?? _memory.mediaUrl;
     if (source == null || source.isEmpty) {
       if (mounted) setState(() => _videoFailed = true);
       return;
@@ -101,36 +113,178 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     super.dispose();
   }
 
+  bool get _isServerMemory =>
+      _memory.ownerId != null && int.tryParse(_memory.id) != null;
+
+  bool get _canManageMemory {
+    final userId = AuthService.currentUser?.id;
+    return _memory.ownerId == null ||
+        (userId != null && userId > 0 && _memory.ownerId == userId);
+  }
+
+  void _showActionMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _toggleLike() async {
-    final next = !_liked;
-    try { await _repository.toggleFavorite(widget.memory.id); } catch (_) {}
-    final id = int.tryParse(widget.memory.id);
-    if (id != null) {
-      try { await _api.post('memories/$id/like', body: {'user_id': AuthService.currentUser?.id ?? 1}); } catch (_) {}
+    if (_actionBusy) return;
+    setState(() => _actionBusy = true);
+    try {
+      if (_isServerMemory) {
+        final result = await _api.post('memories/${_memory.id}/like');
+        final active = result is Map && result['active'] is bool
+            ? result['active'] as bool
+            : !_liked;
+        final count = result is Map
+            ? int.tryParse('${result['count'] ?? ''}')
+            : null;
+        if (!mounted) return;
+        setState(() {
+          _liked = active;
+          _memory = _memory.copyWith(
+            isFavorite: active,
+            likesCount: count ?? (_memory.likesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff),
+          );
+        });
+      } else {
+        await _repository.toggleFavorite(_memory.id);
+        if (!mounted) return;
+        setState(() {
+          _liked = !_liked;
+          _memory = _memory.copyWith(isFavorite: _liked);
+        });
+      }
+    } catch (error) {
+      _showActionMessage(error.toString().replaceFirst('ApiException: ', 'Beğeni kaydedilemedi: '));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
     }
-    if (mounted) setState(() => _liked = next);
   }
 
   Future<void> _togglePin() async {
-    final next = !_pinned;
-    try { await _repository.togglePinned(widget.memory.id); } catch (_) {}
-    final id = int.tryParse(widget.memory.id);
-    if (id != null) {
-      try { await _api.post('memories/$id/save', body: {'user_id': AuthService.currentUser?.id ?? 1}); } catch (_) {}
+    if (_actionBusy) return;
+    setState(() => _actionBusy = true);
+    try {
+      if (_isServerMemory) {
+        final result = await _api.post('memories/${_memory.id}/save');
+        final active = result is Map && result['active'] is bool
+            ? result['active'] as bool
+            : !_pinned;
+        final count = result is Map
+            ? int.tryParse('${result['count'] ?? ''}')
+            : null;
+        if (!mounted) return;
+        setState(() {
+          _pinned = active;
+          _memory = _memory.copyWith(
+            isPinned: active,
+            savesCount: count ?? (_memory.savesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff),
+          );
+        });
+      } else {
+        await _repository.togglePinned(_memory.id);
+        if (!mounted) return;
+        setState(() {
+          _pinned = !_pinned;
+          _memory = _memory.copyWith(isPinned: _pinned);
+        });
+      }
+    } catch (error) {
+      _showActionMessage(error.toString().replaceFirst('ApiException: ', 'Kaydetme işlemi başarısız: '));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
     }
-    if (mounted) setState(() => _pinned = next);
   }
 
   Future<void> _openComments() async {
     await BenRoutes.openComments(
       context,
-      memoryId: int.tryParse(widget.memory.id),
-      memoryKey: widget.memory.id,
+      memoryId: int.tryParse(_memory.id),
+      memoryKey: _memory.id,
+      initialCount: _memory.commentsCount,
     );
+    final id = int.tryParse(_memory.id);
+    if (id == null || !mounted) return;
+    try {
+      final rows = await _api.get('memories/$id/comments');
+      final count = rows is List ? rows.length : _memory.commentsCount;
+      if (mounted) {
+        setState(() => _memory = _memory.copyWith(commentsCount: count));
+      }
+    } catch (_) {
+      // The comment screen retains its own last confirmed view on offline use.
+    }
+  }
+
+  Future<void> _editMemory() async {
+    final updated = await Navigator.of(context).push<Memory>(
+      MaterialPageRoute(builder: (_) => EditMemoryScreen(memory: _memory)),
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _memory = updated;
+      _liked = updated.isFavorite;
+      _pinned = updated.isPinned;
+    });
+    await widget.onRefresh?.call();
+  }
+
+  Future<void> _deleteMemory() async {
+    if (_actionBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Anı silinsin mi?'),
+        content: const Text('Bu işlem anıyı ve ona bağlı yorumları kaldırır. Geri alınamaz.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: BenTokens.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Anıyı sil'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _actionBusy = true);
+    try {
+      final bool deleted;
+      if (widget.onDelete != null) {
+        deleted = await widget.onDelete!(_memory);
+      } else {
+        if (_isServerMemory) {
+          await _api.delete('memories/${_memory.id}');
+        } else {
+          await _repository.remove(_memory.id);
+        }
+        deleted = true;
+      }
+      if (!mounted) return;
+      if (!deleted) {
+        _showActionMessage('Anı silinemedi. Tekrar deneyebilirsin.');
+        return;
+      }
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      _showActionMessage(error.toString().replaceFirst('ApiException: ', 'Anı silinemedi: '));
+    } finally {
+      if (mounted) setState(() => _actionBusy = false);
+    }
   }
 
   Future<void> _share() async {
-    final memory = widget.memory;
+    final memory = _memory;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -168,7 +322,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   }
 
   Widget _media() {
-    final memory = widget.memory;
+    final memory = _memory;
     if (memory.photo != null && memory.photo!.existsSync()) {
       return InteractiveViewer(
         minScale: .75,
@@ -252,7 +406,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   }
 
   Widget _textMemory() {
-    final text = widget.memory.text ?? widget.memory.description ?? 'Bu anıda medya yok.';
+    final text = _memory.text ?? _memory.description ?? 'Bu anıda medya yok.';
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(28, 100, 28, 180),
@@ -263,7 +417,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
 
   @override
   Widget build(BuildContext context) {
-    final memory = widget.memory;
+    final memory = _memory;
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
