@@ -28,4 +28,39 @@ void main() {
     expect(find.text('BEN'), findsNothing);
     expect(find.byType(Image), findsNothing);
   });
+
+  testWidgets('loading bar advances during session restore and completes when ready',
+      (tester) async {
+    var finished = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BENParticleSplashScreen(
+          isReady: false,
+          onFinished: () => finished = true,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+    final loading = tester.widget<FractionallySizedBox>(
+      find.byKey(const ValueKey('ben-loading-progress')),
+    );
+    expect(loading.widthFactor, greaterThan(0.20));
+    expect(loading.widthFactor, lessThan(0.92));
+    expect(finished, isFalse);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BENParticleSplashScreen(
+          isReady: true,
+          onFinished: () => finished = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final complete = tester.widget<FractionallySizedBox>(
+      find.byKey(const ValueKey('ben-loading-progress')),
+    );
+    expect(complete.widthFactor, 1);
+    expect(finished, isTrue);
+  });
 }

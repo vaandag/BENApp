@@ -92,6 +92,7 @@ class _BENAppState extends State<BENApp> {
       themeMode: _themeMode,
       home: (_booting || !_splashFinished)
           ? BENParticleSplashScreen(
+              isReady: !_booting,
               onFinished: () {
                 if (mounted && !_splashFinished) {
                   setState(() => _splashFinished = true);

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'app_tokens.dart';
 
 class AppTheme {
-  // Compatibility aliases used by legacy BEN screens.
   static const Color ink = BenTokens.ink;
   static const Color navy = BenTokens.navy;
   static const Color paper = BenTokens.paper;
@@ -11,548 +10,155 @@ class AppTheme {
 
   AppTheme._();
 
-  static ThemeData light() {
+  static ThemeData light() => _build(Brightness.light);
+  static ThemeData dark() => _build(Brightness.dark);
+
+  static ThemeData _build(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final surface = dark ? BenTokens.panel : Colors.white;
+    final foreground = dark ? BenTokens.white : BenTokens.ink;
+    final outline = dark
+        ? BenTokens.line.withValues(alpha: .72)
+        : BenTokens.ink.withValues(alpha: .10);
+
     final scheme = ColorScheme.fromSeed(
       seedColor: BenTokens.cyan,
-      brightness: Brightness.light,
+      brightness: brightness,
     ).copyWith(
-      primary: BenTokens.ink,
-      secondary: BenTokens.cyanDeep,
-      surface: Colors.white,
-      onSurface: BenTokens.ink,
+      primary: BenTokens.cyan,
+      onPrimary: BenTokens.ink,
+      secondary: BenTokens.gold,
+      onSecondary: BenTokens.ink,
+      surface: surface,
+      onSurface: foreground,
+      outline: outline,
+      error: BenTokens.danger,
+    );
+
+    const textTheme = TextTheme(
+      displaySmall: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -.8, height: 1.08),
+      headlineSmall: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -.55, height: 1.12),
+      titleLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -.25, height: 1.18),
+      titleMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -.1, height: 1.22),
+      titleSmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.22),
+      bodyLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.38),
+      bodyMedium: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.38),
+      bodySmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, height: 1.34),
+      labelLarge: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .05),
+      labelMedium: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .12),
+    );
+
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(BenTokens.radiusMd),
+      borderSide: BorderSide(color: outline),
     );
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: BenTokens.paper,
+      scaffoldBackgroundColor: dark ? BenTokens.night : BenTokens.paper,
       fontFamily: 'sans',
-
-      textTheme: const TextTheme(
-        displaySmall: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -1.0,
-          height: 1.10,
-        ),
-        headlineSmall: TextStyle(
-          fontSize: 26,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.7,
-          height: 1.15,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 21,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.35,
-          height: 1.20,
-        ),
-        titleMedium: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
-          height: 1.25,
-        ),
-        titleSmall: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          height: 1.25,
-        ),
-        bodyLarge: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w400,
-          height: 1.45,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w400,
-          height: 1.45,
-        ),
-        bodySmall: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w400,
-          height: 1.40,
-        ),
-        labelLarge: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.05,
-        ),
-        labelMedium: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.15,
-        ),
-      ),
-
-      splashColor: BenTokens.cyan.withValues(alpha: .08),
+      textTheme: textTheme,
+      splashColor: BenTokens.cyan.withValues(alpha: dark ? .10 : .07),
       highlightColor: BenTokens.cyan.withValues(alpha: .04),
-
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
-        foregroundColor: BenTokens.ink,
+        foregroundColor: foreground,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
+        titleTextStyle: TextStyle(color: foreground, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -.2),
       ),
-
       cardTheme: CardThemeData(
-        color: Colors.white,
+        color: surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(BenTokens.radiusLg),
+          side: BorderSide(color: outline),
         ),
       ),
-
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: dark ? const Color(0xF20D1D18) : Colors.white,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: BenTokens.cyan.withValues(alpha: .18),
-        height: 72,
-        labelTextStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        indicatorColor: BenTokens.cyan.withValues(alpha: dark ? .16 : .12),
+        height: 66,
+        labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
       ),
-
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFECECEC),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BenTokens.radiusMd),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BenTokens.radiusMd),
-          borderSide: BorderSide.none,
-        ),
+        fillColor: dark ? BenTokens.panel2 : const Color(0xFFEAF1EE),
+        hintStyle: TextStyle(color: foreground.withValues(alpha: .46), fontSize: 12, fontWeight: FontWeight.w500),
+        labelStyle: TextStyle(color: foreground.withValues(alpha: .68), fontSize: 12, fontWeight: FontWeight.w600),
+        border: fieldBorder,
+        enabledBorder: fieldBorder,
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(BenTokens.radiusMd),
-          borderSide: const BorderSide(
-            color: BenTokens.cyanDeep,
-            width: 1.2,
-          ),
+          borderSide: const BorderSide(color: BenTokens.cyan, width: 1.3),
         ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       ),
-
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(
-            Size(0, 48),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 12,
-            ),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(
-                BenTokens.radiusMd,
-              ),
-            ),
-          ),
-          backgroundColor: const WidgetStatePropertyAll(
-            BenTokens.cyan,
-          ),
-          foregroundColor: const WidgetStatePropertyAll(
-            BenTokens.ink,
-          ),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 18, vertical: 11)),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(BenTokens.radiusMd))),
+          backgroundColor: const WidgetStatePropertyAll(BenTokens.cyan),
+          foregroundColor: const WidgetStatePropertyAll(BenTokens.ink),
           elevation: const WidgetStatePropertyAll(0),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
         ),
       ),
-
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(
-            Size(0, 48),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 12,
-            ),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(
-                BenTokens.radiusMd,
-              ),
-            ),
-          ),
-          side: const WidgetStatePropertyAll(
-            BorderSide(
-              color: BenTokens.cyanDeep,
-              width: 1,
-            ),
-          ),
-          foregroundColor: const WidgetStatePropertyAll(
-            BenTokens.ink,
-          ),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 18, vertical: 11)),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(BenTokens.radiusMd))),
+          side: WidgetStatePropertyAll(BorderSide(color: BenTokens.cyan.withValues(alpha: .48))),
+          foregroundColor: WidgetStatePropertyAll(dark ? BenTokens.cyan : BenTokens.cyanDeep),
+          textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
         ),
       ),
-
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(
-            Size(0, 44),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(
-                BenTokens.radiusSm,
-              ),
-            ),
-          ),
-          foregroundColor: const WidgetStatePropertyAll(
-            BenTokens.cyanDeep,
-          ),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
+          foregroundColor: WidgetStatePropertyAll(dark ? BenTokens.cyan : BenTokens.cyanDeep),
+          textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
         ),
       ),
-
       chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFFECECEC),
-        selectedColor: BenTokens.cyan.withValues(alpha: .18),
-        side: BorderSide.none,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(99),
-        ),
-        labelStyle: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 6,
-        ),
-      ),
-
-      floatingActionButtonTheme:
-          const FloatingActionButtonThemeData(
-        backgroundColor: BenTokens.ink,
-        foregroundColor: BenTokens.cyan,
-      ),
-
-      dividerTheme: DividerThemeData(
-        color: BenTokens.ink.withValues(alpha: .07),
-      ),
-    );
-  }
-
-  static ThemeData dark() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: BenTokens.cyan,
-      brightness: Brightness.dark,
-    ).copyWith(
-      primary: BenTokens.cyan,
-      secondary: BenTokens.cyan,
-      surface: BenTokens.panel,
-      onSurface: BenTokens.white,
-      outline: Colors.white.withValues(alpha: .10),
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: BenTokens.night,
-      fontFamily: 'sans',
-
-      textTheme: const TextTheme(
-        displaySmall: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -1.0,
-          height: 1.10,
-        ),
-        headlineSmall: TextStyle(
-          fontSize: 26,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.7,
-          height: 1.15,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 21,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.35,
-          height: 1.20,
-        ),
-        titleMedium: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
-          height: 1.25,
-        ),
-        titleSmall: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          height: 1.25,
-        ),
-        bodyLarge: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w400,
-          height: 1.45,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w400,
-          height: 1.45,
-        ),
-        bodySmall: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w400,
-          height: 1.40,
-        ),
-        labelLarge: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.05,
-        ),
-        labelMedium: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.15,
-        ),
-      ),
-
-      splashColor: BenTokens.cyan.withValues(alpha: .10),
-      highlightColor: BenTokens.cyan.withValues(alpha: .05),
-
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        foregroundColor: BenTokens.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-      ),
-
-      cardTheme: CardThemeData(
-        color: BenTokens.panel,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            BenTokens.radiusLg,
-          ),
-          side: BorderSide(
-            color: BenTokens.line.withValues(alpha: .58),
-          ),
-        ),
-      ),
-
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xE6101010),
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: BenTokens.cyan.withValues(alpha: .15),
-        height: 72,
-        labelTextStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF111111),
-        hintStyle: const TextStyle(
-          color: BenTokens.muted,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            BenTokens.radiusMd,
-          ),
-          borderSide: BorderSide(
-            color: Colors.white.withValues(alpha: .06),
-          ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            BenTokens.radiusMd,
-          ),
-          borderSide: BorderSide(
-            color: Colors.white.withValues(alpha: .06),
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            BenTokens.radiusMd,
-          ),
-          borderSide: const BorderSide(
-            color: BenTokens.cyan,
-            width: 1.2,
-          ),
-        ),
-      ),
-
-      filledButtonTheme: FilledButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(
-            Size(0, 48),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 12,
-            ),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(
-                BenTokens.radiusMd,
-              ),
-            ),
-          ),
-          backgroundColor: const WidgetStatePropertyAll(
-            BenTokens.cyan,
-          ),
-          foregroundColor: const WidgetStatePropertyAll(
-            BenTokens.ink,
-          ),
-          elevation: const WidgetStatePropertyAll(0),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(
-            Size(0, 48),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 12,
-            ),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(
-                BenTokens.radiusMd,
-              ),
-            ),
-          ),
-          side: WidgetStatePropertyAll(
-            BorderSide(
-              color: BenTokens.cyan.withValues(alpha: .42),
-              width: 1,
-            ),
-          ),
-          foregroundColor: const WidgetStatePropertyAll(
-            BenTokens.cyan,
-          ),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-
-      textButtonTheme: TextButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(
-            Size(0, 44),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(
-                BenTokens.radiusSm,
-              ),
-            ),
-          ),
-          foregroundColor: const WidgetStatePropertyAll(
-            BenTokens.cyan,
-          ),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-
-      chipTheme: ChipThemeData(
-        backgroundColor: BenTokens.panel2,
+        backgroundColor: dark ? BenTokens.panel2 : const Color(0xFFEAF1EE),
         selectedColor: BenTokens.cyan.withValues(alpha: .16),
-        side: BorderSide(
-          color: BenTokens.cyan.withValues(alpha: .08),
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(99),
-        ),
-        labelStyle: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: BenTokens.white,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 6,
-        ),
+        side: BorderSide(color: outline),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
+        labelStyle: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w700),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       ),
-
-      floatingActionButtonTheme:
-          const FloatingActionButtonThemeData(
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: BenTokens.cyan,
         foregroundColor: BenTokens.ink,
       ),
-
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: BenTokens.panel,
-        modalBackgroundColor: BenTokens.panel,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: dark ? BenTokens.panel : Colors.white,
+        modalBackgroundColor: dark ? BenTokens.panel : Colors.white,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
       ),
-
-      dividerTheme: DividerThemeData(
-        color: Colors.white.withValues(alpha: .07),
+      dialogTheme: DialogThemeData(
+        backgroundColor: dark ? BenTokens.panel : Colors.white,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(color: foreground, fontSize: 16, fontWeight: FontWeight.w800),
+        contentTextStyle: TextStyle(color: foreground.withValues(alpha: .78), fontSize: 12, fontWeight: FontWeight.w500),
       ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: dark ? BenTokens.panel2 : BenTokens.ink,
+        contentTextStyle: const TextStyle(color: BenTokens.white, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+      dividerTheme: DividerThemeData(color: outline),
     );
   }
 }
