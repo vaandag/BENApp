@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:benapp/app.dart';
+import 'package:benapp/screens/ben_particle_splash_screen.dart';
 
 const _secureStorageChannel =
     MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
@@ -19,20 +20,20 @@ void main() {
     );
   });
 
-  testWidgets('BENApp shows branded splash on startup', (tester) async {
+  testWidgets('BENApp shows wordmark and loading bar on startup', (tester) async {
     await tester.pumpWidget(const BENApp());
 
     expect(find.byType(MaterialApp), findsOneWidget);
-
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'BEN');
 
-    expect(find.byKey(const ValueKey('ben-startup-mark')), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
-    final logo = tester.widget<Image>(find.byType(Image));
-    expect((logo.image as AssetImage).assetName,
-        'assets/branding/ben_pin_glossy_transparent.png');
-    expect(find.text('İNSAN  •  ZAMAN  •  YER  •  ANI'), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(BENParticleSplashScreen), findsOneWidget);
+    expect(find.text('BEN'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('ben-startup-wordmark')), findsOneWidget);
+    expect(find.byWidgetPredicate(
+      (widget) => widget is Semantics &&
+          widget.properties.label == 'BEN yükleniyor',
+    ), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
   });
 }
