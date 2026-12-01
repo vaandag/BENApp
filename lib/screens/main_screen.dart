@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'dart:ui';
 
@@ -61,6 +62,7 @@ class _MainScreenState
 
   int _selectedIndex = 0;
   bool _mapInitialized = false;
+  Uint8List? _profileMapPreviewBytes;
 
   List<Memory> _memories = [];
   List<Memory> _connectionMemories = [];
@@ -550,6 +552,10 @@ class _MainScreenState
               memories: _memories,
               focusMemory: _mapFocusMemory,
               embedded: true,
+              onPreviewImage: (bytes) {
+                if (!mounted) return;
+                setState(() => _profileMapPreviewBytes = bytes);
+              },
             )
           : const SizedBox.shrink(key: PageStorageKey('ben-world-map-placeholder')),
       const SizedBox.shrink(key: PageStorageKey('ben-create-placeholder')),
@@ -565,6 +571,7 @@ class _MainScreenState
           _mapInitialized = true;
           _selectedIndex = 1;
         }),
+        mapPreviewImage: _profileMapPreviewBytes,
       ),
     ];
 
