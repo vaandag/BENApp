@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/network/api_client.dart';
 import '../core/config/map_config.dart';
+import '../features/memories/data/php_memory_repository.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
@@ -23,8 +24,8 @@ const _night = BenTokens.night;
 const _panel = BenTokens.panel;
 const _panelRaised = BenTokens.panel2;
 const _line = BenTokens.line;
-const _teal = BenTokens.cyan;
-const _tealSoft = BenTokens.cyanSoft;
+const _teal = Color(0xFF2ED9D0);
+const _tealSoft = Color(0xFFA5F0EC);
 const _gold = BenTokens.gold;
 const _white = BenTokens.white;
 const _muted = BenTokens.muted;
@@ -35,6 +36,7 @@ class ProfileScreen extends StatefulWidget {
   final ValueChanged<ThemeMode> onThemeChanged;
   final VoidCallback onLogout;
   final BenUser? currentUser;
+  final VoidCallback onOpenMap;
 
   const ProfileScreen({
     super.key,
@@ -43,6 +45,7 @@ class ProfileScreen extends StatefulWidget {
     required this.onThemeChanged,
     required this.onLogout,
     this.currentUser,
+    required this.onOpenMap,
   });
 
   @override
@@ -53,11 +56,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int followers = 0;
   int followingCount = 0;
   final ApiClient _api = ApiClient();
+  late final PhpMemoryRepository _memoryRepository;
+  List<Memory> _remoteOwnMemories = const <Memory>[];
+  bool _ownMemoriesLoaded = false;
 
   @override
   void initState() {
     super.initState();
+    _memoryRepository = PhpMemoryRepository(_api);
     _loadSocial();
+    _loadOwnMemories();
+  }
+
+  Future<void> _loadOwnMemories() async {
+    final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
+    if (userId == null || userId <= 0) {
+      if (mounted) setState(() => _ownMemoriesLoaded = true);
+      return;
+    }
+    try {
+      final memories = await _memoryRepository.list(
+        scope: 'discover',
+        userId: userId,
+        limit: 100,
+      );
+      if (!mounted) return;
+      setState(() {
+        _remoteOwnMemories = memories
+            .where((memory) => !memory.isExpired)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        _ownMemoriesLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _ownMemoriesLoaded = true);
+    }
+  }
+
+  List<Memory> get _profileMemories {
+    final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
+    if (!_ownMemoriesLoaded) {
+      return widget.memories
+          .where((memory) =>
+              !memory.isExpired &&
+              (memory.ownerId == null || memory.ownerId == userId))
+          .toList();
+    }
+    final byId = <String, Memory>{};
+    for (final memory in widget.memories) {
+      if (!memory.isExpired && memory.ownerId == null) {
+        byId[memory.id] = memory;
+      }
+    }
+    for (final memory in _remoteOwnMemories) {
+      byId[memory.id] = memory;
+    }
+    return byId.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   Future<void> _loadSocial() async {
@@ -82,14 +137,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return _ProfileExperience(
-      memories: widget.memories.where((m) => !m.isExpired).toList(),
+      memories: _profileMemories,
       followers: followers,
       followingCount: followingCount,
       themeMode: widget.themeMode,
       onThemeChanged: widget.onThemeChanged,
       onLogout: widget.onLogout,
       username: widget.currentUser?.username ?? 'Bican',
-      currentUserId: widget.currentUser?.id,
+      currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
+      onOpenMap: widget.onOpenMap,
     );
   }
 }
@@ -103,6 +159,7 @@ class _ProfileExperience extends StatefulWidget {
   final VoidCallback onLogout;
   final String username;
   final int? currentUserId;
+  final VoidCallback onOpenMap;
 
   const _ProfileExperience({
     required this.memories,
@@ -113,6 +170,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.onLogout,
     required this.username,
     required this.currentUserId,
+    required this.onOpenMap,
   });
 
   @override
@@ -984,58 +1042,53 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         const SizedBox(height: 16),
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.fromLTRB(14, 12, 12, 13),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 15,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFF14272A),
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(color: const Color(0xFF294246)),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Stack(
+                            alignment: Alignment.center,
                             children: [
-                              Row(
-                                children: [
-                                  const Text(
-                                    'HAKKINDA',
-                                    style: TextStyle(
-                                      color: _tealSoft,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 1.2,
+                              Padding(
+                                padding: EdgeInsets.only(right: _editing ? 22 : 0),
+                                child: GestureDetector(
+                                  onTap: _editing ? _showBioEditor : null,
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: Text(
+                                      _bio.trim().isEmpty
+                                          ? '$_name’in dünyası'
+                                          : _bio,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: _bioStyle(size: 14),
                                     ),
-                                  ),
-                                  const Spacer(),
-                                  if (_editing)
-                                    InkWell(
-                                      onTap: _showBioEditor,
-                                      borderRadius: BorderRadius.circular(20),
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(4),
-                                        child: Icon(
-                                          Icons.edit_rounded,
-                                          size: 15,
-                                          color: _teal,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 7),
-                              GestureDetector(
-                                onTap: _editing ? _showBioEditor : null,
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    _bio.trim().isEmpty
-                                        ? '$_name’in dünyası'
-                                        : _bio,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.start,
-                                    style: _bioStyle(size: 13),
                                   ),
                                 ),
                               ),
+                              if (_editing)
+                                Positioned(
+                                  right: 0,
+                                  top: 0,
+                                  child: InkWell(
+                                    onTap: _showBioEditor,
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(4),
+                                      child: Icon(
+                                        Icons.edit_rounded,
+                                        size: 15,
+                                        color: _teal,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
