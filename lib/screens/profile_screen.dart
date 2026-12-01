@@ -1627,8 +1627,50 @@ class _RouteGroup {
   Memory? get coverMemory {
     for (final memory in memories) {
       if (memory.photo != null && memory.photo!.existsSync()) return memory;
+      if (memory.type == MemoryType.photo &&
+          memory.mediaUrl?.trim().isNotEmpty == true) {
+        return memory;
+      }
     }
     return null;
+  }
+}
+
+class _MemoryCover extends StatelessWidget {
+  final Memory? memory;
+  final Widget fallback;
+
+  const _MemoryCover({
+    required this.memory,
+    required this.fallback,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final item = memory;
+    if (item == null || item.type != MemoryType.photo) return fallback;
+    final localPhoto = item.photo;
+    if (localPhoto != null && localPhoto.existsSync()) {
+      return Image.file(
+        localPhoto,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    }
+    final mediaUrl = item.mediaUrl?.trim();
+    if (mediaUrl == null || mediaUrl.isEmpty) return fallback;
+    try {
+      final api = ApiClient();
+      final uri = api.resolveMediaUri(mediaUrl);
+      return Image.network(
+        uri.toString(),
+        headers: api.authorizationHeaders,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    } catch (_) {
+      return fallback;
+    }
   }
 }
 
@@ -1640,7 +1682,6 @@ class _RouteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = route.coverMemory;
-    final coverPhoto = cover?.photo;
     return SizedBox(
       width: 208,
       child: Material(
@@ -1661,10 +1702,10 @@ class _RouteCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (coverPhoto != null && coverPhoto.existsSync())
-                        Image.file(coverPhoto, fit: BoxFit.cover)
-                      else
-                        const _ScenicFallback(icon: Icons.route_rounded),
+                      _MemoryCover(
+                        memory: cover,
+                        fallback: const _ScenicFallback(icon: Icons.route_rounded),
+                      ),
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -1678,11 +1719,6 @@ class _RouteCard extends StatelessWidget {
                         left: 10,
                         top: 10,
                         child: _MiniTag(text: '${route.memories.length} durak'),
-                      ),
-                      const Positioned(
-                        right: 10,
-                        top: 10,
-                        child: Icon(Icons.more_vert_rounded, color: Colors.white, size: 19),
                       ),
                     ],
                   ),
@@ -1726,7 +1762,6 @@ class _PinCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final photo = memory.photo;
     return SizedBox(
       width: 165,
       child: Material(
@@ -1747,10 +1782,10 @@ class _PinCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (photo != null && photo.existsSync())
-                        Image.file(photo, fit: BoxFit.cover)
-                      else
-                        const _ScenicFallback(icon: Icons.location_on_rounded),
+                      _MemoryCover(
+                        memory: memory,
+                        fallback: const _ScenicFallback(icon: Icons.location_on_rounded),
+                      ),
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -1771,7 +1806,7 @@ class _PinCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 7, 8, 9),
                   child: Text(
-                    _coordinatesLabel(memory),
+                    _memoryCardTitle(memory),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -2344,6 +2379,42 @@ class _BadgesTab extends StatelessWidget {
   }
 }
 
+String _memoryTypeLabel(MemoryType type) {
+  switch (type) {
+    case MemoryType.photo:
+      return 'Fotoğraf anısı';
+    case MemoryType.video:
+      return 'Video anısı';
+    case MemoryType.text:
+      return 'Yazı anısı';
+    case MemoryType.music:
+      return 'Müzik anısı';
+    case MemoryType.location:
+      return 'Konum anısı';
+  }
+}
+
+IconData _memoryTypeIcon(MemoryType type) {
+  switch (type) {
+    case MemoryType.photo:
+      return Icons.photo_rounded;
+    case MemoryType.video:
+      return Icons.play_circle_fill_rounded;
+    case MemoryType.text:
+      return Icons.article_rounded;
+    case MemoryType.music:
+      return Icons.music_note_rounded;
+    case MemoryType.location:
+      return Icons.place_rounded;
+  }
+}
+
+String _memoryCardTitle(Memory memory) {
+  if (memory.title?.trim().isNotEmpty == true) return memory.title!.trim();
+  if (memory.hasText) return memory.text!.trim();
+  return _memoryTypeLabel(memory.type);
+}
+
 String _formatDate(DateTime date) {
   const months = [
     'Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz',
@@ -2352,12 +2423,3 @@ String _formatDate(DateTime date) {
   return '${date.day} ${months[date.month - 1]} ${date.year}';
 }
 
-String _coordinatesLabel(Memory memory) {
-  final latitude = memory.latitude;
-  final longitude = memory.longitude;
-  if (latitude == null || longitude == null) return 'Konum pini';
-  final latDirection = latitude >= 0 ? 'K' : 'G';
-  final lonDirection = longitude >= 0 ? 'D' : 'B';
-  return '${latitude.abs().toStringAsFixed(2)}°$latDirection · '
-      '${longitude.abs().toStringAsFixed(2)}°$lonDirection';
-}
