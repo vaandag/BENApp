@@ -162,7 +162,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           _enqueueAnnotationUpdate(
             controller,
             () => _addBenMemoryLayer(controller),
-          ).catchError((Object _) {}),
+          ).then((_) {
+            _schedulePreviewSnapshot(controller);
+          }).catchError((Object _) {}),
         );
         unawaited(_refreshVisibleDiscoveries());
       });
