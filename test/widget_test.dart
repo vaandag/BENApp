@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:benapp/app.dart';
-import 'package:benapp/screens/ben_particle_splash_screen.dart';
 
 const _secureStorageChannel =
     MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
@@ -28,7 +27,7 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'BEN');
 
-    expect(find.byType(BENParticleSplashScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('ben-startup-mark')), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
     final logo = tester.widget<Image>(find.byType(Image));
     expect((logo.image as AssetImage).assetName,
