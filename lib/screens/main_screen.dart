@@ -153,7 +153,23 @@ class _MainScreenState
     final targetId = int.tryParse('${notification['target_id'] ?? ''}') ??
         int.tryParse('${notification['actor_user_id'] ?? ''}');
     if (targetId == null || targetId <= 0) {
-      _showMessage('Bu eski bildirimin açılabilir bir içerik bağlantısı yok.');
+      final text = notification['text']?.toString().trim() ?? '';
+      final isAnnouncement = notification['type'] == 'announcement';
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(isAnnouncement ? 'BEN duyurusu' : 'Bildirim ayrıntısı'),
+          content: Text(
+            text.isEmpty ? 'Bu bildirimin ayrıntısı bulunamadı.' : text,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Kapat'),
+            ),
+          ],
+        ),
+      );
       return;
     }
 
