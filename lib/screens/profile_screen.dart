@@ -1006,12 +1006,38 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
           ),
           const _MapAtmosphere(),
           Positioned(
+            left: 14,
             right: 14,
             bottom: 14,
-            child: _RoundAction(
-              icon: Icons.explore_rounded,
-              tooltip: '3D haritayı aç',
-              onTap: widget.onOpenMap,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xE90A1718),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: _teal.withValues(alpha: .34)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.threed_rotation_rounded, color: _teal, size: 15),
+                      SizedBox(width: 7),
+                      Text(
+                        'ETKİLEŞİMLİ 3D HARİTAYI AÇ',
+                        style: TextStyle(color: _white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .45),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _RoundAction(
+                  icon: Icons.explore_rounded,
+                  tooltip: '3D haritayı aç',
+                  onTap: widget.onOpenMap,
+                ),
+              ],
             ),
           ),
           Positioned(
@@ -2282,6 +2308,10 @@ class _BadgesTabState extends State<_BadgesTab> {
     final badges = _rank?['badges'] is List
         ? (_rank!['badges'] as List).whereType<Map>().toList()
         : <Map>[];
+    final earnedBadges = badges.where((badge) => badge['earned'] == true).length;
+    final xpBreakdown = _rank?['xp_breakdown'] is Map
+        ? Map<String, dynamic>.from(_rank!['xp_breakdown'] as Map)
+        : <String, dynamic>{};
 
     return Material(
       color: _panel,
@@ -2396,18 +2426,20 @@ class _BadgesTabState extends State<_BadgesTab> {
             runSpacing: 8,
             children: [
               _RankCount(label: 'Anı', value: _number(counts['memories'])),
+              _RankCount(label: 'Story', value: _number(counts['stories'])),
               _RankCount(label: 'Yorum', value: _number(counts['comments'])),
               _RankCount(label: 'Beğeni', value: _number(counts['likes'])),
               _RankCount(label: 'Takip', value: _number(counts['following'])),
               _RankCount(label: 'Mesaj', value: _number(counts['regional_messages'])),
               _RankCount(label: 'Canlı', value: _number(counts['lives'])),
+              _RankCount(label: 'Canlı yorum', value: _number(counts['live_chat_messages'])),
             ],
           ),
           const SizedBox(height: 20),
           Row(
             children: [
               const Expanded(child: Text('Rozet koleksiyonu', style: TextStyle(color: _white, fontSize: 15, fontWeight: FontWeight.w900))),
-              Text('${badges.length} kazanıldı', style: const TextStyle(color: _tealSoft, fontSize: 11, fontWeight: FontWeight.w800)),
+              Text('$earnedBadges / ${badges.length} kazanıldı', style: const TextStyle(color: _tealSoft, fontSize: 11, fontWeight: FontWeight.w800)),
             ],
           ),
           const SizedBox(height: 10),
@@ -2420,7 +2452,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                 border: Border.all(color: _line),
               ),
               child: const Text(
-                'Henüz rozet kazanmadın. İlk anını paylaş, keşfe katıl ve BEN topluluğunda iz bırak.',
+                'İlk rozetini kazanmak için anı paylaş, yorum yap, keşfe katıl veya canlı yayına başla.',
                 style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
               ),
             ),
@@ -2431,31 +2463,64 @@ class _BadgesTabState extends State<_BadgesTab> {
               itemCount: badges.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 12,
-                childAspectRatio: .92,
+                crossAxisSpacing: 9,
+                mainAxisSpacing: 11,
+                childAspectRatio: .76,
               ),
               itemBuilder: (context, index) {
                 final badge = badges[index];
                 final name = badge['name']?.toString() ?? 'BEN rozeti';
                 final description = badge['description']?.toString() ?? '';
+                final earned = badge['earned'] == true;
+                final current = _number(badge['current']);
+                final target = _number(badge['target']);
+                final rawBadgeProgress = badge['progress'];
+                final badgeProgress = rawBadgeProgress is num
+                    ? rawBadgeProgress.toDouble().clamp(0.0, 1.0)
+                    : (target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0);
                 return Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.fromLTRB(8, 11, 8, 9),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    color: const Color(0xFF172A26),
-                    border: Border.all(color: _teal.withValues(alpha: .3)),
+                    color: earned ? const Color(0xFF183A32) : const Color(0xFF141F1D),
+                    border: Border.all(
+                      color: earned ? _gold.withValues(alpha: .48) : _line.withValues(alpha: .85),
+                    ),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.workspace_premium_rounded, color: _gold, size: 30),
-                      const SizedBox(height: 8),
+                      Icon(
+                        earned ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded,
+                        color: earned ? _gold : Colors.white38,
+                        size: 27,
+                      ),
+                      const SizedBox(height: 7),
                       Text(name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _white, fontSize: 11, fontWeight: FontWeight.w900)),
+                        style: TextStyle(color: earned ? _white : Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 4),
-                      Text(description, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _muted, fontSize: 9, height: 1.25)),
+                      Text(description, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _muted, fontSize: 8.5, height: 1.2)),
+                      const Spacer(),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: earned ? 1 : badgeProgress,
+                          minHeight: 4,
+                          backgroundColor: Colors.white.withValues(alpha: .10),
+                          valueColor: AlwaysStoppedAnimation<Color>(earned ? _gold : _teal),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        earned ? 'KAZANILDI' : (target > 0 ? '$current / $target' : 'KİLİTLİ'),
+                        style: TextStyle(
+                          color: earned ? _gold : _muted,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: .4,
+                        ),
+                      ),
                     ],
                   ),
                 );
