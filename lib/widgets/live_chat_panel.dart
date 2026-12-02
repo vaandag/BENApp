@@ -36,6 +36,8 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
   Future<void> _load() async {
     if (_polling || !mounted) return;
     _polling = true;
+    final wasAtBottom = !_scroll.hasClients ||
+        (_scroll.position.maxScrollExtent - _scroll.position.pixels) < 42;
     try {
       final result = await _api.get('live/${widget.liveId}/chat');
       if (!mounted || result is! Map) return;
@@ -47,8 +49,12 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
         _hostUserId = int.tryParse('${result['host_user_id'] ?? ''}');
         _loading = false;
       });
-      if (_scroll.hasClients) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      if (wasAtBottom && _scroll.hasClients) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scroll.hasClients) {
+            _scroll.jumpTo(_scroll.position.maxScrollExtent);
+          }
+        });
       }
     } catch (_) {
       if (mounted && _loading) setState(() => _loading = false);
