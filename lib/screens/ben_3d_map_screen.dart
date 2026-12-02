@@ -9,6 +9,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/map/memory_grid_layout.dart';
 import '../models/memory.dart';
+import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
 
@@ -342,6 +343,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ],
               ),
             ),
+          ),
+          Positioned(
+            left: 14,
+            top: widget.embedded ? 10 : 74,
+            child: const _MapPinLegend(),
           ),
           if (_streetMode)
             Positioned(
@@ -718,9 +724,21 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
 
-    // The grid is a display-only spatial layout. Every Memory retains its
-    // original GPS coordinates in the model and in the backend.
+    // One shared spatial grid prevents personal and discovery pins from
+    // occupying duplicate positions. Category is carried into annotation data
+    // so personal memories and public discovery can be visually distinguished.
+    final viewerId = AuthService.currentUser?.id;
     final placements = MemoryGridLayout.arrange(located, zoom: _zoom);
+    String placementKind(MemoryGridPlacement placement) {
+      final members = placement.isCluster
+          ? placement.clusteredMemories
+          : <Memory>[placement.memory!];
+      if (viewerId == null) return 'discovery';
+      final hasPersonal = members.any((memory) => memory.ownerId == viewerId);
+      final hasDiscovery = members.any((memory) => memory.ownerId != viewerId);
+      if (hasPersonal && hasDiscovery) return 'mixed';
+      return hasPersonal ? 'personal' : 'discovery';
+    }
     _lastGridZoomBucket = (_zoom * 2).round();
     _displayPositionByMemoryId
       ..clear()
@@ -734,15 +752,20 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
 
     final annotationData = placements.map((placement) {
+      final kind = placementKind(placement);
       if (placement.isCluster) {
         return <String, dynamic>{
           'memoryIds': placement.clusteredMemories
               .map((memory) => memory.id)
               .toList(growable: false),
           'gridCell': placement.cellKey,
+          'kind': kind,
         };
       }
-      return <String, dynamic>{'memoryId': placement.memory!.id};
+      return <String, dynamic>{
+        'memoryId': placement.memory!.id,
+        'kind': kind,
+      };
     }).toList(growable: false);
 
     // Soft halos are kept separate from the BEN logo symbols. Dense cells
@@ -751,23 +774,29 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       await controller.addCircles(
         placements.map((placement) {
           final isCluster = placement.isCluster;
-          final dense = placement.cellCount >= 5;
+          final dense = placement.cellCount >= 3;
+          final kind = placementKind(placement);
+          final accent = kind == 'personal'
+              ? '#F2C66D'
+              : kind == 'mixed'
+                  ? '#BDA8FF'
+                  : '#34D8CD';
           final radius = isCluster
               ? math.min(
-                  26.0,
-                  18.0 + math.log(placement.cellCount + 1) * 1.7,
+                  25.0,
+                  17.0 + math.log(placement.cellCount + 1) * 1.6,
                 )
               : dense
-                  ? 7.5
-                  : 10.5;
+                  ? 7.0
+                  : 9.5;
           return CircleOptions(
             geometry: LatLng(placement.position.latitude, placement.position.longitude),
             circleRadius: radius,
-            circleColor: isCluster ? '#0B2529' : '#19D9D1',
-            circleOpacity: isCluster ? .96 : .20,
-            circleStrokeColor: '#48EAE2',
-            circleStrokeWidth: isCluster ? 2.4 : 1.5,
-            circleStrokeOpacity: isCluster ? 1 : .82,
+            circleColor: isCluster ? '#102A2B' : accent,
+            circleOpacity: isCluster ? .94 : .24,
+            circleStrokeColor: accent,
+            circleStrokeWidth: isCluster ? 2.1 : 1.5,
+            circleStrokeOpacity: isCluster ? .96 : .88,
           );
         }).toList(growable: false),
         annotationData,
@@ -789,7 +818,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       final options = placements.map((placement) {
         final isCluster = placement.isCluster;
-        final dense = placement.cellCount >= 5;
+        final dense = placement.cellCount >= 3;
         return SymbolOptions(
           geometry: LatLng(placement.position.latitude, placement.position.longitude),
           iconImage: isCluster ? null : 'ben-master-marker',
@@ -1161,6 +1190,44 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
     }
   }
+}
+
+class _MapPinLegend extends StatelessWidget {
+  const _MapPinLegend();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xE90A1718),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: .10)),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _LegendDot(color: Color(0xFFF2C66D)),
+            SizedBox(width: 5),
+            Text('Kişisel', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+            SizedBox(width: 11),
+            _LegendDot(color: Color(0xFF34D8CD)),
+            SizedBox(width: 5),
+            Text('Keşif', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+          ],
+        ),
+      );
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  const _LegendDot({required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
 }
 
 class _GlassButton extends StatelessWidget {
