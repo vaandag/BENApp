@@ -2435,6 +2435,25 @@ class _BadgesTabState extends State<_BadgesTab> {
               _RankCount(label: 'Canlı yorum', value: _number(counts['live_chat_messages'])),
             ],
           ),
+          if (xpBreakdown.isNotEmpty) ...[
+            const SizedBox(height: 15),
+            const Text('XP kaynakları', style: TextStyle(color: _white, fontSize: 13, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                _RankCount(label: 'Anı XP', value: _number(xpBreakdown['memories'])),
+                _RankCount(label: 'Story XP', value: _number(xpBreakdown['stories'])),
+                _RankCount(label: 'Yorum XP', value: _number(xpBreakdown['comments'])),
+                _RankCount(label: 'Beğeni XP', value: _number(xpBreakdown['likes'])),
+                _RankCount(label: 'Takip XP', value: _number(xpBreakdown['following'])),
+                _RankCount(label: 'Mesaj XP', value: _number(xpBreakdown['regional_messages'])),
+                _RankCount(label: 'Canlı XP', value: _number(xpBreakdown['lives'])),
+                _RankCount(label: 'Sohbet XP', value: _number(xpBreakdown['live_chat_messages'])),
+              ],
+            ),
+          ],
           const SizedBox(height: 20),
           Row(
             children: [
