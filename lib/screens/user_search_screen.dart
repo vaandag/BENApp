@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import '../core/network/api_client.dart';
 import '../services/auth_service.dart';
 import '../models/memory.dart';
@@ -54,6 +55,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Kullanıcıları bul')),
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -195,6 +197,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final initial = name.isEmpty ? 'B' : name.substring(0, 1).toUpperCase();
 
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: AppBar(
         title: Text('@$name'),
         actions: [
