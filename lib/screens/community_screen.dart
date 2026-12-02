@@ -4,6 +4,7 @@ import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key});
   @override State<CommunityScreen> createState() => _CommunityScreenState();
@@ -52,6 +53,7 @@ class _CommunityScreenState extends State<CommunityScreen> with SingleTickerProv
   @override Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       appBar: AppBar(title: const Text('BEN Topluluk', style: TextStyle(fontWeight: FontWeight.w900)), bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Bölgesel Sohbet'), Tab(text: 'Rank & Rozetler')])),
       body: TabBarView(controller: _tabs, children: [_chat(), _rankPage()]),
