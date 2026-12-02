@@ -1351,57 +1351,6 @@ class _MapAtmosphere extends StatelessWidget {
   }
 }
 
-class _ProfileMapPin extends StatelessWidget {
-  final int? count;
-  const _ProfileMapPin({this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    final clustered = count != null;
-    return Center(
-      child: Container(
-        width: clustered ? 36 : 19,
-        height: clustered ? 36 : 19,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: clustered
-              ? const Color(0xF20D3438)
-              : _teal.withValues(alpha: .25),
-          boxShadow: [
-            BoxShadow(
-              color: _teal.withValues(alpha: clustered ? .30 : .20),
-              blurRadius: clustered ? 16 : 12,
-            ),
-          ],
-          border: Border.all(
-            color: _teal.withValues(alpha: clustered ? .95 : .8),
-            width: clustered ? 1.5 : 1,
-          ),
-        ),
-        child: Center(
-          child: clustered
-              ? Text(
-                  '$count',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                  ),
-                )
-              : Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: _teal,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-        ),
-      ),
-    );
-  }
-}
-
 class _RoundAction extends StatelessWidget {
   final IconData icon;
   final String tooltip;
