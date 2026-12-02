@@ -200,10 +200,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   @override
   void dispose() {
     final controller = _controller;
-    if (controller != null && !controller.isDisposed) {
-      controller.onSymbolTapped.remove(_onSymbolTapped);
-      controller.onCircleTapped.remove(_onCircleTapped);
-    }
     _previewSnapshotTimer?.cancel();
     _worldTileTimer?.cancel();
     _worldTileProjectionRequest++;
@@ -496,7 +492,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     _styleLoading = true;
     _styleReady = false;
-    _markerImageLoaded = false;
     if (mounted) setState(() => _loading3D = true);
     var buildingsReady = false;
     try {
