@@ -36,6 +36,7 @@ class ProfileScreen extends StatefulWidget {
   final BenUser? currentUser;
   final VoidCallback onOpenMap;
   final Uint8List? mapPreviewImage;
+  final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
   final Future<void> Function()? onRefreshMemories;
 
@@ -48,6 +49,7 @@ class ProfileScreen extends StatefulWidget {
     this.currentUser,
     required this.onOpenMap,
     this.mapPreviewImage,
+    this.useLiveMapBackground = false,
     this.onDeleteMemory,
     this.onRefreshMemories,
   });
@@ -158,6 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
       onOpenMap: widget.onOpenMap,
       mapPreviewImage: widget.mapPreviewImage,
+      useLiveMapBackground: widget.useLiveMapBackground,
       onDeleteMemory: widget.onDeleteMemory,
       onRefreshMemories: _refreshProfileMemoryData,
     );
@@ -175,6 +178,7 @@ class _ProfileExperience extends StatefulWidget {
   final int? currentUserId;
   final VoidCallback onOpenMap;
   final Uint8List? mapPreviewImage;
+  final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
   final Future<void> Function()? onRefreshMemories;
 
@@ -189,6 +193,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.currentUserId,
     required this.onOpenMap,
     this.mapPreviewImage,
+    this.useLiveMapBackground = false,
     this.onDeleteMemory,
     this.onRefreshMemories,
   });
@@ -953,57 +958,56 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     final pins = _pins;
     final routes = _makeRoutes();
     return ColoredBox(
-      color: _night,
+      color: widget.useLiveMapBackground ? Colors.transparent : _night,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Profile uses a snapshot of the single primary 3D MapLibre map.
-          // Opening it switches to the interactive world; no second 2D map is created.
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onOpenMap,
-              child: widget.mapPreviewImage != null
-                  ? Image.memory(
-                      widget.mapPreviewImage!,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.center,
-                      gaplessPlayback: true,
-                      filterQuality: FilterQuality.high,
-                    )
-                  : DecoratedBox(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFF102A2A),
-                            Color(0xFF07110F),
-                            Color(0xFF132522),
-                          ],
+          if (!widget.useLiveMapBackground)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onOpenMap,
+                child: widget.mapPreviewImage != null
+                    ? Image.memory(
+                        widget.mapPreviewImage!,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                        gaplessPlayback: true,
+                        filterQuality: FilterQuality.high,
+                      )
+                    : DecoratedBox(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFF102A2A),
+                              Color(0xFF07110F),
+                              Color(0xFF132522),
+                            ],
+                          ),
+                        ),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.public_rounded, size: 42, color: _teal),
+                              const SizedBox(height: 10),
+                              const Text(
+                                '3D BEN DÜNYASI',
+                                style: TextStyle(color: _white, fontWeight: FontWeight.w900, letterSpacing: 1.1),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                pins.isEmpty ? 'Konumlu anıların burada görünecek' : '${pins.length} konumlu anın',
+                                style: const TextStyle(color: _muted, fontSize: 11),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.public_rounded, size: 42, color: _teal),
-                            const SizedBox(height: 10),
-                            const Text(
-                              '3D BEN DÜNYASI',
-                              style: TextStyle(color: _white, fontWeight: FontWeight.w900, letterSpacing: 1.1),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              pins.isEmpty ? 'Konumlu anıların burada görünecek' : '${pins.length} konumlu anın',
-                              style: const TextStyle(color: _muted, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+              ),
             ),
-          ),
           const _MapAtmosphere(),
           Positioned(
             left: 14,
