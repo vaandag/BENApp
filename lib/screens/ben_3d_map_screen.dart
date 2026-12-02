@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../core/theme/app_tokens.dart';
-import '../core/map/memory_grid_layout.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
@@ -53,7 +52,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _loading3D = false;
   bool _styleReady = false;
   bool _styleLoading = false;
-  bool _markerImageLoaded = false;
   Future<void> _annotationQueue = Future<void>.value();
   Timer? _previewSnapshotTimer;
   bool _previewSnapshotRunning = false;
@@ -67,7 +65,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _showMemoryLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
-  bool _spiderfyActive = false;
   Memory? _selectedMemory;
   LatLng? _userLocation;
   LatLng? _initialCenter;
@@ -75,7 +72,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   final LocationService _locationService = LocationService();
 
   double _zoom = 15.2;
-  int _lastGridZoomBucket = -1;
   List<Memory> _visibleDiscoveryMemories = const <Memory>[];
   int _visibleDiscoveryCount = 0;
   String _visibleDiscoverySignature = '';
@@ -267,8 +263,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                     _controller = controller;
                     _styleReady = false;
                     _styleLoading = false;
-                    _markerImageLoaded = false;
-                    _lastGridZoomBucket = -1;
                   },
                   onStyleLoadedCallback: _onStyleLoaded,
                   onCameraMove: (position) {
@@ -911,8 +905,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     MapLibreMapController controller,
   ) async {
     if (!_isUsableController(controller)) return;
-    controller.onSymbolTapped.remove(_onSymbolTapped);
-    controller.onCircleTapped.remove(_onCircleTapped);
     try {
       await controller.clearSymbols();
     } catch (_) {}
@@ -930,359 +922,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_isUsableController(controller) || !_styleReady) return;
     await _clearMemoryAnnotations(controller);
     if (!_isUsableController(controller)) return;
-    _lastGridZoomBucket = (_zoom * 2).round();
     if (_showMemoryLayer) {
       await _refreshWorldTilePositions();
     } else if (mounted) {
       setState(() => _worldTilePositions = const <_WorldTilePosition>[]);
     }
-  }
-
-  void _onSymbolTapped(Symbol symbol) {
-    _handleMemoryAnnotationTap(symbol.data);
-  }
-
-  void _onCircleTapped(Circle circle) {
-    _handleMemoryAnnotationTap(circle.data);
-  }
-
-  void _handleMemoryAnnotationTap(dynamic data) {
-    if (data is! Map) return;
-
-    final rawMemoryIds = data['memoryIds'];
-    if (rawMemoryIds is List) {
-      _openGridCluster(
-        rawMemoryIds.map((value) => value.toString()).toList(),
-      );
-      return;
-    }
-
-    final memoryId = data['memoryId']?.toString();
-    if (memoryId != null && memoryId.isNotEmpty) {
-      _selectMemory(memoryId);
-    }
-  }
-
-  Future<void> _spiderfyCluster(List<Memory> memories) async {
-    final controller = _controller;
-    if (controller == null ||
-        !_isUsableController(controller) ||
-        !_styleReady ||
-        memories.length < 2 ||
-        memories.length > 12) {
-      return;
-    }
-
-    try {
-      final latitude = memories.fold<double>(
-            0,
-            (sum, memory) => sum + memory.latitude!,
-          ) /
-          memories.length;
-      final longitude = memories.fold<double>(
-            0,
-            (sum, memory) => sum + memory.longitude!,
-          ) /
-          memories.length;
-      final center = LatLng(latitude, longitude);
-      final centerPoint = await controller.toScreenLocation(center);
-      if (!_isUsableController(controller)) return;
-
-      // Place temporary markers in screen space so pitch, bearing and latitude
-      // do not distort the radial layout. Convert each screen point back to a
-      // geographic coordinate only for MapLibre's annotation API.
-      final radius = memories.length <= 4 ? 42.0 : 54.0;
-      final lineOptions = <LineOptions>[];
-      final symbolOptions = <SymbolOptions>[];
-      final symbolData = <Map<String, dynamic>>[];
-      final viewerId = AuthService.currentUser?.id;
-
-      for (var index = 0; index < memories.length; index++) {
-        final memory = memories[index];
-        final angle = (-math.pi / 2) + (2 * math.pi * index / memories.length);
-        final screenPoint = math.Point<num>(
-          centerPoint.x + math.cos(angle) * radius,
-          centerPoint.y + math.sin(angle) * radius,
-        );
-        final destination = await controller.toLatLng(screenPoint);
-        if (!_isUsableController(controller)) return;
-
-        final personal = viewerId != null && memory.ownerId == viewerId;
-        final accent = personal ? '#F2C66D' : '#34D8CD';
-        lineOptions.add(LineOptions(
-          geometry: [center, destination],
-          lineColor: accent,
-          lineWidth: 1.35,
-          lineOpacity: .78,
-        ));
-        symbolOptions.add(SymbolOptions(
-          geometry: destination,
-          iconImage: 'ben-master-marker',
-          iconSize: .12,
-          iconOpacity: 1,
-          zIndex: 2000 + index,
-        ));
-        symbolData.add({'memoryId': memory.id, 'kind': personal ? 'personal' : 'discovery'});
-      }
-
-      await controller.clearSymbols();
-      await controller.clearLines();
-      if (!_isUsableController(controller)) return;
-      await controller.addLines(lineOptions);
-      await controller.addSymbols(symbolOptions, symbolData);
-      if (!_isUsableController(controller)) return;
-      _spiderfyActive = true;
-      controller.onSymbolTapped.remove(_onSymbolTapped);
-      controller.onSymbolTapped.add(_onSymbolTapped);
-    } catch (_) {
-      // If projection is unavailable on a platform, the existing cluster
-      // detail sheet remains the safe fallback.
-      if (mounted && !_spiderfyActive) {
-        _openClusterListFallback(memories);
-      }
-    }
-  }
-
-  void _openClusterListFallback(List<Memory> memories) {
-    if (!mounted) return;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xF20A1218),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: SizedBox(
-          height: MediaQuery.of(sheetContext).size.height * .58,
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: memories.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (_, index) {
-              final memory = memories[index];
-              return ListTile(
-                tileColor: const Color(0xFF122229),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: _MemoryThumb(memory: memory, width: 48, height: 52),
-                title: Text(
-                  memory.title?.trim().isNotEmpty == true ? memory.title!.trim() : 'İsimsiz anı',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-                ),
-                subtitle: Text(
-                  memory.ownerUsername?.trim().isNotEmpty == true ? '@${memory.ownerUsername!.trim()}' : 'BEN World',
-                  style: const TextStyle(color: Colors.white60),
-                ),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _selectMemory(memory.id);
-                },
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _openGridCluster(List<String> memoryIds) {
-    final ids = memoryIds.toSet();
-    final memories = _locatedMemories
-        .where((memory) => ids.contains(memory.id))
-        .toList(growable: false);
-    if (memories.isEmpty || !mounted) return;
-
-    // A cluster is a doorway into a place, not an immediate list dialog.
-    // First zoom the camera into the area; only a still-dense street-level
-    // cluster opens the memory list.
-    if (_zoom < 16.5) {
-      final latitude = memories.fold<double>(
-            0,
-            (sum, memory) => sum + memory.latitude!,
-          ) /
-          memories.length;
-      final longitude = memories.fold<double>(
-            0,
-            (sum, memory) => sum + memory.longitude!,
-          ) /
-          memories.length;
-      final controller = _controller;
-      if (controller != null && _isUsableController(controller)) {
-        unawaited(
-          controller.animateCamera(
-            CameraUpdate.newCameraPosition(
-              CameraPosition(
-                target: LatLng(latitude, longitude),
-                zoom: math.min(17.2, math.max(16.5, _zoom + 2.0)),
-                tilt: _tilt,
-                bearing: _bearing,
-              ),
-            ),
-            duration: const Duration(milliseconds: 720),
-          ).catchError((Object _) => false),
-        );
-        return;
-      }
-    }
-
-    if (memories.length <= 12) {
-      unawaited(_spiderfyCluster(memories));
-      return;
-    }
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xF20A1218),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: SizedBox(
-          height: MediaQuery.of(sheetContext).size.height * .68,
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-                child: Row(
-                  children: [
-                    const Icon(Icons.grid_view_rounded,
-                        color: BenTokens.cyan, size: 20),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        '${memories.length} BEN anısı',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      'Bu alandaki pinler',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .52),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
-                  itemCount: memories.length,
-                  separatorBuilder: (_, _) => Divider(
-                    height: 1,
-                    color: Colors.white.withValues(alpha: .07),
-                  ),
-                  itemBuilder: (_, index) {
-                    final memory = memories[index];
-                    return Material(
-                      color: const Color(0xFF122229),
-                      borderRadius: BorderRadius.circular(18),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () {
-                          Navigator.of(sheetContext).pop();
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => MemoryFullscreenViewer(
-                                memory: memory,
-                                memories: widget.memories,
-                              ),
-                            ),
-                          );
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(9),
-                          child: Row(
-                            children: [
-                              _MemoryThumb(memory: memory, width: 64, height: 70),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      memory.title?.trim().isNotEmpty == true
-                                          ? memory.title!.trim()
-                                          : 'İsimsiz anı',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      memory.ownerUsername?.trim().isNotEmpty == true
-                                          ? '@${memory.ownerUsername!.trim()}'
-                                          : 'BEN World',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(alpha: .58),
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          memory.type == MemoryType.video
-                                              ? Icons.play_circle_outline_rounded
-                                              : Icons.photo_outlined,
-                                          color: BenTokens.cyan,
-                                          size: 13,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          '${memory.createdAt.day.toString().padLeft(2, '0')}.${memory.createdAt.month.toString().padLeft(2, '0')}.${memory.createdAt.year}',
-                                          style: TextStyle(
-                                            color: Colors.white.withValues(alpha: .42),
-                                            fontSize: 10,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(Icons.chevron_right_rounded, color: BenTokens.cyan, size: 20),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   void _selectMemory(String memoryId) {
