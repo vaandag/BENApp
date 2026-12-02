@@ -2275,103 +2275,276 @@ class _BioEditorPageState extends State<_BioEditorPage> {
   }
 }
 
-class _BadgesTab extends StatelessWidget {
+class _BadgesTab extends StatefulWidget {
   const _BadgesTab();
 
   @override
+  State<_BadgesTab> createState() => _BadgesTabState();
+}
+
+class _BadgesTabState extends State<_BadgesTab> {
+  final ApiClient _api = ApiClient();
+  Map<String, dynamic>? _rank;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRank();
+  }
+
+  Future<void> _loadRank() async {
+    try {
+      final result = await _api.get('rank');
+      if (!mounted) return;
+      if (result is! Map) {
+        throw const ApiException('İlerleme bilgisi alınamadı.');
+      }
+      setState(() {
+        _rank = Map<String, dynamic>.from(result);
+        _loading = false;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  int _number(Object? value) =>
+      value is num ? value.toInt() : int.tryParse('${value ?? 0}') ?? 0;
+
+  @override
   Widget build(BuildContext context) {
-    const badges = [
-      ('İlk Anı', Icons.flag_rounded),
-      ('Gezgin', Icons.explore_rounded),
-      ('Fotoğrafçı', Icons.camera_alt_rounded),
-      ('Sosyal', Icons.people_alt_rounded),
-      ('Müzik Ruhu', Icons.music_note_rounded),
-      ('Gece Kuşu', Icons.nightlight_rounded),
-      ('Kaşif', Icons.travel_explore_rounded),
-      ('Yaratıcı', Icons.auto_awesome_rounded),
-    ];
+    final xp = _number(_rank?['xp']);
+    final level = _number(_rank?['level']);
+    final nextXp = _number(_rank?['next_xp']);
+    final rawProgress = _rank?['progress'];
+    final progress = rawProgress is num
+        ? rawProgress.toDouble().clamp(0.0, 1.0)
+        : 0.0;
+    final counts = _rank?['counts'] is Map
+        ? Map<String, dynamic>.from(_rank!['counts'] as Map)
+        : <String, dynamic>{};
+    final badges = _rank?['badges'] is List
+        ? (_rank!['badges'] as List).whereType<Map>().toList()
+        : <Map>[];
+
     return Material(
       color: _panel,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           const Text(
-            'Rozetlerim',
+            'BEN Başarılarım',
             style: TextStyle(color: _white, fontSize: 20, fontWeight: FontWeight.w900),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 6),
+          const Text(
+            'Katılımın, ürettiğin anılar ve topluluğa katkın burada birikir.',
+            style: TextStyle(color: _muted, fontSize: 12),
+          ),
+          const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
-              color: const Color(0xFF202020),
-              border: Border.all(color: _line),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF183D38), Color(0xFF10231F)],
+              ),
+              border: Border.all(color: _teal.withValues(alpha: .28)),
             ),
-            child: const Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: _teal,
-                  child: Text(
-                    'BEN',
-                    style: TextStyle(color: _night, fontSize: 12, fontWeight: FontWeight.w900),
-                  ),
-                ),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Keşif yolculuğun', style: TextStyle(color: _white, fontSize: 17, fontWeight: FontWeight.w900)),
-                      SizedBox(height: 4),
-                      Text('Rozetler ilerlemeni ve katılımını gösterir.', style: TextStyle(color: _muted, fontSize: 12)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            child: _loading
+                ? const Center(child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: CircularProgressIndicator(color: _teal),
+                  ))
+                : _error != null
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('İlerleme yüklenemedi', style: TextStyle(color: _white, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 6),
+                          Text(_error!, style: const TextStyle(color: _muted, fontSize: 11)),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: _loadRank,
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Tekrar dene'),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 58,
+                                height: 58,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _teal.withValues(alpha: .15),
+                                  border: Border.all(color: _teal, width: 1.5),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Lv.$level',
+                                    style: const TextStyle(color: _white, fontWeight: FontWeight.w900, fontSize: 13),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('$xp XP', style: const TextStyle(color: _white, fontSize: 25, fontWeight: FontWeight.w900)),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      nextXp > 0 ? 'Sonraki seviye: $nextXp XP' : 'İlk seviyen',
+                                      style: const TextStyle(color: _tealSoft, fontSize: 11, fontWeight: FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 8,
+                              backgroundColor: Colors.white.withValues(alpha: .12),
+                              valueColor: const AlwaysStoppedAnimation<Color>(_teal),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            xp == 0
+                                ? 'İlk anını paylaşarak XP yolculuğunu başlat.'
+                                : '${(progress * 100).round()}% • Bir sonraki seviyeye ilerliyorsun.',
+                            style: const TextStyle(color: _muted, fontSize: 11),
+                          ),
+                        ],
+                      ),
           ),
           const SizedBox(height: 18),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: badges.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 12,
-              childAspectRatio: .8,
-            ),
-            itemBuilder: (context, index) {
-              final badge = badges[index];
-              return Column(
-                children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF202020),
-                      border: Border.all(color: _teal.withValues(alpha: .65)),
-                    ),
-                    child: Icon(badge.$2, color: _teal),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    badge.$1,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _white, fontSize: 9, fontWeight: FontWeight.w700),
-                  ),
-                ],
-              );
-            },
+          const Text('Katkıların', style: TextStyle(color: _white, fontSize: 15, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _RankCount(label: 'Anı', value: _number(counts['memories'])),
+              _RankCount(label: 'Yorum', value: _number(counts['comments'])),
+              _RankCount(label: 'Beğeni', value: _number(counts['likes'])),
+              _RankCount(label: 'Takip', value: _number(counts['following'])),
+              _RankCount(label: 'Mesaj', value: _number(counts['regional_messages'])),
+              _RankCount(label: 'Canlı', value: _number(counts['lives'])),
+            ],
           ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              const Expanded(child: Text('Rozet koleksiyonu', style: TextStyle(color: _white, fontSize: 15, fontWeight: FontWeight.w900))),
+              Text('${badges.length} kazanıldı', style: const TextStyle(color: _tealSoft, fontSize: 11, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!_loading && _error == null && badges.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: const Color(0xFF172A26),
+                border: Border.all(color: _line),
+              ),
+              child: const Text(
+                'Henüz rozet kazanmadın. İlk anını paylaş, keşfe katıl ve BEN topluluğunda iz bırak.',
+                style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
+              ),
+            ),
+          if (!_loading && _error == null)
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: badges.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 12,
+                childAspectRatio: .92,
+              ),
+              itemBuilder: (context, index) {
+                final badge = badges[index];
+                final name = badge['name']?.toString() ?? 'BEN rozeti';
+                final description = badge['description']?.toString() ?? '';
+                return Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    color: const Color(0xFF172A26),
+                    border: Border.all(color: _teal.withValues(alpha: .3)),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.workspace_premium_rounded, color: _gold, size: 30),
+                      const SizedBox(height: 8),
+                      Text(name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _white, fontSize: 11, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text(description, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _muted, fontSize: 9, height: 1.25)),
+                    ],
+                  ),
+                );
+              },
+            ),
+          if (!_loading && _error == null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _loadRank,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('İlerlemeyi yenile'),
+              ),
+            ),
         ],
       ),
     );
   }
+}
+
+class _RankCount extends StatelessWidget {
+  final String label;
+  final int value;
+  const _RankCount({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF172A26),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: BenTokens.line),
+        ),
+        child: Text(
+          '$label  $value',
+          style: const TextStyle(color: BenTokens.white, fontSize: 10, fontWeight: FontWeight.w800),
+        ),
+      );
 }
 
 String _memoryTypeLabel(MemoryType type) {
