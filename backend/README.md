@@ -33,3 +33,18 @@ PHP built-in server + SQLite are still for local development/testing. Before ope
 The live WebRTC API exposes `GET /api/live/ice-servers`. STUN discovery works without private credentials, but mobile carriers and restrictive NATs may require a TURN relay. The API creates short-lived Coturn REST credentials; the shared TURN secret must stay on the PHP host and must never be included in the Flutter app or committed to Git.
 
 See [LIVE_TURN_SETUP.md](LIVE_TURN_SETUP.md) for the Coturn service, TLS, firewall and hosting environment configuration. A TURN service still has to be provisioned on the hosting infrastructure and the two environment variables set there before the API reports `turn_available: true`.
+
+## Notification destinations
+
+Inbox notifications carry an explicit destination in `target_type` and
+`target_id`. Follow notifications open the actor's public profile; memory
+likes open the related memory; comments, replies and comment likes open that
+memory with its comment thread expanded; live gifts open the related live room.
+Admin announcements use their announcement-history ID and open a full-page
+announcement detail view. The app uses a full-page detail fallback for legacy
+records whose destination is no longer available; notification taps do not
+display a modal information popup.
+
+The authenticated `GET /memories/{id}` route applies the same expiry, privacy,
+and block visibility rules as the feed endpoint and is used to resolve memory
+deep links when the memory is not already loaded in the current feed.
