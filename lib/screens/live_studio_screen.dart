@@ -6,6 +6,8 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/live_chat_panel.dart';
 
 class LiveStudioScreen extends StatefulWidget {
   const LiveStudioScreen({super.key});
@@ -319,6 +321,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       body: SizedBox.expand(
         child: Stack(
           fit: StackFit.expand,
@@ -419,6 +422,14 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
                     onStart: _startLive,
                   ),
                 ),
+              ),
+            if (_live && _liveId != null)
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 78,
+                height: 190,
+                child: LiveChatPanel(liveId: _liveId!),
               ),
             if (_live)
               Positioned(
