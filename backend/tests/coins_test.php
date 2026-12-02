@@ -31,6 +31,23 @@ $selfRejected = false;
 try { ben_send_coin_gift($pdo, $sender, $sender, 1); }
 catch (DomainException $error) { $selfRejected = (int)$error->getCode() === 422; }
 
+// Create a live room hosted by the recipient and register the sender as a viewer.
+$hostPeer = 'host-peer-test';
+$live = $pdo->prepare("INSERT INTO lives(user_id,title,place,status,host_peer_id) VALUES(?,?,?,'live',?)");
+$live->execute([$recipient, 'Test live', 'Test location', $hostPeer]);
+$liveId = (int)$pdo->lastInsertId();
+$peer = $pdo->prepare("INSERT INTO live_peers(peer_id,live_id,user_id,role) VALUES(?,?,?,'viewer')");
+$peer->execute(['sender-peer-test', $liveId, $sender]);
+
+$liveGift = ben_send_live_gift($pdo, $sender, $liveId, 'rose');
+$balances->execute([$sender]);
+$senderAfterLiveGift = (int)$balances->fetchColumn();
+$balances->execute([$recipient]);
+$recipientAfterLiveGift = (int)$balances->fetchColumn();
+$liveGiftRow = $pdo->query("SELECT live_id,sender_id,receiver_id,gift_key,amount FROM live_gifts ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$liveGiftTransaction = $pdo->query("SELECT from_user,to_user,amount,type FROM coin_transactions WHERE type='live_gift' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$liveGiftNotification = $pdo->query("SELECT user_id,target_type,target_id,actor_user_id FROM notifications WHERE type='live_gift' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+
 $checks = [
   'successful transfer debits and credits the right accounts' =>
     $senderAfter === 150 && $recipientAfter === 75,
@@ -46,6 +63,24 @@ $checks = [
     $q->execute([$recipient]); $b = (int)$q->fetchColumn();
     return $a === 150 && $b === 75;
   })(),
+  'live gift atomically transfers catalog coins' =>
+    $senderAfterLiveGift === 140 && $recipientAfterLiveGift === 85 &&
+    ($liveGift['amount'] ?? 0) === 10 && ($liveGift['sender_balance'] ?? -1) === 140,
+  'live gift event stores the room and participants' =>
+    (int)$liveGiftRow['live_id'] === $liveId &&
+    (int)$liveGiftRow['sender_id'] === $sender &&
+    (int)$liveGiftRow['receiver_id'] === $recipient &&
+    $liveGiftRow['gift_key'] === 'rose' && (int)$liveGiftRow['amount'] === 10,
+  'live gift creates a ledger transaction' =>
+    (int)$liveGiftTransaction['from_user'] === $sender &&
+    (int)$liveGiftTransaction['to_user'] === $recipient &&
+    (int)$liveGiftTransaction['amount'] === 10 &&
+    $liveGiftTransaction['type'] === 'live_gift',
+  'live gift notifies the host with a live destination' =>
+    (int)$liveGiftNotification['user_id'] === $recipient &&
+    $liveGiftNotification['target_type'] === 'live' &&
+    (int)$liveGiftNotification['target_id'] === $liveId &&
+    (int)$liveGiftNotification['actor_user_id'] === $sender,
 ];
 foreach ($checks as $name => $passed) {
   if (!$passed) throw new RuntimeException("Coin gift test failed: $name");
