@@ -122,7 +122,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   IconData _icon(String type) {
     return switch (type) {
       'like' => Icons.favorite_rounded,
-      'comment' => Icons.chat_bubble_rounded,
+      'comment' || 'comment_reply' || 'comment_like' => Icons.chat_bubble_rounded,
+      'live_gift' => Icons.card_giftcard_rounded,
       'follow' => Icons.person_add_alt_1_rounded,
       'announcement' => Icons.campaign_rounded,
       _ => Icons.notifications_rounded,
