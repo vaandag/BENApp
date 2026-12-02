@@ -805,7 +805,7 @@ try {
     $servers=[['urls'=>$stunUrls]];
     $turnUrls=array_values(array_filter(array_map('trim',explode(',',(string)ben_env('BEN_TURN_URLS','')))));
     $turnSecret=ben_env('BEN_TURN_SHARED_SECRET');
-    if(count($turnUrls)>0 && $turnSecret!==null){
+    if(count($turnUrls)>0 && is_string($turnSecret) && trim($turnSecret)!==''){
       // Coturn REST API credentials are signed on the server and expire quickly.
       // Never ship the shared secret inside the mobile application.
       $expiresAt=time()+3600;
