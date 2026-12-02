@@ -644,6 +644,7 @@ class _MainScreenState
         _mapInitialized = true;
         _selectedIndex = 1;
       }),
+      onOpenNotifications: () => unawaited(_openNotifications()),
       onDeleteMemory: _deleteMemory,
       onRefreshMemories: _refreshMemories,
       useLiveMapBackground: true,
