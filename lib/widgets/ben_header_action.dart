@@ -23,15 +23,23 @@ class BenHeaderAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final lineColor = dark ? const Color(0xFFE8F3F0) : BenTokens.ink;
+    final surfaceColor = dark
+        ? const Color(0xCC14221F)
+        : const Color(0xEFFFFFFF);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Tooltip(
         message: _tooltip,
         child: Material(
-          color: const Color(0xE811201D),
+          color: surfaceColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: BenTokens.cyan.withValues(alpha: .24), width: 1),
+            side: BorderSide(
+              color: BenTokens.cyan.withValues(alpha: dark ? .24 : .19),
+              width: 1,
+            ),
           ),
           child: InkWell(
             customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -41,7 +49,11 @@ class BenHeaderAction extends StatelessWidget {
               width: 42,
               height: 42,
               child: CustomPaint(
-                painter: _BenHeaderActionPainter(type),
+                painter: _BenHeaderActionPainter(
+                  type,
+                  lineColor: lineColor,
+                  accentColor: dark ? BenTokens.gold : const Color(0xFF9C761F),
+                ),
               ),
             ),
           ),
@@ -54,20 +66,27 @@ class BenHeaderAction extends StatelessWidget {
 class _BenHeaderActionPainter extends CustomPainter {
   final BenHeaderActionType type;
 
-  const _BenHeaderActionPainter(this.type);
+  final Color lineColor;
+  final Color accentColor;
+
+  const _BenHeaderActionPainter(
+    this.type, {
+    required this.lineColor,
+    required this.accentColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.translate((size.width - 24) / 2, (size.height - 24) / 2);
     final white = Paint()
-      ..color = const Color(0xFFE8E8E8)
+      ..color = lineColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final gold = Paint()
-      ..color = BenTokens.gold
+      ..color = accentColor
       ..style = PaintingStyle.fill;
 
     switch (type) {
@@ -111,5 +130,7 @@ class _BenHeaderActionPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BenHeaderActionPainter oldDelegate) =>
-      oldDelegate.type != type;
+      oldDelegate.type != type ||
+      oldDelegate.lineColor != lineColor ||
+      oldDelegate.accentColor != accentColor;
 }

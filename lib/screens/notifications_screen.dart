@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
 import '../services/auth_service.dart';
+import '../core/theme/app_tokens.dart';
+import '../widgets/ben_cosmic_backdrop.dart';
+import '../widgets/ben_surface.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -132,107 +135,202 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
+        backgroundColor: (dark ? BenTokens.night : Colors.white).withValues(alpha: .82),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: Row(
           children: [
             const Expanded(
               child: Text(
                 'Bildirimler',
-                style: TextStyle(fontWeight: FontWeight.w900),
+                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -.35),
               ),
             ),
             if (_unreadCount > 0)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
+                  color: BenTokens.cyan.withValues(alpha: dark ? .16 : .11),
                   borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: BenTokens.cyan.withValues(alpha: .28)),
                 ),
-                child: Text(
-                  '$_unreadCount yeni',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onPrimary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: BenTokens.cyanBright,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$_unreadCount yeni',
+                      style: TextStyle(
+                        color: dark ? BenTokens.cyanBright : BenTokens.ink,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],
         ),
       ),
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+      body: Stack(
+        children: [
+          Positioned.fill(child: BenCosmicBackdrop(dark: dark)),
+          if (_loading)
+            Center(
+              child: CircularProgressIndicator(color: theme.colorScheme.secondary),
+            )
+          else
+            RefreshIndicator(
+              color: BenTokens.cyan,
               onRefresh: _load,
               child: _items.isEmpty
                   ? ListView(
-                      children: const [
-                        SizedBox(height: 180),
-                        Center(child: Text('Henüz bildirimin yok.')),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      children: [
+                        const SizedBox(height: 150),
+                        BenSurface(
+                          glass: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+                          radius: BorderRadius.circular(24),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 62,
+                                height: 62,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: BenTokens.cyan.withValues(alpha: .12),
+                                  border: Border.all(color: BenTokens.cyan.withValues(alpha: .22)),
+                                ),
+                                child: const Icon(
+                                  Icons.notifications_none_rounded,
+                                  color: BenTokens.cyanBright,
+                                  size: 28,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              const Text(
+                                'Şimdilik sessiz',
+                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Yeni beğeniler, yorumlar ve bağlantılar burada görünecek.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSurface.withValues(alpha: .58),
+                                  height: 1.45,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.all(16),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
                       itemCount: _items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const SizedBox(height: 9),
                       itemBuilder: (context, index) {
                         final notification = _items[index];
                         final unread = _isUnread(notification);
                         final textValue = '${notification['text'] ?? ''}';
-                        final isAnnouncement =
-                            notification['type'] == 'announcement';
+                        final isAnnouncement = notification['type'] == 'announcement';
                         final parts = textValue.split(String.fromCharCode(10));
                         final title = isAnnouncement ? parts.first : textValue;
                         final body = isAnnouncement && parts.length > 1
                             ? parts.skip(1).join(String.fromCharCode(10))
                             : null;
-                        return ListTile(
-                          onTap: () => _openNotification(notification),
-                          tileColor: unread
-                              ? Theme.of(context).colorScheme.primary.withValues(alpha: .08)
-                              : Theme.of(context).colorScheme.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          leading: CircleAvatar(
-                            backgroundColor: unread
-                                ? Theme.of(context).colorScheme.primary.withValues(alpha: .16)
-                                : null,
-                            child: Icon(_icon('${notification['type']}')),
-                          ),
-                          title: Text(
-                            title,
-                            style: TextStyle(
-                              fontWeight: unread
-                                  ? FontWeight.w900
-                                  : FontWeight.w600,
+                        final muted = theme.colorScheme.onSurface.withValues(alpha: .52);
+
+                        return BenSurface(
+                          glass: true,
+                          highlighted: unread,
+                          padding: EdgeInsets.zero,
+                          radius: BorderRadius.circular(19),
+                          child: ListTile(
+                            onTap: () => _openNotification(notification),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            minLeadingWidth: 44,
+                            leading: Container(
+                              width: 43,
+                              height: 43,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: unread
+                                    ? BenTokens.cyan.withValues(alpha: .16)
+                                    : (dark ? Colors.white.withValues(alpha: .055) : BenTokens.ink.withValues(alpha: .045)),
+                                border: Border.all(
+                                  color: (unread ? BenTokens.cyan : theme.colorScheme.onSurface)
+                                      .withValues(alpha: unread ? .25 : .10),
+                                ),
+                              ),
+                              child: Icon(
+                                _icon('${notification['type']}'),
+                                color: unread ? BenTokens.cyanBright : muted,
+                                size: 20,
+                              ),
                             ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (body != null) ...[
-                                const SizedBox(height: 4),
-                                Text(body),
+                            title: Text(
+                              title,
+                              maxLines: isAnnouncement ? 2 : 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: unread ? FontWeight.w900 : FontWeight.w700,
+                                fontSize: 13,
+                                height: 1.3,
+                              ),
+                            ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (body != null) ...[
+                                  const SizedBox(height: 5),
+                                  Text(body, style: TextStyle(color: muted, height: 1.4)),
+                                ],
+                                const SizedBox(height: 7),
+                                Text(
+                                  '${notification['created_at'] ?? ''}',
+                                  style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600),
+                                ),
                               ],
-                              const SizedBox(height: 4),
-                              Text('${notification['created_at'] ?? ''}'),
-                            ],
+                            ),
+                            trailing: unread
+                                ? Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: BenTokens.cyanBright,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  )
+                                : null,
                           ),
-                          trailing: unread
-                              ? Icon(
-                                  Icons.circle,
-                                  size: 9,
-                                  color: Theme.of(context).colorScheme.primary,
-                                )
-                              : null,
                         );
                       },
                     ),
             ),
+        ],
+      ),
     );
   }
 }
