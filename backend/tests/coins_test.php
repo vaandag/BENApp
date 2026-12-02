@@ -31,6 +31,12 @@ $selfRejected = false;
 try { ben_send_coin_gift($pdo, $sender, $sender, 1); }
 catch (DomainException $error) { $selfRejected = (int)$error->getCode() === 422; }
 
+$txCountAfterFailures = (int)$pdo->query('SELECT COUNT(*) FROM coin_transactions')->fetchColumn();
+$balances->execute([$sender]);
+$senderAfterFailures = (int)$balances->fetchColumn();
+$balances->execute([$recipient]);
+$recipientAfterFailures = (int)$balances->fetchColumn();
+
 // Create a live room hosted by the recipient and register the sender as a viewer.
 $hostPeer = 'host-peer-test';
 $live = $pdo->prepare("INSERT INTO lives(user_id,title,place,status,host_peer_id) VALUES(?,?,?,'live',?)");
@@ -55,9 +61,9 @@ $checks = [
   'insufficient balance rejected without partial transfer' => $insufficientRejected,
   'missing recipient rejected without partial transfer' => $missingRejected,
   'self transfer rejected' => $selfRejected,
-  'failed transfers do not write ledger rows' => $txCount === 1,
+  'failed transfers do not write ledger rows' => $txCountAfterFailures === 1,
   'failed transfers leave balances untouched' =>
-    $senderAfter === 150 && $recipientAfter === 75,
+    $senderAfterFailures === 150 && $recipientAfterFailures === 75,
   'live gift atomically transfers catalog coins' =>
     $senderAfterLiveGift === 140 && $recipientAfterLiveGift === 85 &&
     ($liveGift['amount'] ?? 0) === 10 && ($liveGift['sender_balance'] ?? -1) === 140,
