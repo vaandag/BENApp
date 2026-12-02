@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import 'trust_safety_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -18,6 +19,7 @@ class SettingsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
         title: const Text(
           'Ayarlar',
           style: TextStyle(fontWeight: FontWeight.w900),
