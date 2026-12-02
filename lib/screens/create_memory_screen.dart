@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -226,6 +227,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       appBar: AppBar(
         title: const Text('Yeni Paylaşım', style: TextStyle(fontWeight: FontWeight.w900)),
