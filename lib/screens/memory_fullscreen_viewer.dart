@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
@@ -438,6 +439,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   Widget build(BuildContext context) {
     final memory = _memory;
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
