@@ -329,13 +329,13 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
             onSelect: (index) async {
               await _leave();
               if (!mounted) return;
-              Navigator.of(context).pop();
+              Navigator.of(context).popUntil((route) => route.isFirst);
               BENNavigationBridge.select(index);
             },
             onCreate: () async {
               await _leave();
               if (!mounted) return;
-              Navigator.of(context).pop();
+              Navigator.of(context).popUntil((route) => route.isFirst);
               BENNavigationBridge.openComposer();
             },
           ),
