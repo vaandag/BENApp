@@ -321,7 +321,20 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      bottomNavigationBar: const BENSecondaryBottomNav(),
+      bottomNavigationBar: BENSecondaryBottomNav(
+        onSelect: (index) async {
+          if (_live) await _stopLive();
+          if (!mounted) return;
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          BENNavigationBridge.select(index);
+        },
+        onCreate: () async {
+          if (_live) await _stopLive();
+          if (!mounted) return;
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          BENNavigationBridge.openComposer();
+        },
+      ),
       body: SizedBox.expand(
         child: Stack(
           fit: StackFit.expand,
