@@ -8,17 +8,20 @@ class BENMark extends StatelessWidget {
 
   const BENMark({super.key, this.size = 44, this.glow = true});
 
-  static const assetPath = 'assets/branding/ben_master_logo.png';
+  static const assetPath = 'assets/branding/benapp_icon_clean.png';
 
   @override
   Widget build(BuildContext context) {
-    final image = Image.asset(
-      assetPath,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      semanticLabel: 'BEN',
+    final image = ClipRRect(
+      borderRadius: BorderRadius.circular(size * .22),
+      child: Image.asset(
+        assetPath,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        semanticLabel: 'BEN',
+      ),
     );
 
     if (!glow) return image;
