@@ -91,6 +91,16 @@ function ben_migrate(PDO $pdo): void {
     '012_memory_tags' => [
       "ALTER TABLE memories ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
     ],
+    '013_live_chat_and_notification_targets' => [
+      'ALTER TABLE notifications ADD COLUMN target_type TEXT',
+      'ALTER TABLE notifications ADD COLUMN target_id INTEGER',
+      'ALTER TABLE notifications ADD COLUMN actor_user_id INTEGER',
+      "CREATE TABLE IF NOT EXISTS live_chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, live_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+      "CREATE TABLE IF NOT EXISTS live_gifts (id INTEGER PRIMARY KEY AUTOINCREMENT, live_id INTEGER NOT NULL, sender_id INTEGER NOT NULL, receiver_id INTEGER NOT NULL, gift_key TEXT NOT NULL, amount INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+      'CREATE INDEX IF NOT EXISTS idx_live_chat_live_id ON live_chat_messages(live_id, id DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_live_gifts_live_id ON live_gifts(live_id, id DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_notifications_target ON notifications(target_type, target_id)',
+    ],
   ];
 
   foreach ($migrations as $version => $statements) {
