@@ -13,7 +13,7 @@ function ben_toggle_comment_like(PDO $pdo, int $commentId, int $userId): array {
   }
 
   $visible = $pdo->prepare(
-    "SELECT c.id,c.user_id AS comment_owner_id,m.user_id AS memory_owner_id
+    "SELECT c.id,c.memory_id,c.user_id AS comment_owner_id,m.user_id AS memory_owner_id
      FROM comments c
      JOIN memories m ON m.id=c.memory_id
      WHERE c.id=?
@@ -73,11 +73,14 @@ function ben_toggle_comment_like(PDO $pdo, int $commentId, int $userId): array {
         $who->execute([$userId]);
         $username = (string)$who->fetchColumn();
         $pdo->prepare(
-          'INSERT INTO notifications(user_id,type,text) VALUES(?,?,?)'
+          'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)'
         )->execute([
           $commentOwnerId,
           'comment_like',
           $username . ' yorumunu beğendi.',
+          'memory',
+          (int)$comment['memory_id'],
+          $userId,
         ]);
       }
     }
