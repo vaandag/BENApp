@@ -808,127 +808,139 @@ class _ChatScreenState extends State<_ChatScreen> {
 
   @override
   Widget build(BuildContext c) {
+    final dark = Theme.of(c).brightness == Brightness.dark;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
+        backgroundColor: (dark ? BenTokens.night : Colors.white).withValues(alpha: .82),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: Row(
           children: [
-            _Avatar(
-              chat: widget.chat,
-              size: 38,
-            ),
+            _Avatar(chat: widget.chat, size: 38),
             const SizedBox(width: 10),
-            Text(
-              widget.chat.name,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
+            Text(widget.chat.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           ],
         ),
       ),
-      body: Column(
+      body: Stack(
         children: [
-          Expanded(
-            child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(),
-                  )
-                : ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(18),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, i) {
-                      final m = _messages[i];
-
-                      return GestureDetector(
-                        onLongPress:
-                            m.mine ? () => _menu(i) : null,
-                        child: Align(
-                          alignment: m.mine
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.only(
-                              bottom: 10,
-                            ),
-                            padding:
-                                const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            decoration: BoxDecoration(
-                              color: m.mine
-                                  ? BenTokens.cyan
-                                  : Theme.of(c)
-                                      .colorScheme
-                                      .surface,
-                              borderRadius:
-                                  BorderRadius.circular(18),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: m.mine
-                                  ? CrossAxisAlignment.end
-                                  : CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  m.text,
-                                  style: TextStyle(
-                                    fontWeight:
-                                        FontWeight.w600,
-                                    color: m.mine
-                                        ? BenTokens.ink
+          Positioned.fill(child: BenCosmicBackdrop(dark: dark)),
+          SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Expanded(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.fromLTRB(18, 88, 18, 18),
+                          itemCount: _messages.length,
+                          itemBuilder: (_, i) {
+                            final m = _messages[i];
+                            return GestureDetector(
+                              onLongPress: m.mine ? () => _menu(i) : null,
+                              child: Align(
+                                alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+                                child: Container(
+                                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(c).width * .78),
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                                  decoration: BoxDecoration(
+                                    gradient: m.mine
+                                        ? const LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: [BenTokens.cyanBright, BenTokens.cyan],
+                                          )
                                         : null,
+                                    color: m.mine
+                                        ? null
+                                        : (dark ? const Color(0xCC18332F) : Colors.white.withValues(alpha: .94)),
+                                    borderRadius: BorderRadius.only(
+                                      topLeft: const Radius.circular(18),
+                                      topRight: const Radius.circular(18),
+                                      bottomLeft: Radius.circular(m.mine ? 18 : 5),
+                                      bottomRight: Radius.circular(m.mine ? 5 : 18),
+                                    ),
+                                    border: Border.all(
+                                      color: m.mine ? Colors.white.withValues(alpha: .18) : BenTokens.cyan.withValues(alpha: .12),
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: dark ? .12 : .045),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.text,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: m.mine ? BenTokens.ink : null,
+                                        ),
+                                      ),
+                                      if (m.mine)
+                                        Text(
+                                          m.read ? 'Okundu ✓✓' : 'Gönderildi ✓',
+                                          style: TextStyle(fontSize: 10, color: BenTokens.ink.withValues(alpha: .65)),
+                                        ),
+                                    ],
                                   ),
                                 ),
-                                if (m.mine)
-                                  Text(
-                                    m.read
-                                        ? 'Okundu ✓✓'
-                                        : 'Gönderildi ✓',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: BenTokens.ink.withValues(alpha: .65),
-                                    ),
-                                  ),
-                              ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: BenSurface(
+                            glass: true,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                            radius: BorderRadius.circular(24),
+                            child: TextField(
+                              controller: _controller,
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) => _send(),
+                              minLines: 1,
+                              maxLines: 5,
+                              decoration: const InputDecoration(
+                                hintText: 'Mesaj yaz...',
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(vertical: 12),
+                              ),
                             ),
                           ),
                         ),
-                      );
-                    },
-                  ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                12,
-                6,
-                12,
-                10,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      textInputAction:
-                          TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: const InputDecoration(
-                        hintText: 'Mesaj yaz...',
-                      ),
+                        const SizedBox(width: 9),
+                        FloatingActionButton.small(
+                          heroTag: 'ben-chat-send',
+                          onPressed: _sending ? null : _send,
+                          backgroundColor: BenTokens.cyan,
+                          foregroundColor: BenTokens.ink,
+                          child: _sending
+                              ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.send_rounded),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  FloatingActionButton.small(
-                    onPressed: _sending ? null : _send,
-                    child: const Icon(
-                      Icons.send_rounded,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
