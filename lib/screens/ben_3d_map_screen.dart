@@ -915,7 +915,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
               ),
             ),
             duration: const Duration(milliseconds: 720),
-          ).catchError((Object _) {}),
+          ).catchError((Object _) => false),
         );
         return;
       }
@@ -981,65 +981,87 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   ),
                   itemBuilder: (_, index) {
                     final memory = memories[index];
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      leading: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: BenTokens.cyan.withValues(alpha: .12),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: BenTokens.cyan.withValues(alpha: .30),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.auto_awesome_rounded,
-                          color: BenTokens.cyan,
-                          size: 19,
-                        ),
-                      ),
-                      title: Text(
-                        memory.title?.trim().isNotEmpty == true
-                            ? memory.title!.trim()
-                            : 'BEN Anısı',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                        ),
-                      ),
-                      subtitle: Text(
-                        memory.ownerUsername?.trim().isNotEmpty == true
-                            ? memory.ownerUsername!.trim()
-                            : 'BEN World',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .52),
-                          fontSize: 11,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_right_rounded,
-                        color: BenTokens.cyan,
-                      ),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => MemoryFullscreenViewer(
-                              memory: memory,
-                              memories: widget.memories,
+                    return Material(
+                      color: const Color(0xFF122229),
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => MemoryFullscreenViewer(
+                                memory: memory,
+                                memories: widget.memories,
+                              ),
                             ),
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(9),
+                          child: Row(
+                            children: [
+                              _MemoryThumb(memory: memory, width: 64, height: 70),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      memory.title?.trim().isNotEmpty == true
+                                          ? memory.title!.trim()
+                                          : 'İsimsiz anı',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 13,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      memory.ownerUsername?.trim().isNotEmpty == true
+                                          ? '@${memory.ownerUsername!.trim()}'
+                                          : 'BEN World',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(alpha: .58),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          memory.type == MemoryType.video
+                                              ? Icons.play_circle_outline_rounded
+                                              : Icons.photo_outlined,
+                                          color: BenTokens.cyan,
+                                          size: 13,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          '${memory.createdAt.day.toString().padLeft(2, '0')}.${memory.createdAt.month.toString().padLeft(2, '0')}.${memory.createdAt.year}',
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(alpha: .42),
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right_rounded, color: BenTokens.cyan, size: 20),
+                            ],
                           ),
-                        );
-                      },
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -1698,25 +1720,46 @@ class _Memory3DCard extends StatelessWidget {
 
 class _MemoryThumb extends StatelessWidget {
   final Memory memory;
-  const _MemoryThumb({required this.memory});
+  final double width;
+  final double height;
+
+  const _MemoryThumb({
+    required this.memory,
+    this.width = 78,
+    this.height = 92,
+  });
 
   @override
   Widget build(BuildContext context) {
     if (memory.hasPhoto) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Image.file(memory.photo!, width: 78, height: 92, fit: BoxFit.cover, filterQuality: FilterQuality.high),
+        borderRadius: BorderRadius.circular(14),
+        child: Image.file(
+          memory.photo!,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
+        ),
       );
     }
     return Container(
-      width: 78,
-      height: 92,
+      width: width,
+      height: height,
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [BenTokens.cyan.withValues(alpha: .24), const Color(0xFF142D28)]),
-        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [BenTokens.cyan.withValues(alpha: .24), const Color(0xFF142D28)],
+        ),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
       ),
-      child: Icon(memory.type == MemoryType.video ? Icons.play_circle_fill_rounded : Icons.auto_awesome_rounded, color: BenTokens.cyan, size: 30),
+      child: Icon(
+        memory.type == MemoryType.video ? Icons.play_circle_fill_rounded : Icons.auto_awesome_rounded,
+        color: BenTokens.cyan,
+        size: math.min(width, height) * .38,
+      ),
     );
   }
 }
