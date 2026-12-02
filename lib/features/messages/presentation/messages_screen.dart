@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../widgets/ben_cosmic_backdrop.dart';
+import '../../../widgets/ben_surface.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../models/memory.dart';
@@ -364,7 +365,13 @@ class _ChatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    return ListTile(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: BenSurface(
+        glass: true,
+        padding: EdgeInsets.zero,
+        radius: BorderRadius.circular(18),
+        child: ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 8,
@@ -405,6 +412,8 @@ class _ChatTile extends StatelessWidget {
               ),
             ),
         ],
+      ),
+        ),
       ),
     );
   }
