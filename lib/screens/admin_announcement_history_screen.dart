@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import '../core/network/api_client.dart';
 
 class AdminAnnouncementHistoryScreen extends StatefulWidget {
@@ -62,6 +63,7 @@ class _AdminAnnouncementHistoryScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: AppBar(
         title: const Text(
           'Duyuru geçmişi',
