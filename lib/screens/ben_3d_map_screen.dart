@@ -23,6 +23,7 @@ import 'memory_fullscreen_viewer.dart';
 class Ben3DMapScreen extends StatefulWidget {
   final List<Memory> memories;
   final bool embedded;
+  final bool profilePreview;
   final Memory? focusMemory;
   final ValueChanged<Uint8List>? onPreviewImage;
   final Future<bool> Function(Memory memory)? onDelete;
@@ -32,6 +33,7 @@ class Ben3DMapScreen extends StatefulWidget {
     super.key,
     required this.memories,
     this.embedded = false,
+    this.profilePreview = false,
     this.focusMemory,
     this.onPreviewImage,
     this.onDelete,
@@ -317,38 +319,52 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             ),
-          Positioned(
-            top: widget.embedded ? 14 : 76,
-            right: 14,
-            child: SafeArea(
-              top: false,
-              child: Column(
-                children: [
-                  _GlassButton(
-                    icon: _showMemoryLayer
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_rounded,
-                    onTap: _toggleMemoryLayer,
-                  ),
-                  const SizedBox(height: 8),
-                  _GlassButton(
-                    icon: Icons.threed_rotation_rounded,
-                    onTap: _resetPerspective,
-                  ),
-                  const SizedBox(height: 8),
-                  _GlassButton(
-                    icon: Icons.my_location_rounded,
-                    onTap: _locateUser,
-                  ),
-                ],
+          if (widget.profilePreview)
+            Positioned(
+              top: 82,
+              right: 14,
+              child: SafeArea(
+                top: false,
+                child: _GlassButton(
+                  icon: Icons.my_location_rounded,
+                  onTap: _locateUser,
+                ),
+              ),
+            )
+          else
+            Positioned(
+              top: widget.embedded ? 14 : 76,
+              right: 14,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    _GlassButton(
+                      icon: _showMemoryLayer
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                      onTap: _toggleMemoryLayer,
+                    ),
+                    const SizedBox(height: 8),
+                    _GlassButton(
+                      icon: Icons.threed_rotation_rounded,
+                      onTap: _resetPerspective,
+                    ),
+                    const SizedBox(height: 8),
+                    _GlassButton(
+                      icon: Icons.my_location_rounded,
+                      onTap: _locateUser,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          Positioned(
-            left: 14,
-            top: widget.embedded ? 10 : 74,
-            child: const _MapPinLegend(),
-          ),
+          if (!widget.profilePreview)
+            Positioned(
+              left: 14,
+              top: widget.embedded ? 10 : 74,
+              child: const _MapPinLegend(),
+            ),
           if (_streetMode)
             Positioned(
               left: 16,
