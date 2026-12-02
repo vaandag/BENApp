@@ -60,6 +60,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _showMemoryLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
+  bool _spiderfyActive = false;
   Memory? _selectedMemory;
   LatLng? _userLocation;
   LatLng? _initialCenter;
@@ -587,10 +588,22 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
 
     final zoomBucket = (_zoom * 2).round();
-    if (zoomBucket == _lastGridZoomBucket) {
-      _schedulePreviewSnapshot(controller);
+    if (_spiderfyActive || zoomBucket != _lastGridZoomBucket) {
+      // A spiderfied group is a temporary screen-space aid. Any completed
+      // camera gesture collapses it and restores markers to saved locations.
+      _spiderfyActive = false;
+      unawaited(
+        _enqueueAnnotationUpdate(
+          controller,
+          () => _addBenMemoryLayer(controller),
+        ).then((_) {
+          _schedulePreviewSnapshot(controller);
+        }).catchError((Object _) {}),
+      );
       return;
     }
+    _schedulePreviewSnapshot(controller);
+    return;
 
     unawaited(
       _enqueueAnnotationUpdate(
@@ -724,6 +737,10 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_isUsableController(controller)) return;
     try {
       await controller.clearCircles();
+    } catch (_) {}
+    if (!_isUsableController(controller)) return;
+    try {
+      await controller.clearLines();
     } catch (_) {}
   }
 
@@ -883,6 +900,131 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
+  Future<void> _spiderfyCluster(List<Memory> memories) async {
+    final controller = _controller;
+    if (controller == null ||
+        !_isUsableController(controller) ||
+        !_styleReady ||
+        memories.length < 2 ||
+        memories.length > 12) {
+      return;
+    }
+
+    try {
+      final latitude = memories.fold<double>(
+            0,
+            (sum, memory) => sum + memory.latitude!,
+          ) /
+          memories.length;
+      final longitude = memories.fold<double>(
+            0,
+            (sum, memory) => sum + memory.longitude!,
+          ) /
+          memories.length;
+      final center = LatLng(latitude, longitude);
+      final centerPoint = await controller.toScreenLocation(center);
+      if (!_isUsableController(controller)) return;
+
+      // Place temporary markers in screen space so pitch, bearing and latitude
+      // do not distort the radial layout. Convert each screen point back to a
+      // geographic coordinate only for MapLibre's annotation API.
+      final radius = memories.length <= 4 ? 42.0 : 54.0;
+      final lineOptions = <LineOptions>[];
+      final symbolOptions = <SymbolOptions>[];
+      final symbolData = <Map<String, dynamic>>[];
+      final viewerId = AuthService.currentUser?.id;
+
+      for (var index = 0; index < memories.length; index++) {
+        final memory = memories[index];
+        final angle = (-math.pi / 2) + (2 * math.pi * index / memories.length);
+        final screenPoint = math.Point<num>(
+          centerPoint.x + math.cos(angle) * radius,
+          centerPoint.y + math.sin(angle) * radius,
+        );
+        final destination = await controller.toLatLng(screenPoint);
+        if (!_isUsableController(controller)) return;
+
+        final personal = viewerId != null && memory.ownerId == viewerId;
+        final accent = personal ? '#F2C66D' : '#34D8CD';
+        lineOptions.add(LineOptions(
+          geometry: [center, destination],
+          lineColor: accent,
+          lineWidth: 1.35,
+          lineOpacity: .78,
+        ));
+        symbolOptions.add(SymbolOptions(
+          geometry: destination,
+          iconImage: 'ben-master-marker',
+          iconSize: .12,
+          iconOpacity: 1,
+          zIndex: 2000 + index,
+        ));
+        symbolData.add({'memoryId': memory.id, 'kind': personal ? 'personal' : 'discovery'});
+      }
+
+      await controller.clearSymbols();
+      await controller.clearLines();
+      if (!_isUsableController(controller)) return;
+      await controller.addLines(lineOptions);
+      await controller.addSymbols(symbolOptions, symbolData);
+      if (!_isUsableController(controller)) return;
+      _spiderfyActive = true;
+      controller.onSymbolTapped.remove(_onSymbolTapped);
+      controller.onSymbolTapped.add(_onSymbolTapped);
+    } catch (_) {
+      // If projection is unavailable on a platform, the existing cluster
+      // detail sheet remains the safe fallback.
+      if (mounted && !_spiderfyActive) {
+        _openClusterListFallback(memories);
+      }
+    }
+  }
+
+  void _openClusterListFallback(List<Memory> memories) {
+    if (!mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xF20A1218),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .58,
+          child: ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: memories.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (_, index) {
+              final memory = memories[index];
+              return ListTile(
+                tileColor: const Color(0xFF122229),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: _MemoryThumb(memory: memory, width: 48, height: 52),
+                title: Text(
+                  memory.title?.trim().isNotEmpty == true ? memory.title!.trim() : 'İsimsiz anı',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  memory.ownerUsername?.trim().isNotEmpty == true ? '@${memory.ownerUsername!.trim()}' : 'BEN World',
+                  style: const TextStyle(color: Colors.white60),
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _selectMemory(memory.id);
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openGridCluster(List<String> memoryIds) {
     final ids = memoryIds.toSet();
     final memories = _locatedMemories
@@ -921,6 +1063,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         );
         return;
       }
+    }
+
+    if (memories.length <= 12) {
+      unawaited(_spiderfyCluster(memories));
+      return;
     }
 
     showModalBottomSheet<void>(
