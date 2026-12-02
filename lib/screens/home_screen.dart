@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/network/api_client.dart';
 import '../models/memory.dart';
-import 'memory_map_detail_screen.dart';
+import 'ben_3d_map_screen.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
@@ -622,7 +622,15 @@ class _HomeScreenState extends State<HomeScreen>
       widget.onOpenMap!(memory);
       return;
     }
-    Navigator.push(context, MaterialPageRoute(builder: (_) => MemoryMapDetailScreen(memory: memory, memories: widget.memories)));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Ben3DMapScreen(
+          memories: widget.memories,
+          focusMemory: memory,
+        ),
+      ),
+    );
   }
 
   Future<void> _shareMemory(BuildContext context, _FeedMemory item) async {
