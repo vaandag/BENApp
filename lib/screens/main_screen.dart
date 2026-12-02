@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'dart:ui';
 
@@ -66,7 +65,6 @@ class _MainScreenState
 
   int _selectedIndex = 0;
   bool _mapInitialized = false;
-  Uint8List? _profileMapPreviewBytes;
 
   List<Memory> _memories = [];
   List<Memory> _connectionMemories = [];
@@ -117,7 +115,7 @@ class _MainScreenState
     if (!mounted || index < 0 || index > 4 || index == _selectedIndex) return;
     setState(() {
       _selectedIndex = index;
-      if (index == 1) _mapInitialized = true;
+      if (index == 1 || index == 4) _mapInitialized = true;
     });
   }
 
@@ -603,58 +601,53 @@ class _MainScreenState
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
 
-    final pages = <Widget>[
-      HomeScreen(
-        key: const PageStorageKey('ben-home'),
-        memories: _memories,
-        connectionMemories: _connectionMemories,
-        currentUser: widget.currentUser,
-        onDelete: _deleteMemory,
-        onRefresh: _refreshMemories,
-        onLoadMore: _loadMoreFeed,
-        onCreate: _openMemoryMenu,
-        onOpenLive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveScreen())),
-        onOpenMap: (memory) => setState(() {
-          _mapFocusMemory = memory;
-          _mapInitialized = true;
-          _selectedIndex = 1;
-        }),
-      ),
-      // BEN World uses the MapLibre 3D city experience as its only
-      // primary map surface on both iOS and Android. The 2D map remains
-      // outside the active navigation path.
-      _mapInitialized
-          ? Ben3DMapScreen(
-              key: const PageStorageKey('ben-world-map-3d'),
-              memories: _memories,
-              focusMemory: _mapFocusMemory,
-              embedded: true,
-              onPreviewImage: (bytes) {
-                if (!mounted) return;
-                setState(() => _profileMapPreviewBytes = bytes);
-              },
-              onDelete: _deleteMemory,
-              onRefresh: _refreshMemories,
-            )
-          : const SizedBox.shrink(key: PageStorageKey('ben-world-map-placeholder')),
-      const SizedBox.shrink(key: PageStorageKey('ben-create-placeholder')),
-      const MessagesScreen(key: PageStorageKey('ben-messages')),
-      ProfileScreen(
-        key: const PageStorageKey('ben-profile'),
-        memories: _memories,
-        currentUser: widget.currentUser,
-        themeMode: widget.themeMode,
-        onThemeChanged: widget.onThemeChanged,
-        onLogout: widget.onLogout,
-        onOpenMap: () => setState(() {
-          _mapInitialized = true;
-          _selectedIndex = 1;
-        }),
-        onDeleteMemory: _deleteMemory,
-        onRefreshMemories: _refreshMemories,
-        mapPreviewImage: _profileMapPreviewBytes,
-      ),
-    ];
+    final homePage = HomeScreen(
+      key: const PageStorageKey('ben-home'),
+      memories: _memories,
+      connectionMemories: _connectionMemories,
+      currentUser: widget.currentUser,
+      onDelete: _deleteMemory,
+      onRefresh: _refreshMemories,
+      onLoadMore: _loadMoreFeed,
+      onCreate: _openMemoryMenu,
+      onOpenLive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveScreen())),
+      onOpenMap: (memory) => setState(() {
+        _mapFocusMemory = memory;
+        _mapInitialized = true;
+        _selectedIndex = 1;
+      }),
+    );
+
+    // There is exactly one native MapLibre view. The profile displays this
+    // same live surface below its UI instead of creating a second map instance.
+    final mapSurface = _mapInitialized
+        ? Ben3DMapScreen(
+            key: const PageStorageKey('ben-world-map-3d'),
+            memories: _memories,
+            focusMemory: _mapFocusMemory,
+            embedded: true,
+            profilePreview: _selectedIndex == 4,
+            onDelete: _deleteMemory,
+            onRefresh: _refreshMemories,
+          )
+        : const SizedBox.shrink(key: PageStorageKey('ben-world-map-placeholder'));
+
+    final messagesPage = const MessagesScreen(key: PageStorageKey('ben-messages'));
+    final profilePage = ProfileScreen(
+      key: const PageStorageKey('ben-profile'),
+      memories: _memories,
+      currentUser: widget.currentUser,
+      themeMode: widget.themeMode,
+      onThemeChanged: widget.onThemeChanged,
+      onLogout: widget.onLogout,
+      onOpenMap: () => setState(() {
+        _mapInitialized = true;
+        _selectedIndex = 1;
+      }),
+      onDeleteMemory: _deleteMemory,
+      onRefreshMemories: _refreshMemories,
+      useLiveMapBackground: true,
+    );
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -675,10 +668,26 @@ class _MainScreenState
                   : Stack(
                       fit: StackFit.expand,
                       children: [
-                        IndexedStack(
-                          index: _selectedIndex,
-                          children: pages,
-                        )
+                        if (_mapInitialized)
+                          Offstage(
+                            offstage: _selectedIndex != 1 && _selectedIndex != 4,
+                            child: TickerMode(
+                              enabled: _selectedIndex == 1 || _selectedIndex == 4,
+                              child: mapSurface,
+                            ),
+                          ),
+                        Offstage(
+                          offstage: _selectedIndex != 0,
+                          child: homePage,
+                        ),
+                        Offstage(
+                          offstage: _selectedIndex != 3,
+                          child: messagesPage,
+                        ),
+                        Offstage(
+                          offstage: _selectedIndex != 4,
+                          child: profilePage,
+                        ),
                       ],
                     ),
             ),
@@ -948,7 +957,7 @@ class _MainScreenState
           if (!mounted) return;
           setState(() {
             _selectedIndex = index;
-            if (index == 1) _mapInitialized = true;
+            if (index == 1 || index == 4) _mapInitialized = true;
           });
         },
         borderRadius: BorderRadius.circular(18),
