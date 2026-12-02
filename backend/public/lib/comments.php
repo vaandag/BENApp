@@ -165,8 +165,8 @@ function ben_create_comment(PDO $pdo, int $memoryId, int $userId, string $body, 
       $text = $isReply
         ? '@' . $username . ' yorumuna yanıt verdi.'
         : '@' . $username . ' anına yorum yaptı.';
-      $pdo->prepare('INSERT INTO notifications(user_id,type,text) VALUES(?,?,?)')
-        ->execute([$notificationTarget, $isReply ? 'comment_reply' : 'comment', $text]);
+      $pdo->prepare('INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)')
+        ->execute([$notificationTarget, $isReply ? 'comment_reply' : 'comment', $text, 'memory', $memoryId, $userId]);
     }
 
     if ($ownsTransaction) $pdo->commit();
