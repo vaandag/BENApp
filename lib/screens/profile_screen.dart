@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/network/api_client.dart';
 import '../features/memories/data/php_memory_repository.dart';
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_cosmic_backdrop.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'community_screen.dart';
@@ -517,11 +518,14 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       showDragHandle: true,
       isScrollControlled: true,
       backgroundColor: _panel,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-            child: Column(
+      builder: (sheetContext) => Stack(
+        children: [
+          const Positioned.fill(child: BenCosmicBackdrop(dark: true)),
+          SafeArea(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+                child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -535,6 +539,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
               const SizedBox(height: 8),
               ListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
                 leading: const Icon(Icons.groups_2_outlined, color: _teal),
                 title: const Text('Topluluk', style: TextStyle(color: _white)),
                 subtitle: const Text(
@@ -550,6 +559,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
               if (_isAdmin)
                 ListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
                   leading: const Icon(Icons.admin_panel_settings_outlined, color: _gold),
                   title: const Text('Yönetim paneli', style: TextStyle(color: _white)),
                   subtitle: const Text('Şikâyetler ve kullanıcı duyuruları', style: TextStyle(color: _muted)),
@@ -561,6 +575,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   },
                 ),
               ListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
                 leading: const Icon(Icons.fingerprint_rounded, color: _teal),
                 title: const Text('Hesap ID', style: TextStyle(color: _white)),
                 subtitle: Text(
@@ -582,6 +601,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 },
               ),
               ListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
                 leading: const Icon(Icons.edit_outlined, color: _teal),
                 title: const Text('Profili düzenle', style: TextStyle(color: _white)),
                 onTap: () {
@@ -632,6 +656,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
               const SizedBox(height: 14),
               ListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
                 leading: const Icon(Icons.workspace_premium_outlined, color: _gold),
                 title: const Text('Rozetlerim', style: TextStyle(color: _white)),
                 onTap: () {
@@ -640,6 +669,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 },
               ),
               ListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
                 leading: const Icon(Icons.shield_outlined, color: _teal),
                 title: const Text('Güvenlik ve gizlilik', style: TextStyle(color: _white)),
                 onTap: () {
@@ -650,6 +684,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 },
               ),
               ListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
                 leading: const Icon(Icons.delete_forever_outlined, color: Color(0xFFFF8B8B)),
                 title: const Text('Hesabımı sil', style: TextStyle(color: Color(0xFFFF8B8B))),
                 subtitle: const Text(
@@ -662,6 +701,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 },
               ),
               ListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
                 leading: const Icon(Icons.logout_rounded, color: Color(0xFFFF8B8B)),
                 title: const Text('Çıkış yap', style: TextStyle(color: _white)),
                 onTap: () async {
@@ -692,8 +736,10 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
               ],
             ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
