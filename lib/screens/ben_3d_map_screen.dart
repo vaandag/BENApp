@@ -337,7 +337,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   const SizedBox(height: 8),
                   _GlassButton(
                     icon: Icons.my_location_rounded,
-                    onTap: _flyToFirstMemory,
+                    onTap: _locateUser,
                   ),
                 ],
               ),
@@ -1137,7 +1137,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     final result = await _locationService.getCurrent(context);
     if (!mounted || !result.ok || result.snapshot == null) return;
 
-    final point = result.snapshot!.latLng;
+    final location = result.snapshot!.latLng;
+    // LocationService uses latlong2.LatLng; MapLibre needs its own LatLng type.
+    final point = LatLng(location.latitude, location.longitude);
     _userLocation = point;
     setState(() {});
     try {
