@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
@@ -156,6 +157,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: AppBar(
         title: const Text('Yönetim paneli',
             style: TextStyle(fontWeight: FontWeight.w900)),
