@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
@@ -106,6 +107,7 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Anıyı düzenle'),
