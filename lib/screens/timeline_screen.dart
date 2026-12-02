@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
 import '../widgets/memory_timeline_group.dart';
 
@@ -18,6 +19,7 @@ class TimelineScreen
         _groupByDate(memories);
 
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor:
           const Color(0xFFFAFAF8),
       appBar: AppBar(
