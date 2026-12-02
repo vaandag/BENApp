@@ -775,35 +775,51 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     // - clusters are the only large count markers;
     // - individual memories use a small BEN mark and a restrained category halo;
     // - mixed clusters use the neutral BEN cyan, not a third category color.
-    final circlePlacements = placements;
-    try {
-      await controller.addCircles(
-        circlePlacements.map((placement) {
-          final isCluster = placement.isCluster;
-          final kind = placementKind(placement);
-          final accent = kind == 'personal'
-              ? '#F2C66D'
-              : '#34D8CD';
-          final radius = isCluster
-              ? math.min(19.0, 12.5 + math.log(placement.cellCount + 1) * 1.25)
-              : placement.cellCount >= 3
-                  ? 6.0
-                  : 7.2;
-          return CircleOptions(
-            geometry: LatLng(placement.position.latitude, placement.position.longitude),
-            circleRadius: radius,
-            circleColor: isCluster ? '#0D2025' : accent,
-            circleOpacity: isCluster ? .96 : .16,
-            circleStrokeColor: accent,
-            circleStrokeWidth: isCluster ? 1.7 : 1.25,
-            circleStrokeOpacity: isCluster ? .98 : .82,
-          );
-        }).toList(growable: false),
-        annotationData,
-      );
-      if (!_isUsableController(controller)) return;
-      controller.onCircleTapped.add(_onCircleTapped);
-    } catch (_) {}
+    // Individual memories are represented by one BEN logo only. The old
+    // circle + logo combination drew two overlapping shapes for every pin,
+    // which made dense areas look like tangled rings. Circles are reserved
+    // for count clusters, where the dark badge is the single cluster surface.
+    final circlePlacements = placements
+        .where((placement) => placement.isCluster)
+        .toList(growable: false);
+    final circleAnnotationData = circlePlacements.map((placement) {
+      return <String, dynamic>{
+        'memoryIds': placement.clusteredMemories
+            .map((memory) => memory.id)
+            .toList(growable: false),
+        'gridCell': placement.cellKey,
+        'kind': placementKind(placement),
+      };
+    }).toList(growable: false);
+    if (circlePlacements.isNotEmpty) {
+      try {
+        await controller.addCircles(
+          circlePlacements.map((placement) {
+            final kind = placementKind(placement);
+            final accent = kind == 'personal' ? '#F2C66D' : '#34D8CD';
+            final radius = math.min(
+              19.0,
+              12.5 + math.log(placement.cellCount + 1) * 1.25,
+            );
+            return CircleOptions(
+              geometry: LatLng(
+                placement.position.latitude,
+                placement.position.longitude,
+              ),
+              circleRadius: radius,
+              circleColor: '#0D2025',
+              circleOpacity: .97,
+              circleStrokeColor: accent,
+              circleStrokeWidth: 1.8,
+              circleStrokeOpacity: .98,
+            );
+          }).toList(growable: false),
+          circleAnnotationData,
+        );
+        if (!_isUsableController(controller)) return;
+        controller.onCircleTapped.add(_onCircleTapped);
+      } catch (_) {}
+    }
 
     try {
       if (!_markerImageLoaded) {
