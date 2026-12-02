@@ -520,7 +520,7 @@ try {
     if(!$visible->fetchColumn()){ben_error('Anı bulunamadı veya etkileşim yetkin yok.',404,'MEMORY_NOT_FOUND');}
     $exists=$pdo->prepare("SELECT 1 FROM $table WHERE memory_id=? AND user_id=?"); $exists->execute([$memoryId,$userId]);
     if ($exists->fetchColumn()) { $s=$pdo->prepare("DELETE FROM $table WHERE memory_id=? AND user_id=?"); $s->execute([$memoryId,$userId]); $active=false; }
-    else { $s=$pdo->prepare("INSERT INTO $table(memory_id,user_id) VALUES(?,?)"); $s->execute([$memoryId,$userId]); $active=true; if ($m[2]==='like') { $owner=$pdo->prepare('SELECT user_id FROM memories WHERE id=?'); $owner->execute([$memoryId]); $to=(int)$owner->fetchColumn(); if ($to && $to!==$userId) { $who=$pdo->prepare('SELECT username FROM users WHERE id=?'); $who->execute([$userId]); $name=(string)$who->fetchColumn(); $pdo->prepare("INSERT INTO notifications(user_id,type,text) VALUES(?,?,?)")->execute([$to,'like',$name.' anını beğendi.']); } } }
+    else { $s=$pdo->prepare("INSERT INTO $table(memory_id,user_id) VALUES(?,?)"); $s->execute([$memoryId,$userId]); $active=true; if ($m[2]==='like') { $owner=$pdo->prepare('SELECT user_id FROM memories WHERE id=?'); $owner->execute([$memoryId]); $to=(int)$owner->fetchColumn(); if ($to && $to!==$userId) { $who=$pdo->prepare('SELECT username FROM users WHERE id=?'); $who->execute([$userId]); $name=(string)$who->fetchColumn(); $pdo->prepare("INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)")->execute([$to,'like',$name.' anını beğendi.','memory',$memoryId,$userId]); } } }
     $count=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE memory_id=?"); $count->execute([$memoryId]);
     echo json_encode(['ok'=>true,'active'=>$active,'count'=>(int)$count->fetchColumn()]); exit;
   }
@@ -663,7 +663,7 @@ try {
     if($blocked->fetchColumn()){ben_error('Engellenen kullanıcılar birbirini takip edemez.',403,'USER_BLOCKED');}
     $e=$pdo->prepare('SELECT 1 FROM follows WHERE follower_id=? AND following_id=?'); $e->execute([$from,$to]);
     if ($e->fetchColumn()) { $s=$pdo->prepare('DELETE FROM follows WHERE follower_id=? AND following_id=?'); $s->execute([$from,$to]); $active=false; }
-    else { $s=$pdo->prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)'); $s->execute([$from,$to]); $active=true; $n=$pdo->prepare("INSERT INTO notifications(user_id,type,text) VALUES(?,?,?)"); $who=$pdo->prepare('SELECT username FROM users WHERE id=?'); $who->execute([$from]); $name=(string)$who->fetchColumn(); $n->execute([$to,'follow',$name.' seni takip etti.']); }
+    else { $s=$pdo->prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)'); $s->execute([$from,$to]); $active=true; $n=$pdo->prepare("INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)"); $who=$pdo->prepare('SELECT username FROM users WHERE id=?'); $who->execute([$from]); $name=(string)$who->fetchColumn(); $n->execute([$to,'follow',$name.' seni takip etti.','user',$from,$from]); }
     echo json_encode(['ok'=>true,'active'=>$active]); exit;
   }
   if ($path === 'notifications/devices/register' && $method === 'POST') {
@@ -701,7 +701,7 @@ try {
     ben_json(['count' => ben_unread_notification_count($pdo, $uid)]);
   }
   if ($path === 'notifications/read' && $method === 'POST') { $uid=ben_require_user_id($pdo); $pdo->prepare('UPDATE notifications SET is_read=1 WHERE user_id=?')->execute([$uid]); echo json_encode(['ok'=>true]); exit; }
-  if ($path === 'notifications' && $method === 'GET') { $uid=ben_require_user_id($pdo); $s=$pdo->prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC'); $s->execute([$uid]); echo json_encode($s->fetchAll()); exit; }
+  if ($path === 'notifications' && $method === 'GET') { $uid=ben_require_user_id($pdo); $s=$pdo->prepare('SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100'); $s->execute([$uid]); echo json_encode($s->fetchAll()); exit; }
   if ($path === 'regions/resolve' && $method === 'GET') {
     $lat=(float)($_GET['lat']??0); $lng=(float)($_GET['lng']??0);
     if(abs($lat)>90||abs($lng)>180){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Geçersiz konum.']);exit;}
@@ -722,7 +722,82 @@ try {
   if ($path === 'regional/messages' && $method === 'GET') { $viewer=ben_require_user_id($pdo); $rid=(int)($_GET['room_id']??0); $q=$pdo->prepare('SELECT rm.*,u.username,u.avatar_url FROM regional_messages rm LEFT JOIN users u ON u.id=rm.user_id WHERE rm.room_id=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=rm.user_id) OR (b.blocker_id=rm.user_id AND b.blocked_id=?)) ORDER BY rm.id DESC LIMIT 100');$q->execute([$rid,$viewer,$viewer]);echo json_encode(array_reverse($q->fetchAll()));exit; }
   if ($path === 'regional/messages' && $method === 'POST') { $rid=(int)($input['room_id']??0);$uid=ben_require_user_id($pdo);$body=trim((string)($input['body']??''));if($rid<=0||$uid<=0||$body===''){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Geçerli oda ve mesaj gerekli.']);exit;}$q=$pdo->prepare('INSERT INTO regional_messages(room_id,user_id,body) VALUES(?,?,?)');$q->execute([$rid,$uid,$body]);echo json_encode(['ok'=>true,'id'=>$pdo->lastInsertId()]);exit; }
   if ($path === 'rank' && $method === 'GET') {
-    $uid=ben_require_user_id($pdo);$q=$pdo->prepare('SELECT (SELECT COUNT(*) FROM memories WHERE user_id=?) memories,(SELECT COUNT(*) FROM comments WHERE user_id=?) comments,(SELECT COUNT(*) FROM memory_likes WHERE user_id=?) likes,(SELECT COUNT(*) FROM follows WHERE follower_id=?) following,(SELECT COUNT(*) FROM regional_messages WHERE user_id=?) regional_messages,(SELECT COUNT(*) FROM lives WHERE user_id=?) lives');$q->execute([$uid,$uid,$uid,$uid,$uid,$uid]);$c=$q->fetch()?:[]; $xp=(int)$c['memories']*100+(int)$c['comments']*15+(int)$c['likes']*5+(int)$c['following']*10+(int)$c['regional_messages']*8+(int)$c['lives']*50; $level=max(1,(int)floor($xp/500)+1);$base=($level-1)*500;$next=$level*500;$badges=[];if((int)$c['memories']>=1)$badges[]=['id'=>'first_memory','name'=>'İlk Anı','description'=>'İlk kalıcı anını bıraktın.'];if((int)$c['memories']>=10)$badges[]=['id'=>'memory_10','name'=>'Anı Avcısı','description'=>'10 anı bıraktın.'];if((int)$c['regional_messages']>=10)$badges[]=['id'=>'local_voice','name'=>'Bölge Sesi','description'=>'Bölgesel toplulukta aktif oldun.'];if((int)$c['lives']>=1)$badges[]=['id'=>'live','name'=>'Canlı','description'=>'İlk canlı yayınını başlattın.'];echo json_encode(['ok'=>true,'xp'=>$xp,'level'=>$level,'next_xp'=>$next,'progress'=>min(1,max(0,($xp-$base)/500)),'counts'=>$c,'badges'=>$badges]);exit;
+    $uid = ben_require_user_id($pdo);
+    $query = $pdo->prepare(
+      "SELECT
+        (SELECT COUNT(*) FROM memories WHERE user_id=?) memories,
+        (SELECT COUNT(*) FROM memories WHERE user_id=? AND post_type='story') stories,
+        (SELECT COUNT(*) FROM comments WHERE user_id=?) comments,
+        (SELECT COUNT(*) FROM memory_likes WHERE user_id=?) likes,
+        (SELECT COUNT(*) FROM follows WHERE follower_id=?) following,
+        (SELECT COUNT(*) FROM regional_messages WHERE user_id=?) regional_messages,
+        (SELECT COUNT(*) FROM lives WHERE user_id=?) lives,
+        (SELECT COUNT(*) FROM live_chat_messages WHERE user_id=?) live_chat_messages"
+    );
+    $query->execute([$uid,$uid,$uid,$uid,$uid,$uid,$uid,$uid]);
+    $counts = $query->fetch(PDO::FETCH_ASSOC) ?: [];
+    foreach ($counts as $key => $value) $counts[$key] = (int)$value;
+
+    $xp = $counts['memories'] * 100
+      + $counts['stories'] * 40
+      + $counts['comments'] * 15
+      + $counts['likes'] * 5
+      + $counts['following'] * 10
+      + $counts['regional_messages'] * 8
+      + $counts['lives'] * 50
+      + $counts['live_chat_messages'] * 3;
+    $level = max(1, (int)floor($xp / 500) + 1);
+    $baseXp = ($level - 1) * 500;
+    $nextXp = $level * 500;
+
+    $definitions = [
+      ['id'=>'first_memory','name'=>'İlk Anı','description'=>'İlk kalıcı anını paylaş.','count'=>'memories','target'=>1],
+      ['id'=>'memory_10','name'=>'Anı Avcısı','description'=>'10 anı oluştur.','count'=>'memories','target'=>10],
+      ['id'=>'memory_50','name'=>'Anı Mimarı','description'=>'50 anı oluştur.','count'=>'memories','target'=>50],
+      ['id'=>'first_story','name'=>'İlk Story','description'=>'İlk Story paylaşımını yap.','count'=>'stories','target'=>1],
+      ['id'=>'first_comment','name'=>'Sohbete Katıl','description'=>'İlk yorumunu yaz.','count'=>'comments','target'=>1],
+      ['id'=>'comment_25','name'=>'Topluluk Sesi','description'=>'25 yorum yaz.','count'=>'comments','target'=>25],
+      ['id'=>'local_voice','name'=>'Bölge Sesi','description'=>'10 bölgesel mesaj paylaş.','count'=>'regional_messages','target'=>10],
+      ['id'=>'first_live','name'=>'Canlı Başlangıç','description'=>'İlk canlı yayınını başlat.','count'=>'lives','target'=>1],
+      ['id'=>'live_5','name'=>'Yayıncı','description'=>'5 canlı yayın başlat.','count'=>'lives','target'=>5],
+      ['id'=>'explorer_10','name'=>'Kaşif','description'=>'10 kullanıcıyı takip et.','count'=>'following','target'=>10],
+    ];
+    $badges = [];
+    $earnedCount = 0;
+    foreach ($definitions as $definition) {
+      $current = (int)($counts[$definition['count']] ?? 0);
+      $target = (int)$definition['target'];
+      $earned = $current >= $target;
+      if ($earned) $earnedCount++;
+      $badges[] = $definition + [
+        'current' => $current,
+        'earned' => $earned,
+        'progress' => min(1, max(0, $current / max(1, $target))),
+      ];
+    }
+
+    ben_json([
+      'ok' => true,
+      'xp' => $xp,
+      'level' => $level,
+      'base_xp' => $baseXp,
+      'next_xp' => $nextXp,
+      'progress' => min(1, max(0, ($xp - $baseXp) / 500)),
+      'counts' => $counts,
+      'badges' => $badges,
+      'earned_badges' => $earnedCount,
+      'total_badges' => count($badges),
+      'xp_breakdown' => [
+        'memories' => $counts['memories'] * 100,
+        'stories' => $counts['stories'] * 40,
+        'comments' => $counts['comments'] * 15,
+        'likes' => $counts['likes'] * 5,
+        'following' => $counts['following'] * 10,
+        'regional_messages' => $counts['regional_messages'] * 8,
+        'lives' => $counts['lives'] * 50,
+        'live_chat_messages' => $counts['live_chat_messages'] * 3,
+      ],
+    ]);
   }
   if ($path === 'live/ice-servers' && $method === 'GET') {
     $uid=ben_require_user_id($pdo);
@@ -739,6 +814,89 @@ try {
       $servers[]=['urls'=>$turnUrls,'username'=>$username,'credential'=>$credential];
     }
     ben_json(['ok'=>true,'ice_servers'=>$servers,'turn_available'=>count($servers)>1]);
+  }
+
+  if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    $liveId = (int)$m[1];
+    $room = $pdo->prepare("SELECT user_id FROM lives WHERE id=? AND status='live'");
+    $room->execute([$liveId]);
+    $hostUserId = (int)$room->fetchColumn();
+    if ($hostUserId <= 0) ben_error('Canlı yayın sona ermiş.', 404, 'LIVE_ENDED');
+
+    $peer = $pdo->prepare(
+      "SELECT 1 FROM live_peers WHERE live_id=? AND user_id=?
+       AND last_seen_at > datetime('now','-90 seconds') LIMIT 1"
+    );
+    $peer->execute([$liveId, $uid]);
+    if (!$peer->fetchColumn()) ben_error('Sohbeti görmek için canlı yayına katılmalısın.', 403, 'LIVE_JOIN_REQUIRED');
+
+    $messages = $pdo->prepare(
+      "SELECT c.id,c.body,c.created_at,c.user_id,u.username,u.avatar_url
+       FROM live_chat_messages c JOIN users u ON u.id=c.user_id
+       WHERE c.live_id=?
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=? AND b.blocked_id=c.user_id)
+              OR (b.blocker_id=c.user_id AND b.blocked_id=?))
+       ORDER BY c.id DESC LIMIT 40"
+    );
+    $messages->execute([$liveId, $uid, $uid]);
+    $messageRows = array_reverse($messages->fetchAll(PDO::FETCH_ASSOC));
+
+    $gifts = $pdo->prepare(
+      "SELECT g.id,g.gift_key,g.amount,g.created_at,g.sender_id,u.username
+       FROM live_gifts g JOIN users u ON u.id=g.sender_id
+       WHERE g.live_id=?
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=? AND b.blocked_id=g.sender_id)
+              OR (b.blocker_id=g.sender_id AND b.blocked_id=?))
+       ORDER BY g.id DESC LIMIT 12"
+    );
+    $gifts->execute([$liveId, $uid, $uid]);
+    ben_json([
+      'messages' => $messageRows,
+      'gifts' => array_reverse($gifts->fetchAll(PDO::FETCH_ASSOC)),
+      'host_user_id' => $hostUserId,
+    ]);
+  }
+
+  if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $liveId = (int)$m[1];
+    ben_enforce_rate_limit($pdo, 'live-chat-user:'.$uid, 180, 3600);
+    $body = trim((string)($input['body'] ?? ''));
+    if ($body === '' || strlen($body) > 300 || preg_match('/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]/', $body)) {
+      ben_error('Canlı yorumu 1-300 karakter olmalı.', 422, 'INVALID_LIVE_COMMENT');
+    }
+    $active = $pdo->prepare(
+      "SELECT 1 FROM live_peers p JOIN lives l ON l.id=p.live_id
+       WHERE p.live_id=? AND p.user_id=? AND l.status='live'
+         AND p.last_seen_at > datetime('now','-90 seconds') LIMIT 1"
+    );
+    $active->execute([$liveId, $uid]);
+    if (!$active->fetchColumn()) ben_error('Yorum yapmak için canlı yayına katılmalısın.', 403, 'LIVE_JOIN_REQUIRED');
+
+    $insert = $pdo->prepare('INSERT INTO live_chat_messages(live_id,user_id,body) VALUES(?,?,?)');
+    $insert->execute([$liveId, $uid, $body]);
+    $messageId = (int)$pdo->lastInsertId();
+    $row = $pdo->prepare(
+      'SELECT c.id,c.body,c.created_at,c.user_id,u.username,u.avatar_url
+       FROM live_chat_messages c JOIN users u ON u.id=c.user_id WHERE c.id=?'
+    );
+    $row->execute([$messageId]);
+    ben_json(['ok'=>true,'message'=>$row->fetch(PDO::FETCH_ASSOC)]);
+  }
+
+  if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'live-gift-user:'.$uid, 30, 3600);
+    try {
+      $result = ben_send_live_gift($pdo, $uid, (int)$m[1], trim((string)($input['gift_key'] ?? '')));
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error($error->getMessage(), $status >= 400 && $status <= 599 ? $status : 422, 'LIVE_GIFT_FAILED');
+    }
+    ben_json(['ok'=>true] + $result);
   }
 
   if ($path === 'live' && $method === 'GET') {
