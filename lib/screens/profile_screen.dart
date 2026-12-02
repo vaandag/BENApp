@@ -35,6 +35,7 @@ class ProfileScreen extends StatefulWidget {
   final VoidCallback onLogout;
   final BenUser? currentUser;
   final VoidCallback onOpenMap;
+  final VoidCallback onOpenNotifications;
   final Uint8List? mapPreviewImage;
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
@@ -48,6 +49,7 @@ class ProfileScreen extends StatefulWidget {
     required this.onLogout,
     this.currentUser,
     required this.onOpenMap,
+    required this.onOpenNotifications,
     this.mapPreviewImage,
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
@@ -159,6 +161,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           'Bican',
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
       onOpenMap: widget.onOpenMap,
+      onOpenNotifications: widget.onOpenNotifications,
       mapPreviewImage: widget.mapPreviewImage,
       useLiveMapBackground: widget.useLiveMapBackground,
       onDeleteMemory: widget.onDeleteMemory,
@@ -177,6 +180,7 @@ class _ProfileExperience extends StatefulWidget {
   final String username;
   final int? currentUserId;
   final VoidCallback onOpenMap;
+  final VoidCallback onOpenNotifications;
   final Uint8List? mapPreviewImage;
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
@@ -192,6 +196,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.username,
     required this.currentUserId,
     required this.onOpenMap,
+    required this.onOpenNotifications,
     this.mapPreviewImage,
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
@@ -1125,10 +1130,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   _RoundAction(
                     icon: Icons.notifications_none_rounded,
                     tooltip: 'Bildirimler',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-                    ),
+                    onTap: widget.onOpenNotifications,
                   ),
                 ],
               ),
