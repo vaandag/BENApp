@@ -18,6 +18,10 @@ import '../widgets/memory_menu.dart';
 import '../widgets/ben_nav_icons.dart';
 import '../widgets/ben_brand_header.dart';
 import '../widgets/ben_header_action.dart';
+import '../widgets/ben_secondary_bottom_nav.dart';
+import 'user_search_screen.dart';
+import 'live_viewer_screen.dart';
+import 'memory_fullscreen_viewer.dart';
 import 'create_memory_screen.dart';
 import 'home_screen.dart';
 import 'ben_3d_map_screen.dart';
@@ -89,6 +93,8 @@ class _MainScreenState
     _phpRepository = widget.dependencies.memories;
     _api = widget.dependencies.api;
     _pendingMemorySync = PendingMemorySync();
+    BENNavigationBridge.selectedTab.addListener(_onBridgeTabChanged);
+    BENNavigationBridge.openCreate = _openMemoryMenu;
     WidgetsBinding.instance.addObserver(this);
     _loadMemories();
     _loadUnreadNotifications();
@@ -100,8 +106,19 @@ class _MainScreenState
   @override
   void dispose() {
     _notificationTimer?.cancel();
+    BENNavigationBridge.selectedTab.removeListener(_onBridgeTabChanged);
+    if (BENNavigationBridge.openCreate == _openMemoryMenu) BENNavigationBridge.openCreate = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onBridgeTabChanged() {
+    final index = BENNavigationBridge.selectedTab.value;
+    if (!mounted || index < 0 || index > 4 || index == _selectedIndex) return;
+    setState(() {
+      _selectedIndex = index;
+      if (index == 1) _mapInitialized = true;
+    });
   }
 
   @override
@@ -128,9 +145,69 @@ class _MainScreenState
 
   Future<void> _openNotifications() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+      MaterialPageRoute(builder: (_) => NotificationsScreen(onOpenNotification: _openNotificationDestination)),
     );
     await _loadUnreadNotifications();
+  }
+
+  Future<void> _openNotificationDestination(Map<String, dynamic> notification) async {
+    final targetType = notification['target_type']?.toString();
+    final targetId = int.tryParse('${notification['target_id'] ?? ''}') ??
+        int.tryParse('${notification['actor_user_id'] ?? ''}');
+    if (targetId == null || targetId <= 0) {
+      _showMessage('Bu eski bildirimin açılabilir bir içerik bağlantısı yok.');
+      return;
+    }
+
+    if (targetType == 'user' || notification['type'] == 'follow') {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: targetId)),
+      );
+      return;
+    }
+    if (targetType == 'live' || notification['type'] == 'live_gift') {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId)),
+      );
+      return;
+    }
+    if (targetType == 'memory') {
+      Memory? memory;
+      for (final item in _memories) {
+        if (int.tryParse(item.id) == targetId) {
+          memory = item;
+          break;
+        }
+      }
+      if (memory == null) {
+        try {
+          final refreshed = await _phpRepository.list(scope: 'discover', limit: 100);
+          for (final item in refreshed) {
+            if (int.tryParse(item.id) == targetId) {
+              memory = item;
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      if (memory == null) {
+        _showMessage('İlgili anı artık görünür değil veya silinmiş.');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => MemoryFullscreenViewer(
+            memory: memory!,
+            memories: _memories,
+            onDelete: _deleteMemory,
+            onRefresh: _refreshMemories,
+          ),
+        ),
+      );
+      return;
+    }
+    _showMessage('Bu bildirimin hedef ekranı bulunamadı.');
   }
 
   Future<void> _loadMemories() async {
