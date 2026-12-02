@@ -1747,21 +1747,57 @@ class _LiveBackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()..style = PaintingStyle.fill;
+    final faint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .7
+      ..color = BenTokens.cyan.withValues(alpha: dark ? .055 : .075);
+    const step = 42.0;
+    for (double x = 0; x <= size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), faint);
+    }
+    for (double y = 0; y <= size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), faint);
+    }
+
     final t = phase * math.pi * 2;
-    final spots = [
-      (Offset(size.width * (.10 + .025 * math.sin(t)), size.height * .18), 105.0, BenTokens.gold.withValues(alpha: dark ? .055 : .09)),
-      (Offset(size.width * (.88 + .03 * math.cos(t)), size.height * .48), 145.0, BenTokens.cyan.withValues(alpha: dark ? .055 : .045)),
-      (Offset(size.width * (.55 + .04 * math.sin(t * .7)), size.height * .86), 120.0, BenTokens.cyanSoft.withValues(alpha: dark ? .045 : .04)),
+    final routePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.35
+      ..strokeCap = StrokeCap.round
+      ..color = BenTokens.cyan.withValues(alpha: dark ? .17 : .20);
+    final route = Path()
+      ..moveTo(-12, size.height * .73)
+      ..cubicTo(size.width * .18, size.height * .68, size.width * .25, size.height * .38, size.width * .48, size.height * .44)
+      ..cubicTo(size.width * .69, size.height * .51, size.width * .75, size.height * .19, size.width + 16, size.height * .24);
+    canvas.drawPath(route, routePaint);
+
+    final goldRoute = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = BenTokens.gold.withValues(alpha: dark ? .12 : .17);
+    final secondRoute = Path()
+      ..moveTo(size.width * .18, size.height + 10)
+      ..cubicTo(size.width * .24, size.height * .73, size.width * .54, size.height * .78, size.width * .63, size.height * .57)
+      ..cubicTo(size.width * .73, size.height * .35, size.width * .84, size.height * .41, size.width + 12, size.height * .33);
+    canvas.drawPath(secondRoute, goldRoute);
+
+    final nodes = <Offset>[
+      Offset(size.width * .18, size.height * .69),
+      Offset(size.width * .48, size.height * .44),
+      Offset(size.width * .76, size.height * .30),
+      Offset(size.width * (.60 + .018 * math.sin(t)), size.height * .58),
     ];
-    for (final spot in spots) {
-      p.color = spot.$3;
-      canvas.drawCircle(spot.$1, spot.$2, p);
+    final nodePaint = Paint()..style = PaintingStyle.fill;
+    for (var i = 0; i < nodes.length; i++) {
+      nodePaint.color = (i == 2 ? BenTokens.gold : BenTokens.cyan)
+          .withValues(alpha: dark ? .38 : .34);
+      canvas.drawCircle(nodes[i], i == 3 ? 2.2 : 1.7, nodePaint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _LiveBackdropPainter oldDelegate) => oldDelegate.phase != phase || oldDelegate.dark != dark;
+  bool shouldRepaint(covariant _LiveBackdropPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.dark != dark;
 }
 
 class _MemoryVisualPainter extends CustomPainter {
