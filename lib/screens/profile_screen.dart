@@ -1014,41 +1014,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
             ),
           const _MapAtmosphere(),
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 14,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: const Color(0xE90A1718),
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: _teal.withValues(alpha: .34)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.threed_rotation_rounded, color: _teal, size: 15),
-                      SizedBox(width: 7),
-                      Text(
-                        'ETKİLEŞİMLİ 3D HARİTAYI AÇ',
-                        style: TextStyle(color: _white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .45),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _RoundAction(
-                  icon: Icons.explore_rounded,
-                  tooltip: '3D haritayı aç',
-                  onTap: widget.onOpenMap,
-                ),
-              ],
-            ),
-          ),
+
           Positioned(
             left: 12,
             right: 12,
@@ -1141,7 +1107,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
             top: 91,
             child: _ProfileMapLegend(
               pinCount: pins.length,
-              onTap: widget.onOpenMap,
             ),
           ),
           DraggableScrollableSheet(
@@ -1418,55 +1383,43 @@ class _RoundAction extends StatelessWidget {
 
 class _ProfileMapLegend extends StatelessWidget {
   final int pinCount;
-  final VoidCallback onTap;
 
-  const _ProfileMapLegend({
-    required this.pinCount,
-    required this.onTap,
-  });
+  const _ProfileMapLegend({required this.pinCount});
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xE90E2023),
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _teal.withValues(alpha: .32)),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xE90A1718),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _teal.withValues(alpha: .28)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: const BoxDecoration(color: _gold, shape: BoxShape.circle),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.location_on_rounded, color: _teal, size: 15),
-              const SizedBox(width: 7),
-              const Text(
-                '3D HARİTADA GÖR',
-                style: TextStyle(
-                  color: _tealSoft,
-                  fontSize: 9,
-                  letterSpacing: .8,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '$pinCount pin',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(Icons.open_in_new_rounded, color: _teal, size: 14),
-            ],
+          const SizedBox(width: 5),
+          Text(
+            'Kişisel $pinCount',
+            style: const TextStyle(color: _white, fontSize: 9, fontWeight: FontWeight.w800),
           ),
-        ),
+          const SizedBox(width: 12),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: const BoxDecoration(color: Color(0xFF34D8CD), shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          const Text(
+            'Keşif',
+            style: TextStyle(color: _white, fontSize: 9, fontWeight: FontWeight.w800),
+          ),
+        ],
       ),
     );
   }
