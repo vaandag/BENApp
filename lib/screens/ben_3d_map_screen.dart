@@ -321,7 +321,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
             ),
           if (widget.profilePreview)
             Positioned(
-              top: 82,
+              top: 140,
               right: 14,
               child: SafeArea(
                 top: false,
