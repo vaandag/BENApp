@@ -141,5 +141,18 @@ void main() {
       expect(placements, hasLength(8));
       expect(placements.every((placement) => !placement.isCluster), isTrue);
     });
+
+    test('street zoom still groups exceptionally dense cells', () {
+      final memories = List.generate(
+        9,
+        (index) => _memory('memory-$index', 41.0082, 28.9784),
+      );
+
+      final placements = MemoryGridLayout.arrange(memories, zoom: 17);
+
+      expect(placements, hasLength(1));
+      expect(placements.single.isCluster, isTrue);
+      expect(placements.single.cellCount, 9);
+    });
   });
 }

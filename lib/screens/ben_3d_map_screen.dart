@@ -888,6 +888,39 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         .toList(growable: false);
     if (memories.isEmpty || !mounted) return;
 
+    // A cluster is a doorway into a place, not an immediate list dialog.
+    // First zoom the camera into the area; only a still-dense street-level
+    // cluster opens the memory list.
+    if (_zoom < 16.5) {
+      final latitude = memories.fold<double>(
+            0,
+            (sum, memory) => sum + memory.latitude!,
+          ) /
+          memories.length;
+      final longitude = memories.fold<double>(
+            0,
+            (sum, memory) => sum + memory.longitude!,
+          ) /
+          memories.length;
+      final controller = _controller;
+      if (controller != null && _isUsableController(controller)) {
+        unawaited(
+          controller.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target: LatLng(latitude, longitude),
+                zoom: math.min(17.2, math.max(16.5, _zoom + 2.0)),
+                tilt: _tilt,
+                bearing: _bearing,
+              ),
+            ),
+            duration: const Duration(milliseconds: 720),
+          ).catchError((Object _) {}),
+        );
+        return;
+      }
+    }
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

@@ -100,7 +100,7 @@ abstract final class MemoryGridLayout {
           ? 1
           : safeZoom < 15.5
               ? 3
-              : 7;
+              : 8;
       if (members.length > clusterThreshold) {
         placements.add(MemoryGridPlacement.cluster(
           clusteredMemories: List<Memory>.unmodifiable(
