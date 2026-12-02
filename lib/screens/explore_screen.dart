@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
 import '../models/memory_filter.dart';
 import '../services/memory_repository.dart';
@@ -494,6 +495,7 @@ class _FallbackMemoryDetail
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: AppBar(
         title: const Text('Anı'),
       ),
