@@ -28,17 +28,18 @@ class BenHeaderAction extends StatelessWidget {
       child: Tooltip(
         message: _tooltip,
         child: Material(
-          color: const Color(0xFF151515),
-          shape: const CircleBorder(
-            side: BorderSide(color: Color(0xFF383838), width: 1),
+          color: const Color(0xE811201D),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: BenTokens.cyan.withValues(alpha: .24), width: 1),
           ),
           child: InkWell(
-            customBorder: const CircleBorder(),
+            customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             onTap: onTap,
             splashColor: BenTokens.gold.withValues(alpha: .14),
             child: SizedBox(
-              width: 40,
-              height: 40,
+              width: 42,
+              height: 42,
               child: CustomPaint(
                 painter: _BenHeaderActionPainter(type),
               ),

@@ -2,16 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/network/api_client.dart';
-import '../core/config/map_config.dart';
-import '../core/map/memory_grid_layout.dart';
 import '../features/memories/data/php_memory_repository.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
@@ -956,118 +952,68 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   Widget build(BuildContext context) {
     final pins = _pins;
     final routes = _makeRoutes();
-    final mapCenter = pins.isEmpty
-        ? const LatLng(41.0082, 28.9784)
-        : LatLng(
-            pins.map((m) => m.latitude!).reduce((a, b) => a + b) / pins.length,
-            pins.map((m) => m.longitude!).reduce((a, b) => a + b) / pins.length,
-          );
-    final latitudes = pins.map((m) => m.latitude!).toList();
-    final longitudes = pins.map((m) => m.longitude!).toList();
-    final latSpan = pins.isEmpty
-        ? 0.0
-        : latitudes.reduce((a, b) => a > b ? a : b) -
-            latitudes.reduce((a, b) => a < b ? a : b);
-    final lonSpan = pins.isEmpty
-        ? 0.0
-        : longitudes.reduce((a, b) => a > b ? a : b) -
-            longitudes.reduce((a, b) => a < b ? a : b);
-    final span = latSpan > lonSpan ? latSpan : lonSpan;
-    final mapZoom = pins.isEmpty
-        ? 4.2
-        : span > 35
-            ? 2.0
-            : span > 15
-                ? 3.0
-                : span > 5
-                    ? 4.5
-                    : span > 1.5
-                        ? 6.5
-                        : span > .25
-                            ? 8.0
-                            : 10.0;
-    final mapPlacements = MemoryGridLayout.arrange(pins, zoom: mapZoom)
-        .take(120)
-        .toList(growable: false);
-
     return ColoredBox(
       color: _night,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Darkened OSM tiles keep the map real and do not require a map API key.
-          if (widget.mapPreviewImage != null)
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.onOpenMap,
-                child: Image.memory(
-                  widget.mapPreviewImage!,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  gaplessPlayback: true,
-                  filterQuality: FilterQuality.high,
-                ),
-              ),
-            )
-          else
-            FlutterMap(
-            options: MapOptions(
-              initialCenter: mapCenter,
-              initialZoom: mapZoom,
-              interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: BenMapConfig.tileUrlTemplate,
-                userAgentPackageName: 'com.benapp.mobile',
-                tileBuilder: (context, tileWidget, _) => ColorFiltered(
-                  colorFilter: const ColorFilter.matrix(<double>[
-                    0.16, 0.05, 0.02, 0, 8,
-                    0.03, 0.22, 0.12, 0, 18,
-                    0.02, 0.16, 0.25, 0, 26,
-                    0, 0, 0, 1, 0,
-                  ]),
-                  child: tileWidget,
-                ),
-              ),
-              MarkerLayer(
-                markers: mapPlacements.map((placement) {
-                  final isCluster = placement.isCluster;
-                  return Marker(
-                    point: LatLng(
-                      placement.position.latitude,
-                      placement.position.longitude,
-                    ),
-                    width: isCluster ? 42 : 28,
-                    height: isCluster ? 42 : 34,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (isCluster) {
-                          _showMemoryGroup(
-                            '${placement.cellCount} konumlu anı',
-                            placement.clusteredMemories,
-                          );
-                        } else {
-                          _showMemory(placement.memory!);
-                        }
-                      },
-                      child: _ProfileMapPin(
-                        count: isCluster ? placement.cellCount : null,
+          // Profile uses a snapshot of the single primary 3D MapLibre map.
+          // Opening it switches to the interactive world; no second 2D map is created.
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onOpenMap,
+              child: widget.mapPreviewImage != null
+                  ? Image.memory(
+                      widget.mapPreviewImage!,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                      gaplessPlayback: true,
+                      filterQuality: FilterQuality.high,
+                    )
+                  : DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF102A2A),
+                            Color(0xFF07110F),
+                            Color(0xFF132522),
+                          ],
+                        ),
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.public_rounded, size: 42, color: _teal),
+                            const SizedBox(height: 10),
+                            const Text(
+                              '3D BEN DÜNYASI',
+                              style: TextStyle(color: _white, fontWeight: FontWeight.w900, letterSpacing: 1.1),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              pins.isEmpty ? 'Konumlu anıların burada görünecek' : '${pins.length} konumlu anın',
+                              style: const TextStyle(color: _muted, fontSize: 11),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  );
-                }).toList(growable: false),
-              ),
-              RichAttributionWidget(
-                attributions: [
-                  TextSourceAttribution(BenMapConfig.attribution),
-                ],
-              ),
-            ],
+            ),
           ),
           const _MapAtmosphere(),
+          Positioned(
+            right: 14,
+            bottom: 14,
+            child: _RoundAction(
+              icon: Icons.explore_rounded,
+              tooltip: '3D haritayı aç',
+              onTap: widget.onOpenMap,
+            ),
+          ),
           Positioned(
             left: 12,
             right: 12,

@@ -248,7 +248,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   tiltGesturesEnabled: true,
                   scrollGesturesEnabled: true,
                   zoomGesturesEnabled: true,
-                  myLocationEnabled: false,
+                  myLocationEnabled: _userLocation != null,
                   myLocationTrackingMode: MyLocationTrackingMode.none,
                   onMapCreated: (controller) {
                     _controller = controller;
@@ -1130,15 +1130,34 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     _selectMemory(nearest.id);
   }
 
-  Future<void> _flyToFirstMemory() async {
+  Future<void> _locateUser() async {
     final controller = _controller;
-    if (controller == null) return;
-    if (_userLocation != null) {
-      await controller.animateCamera(CameraUpdate.newCameraPosition(CameraPosition(target: _userLocation!, zoom: 16.2, tilt: 60, bearing: _bearing)), duration: const Duration(milliseconds: 800));
-      return;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    final result = await _locationService.getCurrent(context);
+    if (!mounted || !result.ok || result.snapshot == null) return;
+
+    final point = result.snapshot!.latLng;
+    _userLocation = point;
+    setState(() {});
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: point,
+            zoom: 16.2,
+            tilt: 60,
+            bearing: _bearing,
+          ),
+        ),
+        duration: const Duration(milliseconds: 850),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Konum alındı ancak harita bu noktaya taşınamadı.')),
+      );
     }
-    final first = _locatedMemories.firstOrNull;
-    if (first != null) _selectMemory(first.id);
   }
 }
 
