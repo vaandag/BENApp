@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -454,6 +455,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       appBar: AppBar(
         leading: IconButton(onPressed: _close, icon: const Icon(Icons.arrow_back_rounded)),
