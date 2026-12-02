@@ -199,7 +199,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   @override
   void dispose() {
-    final controller = _controller;
     _previewSnapshotTimer?.cancel();
     _worldTileTimer?.cancel();
     _worldTileProjectionRequest++;
@@ -1956,14 +1955,8 @@ class _Memory3DCard extends StatelessWidget {
 
 class _MemoryThumb extends StatelessWidget {
   final Memory memory;
-  final double width;
-  final double height;
 
-  const _MemoryThumb({
-    required this.memory,
-    this.width = 78,
-    this.height = 92,
-  });
+  const _MemoryThumb({required this.memory});
 
   @override
   Widget build(BuildContext context) {
@@ -1972,16 +1965,16 @@ class _MemoryThumb extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Image.file(
           memory.photo!,
-          width: width,
-          height: height,
+          width: 78,
+          height: 92,
           fit: BoxFit.cover,
           filterQuality: FilterQuality.high,
         ),
       );
     }
     return Container(
-      width: width,
-      height: height,
+      width: 78,
+      height: 92,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1994,7 +1987,7 @@ class _MemoryThumb extends StatelessWidget {
       child: Icon(
         memory.type == MemoryType.video ? Icons.play_circle_fill_rounded : Icons.auto_awesome_rounded,
         color: BenTokens.cyan,
-        size: math.min(width, height) * .38,
+        size: 34,
       ),
     );
   }
