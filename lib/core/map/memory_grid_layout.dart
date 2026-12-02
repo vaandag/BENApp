@@ -39,7 +39,7 @@ class MemoryGridPlacement {
 /// Deterministic, zoom-aware layout for BEN World memory pins.
 ///
 /// The world is partitioned into invisible Web-Mercator cells. Up to nine
-/// memories in a cell are laid out in a compact 3x3 grid around that cell's
+/// memories in a cell are laid out in a compact 2x2 grid around that cell's
 /// geographic centroid. Denser cells become a selectable count marker so
 /// individual memories remain accessible without creating a wall of pins.
 ///
@@ -50,8 +50,8 @@ abstract final class MemoryGridLayout {
   static const double _worldCircumferenceMeters =
       2 * math.pi * _earthRadiusMeters;
   static const double _tileSizePixels = 256.0;
-  static const double _cellSizePixels = 84.0;
-  static const int _maxPinsPerCell = 9;
+  static const double _cellSizePixels = 96.0;
+  static const int _maxPinsPerCell = 4;
   static const double _maxMercatorLatitude = 85.05112878;
 
   static List<MemoryGridPlacement> arrange(
