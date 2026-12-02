@@ -512,6 +512,7 @@ class _MainScreenState
         }
         _selectedIndex = memory.type == MemoryType.location ? 1 : 0;
       });
+      BENNavigationBridge.select(memory.type == MemoryType.location ? 1 : 0);
     }
 
     // Do not make the user wait on the network. The persistent queue owns the
@@ -611,11 +612,14 @@ class _MainScreenState
       onLoadMore: _loadMoreFeed,
       onCreate: _openMemoryMenu,
       onOpenLive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveScreen())),
-      onOpenMap: (memory) => setState(() {
-        _mapFocusMemory = memory;
-        _mapInitialized = true;
-        _selectedIndex = 1;
-      }),
+      onOpenMap: (memory) {
+        setState(() {
+          _mapFocusMemory = memory;
+          _mapInitialized = true;
+          _selectedIndex = 1;
+        });
+        BENNavigationBridge.select(1);
+      },
     );
 
     // There is exactly one native MapLibre view. The profile displays this
@@ -640,10 +644,13 @@ class _MainScreenState
       themeMode: widget.themeMode,
       onThemeChanged: widget.onThemeChanged,
       onLogout: widget.onLogout,
-      onOpenMap: () => setState(() {
-        _mapInitialized = true;
-        _selectedIndex = 1;
-      }),
+      onOpenMap: () {
+        setState(() {
+          _mapInitialized = true;
+          _selectedIndex = 1;
+        });
+        BENNavigationBridge.select(1);
+      },
       onOpenNotifications: () => unawaited(_openNotifications()),
       onDeleteMemory: _deleteMemory,
       onRefreshMemories: _refreshMemories,
@@ -960,6 +967,7 @@ class _MainScreenState
             _selectedIndex = index;
             if (index == 1 || index == 4) _mapInitialized = true;
           });
+          BENNavigationBridge.select(index);
         },
         borderRadius: BorderRadius.circular(18),
         child: SizedBox(
