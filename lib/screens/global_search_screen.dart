@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
@@ -87,6 +88,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     final resultCount = _tab == 0 ? _users.length : _posts.length;
     return Scaffold(
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: AppBar(title: const Text('BEN’de keşfet'), backgroundColor: Colors.transparent),
       body: SafeArea(
         child: Column(
