@@ -18,6 +18,10 @@ $checks = [
   'memories.client_id' => ben_schema_column_exists($pdo, 'memories', 'client_id'),
   'user_blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
   'content_reports table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='content_reports'")->fetchColumn(),
+  'live chat table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_chat_messages'")->fetchColumn(),
+  'live gifts table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_gifts'")->fetchColumn(),
+  'notification target column' => ben_schema_column_exists($pdo, 'notifications', 'target_type'),
+  'notification actor column' => ben_schema_column_exists($pdo, 'notifications', 'actor_user_id'),
 ];
 foreach ($checks as $name => $exists) {
   if (!$exists) {
