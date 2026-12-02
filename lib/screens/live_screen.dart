@@ -4,6 +4,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/network/api_client.dart';
 import 'live_studio_screen.dart';
 import 'live_viewer_screen.dart';
+import '../widgets/ben_secondary_bottom_nav.dart';
 
 class LiveScreen extends StatefulWidget {
   const LiveScreen({super.key});
@@ -62,6 +63,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _loadLives,
