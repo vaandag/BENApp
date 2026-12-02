@@ -370,6 +370,40 @@ try {
     }
     echo json_encode($rows); exit;
   }
+  if (preg_match('#^memories/(\\d+)$#',$path,$m) && $method==='GET') {
+    $memoryId = (int)$m[1];
+    $uid = (int)ben_optional_user_id($pdo);
+    $statement = $pdo->prepare(
+      "SELECT m.*,u.username AS username,u.avatar_url AS avatar_url,
+              (SELECT COUNT(*) FROM memory_likes l WHERE l.memory_id=m.id) AS likes_count,
+              (SELECT COUNT(*) FROM memory_saves s WHERE s.memory_id=m.id) AS saves_count,
+              (SELECT COUNT(*) FROM comments c WHERE c.memory_id=m.id) AS comments_count
+       FROM memories m
+       LEFT JOIN users u ON u.id=m.user_id
+       WHERE m.id=?
+         AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP)
+         AND (m.privacy='public' OR m.user_id=? OR
+           (m.privacy='followers' AND EXISTS(
+             SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=m.user_id
+           )))
+         AND NOT EXISTS(
+           SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=? AND b.blocked_id=m.user_id)
+              OR (b.blocker_id=m.user_id AND b.blocked_id=?)
+         )"
+    );
+    $statement->execute([$memoryId,$uid,$uid,$uid,$uid]);
+    $memory = $statement->fetch(PDO::FETCH_ASSOC);
+    if (!$memory) ben_error('Anı bulunamadı veya görüntüleme yetkin yok.',404,'MEMORY_NOT_FOUND');
+
+    $like = $pdo->prepare('SELECT 1 FROM memory_likes WHERE memory_id=? AND user_id=?');
+    $like->execute([$memoryId,$uid]);
+    $memory['liked'] = (bool)$like->fetchColumn();
+    $save = $pdo->prepare('SELECT 1 FROM memory_saves WHERE memory_id=? AND user_id=?');
+    $save->execute([$memoryId,$uid]);
+    $memory['saved'] = (bool)$save->fetchColumn();
+    ben_json($memory);
+  }
   if ($path === 'memories' && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     $clientId = trim((string)($input['client_id'] ?? ''));

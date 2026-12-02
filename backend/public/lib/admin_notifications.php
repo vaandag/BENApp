@@ -63,26 +63,31 @@ function ben_admin_send_announcement(
   $notificationText = $title . "\n" . $body;
   $pdo->beginTransaction();
   try {
+    // Create the announcement first so each inbox item has a stable destination.
+    $history = $pdo->prepare(
+      'INSERT INTO admin_announcements(admin_user_id,audience,target_user_id,title,body,recipient_count)
+       VALUES(?,?,?,?,?,0)'
+    );
+    $history->execute([$adminId, $audience, $targetUserId, $title, $body]);
+    $announcementId = (int)$pdo->lastInsertId();
+
     if ($audience === 'all') {
       $insert = $pdo->prepare(
-        "INSERT INTO notifications(user_id, type, text)
-         SELECT id, 'announcement', ? FROM users"
+        "INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
+         SELECT id,'announcement',?,'announcement',?,? FROM users"
       );
-      $insert->execute([$notificationText]);
+      $insert->execute([$notificationText, $announcementId, $adminId]);
     } else {
       $insert = $pdo->prepare(
-        "INSERT INTO notifications(user_id, type, text) VALUES(?, 'announcement', ?)"
+        "INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
+         VALUES(?,'announcement',?,'announcement',?,?)"
       );
-      $insert->execute([$targetUserId, $notificationText]);
+      $insert->execute([$targetUserId, $notificationText, $announcementId, $adminId]);
     }
 
     $count = $insert->rowCount();
-    $history = $pdo->prepare(
-      'INSERT INTO admin_announcements(admin_user_id,audience,target_user_id,title,body,recipient_count)
-       VALUES(?,?,?,?,?,?)'
-    );
-    $history->execute([$adminId, $audience, $targetUserId, $title, $body, $count]);
-    $announcementId = (int)$pdo->lastInsertId();
+    $pdo->prepare('UPDATE admin_announcements SET recipient_count=? WHERE id=?')
+      ->execute([$count, $announcementId]);
 
     $pdo->commit();
     return ['announcement_id' => $announcementId, 'recipient_count' => $count];

@@ -25,6 +25,18 @@ class PhpMemoryRepository {
     return rows.whereType<Map>().map(_memoryFromJson).toList();
   }
 
+  /// Load one memory for notification deep links. The API re-checks expiry,
+  /// privacy and block rules before returning the content.
+  Future<Memory?> getById(int id) async {
+    if (id <= 0) return null;
+    final result = await _api.get('memories/$id');
+    final row = result is Map && result['data'] is Map
+        ? result['data'] as Map
+        : result;
+    if (row is! Map || row['id'] == null) return null;
+    return _memoryFromJson(row);
+  }
+
   Future<int?> create(Memory memory, {int? userId, String? clientId}) async {
     final result = await _api.post('memories', retrySafe: clientId != null, body: {
         if (userId != null) 'user_id': userId,

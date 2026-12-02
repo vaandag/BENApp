@@ -13,9 +13,9 @@ foreach ([['admin','admin@example.test'],['alice','alice@example.test'],['bob','
   $user->execute([$username,$email,'hash']);
 }
 $all = ben_admin_send_announcement($pdo, 1, 'all', null, 'BEN yenilikleri', 'Yeni özellikler yayında.');
-$allRows = $pdo->query("SELECT user_id,type,text,is_read FROM notifications WHERE type='announcement' ORDER BY user_id")->fetchAll(PDO::FETCH_ASSOC);
+$allRows = $pdo->query("SELECT user_id,type,text,is_read,target_type,target_id,actor_user_id FROM notifications WHERE type='announcement' ORDER BY user_id")->fetchAll(PDO::FETCH_ASSOC);
 $single = ben_admin_send_announcement($pdo, 1, 'user', 3, 'Hesap bilgilendirmesi', 'Sana özel bir bilgilendirme.');
-$singleRows = $pdo->prepare("SELECT user_id,text FROM notifications WHERE type='announcement' AND text LIKE ?");
+$singleRows = $pdo->prepare("SELECT user_id,text,target_type,target_id,actor_user_id FROM notifications WHERE type='announcement' AND text LIKE ?");
 $singleRows->execute(["Hesap bilgilendirmesi%"]);
 $singleRow = $singleRows->fetch(PDO::FETCH_ASSOC);
 $search = ben_admin_search_users($pdo, 'ali');
@@ -26,11 +26,17 @@ $checks = [
   'broadcast notifications are unread and correctly typed' =>
     count(array_filter($allRows, static fn(array $row): bool =>
       $row['type'] === 'announcement' && (int)$row['is_read'] === 0 &&
-      str_starts_with($row['text'], "BEN yenilikleri\n")
+      str_starts_with($row['text'], "BEN yenilikleri\n") &&
+      $row['target_type'] === 'announcement' &&
+      (int)$row['target_id'] === $all['announcement_id'] &&
+      (int)$row['actor_user_id'] === 1
     )) === 3,
   'single-account announcement reaches only its target' =>
     $single['recipient_count'] === 1 && (int)$singleRow['user_id'] === 3 &&
-    str_starts_with($singleRow['text'], 'Hesap bilgilendirmesi'),
+    str_starts_with($singleRow['text'], 'Hesap bilgilendirmesi') &&
+    $singleRow['target_type'] === 'announcement' &&
+    (int)$singleRow['target_id'] === $single['announcement_id'] &&
+    (int)$singleRow['actor_user_id'] === 1,
   'admin user search returns matching username only' =>
     count($search) === 1 && (int)$search[0]['id'] === 2 && $search[0]['username'] === 'alice',
   'history records sender audience and recipient count' =>

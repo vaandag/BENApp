@@ -26,6 +26,7 @@ import 'home_screen.dart';
 import 'ben_3d_map_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
+import 'notification_detail_screen.dart';
 import 'settings_screen.dart';
 import 'live_screen.dart';
 import 'global_search_screen.dart';
@@ -148,44 +149,79 @@ class _MainScreenState
     await _loadUnreadNotifications();
   }
 
-  Future<void> _openNotificationDestination(Map<String, dynamic> notification) async {
-    final targetType = notification['target_type']?.toString();
-    final targetId = int.tryParse('${notification['target_id'] ?? ''}') ??
-        int.tryParse('${notification['actor_user_id'] ?? ''}');
-    if (targetId == null || targetId <= 0) {
-      final text = notification['text']?.toString().trim() ?? '';
-      final isAnnouncement = notification['type'] == 'announcement';
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(isAnnouncement ? 'BEN duyurusu' : 'Bildirim ayrıntısı'),
-          content: Text(
-            text.isEmpty ? 'Bu bildirimin ayrıntısı bulunamadı.' : text,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Kapat'),
-            ),
-          ],
+  Future<void> _openNotificationDetails(
+    Map<String, dynamic> notification, {
+    String? unavailableMessage,
+  }) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => NotificationDetailScreen(
+          notification: notification,
+          unavailableMessage: unavailableMessage,
         ),
-      );
+      ),
+    );
+  }
+
+  Future<void> _openNotificationDestination(
+    Map<String, dynamic> notification,
+  ) async {
+    final type = '${notification['type'] ?? ''}';
+    final targetType = '${notification['target_type'] ?? ''}';
+    final targetId = int.tryParse('${notification['target_id'] ?? ''}');
+    final actorId = int.tryParse('${notification['actor_user_id'] ?? ''}');
+
+    if (type == 'announcement' || targetType == 'announcement') {
+      await _openNotificationDetails(notification);
       return;
     }
 
-    if (targetType == 'user' || notification['type'] == 'follow') {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: targetId)),
-      );
+    if (targetType == 'user' || type == 'follow') {
+      final userId = targetId ?? (type == 'follow' ? actorId : null);
+      if (userId != null && userId > 0) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PublicProfileScreen(userId: userId),
+          ),
+        );
+      } else {
+        await _openNotificationDetails(
+          notification,
+          unavailableMessage: 'Bu bildirimin ait olduğu profil artık bulunamıyor.',
+        );
+      }
       return;
     }
-    if (targetType == 'live' || notification['type'] == 'live_gift') {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId)),
-      );
+
+    if (targetType == 'live' || type == 'live_gift') {
+      if (targetId != null && targetId > 0) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId)),
+        );
+      } else {
+        await _openNotificationDetails(
+          notification,
+          unavailableMessage: 'Bu eski bildirimin canlı yayın bağlantısı kayıtlı değil.',
+        );
+      }
       return;
     }
-    if (targetType == 'memory') {
+
+    const memoryNotificationTypes = {
+      'like',
+      'comment',
+      'comment_reply',
+      'comment_like',
+    };
+    if (targetType == 'memory' || memoryNotificationTypes.contains(type)) {
+      if (targetId == null || targetId <= 0) {
+        await _openNotificationDetails(
+          notification,
+          unavailableMessage: 'Bu eski bildirimin ilgili anı bağlantısı kayıtlı değil.',
+        );
+        return;
+      }
+
       Memory? memory;
       for (final item in _memories) {
         if (int.tryParse(item.id) == targetId) {
@@ -195,20 +231,23 @@ class _MainScreenState
       }
       if (memory == null) {
         try {
-          final refreshed = await _phpRepository.list(scope: 'discover', limit: 100);
-          for (final item in refreshed) {
-            if (int.tryParse(item.id) == targetId) {
-              memory = item;
-              break;
-            }
-          }
-        } catch (_) {}
+          memory = await _phpRepository.getById(targetId);
+        } catch (_) {
+          // The full-page fallback below explains unavailable content.
+        }
       }
       if (!mounted) return;
       if (memory == null) {
-        _showMessage('İlgili anı artık görünür değil veya silinmiş.');
+        await _openNotificationDetails(
+          notification,
+          unavailableMessage: 'İlgili anı artık görünür değil veya silinmiş.',
+        );
         return;
       }
+
+      final openComments = type == 'comment' ||
+          type == 'comment_reply' ||
+          type == 'comment_like';
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => MemoryFullscreenViewer(
@@ -216,12 +255,14 @@ class _MainScreenState
             memories: _memories,
             onDelete: _deleteMemory,
             onRefresh: _refreshMemories,
+            openCommentsOnStart: openComments,
           ),
         ),
       );
       return;
     }
-    _showMessage('Bu bildirimin hedef ekranı bulunamadı.');
+
+    await _openNotificationDetails(notification);
   }
 
   Future<void> _loadMemories() async {

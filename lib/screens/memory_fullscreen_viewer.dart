@@ -23,6 +23,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final List<Memory> memories;
   final Future<bool> Function(Memory memory)? onDelete;
   final Future<void> Function()? onRefresh;
+  final bool openCommentsOnStart;
 
   const MemoryFullscreenViewer({
     super.key,
@@ -30,6 +31,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
     required this.memories,
     this.onDelete,
     this.onRefresh,
+    this.openCommentsOnStart = false,
   });
 
   @override
@@ -54,6 +56,11 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     _memory = widget.memory;
     _liked = _memory.isFavorite;
     _pinned = _memory.isPinned;
+    if (widget.openCommentsOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openComments();
+      });
+    }
     _prepareVideo();
   }
 
