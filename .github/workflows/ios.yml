@@ -79,8 +79,46 @@ jobs:
       - name: Tests
         run: flutter test
 
+      - name: Resolve Android production API URL
+        id: android-api
+        shell: bash
+        env:
+          BEN_API_URL_SECRET: ${{ secrets.BEN_API_URL }}
+        run: |
+          set -euo pipefail
+          API_URL="${BEN_API_URL_SECRET:-https://api.bicanem.store/api}"
+          python3 - "$API_URL" <<'PY'
+          import ipaddress
+          import sys
+          from urllib.parse import urlparse
+
+          value = sys.argv[1].strip()
+          parsed = urlparse(value)
+          host = (parsed.hostname or "").lower()
+          if parsed.scheme != "https" or not host or parsed.username or parsed.password or parsed.query or parsed.fragment:
+              raise SystemExit("BEN_API_URL must be a clean HTTPS URL without credentials, query or fragment.")
+          if host == "localhost" or host.endswith(".local"):
+              raise SystemExit("BEN_API_URL must point to a public production host, not a local network.")
+          try:
+              address = ipaddress.ip_address(host)
+          except ValueError:
+              address = None
+          if address is not None and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved):
+              raise SystemExit("BEN_API_URL cannot use a private, loopback, link-local or reserved IP address.")
+          if not parsed.path.rstrip("/").endswith("/api"):
+              raise SystemExit("BEN_API_URL path must end in /api.")
+          PY
+          API_URL="${API_URL%/}"
+          echo "api_url=$API_URL" >> "$GITHUB_OUTPUT"
+
       - name: Build Android debug APK
-        run: flutter build apk --debug --no-pub
+        env:
+          BEN_API_URL: ${{ steps.android-api.outputs.api_url }}
+          BEN_MAPTILER_KEY: ${{ secrets.BEN_MAPTILER_KEY }}
+        run: |
+          flutter build apk --debug --no-pub \
+            --dart-define=BEN_API_URL="$BEN_API_URL" \
+            --dart-define=BEN_MAPTILER_KEY="$BEN_MAPTILER_KEY"
 
       - name: Upload Android compatibility APK
         uses: actions/upload-artifact@v4
