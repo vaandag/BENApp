@@ -128,7 +128,7 @@ jobs:
 
   build-ios:
     name: Build unsigned iOS IPA for SideStore
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/ui/ben-design-system-v1'
     needs: test
     runs-on: macos-latest
 
@@ -156,7 +156,7 @@ jobs:
           BEN_API_URL_SECRET: ${{ secrets.BEN_API_URL }}
         run: |
           set -euo pipefail
-          API_URL="${BEN_API_URL_INPUT:-$BEN_API_URL_SECRET}"
+          API_URL="${BEN_API_URL_INPUT:-${BEN_API_URL_SECRET:-https://api.bicanem.store/api}}"
           if [ -z "$API_URL" ]; then
             echo "::error::Set the BEN_API_URL repository secret or enter api_url for this run."
             exit 1
