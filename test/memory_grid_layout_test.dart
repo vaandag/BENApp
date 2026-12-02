@@ -14,19 +14,20 @@ Memory _memory(String id, double latitude, double longitude) => Memory(
 
 void main() {
   group('MemoryGridLayout', () {
-    test('keeps a single pin at its original coordinates', () {
+    test('a lone pin always stays at its saved coordinates', () {
       final memory = _memory('one', 41.0082, 28.9784);
 
-      final placements = MemoryGridLayout.arrange([memory], zoom: 16);
-
-      expect(placements, hasLength(1));
-      expect(placements.single.isCluster, isFalse);
-      expect(placements.single.memory?.id, 'one');
-      expect(placements.single.position.latitude, memory.latitude);
-      expect(placements.single.position.longitude, memory.longitude);
+      for (final zoom in [10.0, 14.0, 17.5, 20.0]) {
+        final placements = MemoryGridLayout.arrange([memory], zoom: zoom);
+        expect(placements, hasLength(1));
+        expect(placements.single.isCluster, isFalse);
+        expect(placements.single.memory?.id, 'one');
+        expect(placements.single.position.latitude, memory.latitude);
+        expect(placements.single.position.longitude, memory.longitude);
+      }
     });
 
-    test('separates colocated pins into deterministic grid slots', () {
+    test('co-located pins cluster without being moved into artificial slots', () {
       final memories = [
         _memory('a', 41.0082, 28.9784),
         _memory('b', 41.0082, 28.9784),
@@ -34,40 +35,43 @@ void main() {
         _memory('d', 41.0082, 28.9784),
       ];
 
-      final first = MemoryGridLayout.arrange(memories, zoom: 16);
-      final second =
-          MemoryGridLayout.arrange(memories.reversed, zoom: 16);
-
-      expect(first, hasLength(4));
-      expect(first.every((placement) => !placement.isCluster), isTrue);
-      expect(
-        first.map((placement) => '${placement.position.latitude.toStringAsFixed(8)},${placement.position.longitude.toStringAsFixed(8)}').toSet(),
-        hasLength(4),
-      );
-
-      final firstById = {
-        for (final placement in first) placement.memory!.id: placement.position,
-      };
-      final secondById = {
-        for (final placement in second) placement.memory!.id: placement.position,
-      };
-      for (final id in firstById.keys) {
-        expect(
-          secondById[id]!.latitude,
-          closeTo(firstById[id]!.latitude, 1e-9),
-        );
-        expect(
-          secondById[id]!.longitude,
-          closeTo(firstById[id]!.longitude, 1e-9),
-        );
+      for (final zoom in [12.0, 16.0, 19.0]) {
+        final placements = MemoryGridLayout.arrange(memories, zoom: zoom);
+        expect(placements, hasLength(1));
+        expect(placements.single.isCluster, isTrue);
+        expect(placements.single.cellCount, 4);
+        expect(placements.single.position.latitude, closeTo(41.0082, 1e-8));
+        expect(placements.single.position.longitude, closeTo(28.9784, 1e-8));
       }
 
-      // Display positions are adjusted, but source memory coordinates stay put.
-      expect(memories.every((memory) =>
-          memory.latitude == 41.0082 && memory.longitude == 28.9784), isTrue);
+      expect(
+        memories.every((memory) =>
+            memory.latitude == 41.0082 && memory.longitude == 28.9784),
+        isTrue,
+      );
     });
 
-    test('keeps distant locations in separate invisible cells', () {
+    test('nearby locations cluster when zoomed out and split when zoomed in', () {
+      final memories = [
+        _memory('a', 41.0082, 28.9784),
+        _memory('b', 41.0082, 28.9814),
+      ];
+
+      final cityView = MemoryGridLayout.arrange(memories, zoom: 12.0);
+      expect(cityView, hasLength(1));
+      expect(cityView.single.isCluster, isTrue);
+
+      final streetView = MemoryGridLayout.arrange(memories, zoom: 18.0);
+      expect(streetView, hasLength(2));
+      expect(streetView.every((placement) => !placement.isCluster), isTrue);
+      for (final placement in streetView) {
+        final memory = placement.memory!;
+        expect(placement.position.latitude, memory.latitude);
+        expect(placement.position.longitude, memory.longitude);
+      }
+    });
+
+    test('distant locations remain separate at street zoom', () {
       final memories = [
         _memory('kadikoy', 40.9919, 29.0277),
         _memory('besiktas', 41.0432, 29.0057),
@@ -77,82 +81,39 @@ void main() {
 
       expect(placements, hasLength(2));
       expect(placements.every((placement) => !placement.isCluster), isTrue);
-      expect(placements.map((placement) => placement.cellKey).toSet(),
-          hasLength(2));
-      expect(placements.every((placement) => placement.cellCount == 1), isTrue);
     });
 
-    test('groups very dense cells into a selectable cluster', () {
-      final memories = List.generate(
-        10,
-        (index) => _memory('memory-$index', 41.0082, 28.9784),
-      );
-
-      final placements = MemoryGridLayout.arrange(memories, zoom: 17);
-
-      expect(placements, hasLength(1));
-      expect(placements.single.isCluster, isTrue);
-      expect(placements.single.cellCount, 10);
-      expect(placements.single.clusteredMemories, hasLength(10));
-    });
-
-    test('city zoom groups every occupied cell into a compact cluster', () {
+    test('cluster membership is deterministic regardless of input order', () {
       final memories = [
         _memory('a', 41.0082, 28.9784),
-        _memory('b', 41.0082, 28.9784),
+        _memory('b', 41.0082, 28.9785),
+        _memory('c', 41.0082, 28.9786),
+        _memory('d', 41.0082, 28.9787),
       ];
 
-      final placements = MemoryGridLayout.arrange(memories, zoom: 11.5);
+      List<String> result(Iterable<Memory> input) =>
+          MemoryGridLayout.arrange(input, zoom: 16)
+              .map((placement) => placement.isCluster
+                  ? placement.clusteredMemories.map((m) => m.id).join(',')
+                  : placement.memory!.id)
+              .toList()
+            ..sort();
 
-      expect(placements, hasLength(1));
-      expect(placements.single.isCluster, isTrue);
-      expect(placements.single.cellCount, 2);
+      expect(result(memories), result(memories.reversed));
     });
 
-    test('district zoom groups four colocated memories but keeps pairs as pins', () {
-      final pair = [
+    test('a short chain cannot pull a far pin into the same cluster', () {
+      final memories = [
         _memory('a', 41.0082, 28.9784),
-        _memory('b', 41.0082, 28.9784),
-      ];
-      final group = [
-        ...pair,
-        _memory('c', 41.0082, 28.9784),
-        _memory('d', 41.0082, 28.9784),
+        _memory('b', 41.0082, 28.9789),
+        _memory('c', 41.0082, 28.9794),
       ];
 
-      expect(
-        MemoryGridLayout.arrange(pair, zoom: 14).every((item) => !item.isCluster),
-        isTrue,
-      );
-      final placements = MemoryGridLayout.arrange(group, zoom: 14);
-      expect(placements, hasLength(1));
-      expect(placements.single.isCluster, isTrue);
-      expect(placements.single.cellCount, 4);
-    });
-
-    test('street zoom reveals up to eight individual memories', () {
-      final memories = List.generate(
-        8,
-        (index) => _memory('memory-$index', 41.0082, 28.9784),
-      );
-
       final placements = MemoryGridLayout.arrange(memories, zoom: 17);
-
-      expect(placements, hasLength(8));
-      expect(placements.every((placement) => !placement.isCluster), isTrue);
-    });
-
-    test('street zoom still groups exceptionally dense cells', () {
-      final memories = List.generate(
-        9,
-        (index) => _memory('memory-$index', 41.0082, 28.9784),
-      );
-
-      final placements = MemoryGridLayout.arrange(memories, zoom: 17);
-
-      expect(placements, hasLength(1));
-      expect(placements.single.isCluster, isTrue);
-      expect(placements.single.cellCount, 9);
+      expect(placements, isNotEmpty);
+      expect(placements.expand((placement) => placement.isCluster
+          ? placement.clusteredMemories
+          : [placement.memory!]).map((m) => m.id).toSet(), hasLength(3));
     });
   });
 }

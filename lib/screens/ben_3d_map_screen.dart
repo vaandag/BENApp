@@ -68,7 +68,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   double _zoom = 15.2;
   int _lastGridZoomBucket = -1;
-  final Map<String, LatLng> _displayPositionByMemoryId = <String, LatLng>{};
   List<Memory> _visibleDiscoveryMemories = const <Memory>[];
   int _visibleDiscoveryCount = 0;
   String _visibleDiscoverySignature = '';
@@ -726,7 +725,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     try {
       await controller.clearCircles();
     } catch (_) {}
-    _displayPositionByMemoryId.clear();
   }
 
   Future<void> _addBenMemoryLayer(MapLibreMapController controller) async {
@@ -756,17 +754,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       return hasPersonal ? 'personal' : 'discovery';
     }
     _lastGridZoomBucket = (_zoom * 2).round();
-    _displayPositionByMemoryId
-      ..clear()
-      ..addEntries(
-        placements
-            .where((placement) => !placement.isCluster)
-            .map((placement) => MapEntry(
-                  placement.memory!.id,
-                  LatLng(placement.position.latitude, placement.position.longitude),
-                )),
-      );
-
     final annotationData = placements.map((placement) {
       final kind = placementKind(placement);
       if (placement.isCluster) {
@@ -831,11 +818,10 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       final options = placements.map((placement) {
         final isCluster = placement.isCluster;
-        final isStreetZoom = _zoom >= 16.5;
         return SymbolOptions(
           geometry: LatLng(placement.position.latitude, placement.position.longitude),
           iconImage: isCluster ? null : 'ben-master-marker',
-          iconSize: isCluster ? null : isStreetZoom ? .105 : .085,
+          iconSize: isCluster ? null : .095,
           iconOpacity: isCluster ? null : .98,
           textField: isCluster ? '${placement.cellCount}' : null,
           textSize: isCluster ? 11 : null,
@@ -1086,8 +1072,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       controller.animateCamera(
         CameraUpdate.newCameraPosition(
           CameraPosition(
-            target: _displayPositionByMemoryId[memoryId] ??
-                LatLng(memory.latitude!, memory.longitude!),
+            target: LatLng(memory.latitude!, memory.longitude!),
             zoom: _streetMode ? 18.7 : 17.3,
             tilt: _streetMode ? 74 : 62,
             bearing: _bearing,
@@ -1105,8 +1090,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     setState(() => _streetMode = next);
     final target = _selectedMemory == null
         ? _target
-        : (_displayPositionByMemoryId[_selectedMemory!.id] ??
-            LatLng(_selectedMemory!.latitude!, _selectedMemory!.longitude!));
+        : LatLng(_selectedMemory!.latitude!, _selectedMemory!.longitude!);
     try {
       await controller.animateCamera(
         CameraUpdate.newCameraPosition(

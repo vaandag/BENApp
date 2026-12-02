@@ -2,9 +2,7 @@ import 'dart:math' as math;
 
 import '../../models/memory.dart';
 
-/// A pin after its visual position has been arranged inside an invisible cell.
-///
-/// The original latitude/longitude stored on [memory] is never modified.
+/// A memory marker or a cluster positioned at the real geographic centroid.
 class MemoryGridCoordinate {
   final double latitude;
   final double longitude;
@@ -36,23 +34,18 @@ class MemoryGridPlacement {
   bool get isCluster => memory == null;
 }
 
-/// Deterministic, zoom-aware layout for BEN World memory pins.
+/// Zoom-aware clustering which never invents a display location for a pin.
 ///
-/// The world is partitioned into invisible Web-Mercator cells. Clustering
-/// adapts to the camera zoom: city view groups every occupied cell, district
-/// view keeps small groups together, and street view reveals individual
-/// memories unless a cell is exceptionally dense. Display offsets never
-/// mutate the original memory coordinates.
-///
-/// This class only calculates display coordinates. It never writes to or
-/// mutates the original [Memory] location values.
+/// Individual memories always use their saved latitude/longitude. Nearby
+/// memories are represented by one cluster at the geographic centroid of its
+/// members. As the camera zooms in, clusters split and the individual markers
+/// reappear at their original saved coordinates.
 abstract final class MemoryGridLayout {
   static const double _earthRadiusMeters = 6378137.0;
   static const double _worldCircumferenceMeters =
       2 * math.pi * _earthRadiusMeters;
   static const double _tileSizePixels = 256.0;
-  static const double _cellSizePixels = 96.0;
-
+  static const double _clusterRadiusPixels = 52.0;
   static const double _maxMercatorLatitude = 85.05112878;
 
   static List<MemoryGridPlacement> arrange(
@@ -62,88 +55,96 @@ abstract final class MemoryGridLayout {
     final safeZoom = zoom.isFinite ? zoom.clamp(2.0, 22.0).toDouble() : 15.0;
     final metersPerPixel = _worldCircumferenceMeters /
         (_tileSizePixels * math.pow(2.0, safeZoom));
-    final cellSizeMeters = metersPerPixel * _cellSizePixels;
-    final cells = <String, List<_ProjectedMemory>>{};
+    final radiusMeters = metersPerPixel * _clusterRadiusPixels;
+    final radiusSquared = radiusMeters * radiusMeters;
 
-    for (final memory in memories) {
-      if (!memory.hasLocation ||
-          memory.isExpired ||
-          !_isValidLocation(memory.latitude!, memory.longitude!)) {
-        continue;
-      }
+    final projected = memories
+        .where((memory) =>
+            memory.hasLocation &&
+            !memory.isExpired &&
+            _isValidLocation(memory.latitude!, memory.longitude!))
+        .map((memory) => _project(
+              memory,
+              memory.latitude!,
+              memory.longitude!,
+            ))
+        .toList()
+      ..sort((a, b) => a.memory.id.compareTo(b.memory.id));
 
-      final projected = _project(
-        memory,
-        memory.latitude!,
-        memory.longitude!,
-      );
-      final cellX = (projected.x / cellSizeMeters).floor();
-      final cellY = (projected.y / cellSizeMeters).floor();
-      final cellKey = '$cellX:$cellY';
-      cells.putIfAbsent(cellKey, () => <_ProjectedMemory>[]).add(projected);
+    if (projected.isEmpty) return const <MemoryGridPlacement>[];
+
+    // A small spatial hash keeps clustering efficient even with many pins.
+    final buckets = <String, List<int>>{};
+    final bucketSize = radiusMeters;
+    String bucketKey(int x, int y) => '$x:$y';
+
+    for (var index = 0; index < projected.length; index++) {
+      final item = projected[index];
+      final bucketX = (item.x / bucketSize).floor();
+      final bucketY = (item.y / bucketSize).floor();
+      buckets.putIfAbsent(bucketKey(bucketX, bucketY), () => <int>[]).add(index);
     }
 
+    final assigned = List<bool>.filled(projected.length, false);
     final placements = <MemoryGridPlacement>[];
-    final cellKeys = cells.keys.toList()..sort();
 
-    for (final cellKey in cellKeys) {
-      final members = cells[cellKey]!
-        ..sort((a, b) => a.memory.id.compareTo(b.memory.id));
+    for (var index = 0; index < projected.length; index++) {
+      if (assigned[index]) continue;
 
-      final centerX =
-          members.fold<double>(0, (sum, item) => sum + item.x) / members.length;
-      final centerY =
-          members.fold<double>(0, (sum, item) => sum + item.y) / members.length;
-      final center = _unproject(centerX, centerY);
+      final anchor = projected[index];
+      final bucketX = (anchor.x / bucketSize).floor();
+      final bucketY = (anchor.y / bucketSize).floor();
+      final candidates = <int>[];
 
-      final clusterThreshold = safeZoom < 12.5
-          ? 1
-          : safeZoom < 15.5
-              ? 3
-              : 8;
-      if (members.length > clusterThreshold) {
-        placements.add(MemoryGridPlacement.cluster(
-          clusteredMemories: List<Memory>.unmodifiable(
-            members.map((item) => item.memory),
-          ),
-          position: center,
-          cellKey: cellKey,
-        ));
-        continue;
+      for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+          candidates.addAll(
+            buckets[bucketKey(bucketX + dx, bucketY + dy)] ?? const <int>[],
+          );
+        }
+      }
+      candidates.sort();
+
+      final group = <_ProjectedMemory>[anchor];
+      assigned[index] = true;
+
+      // Compare each candidate with the fixed anchor, not with the expanding
+      // group, so a long chain of nearby pins cannot become one huge cluster.
+      for (final candidateIndex in candidates) {
+        if (candidateIndex <= index || assigned[candidateIndex]) continue;
+        final candidate = projected[candidateIndex];
+        final deltaX = candidate.x - anchor.x;
+        final deltaY = candidate.y - anchor.y;
+        if ((deltaX * deltaX) + (deltaY * deltaY) <= radiusSquared) {
+          group.add(candidate);
+          assigned[candidateIndex] = true;
+        }
       }
 
-      if (members.length == 1) {
+      if (group.length == 1) {
+        final memory = anchor.memory;
         placements.add(MemoryGridPlacement.pin(
-          memory: members.first.memory,
+          memory: memory,
           position: MemoryGridCoordinate(
-            members.first.memory.latitude!,
-            members.first.memory.longitude!,
+            memory.latitude!,
+            memory.longitude!,
           ),
-          cellKey: cellKey,
+          cellKey: 'pin:${memory.id}',
           cellCount: 1,
         ));
         continue;
       }
 
-      final columns = math.sqrt(members.length).ceil();
-      final rows = (members.length / columns).ceil();
-      final gridDimension = math.max(columns, rows);
-      final gapPixels = _cellSizePixels / (gridDimension + 1);
-      final gapMeters = gapPixels * metersPerPixel;
-
-      for (var index = 0; index < members.length; index++) {
-        final column = index % columns;
-        final row = index ~/ columns;
-        final offsetX = (column - (columns - 1) / 2) * gapMeters;
-        final offsetY = (row - (rows - 1) / 2) * gapMeters;
-
-        placements.add(MemoryGridPlacement.pin(
-          memory: members[index].memory,
-          position: _unproject(centerX + offsetX, centerY + offsetY),
-          cellKey: cellKey,
-          cellCount: members.length,
-        ));
-      }
+      final centerX =
+          group.fold<double>(0, (sum, item) => sum + item.x) / group.length;
+      final centerY =
+          group.fold<double>(0, (sum, item) => sum + item.y) / group.length;
+      final members = group.map((item) => item.memory).toList(growable: false);
+      placements.add(MemoryGridPlacement.cluster(
+        clusteredMemories: List<Memory>.unmodifiable(members),
+        position: _unproject(centerX, centerY),
+        cellKey: 'cluster:${members.map((memory) => memory.id).join('|')}',
+      ));
     }
 
     return List<MemoryGridPlacement>.unmodifiable(placements);
@@ -162,17 +163,12 @@ abstract final class MemoryGridLayout {
     double latitude,
     double longitude,
   ) {
-    final latRadians = latitude * math.pi / 180.0;
-    final x = _earthRadiusMeters * longitude * math.pi / 180.0;
     final boundedLatitude =
         latitude.clamp(-_maxMercatorLatitude, _maxMercatorLatitude);
     final boundedRadians = boundedLatitude * math.pi / 180.0;
+    final x = _earthRadiusMeters * longitude * math.pi / 180.0;
     final y = _earthRadiusMeters *
         math.log(math.tan(math.pi / 4.0 + boundedRadians / 2.0));
-
-    // Keep the value referenced so the projection remains explicit about
-    // using geographic latitude rather than raw degree-space distances.
-    assert(latRadians.isFinite);
     return _ProjectedMemory(memory: memory, x: x, y: y);
   }
 
