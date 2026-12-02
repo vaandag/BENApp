@@ -725,7 +725,7 @@ try {
     $uid = ben_require_user_id($pdo);
     $query = $pdo->prepare(
       "SELECT
-        (SELECT COUNT(*) FROM memories WHERE user_id=?) memories,
+        (SELECT COUNT(*) FROM memories WHERE user_id=? AND post_type!='story') memories,
         (SELECT COUNT(*) FROM memories WHERE user_id=? AND post_type='story') stories,
         (SELECT COUNT(*) FROM comments WHERE user_id=?) comments,
         (SELECT COUNT(*) FROM memory_likes WHERE user_id=?) likes,
