@@ -1329,23 +1329,138 @@ class _MapAtmosphere extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              _night.withValues(alpha: .12),
-              _night.withValues(alpha: .08),
-              _night.withValues(alpha: .14),
-              _night.withValues(alpha: .30),
-            ],
-            stops: const [0, .28, .62, 1],
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  _night.withValues(alpha: .17),
+                  _night.withValues(alpha: .07),
+                  _night.withValues(alpha: .13),
+                  _night.withValues(alpha: .34),
+                ],
+                stops: const [0, .28, .62, 1],
+              ),
+            ),
           ),
-        ),
+          const CustomPaint(
+            painter: _CosmicAtmospherePainter(),
+            child: SizedBox.expand(),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Subtle cosmic texture for the live map: dust, distant nebula glow and
+/// orbital arcs. Kept deliberately low-contrast so pins and profile content
+/// remain the visual focus.
+class _CosmicAtmospherePainter extends CustomPainter {
+  const _CosmicAtmospherePainter();
+
+  static const _stars = <(double, double, double, double)>[
+    (.08, .12, 1.0, .34), (.19, .22, .7, .25), (.34, .09, .8, .22),
+    (.47, .18, 1.1, .28), (.62, .08, .7, .24), (.79, .17, 1.0, .30),
+    (.91, .10, .7, .24), (.13, .39, .8, .22), (.29, .48, 1.0, .20),
+    (.43, .37, .7, .25), (.72, .42, .9, .22), (.88, .53, .8, .20),
+    (.07, .66, .7, .18), (.24, .76, .9, .20), (.57, .69, .8, .18),
+    (.83, .79, 1.0, .20), (.94, .68, .7, .18), (.39, .88, .7, .16),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final nebulae = [
+      (Offset(size.width * .18, size.height * .24), size.width * .43,
+          const Color(0xFF168F91).withValues(alpha: .075)),
+      (Offset(size.width * .86, size.height * .47), size.width * .38,
+          const Color(0xFF315B9A).withValues(alpha: .055)),
+      (Offset(size.width * .58, size.height * .82), size.width * .32,
+          const Color(0xFFC69B54).withValues(alpha: .035)),
+    ];
+
+    for (final nebula in nebulae) {
+      final paint = Paint()
+        ..shader = RadialGradient(
+          colors: [nebula.$3, nebula.$3.withValues(alpha: 0)],
+        ).createShader(Rect.fromCircle(center: nebula.$1, radius: nebula.$2));
+      canvas.drawCircle(nebula.$1, nebula.$2, paint);
+    }
+
+    final orbitPaint = Paint()
+      ..color = const Color(0xFF63D9D0).withValues(alpha: .075)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    final orbitGold = Paint()
+      ..color = const Color(0xFFD5B779).withValues(alpha: .045)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7;
+
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(size.width * .80, size.height * .28),
+        width: size.width * 1.08,
+        height: size.height * .30,
+      ),
+      2.95,
+      2.12,
+      false,
+      orbitPaint,
+    );
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(size.width * .16, size.height * .56),
+        width: size.width * .86,
+        height: size.height * .24,
+      ),
+      5.18,
+      1.72,
+      false,
+      orbitGold,
+    );
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(size.width * .72, size.height * .73),
+        width: size.width * .72,
+        height: size.height * .19,
+      ),
+      3.35,
+      1.45,
+      false,
+      orbitPaint,
+    );
+
+    for (final star in _stars) {
+      final center = Offset(size.width * star.$1, size.height * star.$2);
+      final radius = star.$3;
+      final paint = Paint()
+        ..color = Colors.white.withValues(alpha: star.$4);
+      canvas.drawCircle(center, radius, paint);
+      if (radius > .95) {
+        final glint = Paint()
+          ..color = const Color(0xFF8DE7DF).withValues(alpha: star.$4 * .38)
+          ..strokeWidth = .55
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(
+          Offset(center.dx - radius * 2.1, center.dy),
+          Offset(center.dx + radius * 2.1, center.dy),
+          glint,
+        );
+        canvas.drawLine(
+          Offset(center.dx, center.dy - radius * 2.1),
+          Offset(center.dx, center.dy + radius * 2.1),
+          glint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CosmicAtmospherePainter oldDelegate) => false;
 }
 
 class _RoundAction extends StatelessWidget {
