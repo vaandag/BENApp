@@ -26,3 +26,10 @@ See `ADMIN_MODERATION_DEPLOYMENT.md` for the complete setup.
 
 ## Production notes
 PHP built-in server + SQLite are still for local development/testing. Before opening BEN to real traffic, use HTTPS, a production web server, managed database, object storage/CDN, backups, rate limiting, structured logs and an actual realtime transport for chat/live.
+
+
+## Live voice/video and TURN relay
+
+The live WebRTC API exposes `GET /api/live/ice-servers`. STUN discovery works without private credentials, but mobile carriers and restrictive NATs may require a TURN relay. The API creates short-lived Coturn REST credentials; the shared TURN secret must stay on the PHP host and must never be included in the Flutter app or committed to Git.
+
+See [LIVE_TURN_SETUP.md](LIVE_TURN_SETUP.md) for the Coturn service, TLS, firewall and hosting environment configuration. A TURN service still has to be provisioned on the hosting infrastructure and the two environment variables set there before the API reports `turn_available: true`.
