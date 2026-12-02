@@ -5,6 +5,8 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/live_chat_panel.dart';
 
 class LiveViewerScreen extends StatefulWidget {
   final int liveId;
@@ -323,6 +325,20 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         },
         child: Scaffold(
           backgroundColor: Colors.black,
+          bottomNavigationBar: BENSecondaryBottomNav(
+            onSelect: (index) async {
+              await _leave();
+              if (!mounted) return;
+              Navigator.of(context).pop();
+              BENNavigationBridge.select(index);
+            },
+            onCreate: () async {
+              await _leave();
+              if (!mounted) return;
+              Navigator.of(context).pop();
+              BENNavigationBridge.openComposer();
+            },
+          ),
           body: SizedBox.expand(
             child: Stack(fit: StackFit.expand, children: [
             Positioned.fill(
@@ -377,6 +393,14 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                     ),
             ),
             Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .55), Colors.transparent, Colors.black.withValues(alpha: .72)], stops: const [0, .48, 1]))))),
+            if (_joined)
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 14,
+                height: 220,
+                child: LiveChatPanel(liveId: widget.liveId),
+              ),
             Positioned(
               top: 0,
               left: 0,
