@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../widgets/ben_cosmic_backdrop.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../models/memory.dart';
@@ -210,9 +212,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
   Widget build(BuildContext context) {
     final list = _query.isEmpty ? _chats : _people;
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: CustomScrollView(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      children: [
+        Positioned.fill(child: BenCosmicBackdrop(dark: dark)),
+        RefreshIndicator(
+          onRefresh: _load,
+          child: CustomScrollView(
         physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
         ),
@@ -307,8 +313,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 ),
               ),
             ),
-        ],
-      ),
+          ],
+          ),
+        ),
+      ],
     );
   }
 

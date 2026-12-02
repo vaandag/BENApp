@@ -1753,53 +1753,71 @@ class _LiveBackdropPainter extends CustomPainter {
   final bool dark;
   _LiveBackdropPainter({required this.phase, required this.dark});
 
+  static const _stars = <(double, double, double)>[
+    (.07, .12, .8), (.19, .26, 1.1), (.34, .08, .7), (.49, .19, .9),
+    (.63, .11, .7), (.78, .23, 1.0), (.92, .13, .8), (.11, .49, .7),
+    (.29, .61, .9), (.44, .43, .7), (.72, .53, 1.0), (.88, .68, .8),
+    (.16, .83, .7), (.57, .78, .8), (.81, .91, .7), (.39, .94, .6),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
-    final faint = Paint()
+    final t = phase * math.pi * 2;
+    final glow = [
+      (Offset(size.width * .18, size.height * .22), size.width * .48,
+          BenTokens.cyan.withValues(alpha: dark ? .075 : .045)),
+      (Offset(size.width * .86, size.height * .46), size.width * .42,
+          const Color(0xFF4166A8).withValues(alpha: dark ? .055 : .03)),
+      (Offset(size.width * .55, size.height * .86), size.width * .35,
+          BenTokens.gold.withValues(alpha: dark ? .035 : .02)),
+    ];
+    for (final g in glow) {
+      final paint = Paint()
+        ..shader = RadialGradient(
+          colors: [g.$3, g.$3.withValues(alpha: 0)],
+        ).createShader(Rect.fromCircle(center: g.$1, radius: g.$2));
+      canvas.drawCircle(g.$1, g.$2, paint);
+    }
+
+    final orbit = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8
+      ..color = BenTokens.cyan.withValues(alpha: dark ? .065 : .04);
+    final goldOrbit = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = .7
-      ..color = BenTokens.cyan.withValues(alpha: dark ? .055 : .075);
-    const step = 42.0;
-    for (double x = 0; x <= size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), faint);
-    }
-    for (double y = 0; y <= size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), faint);
-    }
+      ..color = BenTokens.gold.withValues(alpha: dark ? .045 : .025);
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(size.width * .82, size.height * .28),
+        width: size.width * 1.08,
+        height: size.height * .27,
+      ),
+      3.0 + .012 * math.sin(t),
+      2.05,
+      false,
+      orbit,
+    );
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(size.width * .13, size.height * .63),
+        width: size.width * .82,
+        height: size.height * .22,
+      ),
+      5.0,
+      1.55,
+      false,
+      goldOrbit,
+    );
 
-    final t = phase * math.pi * 2;
-    final routePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.35
-      ..strokeCap = StrokeCap.round
-      ..color = BenTokens.cyan.withValues(alpha: dark ? .17 : .20);
-    final route = Path()
-      ..moveTo(-12, size.height * .73)
-      ..cubicTo(size.width * .18, size.height * .68, size.width * .25, size.height * .38, size.width * .48, size.height * .44)
-      ..cubicTo(size.width * .69, size.height * .51, size.width * .75, size.height * .19, size.width + 16, size.height * .24);
-    canvas.drawPath(route, routePaint);
-
-    final goldRoute = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = BenTokens.gold.withValues(alpha: dark ? .12 : .17);
-    final secondRoute = Path()
-      ..moveTo(size.width * .18, size.height + 10)
-      ..cubicTo(size.width * .24, size.height * .73, size.width * .54, size.height * .78, size.width * .63, size.height * .57)
-      ..cubicTo(size.width * .73, size.height * .35, size.width * .84, size.height * .41, size.width + 12, size.height * .33);
-    canvas.drawPath(secondRoute, goldRoute);
-
-    final nodes = <Offset>[
-      Offset(size.width * .18, size.height * .69),
-      Offset(size.width * .48, size.height * .44),
-      Offset(size.width * .76, size.height * .30),
-      Offset(size.width * (.60 + .018 * math.sin(t)), size.height * .58),
-    ];
-    final nodePaint = Paint()..style = PaintingStyle.fill;
-    for (var i = 0; i < nodes.length; i++) {
-      nodePaint.color = (i == 2 ? BenTokens.gold : BenTokens.cyan)
-          .withValues(alpha: dark ? .38 : .34);
-      canvas.drawCircle(nodes[i], i == 3 ? 2.2 : 1.7, nodePaint);
+    for (final star in _stars) {
+      final p = Offset(size.width * star.$1, size.height * star.$2);
+      final radius = star.$3;
+      canvas.drawCircle(
+        p,
+        radius,
+        Paint()..color = Colors.white.withValues(alpha: dark ? .24 : .13),
+      );
     }
   }
 
