@@ -22,14 +22,24 @@ class BENNavigationBridge {
 /// The same BEN five-item navigation used by the main shell, for pushed pages.
 class BENSecondaryBottomNav extends StatelessWidget {
   final int activeIndex;
-  const BENSecondaryBottomNav({super.key, this.activeIndex = -1});
+  final Future<void> Function(int index)? onSelect;
+  final Future<void> Function()? onCreate;
+  const BENSecondaryBottomNav({super.key, this.activeIndex = -1, this.onSelect, this.onCreate});
 
-  void _select(BuildContext context, int index) {
+  Future<void> _select(BuildContext context, int index) async {
+    if (onSelect != null) {
+      await onSelect!(index);
+      return;
+    }
     Navigator.of(context).popUntil((route) => route.isFirst);
     BENNavigationBridge.select(index);
   }
 
-  void _create(BuildContext context) {
+  Future<void> _create(BuildContext context) async {
+    if (onCreate != null) {
+      await onCreate!();
+      return;
+    }
     Navigator.of(context).popUntil((route) => route.isFirst);
     BENNavigationBridge.openComposer();
   }
