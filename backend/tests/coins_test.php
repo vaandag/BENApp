@@ -55,14 +55,9 @@ $checks = [
   'insufficient balance rejected without partial transfer' => $insufficientRejected,
   'missing recipient rejected without partial transfer' => $missingRejected,
   'self transfer rejected' => $selfRejected,
-  'failed transfers do not write ledger rows' =>
-    (int)$pdo->query('SELECT COUNT(*) FROM coin_transactions')->fetchColumn() === 1,
-  'failed transfers leave balances untouched' => (function() use ($pdo, $sender, $recipient): bool {
-    $q = $pdo->prepare('SELECT coins FROM users WHERE id=?');
-    $q->execute([$sender]); $a = (int)$q->fetchColumn();
-    $q->execute([$recipient]); $b = (int)$q->fetchColumn();
-    return $a === 150 && $b === 75;
-  })(),
+  'failed transfers do not write ledger rows' => $txCount === 1,
+  'failed transfers leave balances untouched' =>
+    $senderAfter === 150 && $recipientAfter === 75,
   'live gift atomically transfers catalog coins' =>
     $senderAfterLiveGift === 140 && $recipientAfterLiveGift === 85 &&
     ($liveGift['amount'] ?? 0) === 10 && ($liveGift['sender_balance'] ?? -1) === 140,
@@ -85,4 +80,4 @@ $checks = [
 foreach ($checks as $name => $passed) {
   if (!$passed) throw new RuntimeException("Coin gift test failed: $name");
 }
-echo "Coin gifts are atomic and validate recipients and sender balance.\n";
+echo "Coin gifts and live gifts are atomic, logged and validated.\n";
