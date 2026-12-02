@@ -44,8 +44,8 @@ class BENSecondaryBottomNav extends StatelessWidget {
     BENNavigationBridge.openComposer();
   }
 
-  Widget _item(BuildContext context, BENNavIconType type, String label, int index) {
-    final selected = activeIndex == index;
+  Widget _item(BuildContext context, BENNavIconType type, String label, int index, int selectedTab) {
+    final selected = selectedTab == index;
     return Expanded(
       child: InkWell(
         onTap: () => _select(context, index),
@@ -83,55 +83,61 @@ class BENSecondaryBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(BenTokens.radiusXl),
-        child: Container(
-          height: 76,
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0xF20D1D18),
+    return ValueListenableBuilder<int>(
+      valueListenable: BENNavigationBridge.selectedTab,
+      builder: (context, currentTab, _) {
+        final selectedTab = activeIndex >= 0 ? activeIndex : currentTab;
+        return SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+          child: ClipRRect(
             borderRadius: BorderRadius.circular(BenTokens.radiusXl),
-            border: Border.all(color: BenTokens.cyan.withValues(alpha: .16)),
-            boxShadow: const [
-              BoxShadow(color: Colors.black38, blurRadius: 26, offset: Offset(0, 8)),
-            ],
-          ),
-          child: Row(
-            children: [
-              _item(context, BENNavIconType.ben, 'BEN', 0),
-              _item(context, BENNavIconType.map, 'Harita', 1),
-              Expanded(
-                child: Center(
-                  child: GestureDetector(
-                    onTap: () => _create(context),
-                    child: Container(
-                      width: 49,
-                      height: 49,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [BenTokens.cyanBright, BenTokens.cyan],
+            child: Container(
+              height: 76,
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xF20D1D18),
+                borderRadius: BorderRadius.circular(BenTokens.radiusXl),
+                border: Border.all(color: BenTokens.cyan.withValues(alpha: .16)),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black38, blurRadius: 26, offset: Offset(0, 8)),
+                ],
+              ),
+              child: Row(
+                children: [
+                  _item(context, BENNavIconType.ben, 'BEN', 0, selectedTab),
+                  _item(context, BENNavIconType.map, 'Harita', 1, selectedTab),
+                  Expanded(
+                    child: Center(
+                      child: GestureDetector(
+                        onTap: () => _create(context),
+                        child: Container(
+                          width: 49,
+                          height: 49,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [BenTokens.cyanBright, BenTokens.cyan],
+                            ),
+                            boxShadow: [
+                              BoxShadow(color: Color(0x5533D9C6), blurRadius: 18, spreadRadius: 1),
+                            ],
+                          ),
+                          child: const Icon(Icons.add_rounded, color: BenTokens.ink, size: 29),
                         ),
-                        boxShadow: [
-                          BoxShadow(color: Color(0x5533D9C6), blurRadius: 18, spreadRadius: 1),
-                        ],
                       ),
-                      child: const Icon(Icons.add_rounded, color: BenTokens.ink, size: 29),
                     ),
                   ),
-                ),
+                  _item(context, BENNavIconType.messages, 'Mesajlar', 3, selectedTab),
+                  _item(context, BENNavIconType.profile, 'Profil', 4, selectedTab),
+                ],
               ),
-              _item(context, BENNavIconType.messages, 'Mesajlar', 3),
-              _item(context, BENNavIconType.profile, 'Profil', 4),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
