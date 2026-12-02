@@ -19,12 +19,12 @@ class SettingsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-      bottomNavigationBar: const BENSecondaryBottomNav(),
         title: const Text(
           'Ayarlar',
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
       ),
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
