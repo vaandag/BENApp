@@ -38,10 +38,11 @@ class MemoryGridPlacement {
 
 /// Deterministic, zoom-aware layout for BEN World memory pins.
 ///
-/// The world is partitioned into invisible Web-Mercator cells. Up to nine
-/// memories in a cell are laid out in a compact 2x2 grid around that cell's
-/// geographic centroid. Denser cells become a selectable count marker so
-/// individual memories remain accessible without creating a wall of pins.
+/// The world is partitioned into invisible Web-Mercator cells. Clustering
+/// adapts to the camera zoom: city view groups every occupied cell, district
+/// view keeps small groups together, and street view reveals individual
+/// memories unless a cell is exceptionally dense. Display offsets never
+/// mutate the original memory coordinates.
 ///
 /// This class only calculates display coordinates. It never writes to or
 /// mutates the original [Memory] location values.
@@ -51,7 +52,7 @@ abstract final class MemoryGridLayout {
       2 * math.pi * _earthRadiusMeters;
   static const double _tileSizePixels = 256.0;
   static const double _cellSizePixels = 96.0;
-  static const int _maxPinsPerCell = 4;
+
   static const double _maxMercatorLatitude = 85.05112878;
 
   static List<MemoryGridPlacement> arrange(
@@ -95,7 +96,12 @@ abstract final class MemoryGridLayout {
           members.fold<double>(0, (sum, item) => sum + item.y) / members.length;
       final center = _unproject(centerX, centerY);
 
-      if (members.length > _maxPinsPerCell) {
+      final clusterThreshold = safeZoom < 12.5
+          ? 1
+          : safeZoom < 15.5
+              ? 3
+              : 7;
+      if (members.length > clusterThreshold) {
         placements.add(MemoryGridPlacement.cluster(
           clusteredMemories: List<Memory>.unmodifiable(
             members.map((item) => item.memory),

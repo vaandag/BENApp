@@ -784,35 +784,32 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       };
     }).toList(growable: false);
 
-    // Soft halos are kept separate from the BEN logo symbols. Dense cells
-    // receive smaller individual halos; overflow cells become count markers.
+    // Compact, zoom-aware marker hierarchy:
+    // - clusters are the only large count markers;
+    // - individual memories use a small BEN mark and a restrained category halo;
+    // - mixed clusters use the neutral BEN cyan, not a third category color.
+    final circlePlacements = placements;
     try {
       await controller.addCircles(
-        placements.map((placement) {
+        circlePlacements.map((placement) {
           final isCluster = placement.isCluster;
-          final dense = placement.cellCount >= 3;
           final kind = placementKind(placement);
           final accent = kind == 'personal'
               ? '#F2C66D'
-              : kind == 'mixed'
-                  ? '#BDA8FF'
-                  : '#34D8CD';
+              : '#34D8CD';
           final radius = isCluster
-              ? math.min(
-                  25.0,
-                  17.0 + math.log(placement.cellCount + 1) * 1.6,
-                )
-              : dense
-                  ? 7.0
-                  : 9.5;
+              ? math.min(19.0, 12.5 + math.log(placement.cellCount + 1) * 1.25)
+              : placement.cellCount >= 3
+                  ? 6.0
+                  : 7.2;
           return CircleOptions(
             geometry: LatLng(placement.position.latitude, placement.position.longitude),
             circleRadius: radius,
-            circleColor: isCluster ? '#102A2B' : accent,
-            circleOpacity: isCluster ? .94 : .24,
+            circleColor: isCluster ? '#0D2025' : accent,
+            circleOpacity: isCluster ? .96 : .16,
             circleStrokeColor: accent,
-            circleStrokeWidth: isCluster ? 2.1 : 1.5,
-            circleStrokeOpacity: isCluster ? .96 : .88,
+            circleStrokeWidth: isCluster ? 1.7 : 1.25,
+            circleStrokeOpacity: isCluster ? .98 : .82,
           );
         }).toList(growable: false),
         annotationData,
@@ -834,18 +831,18 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       final options = placements.map((placement) {
         final isCluster = placement.isCluster;
-        final dense = placement.cellCount >= 3;
+        final isStreetZoom = _zoom >= 16.5;
         return SymbolOptions(
           geometry: LatLng(placement.position.latitude, placement.position.longitude),
           iconImage: isCluster ? null : 'ben-master-marker',
-          iconSize: isCluster ? null : dense ? .105 : .145,
-          iconOpacity: isCluster ? null : .99,
+          iconSize: isCluster ? null : isStreetZoom ? .105 : .085,
+          iconOpacity: isCluster ? null : .98,
           textField: isCluster ? '${placement.cellCount}' : null,
-          textSize: isCluster ? 13 : null,
+          textSize: isCluster ? 11 : null,
           textAnchor: isCluster ? 'center' : null,
           textColor: isCluster ? '#FFFFFF' : null,
           textHaloColor: isCluster ? '#061116' : null,
-          textHaloWidth: isCluster ? 2.2 : null,
+          textHaloWidth: isCluster ? 1.8 : null,
           zIndex: isCluster ? 1000 : placement.cellCount,
         );
       }).toList(growable: false);

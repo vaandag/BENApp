@@ -95,5 +95,51 @@ void main() {
       expect(placements.single.cellCount, 10);
       expect(placements.single.clusteredMemories, hasLength(10));
     });
+
+    test('city zoom groups every occupied cell into a compact cluster', () {
+      final memories = [
+        _memory('a', 41.0082, 28.9784),
+        _memory('b', 41.0082, 28.9784),
+      ];
+
+      final placements = MemoryGridLayout.arrange(memories, zoom: 11.5);
+
+      expect(placements, hasLength(1));
+      expect(placements.single.isCluster, isTrue);
+      expect(placements.single.cellCount, 2);
+    });
+
+    test('district zoom groups four colocated memories but keeps pairs as pins', () {
+      final pair = [
+        _memory('a', 41.0082, 28.9784),
+        _memory('b', 41.0082, 28.9784),
+      ];
+      final group = [
+        ...pair,
+        _memory('c', 41.0082, 28.9784),
+        _memory('d', 41.0082, 28.9784),
+      ];
+
+      expect(
+        MemoryGridLayout.arrange(pair, zoom: 14).every((item) => !item.isCluster),
+        isTrue,
+      );
+      final placements = MemoryGridLayout.arrange(group, zoom: 14);
+      expect(placements, hasLength(1));
+      expect(placements.single.isCluster, isTrue);
+      expect(placements.single.cellCount, 4);
+    });
+
+    test('street zoom reveals up to eight individual memories', () {
+      final memories = List.generate(
+        8,
+        (index) => _memory('memory-$index', 41.0082, 28.9784),
+      );
+
+      final placements = MemoryGridLayout.arrange(memories, zoom: 17);
+
+      expect(placements, hasLength(8));
+      expect(placements.every((placement) => !placement.isCluster), isTrue);
+    });
   });
 }
