@@ -961,11 +961,13 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   Widget build(BuildContext context) {
     final pins = _pins;
     final routes = _makeRoutes();
-    return ColoredBox(
-      color: widget.useLiveMapBackground ? Colors.transparent : _night,
-      child: Stack(
+    return Stack(
         fit: StackFit.expand,
         children: [
+          if (!widget.useLiveMapBackground)
+            const Positioned.fill(
+              child: ColoredBox(color: _night),
+            ),
           if (!widget.useLiveMapBackground)
             Positioned.fill(
               child: GestureDetector(
@@ -1317,8 +1319,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
             },
           ),
         ],
-      ),
-    );
+      );
   }
 }
 
