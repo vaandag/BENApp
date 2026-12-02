@@ -650,20 +650,23 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   void _scheduleWorldTileProjection({bool idle = false}) {
-    _worldTileTimer?.cancel();
-    _worldTileTimer = null;
     if (!_showMemoryLayer || !_styleReady || !mounted) {
+      _worldTileTimer?.cancel();
+      _worldTileTimer = null;
       if (_worldTilePositions.isNotEmpty && mounted) {
         setState(() => _worldTilePositions = const <_WorldTilePosition>[]);
       }
       return;
     }
     if (idle) {
+      _worldTileTimer?.cancel();
+      _worldTileTimer = null;
       unawaited(_refreshWorldTilePositions());
       return;
     }
-    // Throttle camera-follow updates while panning, rotating and zooming.
-    _worldTileTimer = Timer.periodic(
+    // Keep one throttle alive during a gesture; restarting it on every camera
+    // callback would postpone projection until the user stops moving.
+    _worldTileTimer ??= Timer.periodic(
       const Duration(milliseconds: 120),
       (_) => unawaited(_refreshWorldTilePositions()),
     );
