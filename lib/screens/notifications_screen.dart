@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
 import '../services/auth_service.dart';
+import '../widgets/ben_secondary_bottom_nav.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  final Future<void> Function(Map<String, dynamic> notification)? onOpenNotification;
+  const NotificationsScreen({super.key, this.onOpenNotification});
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -102,6 +104,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Future<void> _openNotification(Map<String, dynamic> notification) async {
+    await _markRead(notification);
+    if (!mounted) return;
+    final callback = widget.onOpenNotification;
+    if (callback == null) return;
+    Navigator.of(context).pop();
+    await callback(notification);
+  }
+
   @override
   void dispose() {
     _pollTimer?.cancel();
@@ -149,6 +160,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -176,7 +188,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             ? parts.skip(1).join(String.fromCharCode(10))
                             : null;
                         return ListTile(
-                          onTap: () => _markRead(notification),
+                          onTap: () => _openNotification(notification),
                           tileColor: unread
                               ? Theme.of(context).colorScheme.primary.withValues(alpha: .08)
                               : Theme.of(context).colorScheme.surface,
