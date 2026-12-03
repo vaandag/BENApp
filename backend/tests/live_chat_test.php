@@ -52,7 +52,7 @@ foreach (['', str_repeat('a', 301), "bad\x01text"] as $invalid) {
 }
 
 $notJoined = false;
-try { ben_create_live_chat_message($pdo, 10, 3, 'Not joined'); }
+try { ben_create_live_chat_message($pdo, 10, 4, 'Not joined'); }
 catch (DomainException $error) { $notJoined = (int)$error->getCode() === 403; }
 if (!$notJoined) throw new RuntimeException('A non-participant was allowed to comment.');
 
