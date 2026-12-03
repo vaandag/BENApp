@@ -32,6 +32,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   bool _remoteDescriptionReady = false;
   bool _busy = false;
   String _title = 'CANLI';
+  String _hostUsername = 'BEN';
+  int _viewerCount = 0;
   String _status = 'Canlıya bağlanıyor…';
   bool _polling = false;
   bool _turnAvailable = false;
@@ -89,6 +91,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         throw const ApiException('Yayıncı bağlantı kimliği alınamadı.');
       }
       _title = result['title']?.toString() ?? 'CANLI';
+      _hostUsername = result['username']?.toString() ?? result['host_username']?.toString() ?? 'BEN';
+      _viewerCount = int.tryParse('${result['viewers'] ?? result['viewer_count'] ?? 0}') ?? 0;
       final pc = await createPeerConnection({
         'iceServers': _iceServers,
         'sdpSemantics': 'unified-plan',
@@ -398,7 +402,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                 left: 14,
                 right: 14,
                 bottom: 14,
-                height: 220,
+                height: 188,
                 child: LiveChatPanel(liveId: widget.liveId),
               ),
             Positioned(
@@ -418,12 +422,31 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                         icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                       ),
                       Expanded(
-                        child: Text(
-                          _title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _hostUsername,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                              ),
+                            ),
+                            Text(
+                              _title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Container(
@@ -433,13 +456,17 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                           borderRadius: BorderRadius.circular(99),
                           border: Border.all(color: BenTokens.cyan.withValues(alpha: .26)),
                         ),
-                        child: Text(
-                          _status,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.circle, color: Colors.redAccent, size: 7),
+                            const SizedBox(width: 5),
+                            const Text('CANLI', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                            const SizedBox(width: 7),
+                            const Icon(Icons.visibility_rounded, color: Colors.white70, size: 12),
+                            const SizedBox(width: 3),
+                            Text('$_viewerCount', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                          ],
                         ),
                       ),
                     ],
