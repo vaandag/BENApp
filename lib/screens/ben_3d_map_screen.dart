@@ -334,14 +334,14 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
               ),
             ),
           if (_worldGalleryOpen)
-            PopScope<Object?>(
-              canPop: false,
-              onPopInvokedWithResult: (didPop, result) {
-                if (!didPop && mounted) {
-                  setState(() => _worldGalleryOpen = false);
-                }
-              },
-              child: Positioned.fill(
+            Positioned.fill(
+              child: PopScope<Object?>(
+                canPop: false,
+                onPopInvokedWithResult: (didPop, result) {
+                  if (!didPop && mounted) {
+                    setState(() => _worldGalleryOpen = false);
+                  }
+                },
                 child: _WorldMemoryGalleryOverlay(
                   memories: _worldGalleryMemories,
                   onClose: () => setState(() => _worldGalleryOpen = false),
