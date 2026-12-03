@@ -624,13 +624,15 @@ try {
     if (!$owner->fetchColumn()) ben_error('Yorum bulunamadı veya silme yetkin yok.', 404, 'COMMENT_NOT_FOUND');
     $pdo->beginTransaction();
     try {
+      // Remove notifications for the parent and its replies before deleting
+      // the comment rows that identify child targets.
+      $pdo->prepare('DELETE FROM notifications WHERE target_comment_id IN (SELECT id FROM comments WHERE parent_comment_id=?) OR target_comment_id=?')->execute([$commentId, $commentId]);
       $children = $pdo->prepare('SELECT id FROM comments WHERE parent_comment_id=?');
       $children->execute([$commentId]);
       foreach ($children->fetchAll(PDO::FETCH_COLUMN) as $childId) {
         $pdo->prepare('DELETE FROM comment_likes WHERE comment_id=?')->execute([(int)$childId]);
         $pdo->prepare('DELETE FROM comments WHERE id=?')->execute([(int)$childId]);
       }
-      $pdo->prepare('DELETE FROM notifications WHERE target_comment_id IN (SELECT id FROM comments WHERE parent_comment_id=?) OR target_comment_id=?')->execute([$commentId, $commentId]);
       $pdo->prepare('DELETE FROM comment_likes WHERE comment_id=?')->execute([$commentId]);
       $pdo->prepare('DELETE FROM comments WHERE id=? AND user_id=?')->execute([$commentId, $uid]);
       $pdo->commit();
