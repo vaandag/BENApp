@@ -62,7 +62,7 @@ if (count($feed['items']) !== 2 ||
   throw new RuntimeException('Incremental notification feed returned an invalid cursor or account scope.');
 }
 $next = ben_notification_feed($pdo, 1, (int)$feed['next_cursor'], 20);
-if (count($next['items']) !== 2 || (int)$next['items'][0]['id'] !== 3 || (int)$next['items'][1]['id'] !== 7) {
+if (count($next['items']) !== 2 || (int)$next['items'][0]['id'] !== 3 || (int)$next['items'][1]['id'] !== 4) {
   throw new RuntimeException('Incremental notification cursor did not continue from the previous page.');
 }
-echo "Notification counts, destination pruning, device registry and incremental feed are correct.\\n";
+echo "Notification counts, destination pruning, device registry and incremental feed are correct.\n";
