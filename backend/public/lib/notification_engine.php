@@ -33,8 +33,9 @@ function ben_notification_register_device(PDO $pdo, int $userId, string $deviceI
 }
 
 function ben_notification_feed(PDO $pdo, int $userId, int $afterId, int $limit): array {
+  ben_prune_notifications($pdo, $userId);
   $statement = $pdo->prepare(
-    'SELECT id,type,text,is_read,created_at FROM notifications
+    'SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id,target_comment_id FROM notifications
      WHERE user_id=? AND id>? ORDER BY id ASC LIMIT ?'
   );
   $statement->bindValue(1, $userId, PDO::PARAM_INT);
