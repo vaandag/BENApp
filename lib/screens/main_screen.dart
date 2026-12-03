@@ -163,6 +163,18 @@ class _MainScreenState
     );
   }
 
+  Future<void> _discardNotification(Map<String, dynamic> notification) async {
+    final id = int.tryParse('${notification['id'] ?? ''}');
+    if (id != null && id > 0) {
+      try {
+        await _api.delete('notifications/$id');
+      } catch (_) {
+        // The next inbox refresh will prune any destination that no longer exists.
+      }
+    }
+    await _loadUnreadNotifications();
+  }
+
   Future<void> _openNotificationDestination(
     Map<String, dynamic> notification,
   ) async {
@@ -185,10 +197,7 @@ class _MainScreenState
           ),
         );
       } else {
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage: 'Bu bildirimin ait olduğu profil artık bulunamıyor.',
-        );
+        await _discardNotification(notification);
       }
       return;
     }
@@ -199,10 +208,7 @@ class _MainScreenState
           MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId)),
         );
       } else {
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage: 'Bu eski bildirimin canlı yayın bağlantısı kayıtlı değil.',
-        );
+        await _discardNotification(notification);
       }
       return;
     }
@@ -215,10 +221,7 @@ class _MainScreenState
     };
     if (targetType == 'memory' || memoryNotificationTypes.contains(type)) {
       if (targetId == null || targetId <= 0) {
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage: 'Bu eski bildirimin ilgili anı bağlantısı kayıtlı değil.',
-        );
+        await _discardNotification(notification);
         return;
       }
 
@@ -238,10 +241,7 @@ class _MainScreenState
       }
       if (!mounted) return;
       if (memory == null) {
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage: 'İlgili anı artık görünür değil veya silinmiş.',
-        );
+        await _discardNotification(notification);
         return;
       }
 
@@ -262,7 +262,7 @@ class _MainScreenState
       return;
     }
 
-    await _openNotificationDetails(notification);
+    await _discardNotification(notification);
   }
 
   Future<void> _loadMemories() async {
