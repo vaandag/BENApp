@@ -91,33 +91,44 @@ class _BenHeaderActionPainter extends CustomPainter {
 
     switch (type) {
       case BenHeaderActionType.search:
-        canvas.drawCircle(const Offset(9.5, 9.5), 6.2, white);
-        canvas.drawLine(const Offset(14.2, 14.2), const Offset(20.2, 20.2), white);
-        canvas.drawCircle(const Offset(9.5, 9.5), 2, gold);
-        canvas.drawLine(const Offset(9.5, 1.2), const Offset(9.5, 2.2), gold);
-        canvas.drawLine(const Offset(1.2, 9.5), const Offset(2.2, 9.5), gold);
+        // A small BEN compass lens rather than a stock magnifying glass.
+        canvas.drawCircle(const Offset(9.5, 9.5), 6.8, white);
+        canvas.drawLine(const Offset(14.5, 14.5), const Offset(20.5, 20.5), white);
+        canvas.drawLine(const Offset(9.5, 0.8), const Offset(9.5, 2.1), gold);
+        canvas.drawLine(const Offset(9.5, 16.9), const Offset(9.5, 18.2), gold);
+        canvas.drawLine(const Offset(0.8, 9.5), const Offset(2.1, 9.5), gold);
+        canvas.drawLine(const Offset(16.9, 9.5), const Offset(18.2, 9.5), gold);
+        final compass = Path()
+          ..moveTo(11.8, 7.0)
+          ..lineTo(10.2, 11.0)
+          ..lineTo(7.2, 12.0)
+          ..lineTo(8.2, 8.2)
+          ..close();
+        canvas.drawPath(compass, gold);
         break;
       case BenHeaderActionType.notifications:
+        // A signal bell with a distinct gold activity spark.
         final bell = Path()
-          ..moveTo(5.2, 17.1)
-          ..cubicTo(6.5, 15.8, 6.8, 14.4, 6.8, 12.2)
-          ..lineTo(6.8, 9.8)
-          ..cubicTo(6.8, 6.7, 8.8, 4.5, 12, 4.5)
-          ..cubicTo(15.2, 4.5, 17.2, 6.7, 17.2, 9.8)
-          ..lineTo(17.2, 12.2)
-          ..cubicTo(17.2, 14.4, 17.5, 15.8, 18.8, 17.1)
+          ..moveTo(5.0, 16.8)
+          ..cubicTo(6.3, 15.4, 6.8, 14.2, 6.8, 12.0)
+          ..lineTo(6.8, 9.7)
+          ..cubicTo(6.8, 6.5, 8.8, 4.4, 12, 4.4)
+          ..cubicTo(15.2, 4.4, 17.2, 6.5, 17.2, 9.7)
+          ..lineTo(17.2, 12.0)
+          ..cubicTo(17.2, 14.2, 17.7, 15.4, 19.0, 16.8)
           ..close();
         canvas.drawPath(bell, white);
-        canvas.drawLine(const Offset(5.2, 17.1), const Offset(18.8, 17.1), white);
+        canvas.drawLine(const Offset(5.0, 16.8), const Offset(19.0, 16.8), white);
         canvas.drawArc(
-          Rect.fromCircle(center: const Offset(12, 19), radius: 2.2),
+          Rect.fromCircle(center: const Offset(12, 18.8), radius: 2.1),
           0,
           3.14159,
           false,
           white,
         );
-        canvas.drawCircle(const Offset(12, 2.5), 1.6, gold);
-        canvas.drawCircle(const Offset(20.2, 4), 2.2, gold);
+        canvas.drawLine(const Offset(19.0, 7.0), const Offset(21.0, 5.0), gold);
+        canvas.drawLine(const Offset(20.0, 9.0), const Offset(22.0, 9.0), gold);
+        canvas.drawCircle(const Offset(19.0, 3.8), 1.5, gold);
         break;
       case BenHeaderActionType.more:
         for (final x in [6.0, 12.0, 18.0]) {
