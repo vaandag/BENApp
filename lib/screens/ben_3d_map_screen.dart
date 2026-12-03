@@ -2049,41 +2049,134 @@ class _Memory3DCard extends StatelessWidget {
       );
 }
 
-class _MemoryThumb extends StatelessWidget {
+class _MemoryThumb extends StatefulWidget {
   final Memory memory;
-
   const _MemoryThumb({required this.memory});
 
   @override
+  State<_MemoryThumb> createState() => _MemoryThumbState();
+}
+
+class _MemoryThumbState extends State<_MemoryThumb> {
+  VideoPlayerController? _video;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepareVideo();
+  }
+
+  Future<void> _prepareVideo() async {
+    final memory = widget.memory;
+    if (memory.type != MemoryType.video) return;
+    final localPath = memory.video;
+    final remotePath = memory.mediaUrl;
+    if ((localPath == null || localPath.isEmpty) &&
+        (remotePath == null || remotePath.isEmpty)) return;
+    VideoPlayerController? controller;
+    try {
+      controller = localPath != null && localPath.isNotEmpty &&
+              File(localPath).existsSync()
+          ? VideoPlayerController.file(File(localPath))
+          : VideoPlayerController.networkUrl(
+              ApiClient().resolveMediaUri(remotePath!),
+              httpHeaders: ApiClient().authorizationHeaders,
+            );
+      await controller.initialize();
+      await controller.setVolume(0);
+      await controller.setLooping(true);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _video = controller);
+      await controller.play();
+    } catch (_) {
+      await controller?.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _video?.dispose();
+    super.dispose();
+  }
+
+  Widget _placeholder() => Container(
+    width: 78,
+    height: 92,
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [BenTokens.cyan.withValues(alpha: .24), const Color(0xFF142D28)],
+      ),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+    ),
+    child: Icon(
+      widget.memory.type == MemoryType.video
+          ? Icons.play_circle_fill_rounded
+          : Icons.auto_awesome_rounded,
+      color: BenTokens.cyan,
+      size: 30,
+    ),
+  );
+
+  @override
   Widget build(BuildContext context) {
+    final memory = widget.memory;
+    Widget media;
     if (memory.hasPhoto) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Image.file(
-          memory.photo!,
-          width: 78,
-          height: 92,
+      media = Image.file(
+        memory.photo!,
+        width: 78,
+        height: 92,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => _placeholder(),
+      );
+    } else if (memory.type == MemoryType.photo &&
+        memory.mediaUrl?.isNotEmpty == true) {
+      media = Image.network(
+        ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
+        headers: ApiClient().authorizationHeaders,
+        width: 78,
+        height: 92,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _placeholder(),
+      );
+    } else if (memory.type == MemoryType.video &&
+        _video?.value.isInitialized == true) {
+      media = SizedBox(
+        width: 78,
+        height: 92,
+        child: FittedBox(
           fit: BoxFit.cover,
-          filterQuality: FilterQuality.high,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox(
+            width: _video!.value.size.width,
+            height: _video!.value.size.height,
+            child: VideoPlayer(_video!),
+          ),
         ),
       );
+    } else {
+      media = _placeholder();
     }
-    return Container(
-      width: 78,
-      height: 92,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [BenTokens.cyan.withValues(alpha: .24), const Color(0xFF142D28)],
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
-      ),
-      child: Icon(
-        memory.type == MemoryType.video ? Icons.play_circle_fill_rounded : Icons.auto_awesome_rounded,
-        color: BenTokens.cyan,
-        size: 34,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          media,
+          if (memory.type == MemoryType.video)
+            const Align(
+              alignment: Alignment.center,
+              child: Icon(Icons.play_circle_fill_rounded,
+                  color: Colors.white, size: 25),
+            ),
+        ],
       ),
     );
   }
