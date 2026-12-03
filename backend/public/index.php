@@ -12,6 +12,7 @@ require __DIR__ . '/lib/moderation.php';
 require __DIR__ . '/lib/messaging.php';
 require __DIR__ . '/lib/admin_notifications.php';
 require __DIR__ . '/lib/live_sessions.php';
+require __DIR__ . '/lib/live_chat.php';
 require __DIR__ . '/lib/notifications.php';
 require __DIR__ . '/lib/notification_engine.php';
 require __DIR__ . '/lib/coins.php';
@@ -862,72 +863,16 @@ try {
   if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     $liveId = (int)$m[1];
-    $room = $pdo->prepare("SELECT user_id FROM lives WHERE id=? AND status='live'");
-    $room->execute([$liveId]);
-    $hostUserId = (int)$room->fetchColumn();
-    if ($hostUserId <= 0) ben_error('Canlı yayın sona ermiş.', 404, 'LIVE_ENDED');
-
-    $peer = $pdo->prepare(
-      "SELECT 1 FROM live_peers WHERE live_id=? AND user_id=?
-       AND last_seen_at > datetime('now','-90 seconds') LIMIT 1"
-    );
-    $peer->execute([$liveId, $uid]);
-    if (!$peer->fetchColumn()) ben_error('Sohbeti görmek için canlı yayına katılmalısın.', 403, 'LIVE_JOIN_REQUIRED');
-
-    $messages = $pdo->prepare(
-      "SELECT c.id,c.body,c.created_at,c.user_id,u.username,u.avatar_url
-       FROM live_chat_messages c JOIN users u ON u.id=c.user_id
-       WHERE c.live_id=?
-         AND NOT EXISTS (SELECT 1 FROM user_blocks b
-           WHERE (b.blocker_id=? AND b.blocked_id=c.user_id)
-              OR (b.blocker_id=c.user_id AND b.blocked_id=?))
-       ORDER BY c.id DESC LIMIT 40"
-    );
-    $messages->execute([$liveId, $uid, $uid]);
-    $messageRows = array_reverse($messages->fetchAll(PDO::FETCH_ASSOC));
-
-    $gifts = $pdo->prepare(
-      "SELECT g.id,g.gift_key,g.amount,g.created_at,g.sender_id,u.username
-       FROM live_gifts g JOIN users u ON u.id=g.sender_id
-       WHERE g.live_id=?
-         AND NOT EXISTS (SELECT 1 FROM user_blocks b
-           WHERE (b.blocker_id=? AND b.blocked_id=g.sender_id)
-              OR (b.blocker_id=g.sender_id AND b.blocked_id=?))
-       ORDER BY g.id DESC LIMIT 12"
-    );
-    $gifts->execute([$liveId, $uid, $uid]);
-    ben_json([
-      'messages' => $messageRows,
-      'gifts' => array_reverse($gifts->fetchAll(PDO::FETCH_ASSOC)),
-      'host_user_id' => $hostUserId,
-    ]);
+    ben_enforce_rate_limit($pdo, 'live-chat-read-user:'.$uid, 900, 3600);
+    ben_json(ben_get_live_chat($pdo, $liveId, $uid));
   }
 
   if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     $liveId = (int)$m[1];
     ben_enforce_rate_limit($pdo, 'live-chat-user:'.$uid, 180, 3600);
-    $body = trim((string)($input['body'] ?? ''));
-    if ($body === '' || strlen($body) > 300 || preg_match('/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]/', $body)) {
-      ben_error('Canlı yorumu 1-300 karakter olmalı.', 422, 'INVALID_LIVE_COMMENT');
-    }
-    $active = $pdo->prepare(
-      "SELECT 1 FROM live_peers p JOIN lives l ON l.id=p.live_id
-       WHERE p.live_id=? AND p.user_id=? AND l.status='live'
-         AND p.last_seen_at > datetime('now','-90 seconds') LIMIT 1"
-    );
-    $active->execute([$liveId, $uid]);
-    if (!$active->fetchColumn()) ben_error('Yorum yapmak için canlı yayına katılmalısın.', 403, 'LIVE_JOIN_REQUIRED');
-
-    $insert = $pdo->prepare('INSERT INTO live_chat_messages(live_id,user_id,body) VALUES(?,?,?)');
-    $insert->execute([$liveId, $uid, $body]);
-    $messageId = (int)$pdo->lastInsertId();
-    $row = $pdo->prepare(
-      'SELECT c.id,c.body,c.created_at,c.user_id,u.username,u.avatar_url
-       FROM live_chat_messages c JOIN users u ON u.id=c.user_id WHERE c.id=?'
-    );
-    $row->execute([$messageId]);
-    ben_json(['ok'=>true,'message'=>$row->fetch(PDO::FETCH_ASSOC)]);
+    $message = ben_create_live_chat_message($pdo, $liveId, $uid, (string)($input['body'] ?? ''));
+    ben_json(['ok'=>true,'message'=>$message]);
   }
 
   if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
