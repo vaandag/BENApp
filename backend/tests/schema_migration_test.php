@@ -22,6 +22,7 @@ $checks = [
   'live gifts table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_gifts'")->fetchColumn(),
   'notification target column' => ben_schema_column_exists($pdo, 'notifications', 'target_type'),
   'notification actor column' => ben_schema_column_exists($pdo, 'notifications', 'actor_user_id'),
+  'notification comment target column' => ben_schema_column_exists($pdo, 'notifications', 'target_comment_id'),
 ];
 foreach ($checks as $name => $exists) {
   if (!$exists) {
