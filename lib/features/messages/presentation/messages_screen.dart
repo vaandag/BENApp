@@ -12,10 +12,12 @@ import '../../../widgets/ben_button.dart';
 
 class MessagesScreen extends StatefulWidget {
   final Memory? memoryToShare;
+  final int? initialUserId;
 
   const MessagesScreen({
     super.key,
     this.memoryToShare,
+    this.initialUserId,
   });
 
   @override
@@ -69,7 +71,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load().then((_) {
+      if (widget.initialUserId != null) _openInitialConversation();
+    });
     _inboxPollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
       if (!mounted || _query.trim().isNotEmpty || _refreshing) return;
       _load();
@@ -127,6 +131,22 @@ class _MessagesScreenState extends State<MessagesScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  bool _initialConversationOpened = false;
+
+  Future<void> _openInitialConversation() async {
+    if (_initialConversationOpened || !mounted) return;
+    final userId = widget.initialUserId;
+    if (userId == null || userId <= 0) return;
+    final matches = _chats.where((chat) => chat.id == userId);
+    if (matches.isEmpty) return;
+    _initialConversationOpened = true;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _ChatScreen(chat: matches.first)),
+    );
+    if (mounted) _load();
   }
 
   Future<void> _searchPeople(String value) async {
