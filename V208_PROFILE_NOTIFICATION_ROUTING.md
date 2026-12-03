@@ -7,7 +7,7 @@
 ## Notification destinations and lifecycle
 - Notification responses now include the destination type, destination ID, actor ID, and optional comment ID.
 - Like notifications open the related memory. Comment and reply notifications open that memory with the comments view expanded. Follow notifications open the actor's profile. Live notifications open the related live session.
-- Comment notifications created after this update store the relevant comment ID. Legacy comment notifications without a precise comment destination are removed during migration.
+- Comment notifications created after this update store the relevant comment ID. New message notifications store the sender as their conversation destination. Legacy comment notifications without a precise comment destination are removed during migration.
 - Inbox and unread-count reads prune notifications when their target is deleted, expired, blocked, or no longer visible to the recipient.
 - Deleting a memory or comment thread removes its related notifications in the same database transaction.
 - If a target disappears between inbox refresh and tap, the app deletes that notification instead of opening a notification-detail fallback.
