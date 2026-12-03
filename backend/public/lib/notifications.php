@@ -64,7 +64,7 @@ WHERE n.user_id = ?
       SELECT 1 FROM admin_announcements a WHERE a.id = n.target_id
     ))
     OR (n.target_type IS NULL AND n.type IN (
-      'like', 'comment', 'comment_reply', 'comment_like', 'follow', 'live_gift'
+      'like', 'comment', 'comment_reply', 'comment_like', 'follow', 'live_gift', 'message'
     ))
   )
 SQL;
