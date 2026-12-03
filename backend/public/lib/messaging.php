@@ -44,12 +44,15 @@ function ben_send_message(PDO $pdo, int $senderId, int $receiverId, string $body
 
     $preview = substr($body, 0, 120);
     $notification = $pdo->prepare(
-      'INSERT INTO notifications(user_id,type,text) VALUES(?,?,?)'
+      'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)'
     );
     $notification->execute([
       $receiverId,
       'message',
       '@' . $senderName . ': ' . $preview,
+      'user',
+      $senderId,
+      $senderId,
     ]);
 
     $pdo->commit();
