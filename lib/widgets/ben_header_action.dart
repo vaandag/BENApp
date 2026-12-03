@@ -24,7 +24,7 @@ class BenHeaderAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final lineColor = dark ? const Color(0xFFE8F3F0) : BenTokens.ink;
+    final lineColor = dark ? BenTokens.cyanBright : BenTokens.ink;
     final surfaceColor = dark
         ? const Color(0xCC14221F)
         : const Color(0xEFFFFFFF);
@@ -52,7 +52,7 @@ class BenHeaderAction extends StatelessWidget {
                 painter: _BenHeaderActionPainter(
                   type,
                   lineColor: lineColor,
-                  accentColor: dark ? BenTokens.gold : const Color(0xFF9C761F),
+                  accentColor: dark ? const Color(0xFF9BEDE5) : const Color(0xFF9C761F),
                 ),
               ),
             ),
@@ -91,11 +91,10 @@ class _BenHeaderActionPainter extends CustomPainter {
 
     switch (type) {
       case BenHeaderActionType.search:
-        canvas.drawCircle(const Offset(9.5, 9.5), 6.2, white);
-        canvas.drawLine(const Offset(14.2, 14.2), const Offset(20.2, 20.2), white);
-        canvas.drawCircle(const Offset(9.5, 9.5), 2, gold);
-        canvas.drawLine(const Offset(9.5, 1.2), const Offset(9.5, 2.2), gold);
-        canvas.drawLine(const Offset(1.2, 9.5), const Offset(2.2, 9.5), gold);
+        canvas.drawCircle(const Offset(9.5, 9.5), 6.4, white);
+        canvas.drawLine(const Offset(14.1, 14.1), const Offset(20.4, 20.4), white);
+        canvas.drawCircle(const Offset(9.5, 9.5), 2.1, gold);
+        canvas.drawArc(const Rect.fromLTWH(5.6, 5.6, 7.8, 7.8), -.8, 1.6, false, gold);
         break;
       case BenHeaderActionType.notifications:
         final bell = Path()
@@ -116,8 +115,9 @@ class _BenHeaderActionPainter extends CustomPainter {
           false,
           white,
         );
-        canvas.drawCircle(const Offset(12, 2.5), 1.6, gold);
-        canvas.drawCircle(const Offset(20.2, 4), 2.2, gold);
+        canvas.drawCircle(const Offset(12, 2.5), 1.5, gold);
+        canvas.drawArc(const Rect.fromCircle(center: const Offset(12, 11), radius: 10.2), 3.55, 2.3, false, gold);
+        canvas.drawCircle(const Offset(19.5, 5), 1.5, gold);
         break;
       case BenHeaderActionType.more:
         for (final x in [6.0, 12.0, 18.0]) {
