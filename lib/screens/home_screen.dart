@@ -305,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen>
                   SliverToBoxAdapter(child: _liveHeader(context, feed.length)),
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: 382,
+                      height: 414,
                       child: feed.isEmpty
                           ? _emptyState(context)
                           : PageView.builder(
