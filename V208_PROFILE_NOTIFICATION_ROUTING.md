@@ -1,0 +1,17 @@
+# BENApp V208 — Profile and Notification Routing
+
+## Profile surface
+- The draggable profile sheet now uses an opaque BEN dark-teal surface, so the 3D map preview does not bleed through profile content.
+- The profile notification action reuses the refreshed custom BEN header glyph.
+
+## Notification destinations and lifecycle
+- Notification responses now include the destination type, destination ID, actor ID, and optional comment ID.
+- Like notifications open the related memory. Comment and reply notifications open that memory with the comments view expanded. Follow notifications open the actor's profile. Live notifications open the related live session.
+- Comment notifications created after this update store the relevant comment ID. Legacy comment notifications without a precise comment destination are removed during migration.
+- Inbox and unread-count reads prune notifications when their target is deleted, expired, blocked, or no longer visible to the recipient.
+- Deleting a memory or comment thread removes its related notifications in the same database transaction.
+- If a target disappears between inbox refresh and tap, the app deletes that notification instead of opening a notification-detail fallback.
+- Added a user-scoped DELETE endpoint for explicit removal of stale notification rows.
+
+## Verification
+The CI workflow on this branch runs PHP syntax checks, backend tests, Flutter analysis, and Flutter tests. The notification test covers private-target pruning and deleted-comment cleanup.
