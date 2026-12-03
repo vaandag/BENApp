@@ -11,6 +11,7 @@ import '../core/network/api_client.dart';
 import '../features/memories/data/php_memory_repository.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
+import '../widgets/ben_header_action.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'community_screen.dart';
@@ -1140,9 +1141,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                     onTap: _showProfileOptions,
                   ),
                   const SizedBox(width: 7),
-                  _RoundAction(
-                    icon: Icons.notifications_none_rounded,
-                    tooltip: 'Bildirimler',
+                  BenHeaderAction(
+                    type: BenHeaderActionType.notifications,
                     onTap: widget.onOpenNotifications,
                   ),
                 ],
