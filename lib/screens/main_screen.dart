@@ -188,6 +188,20 @@ class _MainScreenState
       return;
     }
 
+    if (type == 'message') {
+      final userId = targetId ?? actorId;
+      if (userId != null && userId > 0) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => MessagesScreen(initialUserId: userId),
+          ),
+        );
+      } else {
+        await _discardNotification(notification);
+      }
+      return;
+    }
+
     if (targetType == 'user' || type == 'follow') {
       final userId = targetId ?? (type == 'follow' ? actorId : null);
       if (userId != null && userId > 0) {
