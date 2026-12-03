@@ -104,6 +104,7 @@ function ben_migrate(PDO $pdo): void {
     '014_notification_comment_targets' => [
       'ALTER TABLE notifications ADD COLUMN target_comment_id INTEGER',
       'CREATE INDEX IF NOT EXISTS idx_notifications_comment_target ON notifications(target_comment_id)',
+      \"DELETE FROM notifications WHERE type IN ('comment','comment_reply','comment_like') AND target_type='memory' AND target_comment_id IS NULL\",
     ],
   ];
 
