@@ -73,7 +73,7 @@ function ben_toggle_comment_like(PDO $pdo, int $commentId, int $userId): array {
         $who->execute([$userId]);
         $username = (string)$who->fetchColumn();
         $pdo->prepare(
-          'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)'
+          'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id,target_comment_id) VALUES(?,?,?,?,?,?,?)'
         )->execute([
           $commentOwnerId,
           'comment_like',
@@ -81,6 +81,7 @@ function ben_toggle_comment_like(PDO $pdo, int $commentId, int $userId): array {
           'memory',
           (int)$comment['memory_id'],
           $userId,
+          $commentId,
         ]);
       }
     }
@@ -168,8 +169,8 @@ function ben_create_comment(PDO $pdo, int $memoryId, int $userId, string $body, 
       $text = $isReply
         ? '@' . $username . ' yorumuna yanıt verdi.'
         : '@' . $username . ' anına yorum yaptı.';
-      $pdo->prepare('INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)')
-        ->execute([$notificationTarget, $isReply ? 'comment_reply' : 'comment', $text, 'memory', $memoryId, $userId]);
+      $pdo->prepare('INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id,target_comment_id) VALUES(?,?,?,?,?,?,?)')
+        ->execute([$notificationTarget, $isReply ? 'comment_reply' : 'comment', $text, 'memory', $memoryId, $userId, $parentCommentId ?? $commentId]);
     }
 
     if ($ownsTransaction) $pdo->commit();
