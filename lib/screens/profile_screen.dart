@@ -1166,7 +1166,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
             builder: (context, scrollController) {
               return Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xF20E2023),
+                  color: const Color(0xFF0E2023),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
                   border: Border.all(color: _line, width: 1.4),
                   boxShadow: const [
