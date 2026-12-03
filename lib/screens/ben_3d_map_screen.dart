@@ -334,11 +334,19 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
               ),
             ),
           if (_worldGalleryOpen)
-            Positioned.fill(
-              child: _WorldMemoryGalleryOverlay(
-                memories: _worldGalleryMemories,
-                onClose: () => setState(() => _worldGalleryOpen = false),
-                onOpen: _openFullMemory,
+            PopScope<Object?>(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, result) {
+                if (!didPop && mounted) {
+                  setState(() => _worldGalleryOpen = false);
+                }
+              },
+              child: Positioned.fill(
+                child: _WorldMemoryGalleryOverlay(
+                  memories: _worldGalleryMemories,
+                  onClose: () => setState(() => _worldGalleryOpen = false),
+                  onOpen: _openFullMemory,
+                ),
               ),
             ),
           if (!widget.embedded)
@@ -1344,6 +1352,7 @@ class _WorldMemoryGalleryOverlay extends StatefulWidget {
 class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> {
   late final PageController _pageController;
   int _index = 0;
+  double _dragOffset = 0;
 
   @override
   void initState() {
@@ -1357,140 +1366,227 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
     super.dispose();
   }
 
+  void _handleVerticalDragEnd(DragEndDetails details) {
+    if (_dragOffset > 72 || (details.primaryVelocity ?? 0) > 520) {
+      widget.onClose();
+    }
+    setState(() => _dragOffset = 0);
+  }
+
   @override
-  Widget build(BuildContext context) => Material(
-        color: const Color(0xE609151B),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.public_rounded, color: BenTokens.cyan, size: 19),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'BEN WORLD  /  ANI KEŞFİ',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          letterSpacing: 1.1,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${_index + 1} / ${widget.memories.length}',
-                      style: const TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: widget.onClose,
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
-                    ),
-                  ],
+  Widget build(BuildContext context) {
+    final height = MediaQuery.of(context).size.height;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: widget.onClose,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.center,
+                  colors: [Color(0x8A061016), Color(0x00061016)],
                 ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: PageView.builder(
-                    controller: _pageController,
-                    itemCount: widget.memories.length,
-                    onPageChanged: (value) => setState(() => _index = value),
-                    itemBuilder: (context, index) {
-                      final memory = widget.memories[index];
-                      final title = memory.title?.trim().isNotEmpty == true
-                          ? memory.title!.trim()
-                          : 'İsimsiz anı';
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(26),
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [BenTokens.cyan, Color(0xFF18353C), Color(0xFFF2C66D)],
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(color: Color(0x5534D8CD), blurRadius: 22, offset: Offset(0, 10)),
-                                  ],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(24),
-                                  child: memory.hasPhoto
-                                      ? Image.file(memory.photo!, fit: BoxFit.cover)
-                                      : Container(
-                                          color: const Color(0xFF10272C),
-                                          alignment: Alignment.center,
-                                          child: Icon(
-                                            memory.type == MemoryType.video ? Icons.play_circle_fill_rounded : Icons.auto_awesome_rounded,
-                                            color: BenTokens.cyan,
-                                            size: 68,
-                                          ),
-                                        ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            Text(
-                              title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
-                            ),
-                            const SizedBox(height: 7),
-                            Text(
-                              memory.ownerUsername?.trim().isNotEmpty == true
-                                  ? '@${memory.ownerUsername!.trim()}'
-                                  : 'BEN World',
-                              style: const TextStyle(color: BenTokens.cyan, fontSize: 12, fontWeight: FontWeight.w800),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              memory.hasText ? memory.text! : 'Bu konumda bırakılmış bir BEN anısı.',
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.35),
-                            ),
-                            const SizedBox(height: 14),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: () => widget.onOpen(memory),
-                                icon: const Icon(Icons.open_in_full_rounded, size: 17),
-                                label: const Text('ANININ TAMAMINI AÇ'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: BenTokens.cyan.withValues(alpha: .16),
-                                  foregroundColor: BenTokens.cyan,
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                if (widget.memories.length > 1)
-                  Center(
-                    child: Text(
-                      'DİĞER ANILARI GÖRMEK İÇİN KAYDIR',
-                      style: TextStyle(color: Colors.white.withValues(alpha: .46), fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: GestureDetector(
+            onVerticalDragUpdate: (details) {
+              if (details.delta.dy > 0) {
+                setState(() => _dragOffset = (_dragOffset + details.delta.dy).clamp(0, 180));
+              }
+            },
+            onVerticalDragEnd: _handleVerticalDragEnd,
+            child: Transform.translate(
+              offset: Offset(0, _dragOffset),
+              child: Container(
+                height: height * .78,
+                decoration: BoxDecoration(
+                  color: const Color(0xF20A171D),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  border: Border.all(color: BenTokens.cyan.withValues(alpha: .28), width: 1),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x88000000), blurRadius: 28, offset: Offset(0, -8)),
+                    BoxShadow(color: Color(0x2234D8CD), blurRadius: 22),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(27)),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 42,
+                              height: 4,
+                              decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          Row(
+                            children: [
+                              const Icon(Icons.public_rounded, color: BenTokens.cyan, size: 19),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'BEN WORLD  /  ANI KEŞFİ',
+                                  style: TextStyle(color: Colors.white, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                              Text(
+                                '${_index + 1} / ${widget.memories.length}',
+                                style: const TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(width: 6),
+                              Material(
+                                color: BenTokens.cyan.withValues(alpha: .16),
+                                shape: const CircleBorder(),
+                                child: IconButton(
+                                  tooltip: 'Haritaya dön',
+                                  onPressed: widget.onClose,
+                                  icon: const Icon(Icons.close_rounded, color: BenTokens.cyan, size: 21),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Expanded(
+                            child: PageView.builder(
+                              controller: _pageController,
+                              itemCount: widget.memories.length,
+                              onPageChanged: (value) => setState(() => _index = value),
+                              itemBuilder: (context, index) {
+                                final memory = widget.memories[index];
+                                final title = memory.title?.trim().isNotEmpty == true ? memory.title!.trim() : 'İsimsiz anı';
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.all(2),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(24),
+                                            gradient: const LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [BenTokens.cyan, Color(0xFF18353C), Color(0xFFF2C66D)],
+                                            ),
+                                            boxShadow: const [BoxShadow(color: Color(0x5534D8CD), blurRadius: 22, offset: Offset(0, 10))],
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(22),
+                                            child: Stack(
+                                              fit: StackFit.expand,
+                                              children: [
+                                                memory.hasPhoto
+                                                    ? Image.file(memory.photo!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _memoryFallback(memory))
+                                                    : _memoryFallback(memory),
+                                                const DecoratedBox(
+                                                  decoration: BoxDecoration(
+                                                    gradient: LinearGradient(
+                                                      begin: Alignment.topCenter,
+                                                      end: Alignment.bottomCenter,
+                                                      colors: [Color(0x12000000), Color(0xB900080D)],
+                                                    ),
+                                                  ),
+                                                ),
+                                                Positioned(
+                                                  left: 14,
+                                                  right: 14,
+                                                  bottom: 14,
+                                                  child: Text(
+                                                    title,
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 8)]),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      Text(
+                                        memory.ownerUsername?.trim().isNotEmpty == true ? '@${memory.ownerUsername!.trim()}' : 'BEN World',
+                                        style: const TextStyle(color: BenTokens.cyan, fontSize: 12, fontWeight: FontWeight.w800),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        memory.hasText ? memory.text! : 'Bu konumda bırakılmış bir BEN anısı.',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.35),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton.icon(
+                                          onPressed: () => widget.onOpen(memory),
+                                          icon: const Icon(Icons.open_in_full_rounded, size: 17),
+                                          label: const Text('ANININ TAMAMINI AÇ'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: BenTokens.cyan.withValues(alpha: .16),
+                                            foregroundColor: BenTokens.cyan,
+                                            padding: const EdgeInsets.symmetric(vertical: 13),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          if (widget.memories.length > 1)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 4),
+                              child: Center(
+                                child: Text(
+                                  'KAYDIRARAK DİĞER ANILARA BAK  •  AŞAĞI SÜRÜKLEYEREK HARİTAYA DÖN',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.white54, fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _memoryFallback(Memory memory) => Container(
+        color: const Color(0xFF10272C),
+        alignment: Alignment.center,
+        child: Icon(
+          memory.type == MemoryType.video
+              ? Icons.play_circle_fill_rounded
+              : memory.type == MemoryType.location
+                  ? Icons.place_rounded
+                  : Icons.auto_awesome_rounded,
+          color: BenTokens.cyan,
+          size: 68,
         ),
       );
 }
