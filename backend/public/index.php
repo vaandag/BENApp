@@ -724,6 +724,15 @@ try {
     $limit = max(1, min(100, (int)($_GET['limit'] ?? 30)));
     ben_json(ben_notification_feed($pdo, $uid, $afterId, $limit));
   }
+  if (preg_match('#^notifications/(\\d+)$#', $path, $m) && $method === 'DELETE') {
+    $uid = ben_require_user_id($pdo);
+    $notificationId = (int)$m[1];
+    $statement = $pdo->prepare('DELETE FROM notifications WHERE id=? AND user_id=?');
+    $statement->execute([$notificationId, $uid]);
+    echo json_encode(['ok' => true, 'deleted' => $statement->rowCount() > 0]);
+    exit;
+  }
+
   if (preg_match('#^notifications/(\\d+)/read$#', $path, $m) && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     $statement = $pdo->prepare('UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?');

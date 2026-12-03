@@ -163,6 +163,19 @@ class _MainScreenState
     );
   }
 
+  Future<void> _discardUnavailableNotification(
+    Map<String, dynamic> notification,
+  ) async {
+    final notificationId = int.tryParse('${notification['id'] ?? ''}');
+    if (notificationId != null && notificationId > 0) {
+      try {
+        await _api.delete('notifications/$notificationId');
+      } catch (_) {
+        // Even if cleanup cannot reach the server, never open a dead target.
+      }
+    }
+  }
+
   Future<void> _openNotificationDestination(
     Map<String, dynamic> notification,
   ) async {
@@ -185,10 +198,7 @@ class _MainScreenState
           ),
         );
       } else {
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage: 'Bu bildirimin ait olduğu profil artık bulunamıyor.',
-        );
+        await _discardUnavailableNotification(notification);
       }
       return;
     }
@@ -199,10 +209,7 @@ class _MainScreenState
           MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId)),
         );
       } else {
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage: 'Bu eski bildirimin canlı yayın bağlantısı kayıtlı değil.',
-        );
+        await _discardUnavailableNotification(notification);
       }
       return;
     }
@@ -215,10 +222,7 @@ class _MainScreenState
     };
     if (targetType == 'memory' || memoryNotificationTypes.contains(type)) {
       if (targetId == null || targetId <= 0) {
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage: 'Bu eski bildirimin ilgili anı bağlantısı kayıtlı değil.',
-        );
+        await _discardUnavailableNotification(notification);
         return;
       }
 
@@ -238,10 +242,7 @@ class _MainScreenState
       }
       if (!mounted) return;
       if (memory == null) {
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage: 'İlgili anı artık görünür değil veya silinmiş.',
-        );
+        await _discardUnavailableNotification(notification);
         return;
       }
 
