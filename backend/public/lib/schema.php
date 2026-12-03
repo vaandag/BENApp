@@ -101,6 +101,10 @@ function ben_migrate(PDO $pdo): void {
       'CREATE INDEX IF NOT EXISTS idx_live_gifts_live_id ON live_gifts(live_id, id DESC)',
       'CREATE INDEX IF NOT EXISTS idx_notifications_target ON notifications(target_type, target_id)',
     ],
+    '014_notification_comment_targets' => [
+      'ALTER TABLE notifications ADD COLUMN target_comment_id INTEGER',
+      'CREATE INDEX IF NOT EXISTS idx_notifications_comment_target ON notifications(target_comment_id)',
+    ],
   ];
 
   foreach ($migrations as $version => $statements) {
