@@ -305,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen>
                   SliverToBoxAdapter(child: _liveHeader(context, feed.length)),
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: 414,
+                      height: 382,
                       child: feed.isEmpty
                           ? _emptyState(context)
                           : PageView.builder(
@@ -1510,7 +1510,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                       ],
                     ),
                   ),
-                  Positioned(left: 15, right: 15, bottom: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [const Icon(Icons.place_rounded, color: BenTokens.gold, size: 15), const SizedBox(width: 5), Expanded(child: Text(widget.item.place, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis))]), const SizedBox(height: 5), Text(widget.item.text, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis)])),
+                  Positioned(left: 15, right: 15, bottom: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [const Icon(Icons.place_rounded, color: BenTokens.gold, size: 15), const SizedBox(width: 5), Expanded(child: Text(widget.item.place, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis))]), const SizedBox(height: 5), Text(widget.item.text, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, height: 1.08, letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis)])),
                   if (widget.item.kind == MemoryType.video) const Center(child: _PlayOrb()),
                   ],
                 ),
