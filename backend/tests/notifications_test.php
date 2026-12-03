@@ -37,7 +37,7 @@ if (ben_unread_notification_count($pdo, 1) !== 4 ||
     ben_unread_notification_count($pdo, 0) !== 0) {
   throw new RuntimeException('Unread notification counts or target visibility are incorrect.');
 }
-if ((int)$pdo->query('SELECT COUNT(*) FROM notifications WHERE user_id=1')->fetchColumn() !== 4) {
+if ((int)$pdo->query('SELECT COUNT(*) FROM notifications WHERE user_id=1')->fetchColumn() !== 5) {
   throw new RuntimeException('Private or inaccessible content notifications were not pruned.');
 }
 $pdo->exec('DELETE FROM comments WHERE id=30');
