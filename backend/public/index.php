@@ -533,6 +533,7 @@ try {
       $pdo->prepare('DELETE FROM memory_likes WHERE memory_id=?')->execute([$memoryId]);
       $pdo->prepare('DELETE FROM memory_saves WHERE memory_id=?')->execute([$memoryId]);
       $pdo->prepare('DELETE FROM comment_likes WHERE comment_id IN (SELECT id FROM comments WHERE memory_id=?)')->execute([$memoryId]);
+      $pdo->prepare('DELETE FROM notifications WHERE target_type=\'memory\' AND target_id=?')->execute([$memoryId]);
       $pdo->prepare('DELETE FROM comments WHERE memory_id=?')->execute([$memoryId]);
       $pdo->prepare('DELETE FROM memories WHERE id=? AND user_id=?')->execute([$memoryId,$uid]);
       $pdo->commit();
@@ -629,6 +630,7 @@ try {
         $pdo->prepare('DELETE FROM comment_likes WHERE comment_id=?')->execute([(int)$childId]);
         $pdo->prepare('DELETE FROM comments WHERE id=?')->execute([(int)$childId]);
       }
+      $pdo->prepare('DELETE FROM notifications WHERE target_comment_id IN (SELECT id FROM comments WHERE parent_comment_id=?) OR target_comment_id=?')->execute([$commentId, $commentId]);
       $pdo->prepare('DELETE FROM comment_likes WHERE comment_id=?')->execute([$commentId]);
       $pdo->prepare('DELETE FROM comments WHERE id=? AND user_id=?')->execute([$commentId, $uid]);
       $pdo->commit();
@@ -724,6 +726,12 @@ try {
     $limit = max(1, min(100, (int)($_GET['limit'] ?? 30)));
     ben_json(ben_notification_feed($pdo, $uid, $afterId, $limit));
   }
+  if (preg_match('#^notifications/(\\d+)$#', $path, $m) && $method === 'DELETE') {
+    $uid = ben_require_user_id($pdo);
+    $statement = $pdo->prepare('DELETE FROM notifications WHERE id=? AND user_id=?');
+    $statement->execute([(int)$m[1], $uid]);
+    ben_ok(['deleted' => $statement->rowCount() > 0]);
+  }
   if (preg_match('#^notifications/(\\d+)/read$#', $path, $m) && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     $statement = $pdo->prepare('UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?');
@@ -735,7 +743,7 @@ try {
     ben_json(['count' => ben_unread_notification_count($pdo, $uid)]);
   }
   if ($path === 'notifications/read' && $method === 'POST') { $uid=ben_require_user_id($pdo); $pdo->prepare('UPDATE notifications SET is_read=1 WHERE user_id=?')->execute([$uid]); echo json_encode(['ok'=>true]); exit; }
-  if ($path === 'notifications' && $method === 'GET') { $uid=ben_require_user_id($pdo); $s=$pdo->prepare('SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100'); $s->execute([$uid]); echo json_encode($s->fetchAll()); exit; }
+  if ($path === 'notifications' && $method === 'GET') { $uid=ben_require_user_id($pdo); ben_prune_notifications($pdo,$uid); $s=$pdo->prepare('SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id,target_comment_id FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100'); $s->execute([$uid]); echo json_encode($s->fetchAll()); exit; }
   if ($path === 'regions/resolve' && $method === 'GET') {
     $lat=(float)($_GET['lat']??0); $lng=(float)($_GET['lng']??0);
     if(abs($lat)>90||abs($lng)>180){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Geçersiz konum.']);exit;}
