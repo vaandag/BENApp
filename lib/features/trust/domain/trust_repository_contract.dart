@@ -1,6 +1,10 @@
 /// Trust, safety and privacy operations owned by the BEN Trust domain.
 abstract interface class TrustRepositoryContract {
   Future<List<Map<String, dynamic>>> listBlockedUsers();
+
+  Future<Map<String, dynamic>> getPrivacySettings();
+
+  Future<void> updatePrivacySettings({required bool searchable});
   Future<bool> isCurrentUserAdmin();
   Future<void> blockUser(int userId);
   Future<void> unblockUser(int userId);

@@ -7,6 +7,43 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+
+  test('Trust privacy settings read and update search visibility', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET') {
+        expect(request.url.path, '/api/privacy/settings');
+        return http.Response(
+          jsonEncode({'searchable': false}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/privacy/settings');
+      expect(jsonDecode(request.body), {'searchable': true});
+      return http.Response(
+        jsonEncode({'ok': true, 'searchable': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiTrustRepository(api);
+      final settings = await repository.getPrivacySettings();
+      expect(settings['searchable'], isFalse);
+      await repository.updatePrivacySettings(searchable: true);
+      expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
+        'GET /api/privacy/settings',
+        'POST /api/privacy/settings',
+      ]);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('listBlockedUsers maps the existing blocks endpoint', () async {
     final client = MockClient((request) async {
       expect(request.method, 'GET');

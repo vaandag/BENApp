@@ -16,6 +16,26 @@ final class ApiTrustRepository implements TrustRepositoryContract {
   }
 
   @override
+  Future<Map<String, dynamic>> getPrivacySettings() async {
+    final result = await _api.get('privacy/settings');
+    if (result is! Map || result['searchable'] is! bool) {
+      throw const FormatException('Gizlilik tercihleri geçersiz biçimde döndü.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
+  Future<void> updatePrivacySettings({required bool searchable}) async {
+    final result = await _api.post(
+      'privacy/settings',
+      body: {'searchable': searchable},
+    );
+    if (result is! Map || result['searchable'] != searchable) {
+      throw const FormatException('Gizlilik tercihi sunucu tarafından doğrulanmadı.');
+    }
+  }
+
+  @override
   Future<bool> isCurrentUserAdmin() async {
     try {
       final result = await _api.get('admin/status');

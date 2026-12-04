@@ -24,6 +24,10 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
   late final TrustRepositoryContract _repository;
   List<Map<String, dynamic>> _blocked = [];
   bool _isAdmin = false;
+  bool _searchable = true;
+  bool _privacyReady = false;
+  bool _savingSearchable = false;
+  String? _privacyError;
   bool _loading = true;
   String? _error;
 
@@ -42,10 +46,25 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
     try {
       final rows = await _repository.listBlockedUsers();
       final isAdmin = await _repository.isCurrentUserAdmin();
+      Map<String, dynamic>? privacy;
+      String? privacyError;
+      try {
+        privacy = await _repository.getPrivacySettings();
+      } catch (error) {
+        privacyError = error.toString();
+      }
       if (!mounted) return;
       setState(() {
         _blocked = rows;
         _isAdmin = isAdmin;
+        if (privacy != null) {
+          _searchable = privacy['searchable'] == true;
+          _privacyReady = true;
+          _privacyError = null;
+        } else {
+          _privacyReady = false;
+          _privacyError = privacyError;
+        }
         _loading = false;
       });
     } catch (error) {
@@ -54,6 +73,26 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
         _error = error.toString();
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _updateSearchable(bool searchable) async {
+    if (!_privacyReady || _savingSearchable || searchable == _searchable) return;
+    final previous = _searchable;
+    setState(() {
+      _searchable = searchable;
+      _savingSearchable = true;
+    });
+    try {
+      await _repository.updatePrivacySettings(searchable: searchable);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _searchable = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gizlilik tercihi kaydedilemedi: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _savingSearchable = false);
     }
   }
 
@@ -79,6 +118,38 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const Text(
+            'Gizlilik tercihlerin',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: SwitchListTile.adaptive(
+              value: _searchable,
+              onChanged: !_privacyReady || _savingSearchable
+                  ? null
+                  : _updateSearchable,
+              title: const Text(
+                'Aramada görün',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              subtitle: Text(
+                _privacyError != null
+                    ? 'Tercih yüklenemedi. Yeniden yüklemek için ekranı yenile.'
+                    : _searchable
+                        ? 'Diğer kullanıcılar BEN aramasında profilini bulabilir.'
+                        : 'Profilin kullanıcı arama sonuçlarında gösterilmez.',
+              ),
+              secondary: _savingSearchable
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.manage_search_rounded),
+            ),
+          ),
+          const SizedBox(height: 18),
           const Text('Engellediğin kişiler',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
