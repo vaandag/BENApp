@@ -3,18 +3,25 @@ import 'dart:async';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 
-import '../core/network/api_client.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import 'admin_announcement_history_screen.dart';
 
 class AdminModerationScreen extends StatefulWidget {
-  const AdminModerationScreen({super.key});
+  final TrustRepositoryContract trustRepository;
+  final ConnectRepositoryContract connectRepository;
+
+  const AdminModerationScreen({
+    super.key,
+    required this.trustRepository,
+    required this.connectRepository,
+  });
 
   @override
   State<AdminModerationScreen> createState() => _AdminModerationScreenState();
 }
 
 class _AdminModerationScreenState extends State<AdminModerationScreen> {
-  final ApiClient _api = ApiClient();
   String _status = 'open';
   bool _loading = true;
   String? _error;
@@ -33,12 +40,10 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
       _error = null;
     });
     try {
-      final raw = await _api.get('admin/reports', query: {'status': _status});
-      final rows = raw is List ? raw : const [];
+      final rows = await widget.trustRepository.listReports(status: _status);
       if (!mounted) return;
       setState(() {
-        _reports = rows.whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row)).toList();
+        _reports = rows;
         _loading = false;
       });
     } catch (error) {
@@ -54,7 +59,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
   Future<void> _composeAnnouncement() async {
     final draft = await showDialog<_AnnouncementDraft>(
       context: context,
-      builder: (_) => _AdminAnnouncementComposer(api: _api),
+      builder: (_) => _AdminAnnouncementComposer(repository: widget.trustRepository),
     );
     if (draft == null || !mounted) return;
 
@@ -96,12 +101,14 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
 
     setState(() => _sendingAnnouncement = true);
     try {
-      final result = await _api.post('admin/notifications', body: {
-        'audience': draft.audience,
-        if (draft.audience == 'user') 'user_id': draft.recipient?['id'],
-        'title': draft.title,
-        'body': draft.body,
-      });
+      final result = await widget.connectRepository.sendAdminAnnouncement(
+        audience: draft.audience,
+        targetUserId: draft.audience == 'user'
+            ? int.tryParse('${draft.recipient?['id'] ?? ''}')
+            : null,
+        title: draft.title,
+        body: draft.body,
+      );
       final sent = int.tryParse('${result['recipient_count'] ?? 0}') ?? 0;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -119,7 +126,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
 
   Future<void> _resolve(int id, String status) async {
     try {
-      await _api.post('admin/reports/$id/resolve', body: {'status': status});
+      await widget.trustRepository.resolveReport(reportId: id, status: status);
       await _load();
     } catch (error) {
       if (!mounted) return;
@@ -165,7 +172,11 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
           IconButton(
             tooltip: 'Duyuru geçmişi',
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AdminAnnouncementHistoryScreen()),
+              MaterialPageRoute(
+                builder: (_) => AdminAnnouncementHistoryScreen(
+                  repository: widget.connectRepository,
+                ),
+              ),
             ),
             icon: const Icon(Icons.history_rounded),
           ),
@@ -361,9 +372,9 @@ class _AnnouncementDraft {
 }
 
 class _AdminAnnouncementComposer extends StatefulWidget {
-  const _AdminAnnouncementComposer({required this.api});
+  const _AdminAnnouncementComposer({required this.repository});
 
-  final ApiClient api;
+  final TrustRepositoryContract repository;
 
   @override
   State<_AdminAnnouncementComposer> createState() =>
@@ -387,7 +398,7 @@ class _AdminAnnouncementComposerState
   Future<void> _chooseRecipient() async {
     final selected = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _AdminUserPickerDialog(api: widget.api),
+      builder: (_) => _AdminUserPickerDialog(repository: widget.repository),
     );
     if (selected != null && mounted) {
       setState(() => _recipient = selected);
@@ -510,9 +521,9 @@ class _AdminAnnouncementComposerState
 }
 
 class _AdminUserPickerDialog extends StatefulWidget {
-  const _AdminUserPickerDialog({required this.api});
+  const _AdminUserPickerDialog({required this.repository});
 
-  final ApiClient api;
+  final TrustRepositoryContract repository;
 
   @override
   State<_AdminUserPickerDialog> createState() => _AdminUserPickerDialogState();
@@ -556,12 +567,10 @@ class _AdminUserPickerDialogState extends State<_AdminUserPickerDialog> {
       _error = null;
     });
     try {
-      final raw = await widget.api.get('admin/users', query: {'q': query});
-      final rows = raw is List ? raw : const [];
+      final rows = await widget.repository.searchAdminUsers(query);
       if (!mounted || version != _requestVersion) return;
       setState(() {
-        _users = rows.whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row)).toList();
+        _users = rows;
         _loading = false;
       });
     } catch (error) {
