@@ -54,7 +54,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   Future<void> _loadIceServers() async {
     try {
       final result = await _connect.getLiveIceServers();
-      if (result is! Map || result['ice_servers'] is! List) return;
+      if (result['ice_servers'] is! List) return;
       final servers = (result['ice_servers'] as List)
           .whereType<Map>()
           .map((server) => Map<String, dynamic>.from(server))
@@ -86,7 +86,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       }
       final result = await _connect.joinLiveSession(widget.liveId, peerId: _peerId);
       peerRegistered = true;
-      if (result is! Map) throw const ApiException('Canlı bilgisi alınamadı.');
+      
       _hostPeerId = result['host_peer_id']?.toString();
       if (_hostPeerId == null || _hostPeerId!.isEmpty) {
         throw const ApiException('Yayıncı bağlantı kimliği alınamadı.');
@@ -225,7 +225,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     _polling = true;
     try {
       final result = await _connect.getLiveSignals(widget.liveId, peerId: _peerId);
-      final signals = result is Map && result['signals'] is List ? result['signals'] as List : const [];
+      final signals = result['signals'] is List ? result['signals'] as List : const [];
       for (final item in signals) {
         if (item is! Map || item['payload'] is! Map) continue;
         final kind = item['kind']?.toString();
