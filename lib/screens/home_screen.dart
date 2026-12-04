@@ -963,6 +963,7 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
           socialRepository: widget.socialRepository,
           apiClient: widget.apiClient,
           memoryRepository: widget.memoryRepository,
+          connectRepository: widget.connectRepository,
         ),
       ),
     );
