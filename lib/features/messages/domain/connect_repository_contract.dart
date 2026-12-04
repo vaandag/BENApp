@@ -18,6 +18,15 @@ abstract interface class ConnectRepositoryContract {
 
   Future<void> deleteNotification(int notificationId);
 
+  Future<List<Map<String, dynamic>>> listAdminAnnouncements({int limit = 50});
+
+  Future<Map<String, dynamic>> sendAdminAnnouncement({
+    required String audience,
+    int? targetUserId,
+    required String title,
+    required String body,
+  });
+
   Future<List<Map<String, dynamic>>> listConversations({int? userId});
 
   Future<Map<String, dynamic>> getUser(int userId);
