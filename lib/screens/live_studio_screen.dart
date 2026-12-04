@@ -66,7 +66,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   Future<void> _loadIceServers() async {
     try {
-      final result = await _connect.get('live/ice-servers');
+      final result = await _connect.getLiveIceServers();
       if (result is! Map || result['ice_servers'] is! List) return;
       final servers = (result['ice_servers'] as List)
           .whereType<Map>()
@@ -86,7 +86,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     setState(() { _busy = true; _status = 'CANLI başlatılıyor…'; });
     try {
       await _loadIceServers();
-      final result = await _connect.post('live', body: {'title': _title.trim().isEmpty ? 'BEN CANLI' : _title.trim(), 'host_peer_id': _peerId});
+      final result = await _connect.startLiveSession(title: _title.trim().isEmpty ? 'BEN CANLI' : _title.trim(), hostPeerId: _peerId);
       final id = result is Map ? int.tryParse('${result['id'] ?? ''}') : null;
       if (id == null) throw const ApiException('Canlı yayın kimliği alınamadı.');
       _liveId = id;
@@ -110,7 +110,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     if (!_live || liveId == null || !mounted || _polling) return;
     _polling = true;
     try {
-      final peerResult = await _connect.get('live/$liveId/peers');
+      final peerResult = await _connect.getLivePeers(liveId);
       final rawPeers = peerResult is Map && peerResult['peers'] is List ? peerResult['peers'] as List : const [];
       final ids = <String>{};
       for (final item in rawPeers) {
@@ -132,7 +132,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         _peerRetryAfter.remove(id);
       }
 
-      final signals = await _connect.get('live/$liveId/signals', query: {'peer_id': _peerId});
+      final signals = await _connect.getLiveSignals(liveId, peerId: _peerId);
       final list = signals is Map && signals['signals'] is List ? signals['signals'] as List : const [];
       for (final item in list) {
         if (item is! Map) continue;
@@ -250,12 +250,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   Future<bool> _sendSignal(int liveId, String toPeer, String kind, Map<String, dynamic> payload) async {
     try {
-      await _connect.post('live/$liveId/signal', body: {
-        'from_peer': _peerId,
-        'to_peer': toPeer,
-        'kind': kind,
-        'payload': payload,
-      });
+      await _connect.sendLiveSignal(liveId, fromPeer: _peerId, toPeer: toPeer, kind: kind, payload: payload);
       return true;
     } catch (_) {
       return false;
@@ -271,12 +266,12 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   Future<void> _heartbeat() async {
     final id = _liveId;
     if (!_live || id == null) return;
-    try { await _connect.post('live/$id/heartbeat', body: {'peer_id': _peerId}); } catch (_) {}
+    try { await _connect.heartbeatLiveSession(id, peerId: _peerId); } catch (_) {}
   }
 
   Future<void> _stopLive() async {
     final id = _liveId;
-    if (id != null) { try { await _connect.post('live/$id/stop'); } catch (_) {} }
+    if (id != null) { try { await _connect.stopLiveSession(id); } catch (_) {} }
     _live = false;
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
@@ -297,7 +292,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   Future<void> _stopLiveOnDispose(int liveId) async {
     try {
-      await _connect.post('live/$liveId/stop');
+      await _connect.stopLiveSession(liveId);
     } catch (_) {
       // The server expires an abandoned room after its host heartbeat grace period.
     }

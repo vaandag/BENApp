@@ -1,9 +1,11 @@
 import '../../../core/network/api_client.dart';
 import '../domain/connect_repository_contract.dart';
 
-/// Existing API adapter. Endpoint names and payloads remain backward compatible.
+/// BEN API adapter. Endpoint names and serialized payloads remain backward
+/// compatible; presentation code uses the named live-session operations.
 final class ApiConnectRepository implements ConnectRepositoryContract {
   const ApiConnectRepository(this._api);
+
   final ApiClient _api;
 
   @override
@@ -16,4 +18,101 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
 
   @override
   Future<dynamic> delete(String endpoint) => _api.delete(endpoint);
+
+  @override
+  Future<List<Map<String, dynamic>>> listLiveSessions() async {
+    final result = await _api.get('live');
+    final rows = result is List
+        ? result
+        : result is Map && result['lives'] is List
+            ? result['lives'] as List
+            : const <dynamic>[];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getLiveIceServers() async =>
+      _asMap(await _api.get('live/ice-servers'), 'ICE sunucusu yanıtı geçersiz.');
+
+  @override
+  Future<Map<String, dynamic>> startLiveSession({
+    required String title,
+    required String hostPeerId,
+  }) async =>
+      _asMap(
+        await _api.post('live', body: {
+          'title': title,
+          'host_peer_id': hostPeerId,
+        }),
+        'Canlı yayın başlatma yanıtı geçersiz.',
+      );
+
+  @override
+  Future<Map<String, dynamic>> joinLiveSession(
+    int liveId, {
+    required String peerId,
+  }) async =>
+      _asMap(
+        await _api.post('live/$liveId/join', body: {'peer_id': peerId}),
+        'Canlı katılım yanıtı geçersiz.',
+      );
+
+  @override
+  Future<Map<String, dynamic>> getLivePeers(int liveId) async =>
+      _asMap(await _api.get('live/$liveId/peers'), 'Canlı izleyici yanıtı geçersiz.');
+
+  @override
+  Future<Map<String, dynamic>> getLiveSignals(
+    int liveId, {
+    required String peerId,
+  }) async =>
+      _asMap(
+        await _api.get('live/$liveId/signals', query: {'peer_id': peerId}),
+        'Canlı sinyal yanıtı geçersiz.',
+      );
+
+  @override
+  Future<void> sendLiveSignal(
+    int liveId, {
+    required String fromPeer,
+    required String toPeer,
+    required String kind,
+    required Map<String, dynamic> payload,
+  }) async {
+    await _api.post('live/$liveId/signal', body: {
+      'from_peer': fromPeer,
+      'to_peer': toPeer,
+      'kind': kind,
+      'payload': payload,
+    });
+  }
+
+  @override
+  Future<void> heartbeatLiveSession(
+    int liveId, {
+    required String peerId,
+  }) async {
+    await _api.post('live/$liveId/heartbeat', body: {'peer_id': peerId});
+  }
+
+  @override
+  Future<void> leaveLiveSession(
+    int liveId, {
+    required String peerId,
+  }) async {
+    await _api.post('live/$liveId/leave', body: {'peer_id': peerId});
+  }
+
+  @override
+  Future<void> stopLiveSession(int liveId) async {
+    await _api.post('live/$liveId/stop');
+  }
+
+  Map<String, dynamic> _asMap(dynamic value, String message) {
+    if (value is! Map) throw FormatException(message);
+    return Map<String, dynamic>.from(value);
+  }
 }

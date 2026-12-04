@@ -33,13 +33,8 @@ class _LiveScreenState extends State<LiveScreen> {
       });
     }
     try {
-      final result = await _connect.get('live');
+      final lives = await _connect.listLiveSessions();
       if (!mounted) return;
-      final lives = result is List
-          ? result
-          : result is Map && result['lives'] is List
-              ? result['lives'] as List
-              : const [];
       setState(() {
         _lives = lives;
         _error = null;

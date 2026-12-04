@@ -1,6 +1,42 @@
-/// Transport boundary for BEN Connect messaging and people discovery.
+/// Domain-facing operations for BEN Connect.
+///
+/// Generic requests remain available for existing messaging/notification
+/// screens during migration. Live-session operations use named methods so
+/// presentation code does not own endpoint paths or payload keys.
 abstract interface class ConnectRepositoryContract {
   Future<dynamic> get(String endpoint, {Map<String, String>? query});
   Future<dynamic> post(String endpoint, {Object? body});
   Future<dynamic> delete(String endpoint);
+
+  Future<List<Map<String, dynamic>>> listLiveSessions();
+  Future<Map<String, dynamic>> getLiveIceServers();
+  Future<Map<String, dynamic>> startLiveSession({
+    required String title,
+    required String hostPeerId,
+  });
+  Future<Map<String, dynamic>> joinLiveSession(
+    int liveId, {
+    required String peerId,
+  });
+  Future<Map<String, dynamic>> getLivePeers(int liveId);
+  Future<Map<String, dynamic>> getLiveSignals(
+    int liveId, {
+    required String peerId,
+  });
+  Future<void> sendLiveSignal(
+    int liveId, {
+    required String fromPeer,
+    required String toPeer,
+    required String kind,
+    required Map<String, dynamic> payload,
+  });
+  Future<void> heartbeatLiveSession(
+    int liveId, {
+    required String peerId,
+  });
+  Future<void> leaveLiveSession(
+    int liveId, {
+    required String peerId,
+  });
+  Future<void> stopLiveSession(int liveId);
 }

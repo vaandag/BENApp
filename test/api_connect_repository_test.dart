@@ -40,4 +40,116 @@ void main() {
       await api.close();
     }
   });
+  test('named live methods preserve listing, ICE and session routes', () async {
+    final calls = <String>[];
+    final client = MockClient((request) async {
+      calls.add('${request.method} ${request.url.path}');
+      if (request.url.path == '/api/live' && request.method == 'GET') {
+        return http.Response(
+          jsonEncode([{'id': 8, 'title': 'Test live'}]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.path == '/api/live/ice-servers') {
+        return http.Response(
+          jsonEncode({'ice_servers': [{'urls': ['stun:test']}], 'turn_available': false}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.path == '/api/live' && request.method == 'POST') {
+        expect(jsonDecode(request.body), {'title': 'Test live', 'host_peer_id': 'host-1'});
+      }
+      if (request.url.path == '/api/live/8/join') {
+        expect(jsonDecode(request.body), {'peer_id': 'viewer-1'});
+        return http.Response(
+          jsonEncode({'ok': true, 'live_id': 8, 'host_peer_id': 'host-1'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(
+        jsonEncode({'ok': true, 'id': 8}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiConnectRepository(api);
+      final lives = await repository.listLiveSessions();
+      expect(lives.single['id'], 8);
+      final ice = await repository.getLiveIceServers();
+      expect(ice['turn_available'], false);
+      final started = await repository.startLiveSession(
+        title: 'Test live',
+        hostPeerId: 'host-1',
+      );
+      expect(started['id'], 8);
+      final joined = await repository.joinLiveSession(8, peerId: 'viewer-1');
+      expect(joined['host_peer_id'], 'host-1');
+      expect(calls, [
+        'GET /api/live',
+        'GET /api/live/ice-servers',
+        'POST /api/live',
+        'POST /api/live/8/join',
+      ]);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('live signaling, heartbeat, leave and stop keep payload contracts', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response(
+        jsonEncode({'ok': true, 'peers': [], 'signals': []}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiConnectRepository(api);
+      final peers = await repository.getLivePeers(9);
+      expect(peers['peers'], isEmpty);
+      final signals = await repository.getLiveSignals(9, peerId: 'host-9');
+      expect(signals['signals'], isEmpty);
+      await repository.sendLiveSignal(
+        9,
+        fromPeer: 'host-9',
+        toPeer: 'viewer-9',
+        kind: 'offer',
+        payload: {'sdp': 'v=0'},
+      );
+      await repository.heartbeatLiveSession(9, peerId: 'host-9');
+      await repository.leaveLiveSession(9, peerId: 'viewer-9');
+      await repository.stopLiveSession(9);
+
+      expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
+        'GET /api/live/9/peers',
+        'GET /api/live/9/signals',
+        'POST /api/live/9/signal',
+        'POST /api/live/9/heartbeat',
+        'POST /api/live/9/leave',
+        'POST /api/live/9/stop',
+      ]);
+      expect(requests[1].url.queryParameters['peer_id'], 'host-9');
+      expect(jsonDecode(requests[2].body), {
+        'from_peer': 'host-9',
+        'to_peer': 'viewer-9',
+        'kind': 'offer',
+        'payload': {'sdp': 'v=0'},
+      });
+      expect(jsonDecode(requests[3].body), {'peer_id': 'host-9'});
+      expect(jsonDecode(requests[4].body), {'peer_id': 'viewer-9'});
+      expect(requests[5].body, isEmpty);
+    } finally {
+      await api.close();
+    }
+  });
 }
+
+

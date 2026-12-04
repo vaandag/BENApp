@@ -51,7 +51,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
 
   Future<void> _loadIceServers() async {
     try {
-      final result = await _connect.get('live/ice-servers');
+      final result = await _connect.getLiveIceServers();
       if (result is! Map || result['ice_servers'] is! List) return;
       final servers = (result['ice_servers'] as List)
           .whereType<Map>()
@@ -82,10 +82,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         await _renderer.initialize();
         _rendererInitialized = true;
       }
-      final result = await _connect.post(
-        'live/${widget.liveId}/join',
-        body: {'peer_id': _peerId},
-      );
+      final result = await _connect.joinLiveSession(widget.liveId, peerId: _peerId);
       peerRegistered = true;
       if (result is! Map) throw const ApiException('Canlı bilgisi alınamadı.');
       _hostPeerId = result['host_peer_id']?.toString();
@@ -157,10 +154,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     } catch (error) {
       if (peerRegistered) {
         try {
-          await _connect.post(
-            'live/${widget.liveId}/leave',
-            body: {'peer_id': _peerId},
-          );
+          await _connect.leaveLiveSession(widget.liveId, peerId: _peerId);
         } catch (_) {}
       }
       _joined = false;
@@ -228,7 +222,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     if (!_joined || !mounted || _polling) return;
     _polling = true;
     try {
-      final result = await _connect.get('live/${widget.liveId}/signals', query: {'peer_id': _peerId});
+      final result = await _connect.getLiveSignals(widget.liveId, peerId: _peerId);
       final signals = result is Map && result['signals'] is List ? result['signals'] as List : const [];
       for (final item in signals) {
         if (item is! Map || item['payload'] is! Map) continue;
@@ -278,16 +272,16 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   Future<void> _sendSignal(String kind, Map<String, dynamic> payload) async {
     final to = _hostPeerId;
     if (to == null) return;
-    try { await _connect.post('live/${widget.liveId}/signal', body: {'from_peer': _peerId, 'to_peer': to, 'kind': kind, 'payload': payload}); } catch (_) {}
+    try { await _connect.sendLiveSignal(widget.liveId, fromPeer: _peerId, toPeer: to, kind: kind, payload: payload); } catch (_) {}
   }
 
   Future<void> _heartbeat() async {
     if (!_joined) return;
-    try { await _connect.post('live/${widget.liveId}/heartbeat', body: {'peer_id': _peerId}); } catch (_) {}
+    try { await _connect.heartbeatLiveSession(widget.liveId, peerId: _peerId); } catch (_) {}
   }
 
   Future<void> _leave() async {
-    if (_joined) { try { await _connect.post('live/${widget.liveId}/leave', body: {'peer_id': _peerId}); } catch (_) {} }
+    if (_joined) { try { await _connect.leaveLiveSession(widget.liveId, peerId: _peerId); } catch (_) {} }
     _joined = false;
     _connectionTimeoutTimer?.cancel();
     _pollTimer?.cancel();
@@ -307,10 +301,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     final shouldLeave = _joined;
     _joined = false;
     if (shouldLeave) {
-      unawaited(_connect.post(
-        'live/${widget.liveId}/leave',
-        body: {'peer_id': _peerId},
-      ).then((_) {}));
+      unawaited(_connect.leaveLiveSession(widget.liveId, peerId: _peerId).then((_) {}));
     }
     _renderer.srcObject = null;
     _renderer.dispose();
