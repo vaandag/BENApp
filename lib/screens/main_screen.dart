@@ -579,7 +579,7 @@ class _MainScreenState
     if (!hasRemoteMedia && memory.type == MemoryType.photo) {
       final photo = memory.photo;
       if (photo == null || !await photo.exists()) {
-        throw const ApiException(
+        throw StateError(
           'Fotoğraf dosyası bulunamadı. Anın yerel kaydı korunuyor; fotoğraf kurtarılmadan yüklenmeyecek.',
         );
       }
@@ -591,7 +591,7 @@ class _MainScreenState
       await _repository.replace(remoteMemory);
     } else if (!hasRemoteMedia && memory.type == MemoryType.music) {
       final audioPath = memory.music;
-      if (audioPath == null || audioPath.trim().isEmpty || !await File(audioPath).exists()) throw const ApiException('Ses dosyası bulunamadı. Yerel anı korunuyor.');
+      if (audioPath == null || audioPath.trim().isEmpty || !await File(audioPath).exists()) throw StateError('Ses dosyası bulunamadı. Yerel anı korunuyor.');
       final url = await widget.dependencies.media.uploadMemoryMedia(
         filePath: audioPath,
         idempotencyKey: memory.id,
@@ -601,13 +601,13 @@ class _MainScreenState
     } else if (!hasRemoteMedia && memory.type == MemoryType.video) {
       final videoPath = memory.video;
       if (videoPath == null || videoPath.trim().isEmpty) {
-        throw const ApiException(
+        throw StateError(
           'Video dosyasının yolu bulunamadı. Anının yerel kaydı korunuyor.',
         );
       }
       final file = File(videoPath);
       if (!await file.exists()) {
-        throw const ApiException(
+        throw StateError(
           'Video dosyası bulunamadı. Anının yerel kaydı korunuyor; video kurtarılmadan yüklenmeyecek.',
         );
       }
@@ -627,7 +627,7 @@ class _MainScreenState
       clientId: memory.id,
     );
     if (remoteId == null) {
-      throw const ApiException('Sunucu anı için bir kayıt kimliği döndürmedi.');
+      throw StateError('Sunucu anı için bir kayıt kimliği döndürmedi.');
     }
 
     return memory.copyWith(
