@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/economy/domain/economy_repository_contract.dart';
 import 'live_studio_screen.dart';
 import 'live_viewer_screen.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 
 class LiveScreen extends StatefulWidget {
   final ConnectRepositoryContract connect;
-  const LiveScreen({super.key, required this.connect});
+  final EconomyRepositoryContract economy;
+  const LiveScreen({super.key, required this.connect, required this.economy});
   @override
   State<LiveScreen> createState() => _LiveScreenState();
 }
@@ -50,7 +52,7 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _openStudio() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveStudioScreen(connect: widget.connect)));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveStudioScreen(connect: widget.connect, economy: widget.economy)));
     if (mounted) _loadLives();
   }
 
@@ -128,7 +130,7 @@ class _LiveScreenState extends State<LiveScreen> {
                               return Card(
                                 margin: const EdgeInsets.only(bottom: 12),
                                 child: ListTile(
-                                  onTap: id == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: id, connect: widget.connect))),
+                                  onTap: id == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: id, connect: widget.connect, economy: widget.economy))),
                                   leading: Stack(alignment: Alignment.bottomRight, children: [const CircleAvatar(child: Icon(Icons.videocam_rounded)), Container(width: 10, height: 10, decoration: BoxDecoration(color: BenTokens.success, shape: BoxShape.circle, border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2)))]),
                                   title: Text(live['title']?.toString() ?? 'CANLI'),
                                   subtitle: Text('${live['username'] ?? 'BEN'} • ${live['viewers'] ?? 0} izleyici'),
