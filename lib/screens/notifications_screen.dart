@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
+import '../features/messages/data/api_connect_repository.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
@@ -11,14 +13,20 @@ import '../widgets/ben_secondary_bottom_nav.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final Future<void> Function(Map<String, dynamic> notification)? onOpenNotification;
-  const NotificationsScreen({super.key, this.onOpenNotification});
+  final ConnectRepositoryContract? repository;
+
+  const NotificationsScreen({
+    super.key,
+    this.onOpenNotification,
+    this.repository,
+  });
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  final ApiClient _api = ApiClient();
+  late final ConnectRepositoryContract _repository;
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   bool _refreshing = false;
@@ -28,6 +36,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? ApiConnectRepository(ApiClient());
     _load();
     _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted && !_refreshing) _load();
@@ -45,7 +54,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     _refreshing = true;
     try {
-      final result = await _api.get(
+      final result = await _repository.get(
         'notifications',
         query: {'user_id': '$id'},
       );
@@ -93,7 +102,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
 
     try {
-      await _api.post('notifications/$id/read');
+      await _repository.post('notifications/$id/read');
     } catch (_) {
       // Restore the unread state if the server could not save the change.
       if (!mounted) return;

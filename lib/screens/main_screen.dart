@@ -131,7 +131,7 @@ class _MainScreenState
   Future<void> _loadUnreadNotifications() async {
     if (AuthService.currentUser?.id == null) return;
     try {
-      final result = await _api.get('notifications/unread-count');
+      final result = await widget.dependencies.connect.get('notifications/unread-count');
       final count = result is Map
           ? int.tryParse('${result['count'] ?? 0}') ?? 0
           : 0;
@@ -144,7 +144,12 @@ class _MainScreenState
 
   Future<void> _openNotifications() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => NotificationsScreen(onOpenNotification: _openNotificationDestination)),
+      MaterialPageRoute(
+        builder: (_) => NotificationsScreen(
+          onOpenNotification: _openNotificationDestination,
+          repository: widget.dependencies.connect,
+        ),
+      ),
     );
     await _loadUnreadNotifications();
   }
@@ -169,7 +174,7 @@ class _MainScreenState
     final notificationId = int.tryParse('${notification['id'] ?? ''}');
     if (notificationId != null && notificationId > 0) {
       try {
-        await _api.delete('notifications/$notificationId');
+        await widget.dependencies.connect.delete('notifications/$notificationId');
       } catch (_) {
         // Even if cleanup cannot reach the server, never open a dead target.
       }
