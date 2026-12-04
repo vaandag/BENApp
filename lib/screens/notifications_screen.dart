@@ -57,8 +57,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _repository.unreadNotificationCount(),
       ]);
       final items = results[0] as List<Map<String, dynamic>>;
-      final unreadCount = results[1] as int
-        ..clamp(0, 1 << 30);
+      final unreadCount = results[1] as int;
 
       if (!mounted) return;
       setState(() {
