@@ -55,7 +55,6 @@ void main() {
         home: Scaffold(
           body: HomeScreen(
             memories: const [],
-            apiClient: api,
             mediaRepository: ApiMediaRepository(api),
             memoryRepository: PhpMemoryRepository(api),
             socialRepository: ApiSocialRepository(api),
