@@ -11,6 +11,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/network/api_client.dart';
 import '../models/memory.dart';
+import '../features/world/domain/world_memory_projection.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -85,9 +86,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   late final AnimationController _pulseController;
 
-  List<Memory> get _locatedMemories => widget.memories
-      .where((memory) => memory.hasLocation && !memory.isExpired)
-      .toList();
+  List<Memory> get _locatedMemories =>
+      WorldMemoryProjection.locatedMemories(widget.memories);
 
   @override
   void initState() {
@@ -148,11 +148,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     return scheduled;
   }
 
-  String _markerSignature(List<Memory> memories) => memories
-      .where((memory) => memory.hasLocation && !memory.isExpired)
-      .map((memory) =>
-          '${memory.id}:${memory.latitude}:${memory.longitude}')
-      .join('|');
+  String _markerSignature(List<Memory> memories) =>
+      WorldMemoryProjection.locatedMemories(memories)
+          .map((memory) =>
+              '${memory.id}:${memory.latitude}:${memory.longitude}')
+          .join('|');
 
   @override
   void didUpdateWidget(covariant Ben3DMapScreen oldWidget) {
