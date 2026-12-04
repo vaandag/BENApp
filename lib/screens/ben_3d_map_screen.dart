@@ -1181,6 +1181,16 @@ class _WorldMemoryTile extends StatelessWidget {
                   Image.file(
                     memory.photo!,
                     fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, __, ___) => _fallback(accent),
+                  )
+                else if (memory.type == MemoryType.photo &&
+                    memory.mediaUrl?.trim().isNotEmpty == true)
+                  Image.network(
+                    ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
+                    headers: ApiClient().authorizationHeaders,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
                     errorBuilder: (_, __, ___) => _fallback(accent),
                   )
                 else
@@ -1494,9 +1504,24 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                                             child: Stack(
                                               fit: StackFit.expand,
                                               children: [
-                                                memory.hasPhoto
-                                                    ? Image.file(memory.photo!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _memoryFallback(memory))
-                                                    : _memoryFallback(memory),
+                                                if (memory.hasPhoto)
+                                                  Image.file(
+                                                    memory.photo!,
+                                                    fit: BoxFit.cover,
+                                                    filterQuality: FilterQuality.high,
+                                                    errorBuilder: (_, __, ___) => _memoryFallback(memory),
+                                                  )
+                                                else if (memory.type == MemoryType.photo &&
+                                                    memory.mediaUrl?.trim().isNotEmpty == true)
+                                                  Image.network(
+                                                    ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
+                                                    headers: ApiClient().authorizationHeaders,
+                                                    fit: BoxFit.cover,
+                                                    filterQuality: FilterQuality.high,
+                                                    errorBuilder: (_, __, ___) => _memoryFallback(memory),
+                                                  )
+                                                else
+                                                  _memoryFallback(memory),
                                                 const DecoratedBox(
                                                   decoration: BoxDecoration(
                                                     gradient: LinearGradient(
