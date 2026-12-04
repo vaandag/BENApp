@@ -33,7 +33,7 @@ These are product boundaries. They do not imply separate servers or databases to
 - **World:** `WorldRepositoryContract` and `ApiWorldRepository` resolve geographic labels and regional rooms; Community and the single MapLibre 3D surface consume World. `WorldMemoryProjection` filters expired and invalid/unlocated memories. The legacy 2D screen is deprecated and not used as the primary map.
 - **Social:** user search, public profile, follow, profile editing, progression, comments/replies and comment reactions use the Social contract; server search filters bilateral block relationships and is rate-limited.
 - **Connect:** direct messages, notification inbox/read/count, regional chat, live chat/signaling and admin announcement operations use named Connect methods; the current implementation folder remains `features/messages/` for compatibility. External APNs/FCM push delivery is still a separate integration.
-- **Trust:** report, block/unblock, blocked-user list, admin moderation and fail-closed admin checks use the Trust contract.
+- **Trust:** report, block/unblock, blocked-user list, admin moderation, fail-closed admin checks and the server-backed account search-visibility preference use the Trust contract. Social search enforces the saved preference for authenticated and anonymous queries.
 - **Intelligence:** the discovery service combines Social users and Memory results, filters the current user and avoids requests for short queries.
 - **Media:** Memory creation consumes a device media-capture contract; avatar and memory-media uploads use the Media repository; protected delivery and local-file persistence behavior are retained.
 
