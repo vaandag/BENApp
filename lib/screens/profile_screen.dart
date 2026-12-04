@@ -942,6 +942,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
           memory: memory,
           onDelete: widget.onDeleteMemory,
           onRefresh: _refreshProfileMemories,
+          socialRepository: widget.socialRepository,
+          apiClient: widget.apiClient,
+          memoryRepository: widget.memoryRepository,
+          connectRepository: widget.connectRepository,
+          trustRepository: widget.trustRepository,
         ),
       ),
     );
