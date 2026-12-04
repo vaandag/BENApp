@@ -12,6 +12,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/network/api_client.dart';
 import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
+import '../features/world/domain/world_region_resolver.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
@@ -91,10 +92,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   LatLng? _initialCenter;
   bool _initialCenterReady = false;
   final LocationService _locationService = LocationService();
-  Timer? _regionResolveTimer;
-  int _regionResolutionRequest = 0;
-  int? _resolvedRegionLatBucket;
-  int? _resolvedRegionLngBucket;
+  late final WorldRegionResolver _regionResolver;
   String? _currentRegionLabel;
 
   double _zoom = 15.2;
@@ -114,6 +112,16 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   @override
   void initState() {
     super.initState();
+    _regionResolver = WorldRegionResolver(
+      repository: widget.worldRepository,
+      onResolved: (region) {
+        if (!mounted) return;
+        final label = region.region.trim();
+        if (label.isNotEmpty && label != _currentRegionLabel) {
+          setState(() => _currentRegionLabel = label);
+        }
+      },
+    );
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -226,8 +234,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   void dispose() {
     _previewSnapshotTimer?.cancel();
     _worldTileTimer?.cancel();
-    _regionResolveTimer?.cancel();
-    _regionResolutionRequest++;
+    _regionResolver.dispose();
     _worldTileProjectionRequest++;
     _pulseController.dispose();
     super.dispose();
@@ -666,60 +673,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
-  void _scheduleRegionResolution() {
-    _regionResolveTimer?.cancel();
-    _regionResolveTimer = Timer(
-      const Duration(milliseconds: 650),
-      () => unawaited(_resolveRegionForCamera()),
-    );
-  }
-
-  Future<void> _resolveRegionForCamera() async {
-    final latitude = _target.latitude;
-    final longitude = _target.longitude;
-    if (!latitude.isFinite ||
-        !longitude.isFinite ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180) {
-      return;
-    }
-
-    // The backend caches geocoding by a 0.01-degree coordinate bucket.
-    // Match that bucket here to avoid duplicate requests within one area.
-    final latitudeBucket = (latitude * 100).round();
-    final longitudeBucket = (longitude * 100).round();
-    if (latitudeBucket == _resolvedRegionLatBucket &&
-        longitudeBucket == _resolvedRegionLngBucket) {
-      return;
-    }
-
-    _resolvedRegionLatBucket = latitudeBucket;
-    _resolvedRegionLngBucket = longitudeBucket;
-    final requestId = ++_regionResolutionRequest;
-    try {
-      final region = await widget.worldRepository.resolveRegion(
-        latitude,
-        longitude,
-      );
-      if (!mounted || requestId != _regionResolutionRequest) return;
-      final label = region.region.trim();
-      if (label.isNotEmpty && label != _currentRegionLabel) {
-        setState(() => _currentRegionLabel = label);
-      }
-    } catch (_) {
-      if (requestId == _regionResolutionRequest) {
-        _resolvedRegionLatBucket = null;
-        _resolvedRegionLngBucket = null;
-      }
-      // Region labels are supplemental; geocoding failures must never block
-      // map gestures, memory pins or location navigation.
-    }
-  }
-
   void _onCameraIdle() {
-    _scheduleRegionResolution();
+    _regionResolver.onCameraIdle(
+      latitude: _target.latitude,
+      longitude: _target.longitude,
+    );
     _scheduleWorldTileProjection(idle: true);
     if (!_styleReady || !mounted) return;
     final controller = _controller;
