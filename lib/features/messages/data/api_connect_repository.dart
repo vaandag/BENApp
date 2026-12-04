@@ -10,17 +10,6 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   final ApiClient _api;
 
   @override
-  Future<dynamic> get(String endpoint, {Map<String, String>? query}) =>
-      _api.get(endpoint, query: query);
-
-  @override
-  Future<dynamic> post(String endpoint, {Object? body}) =>
-      _api.post(endpoint, body: body);
-
-  @override
-  Future<dynamic> delete(String endpoint) => _api.delete(endpoint);
-
-  @override
   Future<List<Map<String, dynamic>>> listNotifications({int? userId}) async {
     final result = await _api.get(
       'notifications',

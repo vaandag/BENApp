@@ -2,13 +2,9 @@ import 'notification_feed.dart';
 
 /// Domain-facing operations for BEN Connect.
 ///
-/// Generic requests remain available for existing messaging/notification
-/// screens during migration. Live-session operations use named methods so
-/// presentation code does not own endpoint paths or payload keys.
+/// Presentation code uses named operations so endpoint paths and serialized
+/// payload keys remain owned by this Connect adapter.
 abstract interface class ConnectRepositoryContract {
-  Future<dynamic> get(String endpoint, {Map<String, String>? query});
-  Future<dynamic> post(String endpoint, {Object? body});
-  Future<dynamic> delete(String endpoint);
 
   Future<List<Map<String, dynamic>>> listNotifications({int? userId});
 
