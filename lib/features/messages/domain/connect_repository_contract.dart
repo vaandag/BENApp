@@ -57,6 +57,11 @@ abstract interface class ConnectRepositoryContract {
   });
 
   Future<List<Map<String, dynamic>>> listLiveSessions();
+  Future<Map<String, dynamic>> getLiveChat(int liveId);
+  Future<void> sendLiveChatMessage({
+    required int liveId,
+    required String body,
+  });
   Future<Map<String, dynamic>> getLiveIceServers();
   Future<Map<String, dynamic>> startLiveSession({
     required String title,
