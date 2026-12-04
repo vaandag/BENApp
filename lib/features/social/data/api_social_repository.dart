@@ -33,6 +33,43 @@ final class ApiSocialRepository implements SocialRepositoryContract {
   }
 
   @override
+  Future<Map<String, dynamic>> updateOwnProfile({
+    required String username,
+    required String bio,
+    required String avatarUrl,
+    required String bioFont,
+    required int bioColor,
+  }) async {
+    final normalizedUsername = username.trim();
+    if (normalizedUsername.length < 3 || normalizedUsername.length > 30) {
+      throw ArgumentError('Kullanıcı adı 3-30 karakter olmalı.');
+    }
+    if (bio.length > 500 || bioFont.length > 40) {
+      throw ArgumentError('Profil bilgileri geçersiz.');
+    }
+    final result = await _api.post('users/profile', body: {
+      'username': normalizedUsername,
+      'bio': bio,
+      'avatar_url': avatarUrl,
+      'bio_font': bioFont,
+      'bio_color': bioColor,
+    });
+    if (result is! Map || result['user'] is! Map) {
+      throw const FormatException('Profil güncellemesi doğrulanamadı.');
+    }
+    return Map<String, dynamic>.from(result['user'] as Map);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getProgression() async {
+    final result = await _api.get('rank');
+    if (result is! Map) {
+      throw const FormatException('İlerleme bilgisi geçersiz biçimde döndü.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId) async {
     if (memoryId <= 0) throw ArgumentError('Geçerli anı kimliği gerekli.');
     final result = await _api.get('memories/$memoryId/comments');
