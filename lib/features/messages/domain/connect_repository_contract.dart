@@ -8,6 +8,16 @@ abstract interface class ConnectRepositoryContract {
   Future<dynamic> post(String endpoint, {Object? body});
   Future<dynamic> delete(String endpoint);
 
+  Future<List<Map<String, dynamic>>> listNotifications({int? userId});
+
+  Future<int> unreadNotificationCount();
+
+  Future<void> markNotificationRead(int notificationId);
+
+  Future<void> markAllNotificationsRead();
+
+  Future<void> deleteNotification(int notificationId);
+
   Future<List<Map<String, dynamic>>> listLiveSessions();
   Future<Map<String, dynamic>> getLiveIceServers();
   Future<Map<String, dynamic>> startLiveSession({
