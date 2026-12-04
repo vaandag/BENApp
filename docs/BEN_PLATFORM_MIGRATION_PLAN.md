@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V332 verified at `3b458a38abc51afd1fd1d89df313aa33c88989fd` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V332_STATUS.md`  
-**Quality gate:** [GitHub Actions #47300260881](https://github.com/vaandag/BENApp/actions/runs/47300260881) — PHP, Flutter analysis and 90 Flutter tests passed.
+**Current baseline:** V333 verified at `2dd2a274b00f31fde2926161eb1b05cc6574a9b3` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V333_STATUS.md`  
+**Quality gate:** [GitHub Actions #47300793905](https://github.com/vaandag/BENApp/actions/runs/47300793905) — PHP, Flutter analysis and 91 Flutter tests passed.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -51,8 +51,9 @@
 - [x] Centralize report, block/unblock, blocked-user list and admin status behind Trust contracts.
 - [x] Fail closed when admin status cannot be verified.
 - [x] Consolidate user + memory search orchestration behind Intelligence.
+- [x] Add server-backed Trust search-visibility preference and enforce it in authenticated and anonymous Social search.
 - [ ] Extend privacy filtering and authorization checks before introducing ranking/recommendation behavior.
-- [ ] Extract account controls and privacy preferences incrementally.
+- [ ] Extract remaining account controls and privacy preferences incrementally.
 
 ## Stage 5 — Client expansion
 
@@ -69,6 +70,7 @@
 - [x] Route coin transfers/live gifts through Economy from the live UI.
 - [x] Keep the 2D map deprecated and out of the primary navigation.
 - [ ] Finish device-level validation for camera/pin lifecycle, upload retry, notification deep links and moderation journeys.
+- [x] Persist and enforce the account's search discoverability preference through Trust and Social.
 - [ ] Connect APNs/FCM native delivery if remote push notifications are required for the release scope.
 
 ## Execution rules
