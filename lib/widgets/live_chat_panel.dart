@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/errors/app_exception.dart';
+
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
@@ -125,6 +127,16 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
         ),
       );
       if (giftKey == null || !mounted) return;
+      if (_pendingGiftKey != null && _pendingGiftKey != giftKey) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Önceki hediyenin sonucu belirsiz. Çift ücret alınmaması için aynı hediyeyi tekrar seç.',
+            ),
+          ),
+        );
+        return;
+      }
 
       final requestId = _pendingGiftKey == giftKey &&
               _pendingGiftRequestId != null
@@ -160,6 +172,18 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
         );
       }
     } catch (error) {
+      final statusCode = error is AppException ? error.statusCode : null;
+      final definitiveClientRejection = statusCode != null &&
+          statusCode >= 400 &&
+          statusCode < 500 &&
+          statusCode != 408 &&
+          statusCode != 429;
+      if (definitiveClientRejection) {
+        // The server rejected the request before committing the gift. A new
+        // selection may safely use a fresh request key.
+        _pendingGiftKey = null;
+        _pendingGiftRequestId = null;
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Hediye gönderilemedi: $error')),
