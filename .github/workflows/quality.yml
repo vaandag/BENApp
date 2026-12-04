@@ -43,6 +43,8 @@ jobs:
         run: php backend/tests/api_router_test.php
       - name: PHP account deletion
         run: php backend/tests/account_deletion_test.php
+      - name: PHP password change
+        run: php backend/tests/password_change_test.php
       - name: PHP admin access
         run: php backend/tests/admin_access_test.php
       - name: PHP admin announcements

@@ -19,5 +19,10 @@ abstract interface class IdentityRepositoryContract {
 
   Future<void> deleteAccount({required String password});
 
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
   Future<void> updateCachedUser(BenUser user);
 }

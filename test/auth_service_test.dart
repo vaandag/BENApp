@@ -49,6 +49,77 @@ void main() {
     );
   }
 
+  test('changePassword sends the confirmed account password update', () async {
+    final requests = <http.Request>[];
+    final tokenStore = _MemoryTokenStore()..value = 'active-token';
+    final api = ApiClient(
+      client: MockClient((request) async {
+        requests.add(request);
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/account/password');
+        expect(request.headers['authorization'], 'Bearer active-token');
+        expect(
+          jsonDecode(request.body),
+          {
+            'current_password': 'CurrentPass123',
+            'new_password': 'NewSecurePass456',
+          },
+        );
+        return http.Response(
+          jsonEncode({'ok': true, 'password_changed': true}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      tokenStore: tokenStore,
+      baseUrl: 'https://api.example.test/api',
+    );
+    final auth = AuthService(api, tokenStore: tokenStore);
+    try {
+      await auth.changePassword(
+        currentPassword: 'CurrentPass123',
+        newPassword: 'NewSecurePass456',
+      );
+      expect(requests, hasLength(1));
+      expect(tokenStore.value, 'active-token');
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('changePassword rejects weak or unchanged passwords locally', () async {
+    var requests = 0;
+    final tokenStore = _MemoryTokenStore()..value = 'active-token';
+    final api = ApiClient(
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+      tokenStore: tokenStore,
+      baseUrl: 'https://api.example.test/api',
+    );
+    final auth = AuthService(api, tokenStore: tokenStore);
+    try {
+      await expectLater(
+        auth.changePassword(
+          currentPassword: 'CurrentPass123',
+          newPassword: 'short',
+        ),
+        throwsA(isA<ApiException>()),
+      );
+      await expectLater(
+        auth.changePassword(
+          currentPassword: 'same-password',
+          newPassword: 'same-password',
+        ),
+        throwsA(isA<ApiException>()),
+      );
+      expect(requests, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('deleteAccount confirms the password and clears the local session', () async {
     final requests = <http.Request>[];
     final tokenStore = _MemoryTokenStore()..value = 'active-token';

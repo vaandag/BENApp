@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V346 at `eaf78661386a5637b3cf6ce457539726f88a6924` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V346_STATUS.md`  
-**Quality gate:** V346 quality run #129 is in progress; V345's first run exposed an old fixed migration-registry assertion, now extended to include the new Economy idempotency migration.
+**Current baseline:** V354 at `771e04705fdc826438dac4591244d97d63fbe50a` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V354_STATUS.md`  
+**Quality gate:** V354 quality run #137 is checking durable live-gift request retry and wallet-cache consistency.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -59,7 +59,8 @@
 - [x] Consolidate user + memory search orchestration behind Intelligence.
 - [x] Add server-backed Trust search-visibility preference and enforce it in authenticated and anonymous Social search.
 - [ ] Extend privacy filtering and authorization checks before introducing ranking/recommendation behavior.
-- [ ] Extract remaining account controls and privacy preferences incrementally.
+- [x] Add authenticated password change with current-password verification and other-session revocation.
+- [ ] Add email-verified account recovery after a production mail provider is configured.
 
 ## Stage 5 — Client expansion
 
@@ -69,7 +70,7 @@
 
 ## Stage 7 — Native feature integration
 
-- [x] Route profile editing, progression, account deletion, and avatar uploads through Social, Identity and Media.
+- [x] Route profile editing, progression, account deletion, password change and avatar uploads through Social, Identity and Media.
 - [x] Route notification inbox, direct messages, regional chat, live chat and admin announcements through Connect.
 - [x] Route reports, block actions and moderation through Trust.
 - [x] Route regional-room creation and the single 3D map through World.

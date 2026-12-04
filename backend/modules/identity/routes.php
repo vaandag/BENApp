@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/password_change.php';
+
 /**
  * Dispatch BEN Identity and session endpoints.
  * Public paths, password checks, rate limits, session lifetimes and response
@@ -29,6 +31,36 @@ if ($path === 'account/delete' && $method === 'POST') {
       dirname(__DIR__, 2) . '/storage/media'
     );
     ben_ok(['deleted'=>true]);
+  }
+
+if ($path === 'account/password' && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'account-password-user:' . $uid, 8, 3600);
+    $sessionToken = ben_bearer_token();
+    try {
+      $result = ben_change_account_password(
+        $pdo,
+        $uid,
+        (string)($input['current_password'] ?? ''),
+        (string)($input['new_password'] ?? ''),
+        $sessionToken ?? ''
+      );
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $code = match ($status) {
+        401 => 'AUTH_REQUIRED',
+        403 => 'PASSWORD_CONFIRMATION_FAILED',
+        404 => 'USER_NOT_FOUND',
+        409 => 'PASSWORD_CHANGED_CONCURRENTLY',
+        default => 'INVALID_PASSWORD',
+      };
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        $code
+      );
+    }
+    ben_ok($result);
   }
 
 if ($path === 'auth/me' && $method === 'GET') {

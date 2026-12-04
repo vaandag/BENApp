@@ -1114,6 +1114,7 @@ class _MainScreenState
                       onThemeChanged: widget.onThemeChanged,
                       trustRepository: widget.dependencies.trust,
                       connectRepository: widget.dependencies.connect,
+                      identityRepository: widget.dependencies.auth,
                     ))); }),
             ListTile(
               leading: const Icon(Icons.lock_outline_rounded),

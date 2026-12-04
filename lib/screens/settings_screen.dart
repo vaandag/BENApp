@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/identity/domain/identity_repository_contract.dart';
 import 'trust_safety_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -10,6 +11,7 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<ThemeMode> onThemeChanged;
   final TrustRepositoryContract trustRepository;
   final ConnectRepositoryContract connectRepository;
+  final IdentityRepositoryContract identityRepository;
 
   const SettingsScreen({
     super.key,
@@ -17,7 +19,147 @@ class SettingsScreen extends StatelessWidget {
     required this.onThemeChanged,
     required this.trustRepository,
     required this.connectRepository,
+    required this.identityRepository,
   });
+
+  Future<void> _showPasswordChangeDialog(BuildContext context) async {
+    final currentController = TextEditingController();
+    final newController = TextEditingController();
+    final confirmController = TextEditingController();
+    var saving = false;
+    String? errorMessage;
+
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            Future<void> submit() async {
+              if (saving) return;
+              final currentPassword = currentController.text;
+              final newPassword = newController.text;
+              final confirmation = confirmController.text;
+              if (currentPassword.isEmpty) {
+                setDialogState(() => errorMessage = 'Mevcut şifreni gir.');
+                return;
+              }
+              if (newPassword.length < 8 || newPassword.length > 72) {
+                setDialogState(() => errorMessage = 'Yeni şifre 8-72 karakter olmalı.');
+                return;
+              }
+              if (newPassword != confirmation) {
+                setDialogState(() => errorMessage = 'Yeni şifreler eşleşmiyor.');
+                return;
+              }
+              setDialogState(() {
+                saving = true;
+                errorMessage = null;
+              });
+              try {
+                await identityRepository.changePassword(
+                  currentPassword: currentPassword,
+                  newPassword: newPassword,
+                );
+                if (!dialogContext.mounted) return;
+                Navigator.of(dialogContext).pop();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Şifren değiştirildi. Diğer cihazlardaki oturumların kapatıldı.'),
+                    ),
+                  );
+                }
+              } catch (error) {
+                if (!dialogContext.mounted) return;
+                setDialogState(() {
+                  saving = false;
+                  errorMessage = error.toString().replaceFirst('ApiException: ', '');
+                });
+              }
+            }
+
+            return AlertDialog(
+              title: const Text('Şifreyi değiştir'),
+              content: SingleChildScrollView(
+                child: SizedBox(
+                  width: 360,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: currentController,
+                        obscureText: true,
+                        enabled: !saving,
+                        decoration: const InputDecoration(
+                          labelText: 'Mevcut şifre',
+                          prefixIcon: Icon(Icons.lock_outline_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: newController,
+                        obscureText: true,
+                        enabled: !saving,
+                        maxLength: 72,
+                        decoration: const InputDecoration(
+                          labelText: 'Yeni şifre',
+                          helperText: 'En az 8 karakter',
+                          prefixIcon: Icon(Icons.password_rounded),
+                        ),
+                      ),
+                      TextField(
+                        controller: confirmController,
+                        obscureText: true,
+                        enabled: !saving,
+                        maxLength: 72,
+                        onSubmitted: (_) => submit(),
+                        decoration: const InputDecoration(
+                          labelText: 'Yeni şifre tekrar',
+                          prefixIcon: Icon(Icons.check_circle_outline_rounded),
+                        ),
+                      ),
+                      if (errorMessage != null) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            errorMessage!,
+                            style: TextStyle(
+                              color: Theme.of(dialogContext).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving ? null : () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Vazgeç'),
+                ),
+                FilledButton(
+                  onPressed: saving ? null : submit,
+                  child: saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Kaydet'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    } finally {
+      currentController.dispose();
+      newController.dispose();
+      confirmController.dispose();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +263,12 @@ class SettingsScreen extends StatelessWidget {
             subtitle: 'Harita stili ve konum tercihleri',
           ),
           const SizedBox(height: 14),
+          _SettingTile(
+            icon: Icons.password_rounded,
+            title: 'Şifreyi değiştir',
+            subtitle: 'Mevcut şifreni doğrula ve diğer oturumları kapat',
+            onTap: () => _showPasswordChangeDialog(context),
+          ),
           _SettingTile(
             icon: Icons.shield_outlined,
             title: 'Güvenlik ve gizlilik',

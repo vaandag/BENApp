@@ -112,6 +112,29 @@ class AuthService implements IdentityRepositoryContract {
   }
 
   @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (currentPassword.isEmpty) {
+      throw const ApiException('Mevcut şifreni girmelisin.');
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      throw const ApiException('Yeni şifre 8-72 karakter arasında olmalı.');
+    }
+    if (currentPassword == newPassword) {
+      throw const ApiException('Yeni şifren mevcut şifrenle aynı olamaz.');
+    }
+    await api.post(
+      'account/password',
+      body: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      },
+    );
+  }
+
+  @override
   Future<void> deleteAccount({required String password}) async {
     final normalized = password;
     if (normalized.isEmpty) {
