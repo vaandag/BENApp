@@ -13,9 +13,7 @@ import '../models/memory.dart';
 import '../services/auth_service.dart';
 import '../services/memory_repository.dart';
 import '../services/trust_safety_actions.dart';
-import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
-import '../features/memories/data/php_memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import 'edit_memory_screen.dart';
@@ -30,9 +28,9 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final Future<bool> Function(Memory memory)? onDelete;
   final Future<void> Function()? onRefresh;
   final bool openCommentsOnStart;
-  final SocialRepositoryContract? socialRepository;
-  final ApiClient? apiClient;
-  final MemoryRepositoryContract? memoryRepository;
+  final SocialRepositoryContract socialRepository;
+  final ApiClient apiClient;
+  final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
 
   const MemoryFullscreenViewer({
@@ -42,9 +40,9 @@ class MemoryFullscreenViewer extends StatefulWidget {
     this.onDelete,
     this.onRefresh,
     this.openCommentsOnStart = false,
-    this.socialRepository,
-    this.apiClient,
-    this.memoryRepository,
+    required this.socialRepository,
+    required this.apiClient,
+    required this.memoryRepository,
     required this.connectRepository,
   });
 
@@ -54,11 +52,9 @@ class MemoryFullscreenViewer extends StatefulWidget {
 
 class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   final MemoryRepository _repository = MemoryRepository();
-  late final ApiClient _api = widget.apiClient ?? ApiClient();
-  MemoryRepositoryContract get _memoryRepository =>
-      widget.memoryRepository ?? PhpMemoryRepository(_api);
-  SocialRepositoryContract get _socialRepository =>
-      widget.socialRepository ?? ApiSocialRepository(_api);
+  late final ApiClient _api = widget.apiClient;
+  late final MemoryRepositoryContract _memoryRepository = widget.memoryRepository;
+  late final SocialRepositoryContract _socialRepository = widget.socialRepository;
   late Memory _memory;
   late bool _liked;
   late bool _pinned;
