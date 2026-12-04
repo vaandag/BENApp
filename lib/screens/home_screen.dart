@@ -13,6 +13,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/network/api_client.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
+import '../features/world/domain/world_repository_contract.dart';
 import '../models/memory.dart';
 import 'ben_3d_map_screen.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -25,6 +26,7 @@ class HomeScreen extends StatefulWidget {
   final ApiClient apiClient;
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
+  final WorldRepositoryContract worldRepository;
   final List<Memory> connectionMemories;
   final Future<bool> Function(Memory memory)? onDelete;
   final VoidCallback? onCreate;
@@ -40,6 +42,7 @@ class HomeScreen extends StatefulWidget {
     required this.apiClient,
     required this.memoryRepository,
     required this.socialRepository,
+    required this.worldRepository,
     this.connectionMemories = const <Memory>[],
     this.onDelete,
     this.onCreate,
@@ -621,6 +624,7 @@ class _HomeScreenState extends State<HomeScreen>
           memories: widget.memories,
           onDelete: widget.onDelete,
           onRefresh: widget.onRefresh,
+          socialRepository: widget.socialRepository,
         ),
       ),
     );
@@ -695,6 +699,8 @@ class _HomeScreenState extends State<HomeScreen>
       MaterialPageRoute(
         builder: (_) => Ben3DMapScreen(
           memories: widget.memories,
+          worldRepository: widget.worldRepository,
+          socialRepository: widget.socialRepository,
           focusMemory: memory,
         ),
       ),
@@ -939,7 +945,11 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
     _progress.stop();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => MemoryFullscreenViewer(memory: memory, memories: widget.memories),
+        builder: (_) => MemoryFullscreenViewer(
+          memory: memory,
+          memories: widget.memories,
+          socialRepository: widget.socialRepository,
+        ),
       ),
     );
     if (!mounted) return;
