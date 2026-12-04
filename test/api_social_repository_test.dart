@@ -76,4 +76,66 @@ void main() {
       await api.close();
     }
   });
+  test('comment operations preserve existing routes and payloads', () async {
+    final calls = <String>[];
+    final client = MockClient((request) async {
+      calls.add('${request.method} ${request.url.path}');
+      if (request.url.path == '/api/memories/22/comments') {
+        return http.Response(
+          jsonEncode([{'id': 7, 'memory_id': 22, 'body': 'Merhaba'}]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.path == '/api/comments' && request.method == 'POST') {
+        expect(jsonDecode(request.body), {
+          'memory_id': 22,
+          'body': 'Yanıt',
+          'parent_comment_id': 7,
+        });
+        return http.Response(
+          jsonEncode({'ok': true, 'id': 8, 'parent_comment_id': 7}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.path == '/api/comments/8/like') {
+        return http.Response(
+          jsonEncode({'ok': true, 'active': true, 'count': 3}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(
+        jsonEncode({'ok': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiSocialRepository(api);
+      final comments = await repository.listMemoryComments(22);
+      expect(comments.single['id'], 7);
+      final id = await repository.createComment(
+        memoryId: 22,
+        body: ' Yanıt ',
+        parentCommentId: 7,
+      );
+      expect(id, 8);
+      await repository.editComment(commentId: 8, body: 'Düzenlendi');
+      final liked = await repository.toggleCommentLike(8);
+      expect(liked['active'], isTrue);
+      await repository.deleteComment(8);
+      expect(calls, [
+        'GET /api/memories/22/comments',
+        'POST /api/comments',
+        'POST /api/comments/8/edit',
+        'POST /api/comments/8/like',
+        'DELETE /api/comments/8',
+      ]);
+    } finally {
+      await api.close();
+    }
+  });
 }

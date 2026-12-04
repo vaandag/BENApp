@@ -38,6 +38,22 @@ class PhpMemoryRepository implements MemoryRepositoryContract {
     return _memoryFromJson(row);
   }
 
+  @override
+  Future<bool> toggleLike(int memoryId) => _toggleReaction(memoryId, 'like');
+
+  @override
+  Future<bool> toggleSave(int memoryId) => _toggleReaction(memoryId, 'save');
+
+  Future<bool> _toggleReaction(int memoryId, String action) async {
+    if (memoryId <= 0) throw ArgumentError('Geçerli anı kimliği gerekli.');
+    final result = await _api.post('memories/$memoryId/$action');
+    if (result is Map && result['active'] is bool) {
+      return result['active'] as bool;
+    }
+    throw const FormatException('Anı tepkisi sunucu tarafından doğrulanamadı.');
+  }
+
+  @override
   Future<int?> create(Memory memory, {int? userId, String? clientId}) async {
     final result = await _api.post('memories', retrySafe: clientId != null, body: {
         if (userId != null) 'user_id': userId,

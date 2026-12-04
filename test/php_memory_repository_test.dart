@@ -112,4 +112,27 @@ void main() {
       await api.close();
     }
   });
+  test('like and save preserve existing memory endpoint contracts', () async {
+    final calls = <String>[];
+    final client = MockClient((request) async {
+      calls.add('${request.method} ${request.url.path}');
+      return http.Response(
+        jsonEncode({'ok': true, 'active': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = PhpMemoryRepository(api);
+      expect(await repository.toggleLike(15), isTrue);
+      expect(await repository.toggleSave(15), isTrue);
+      expect(calls, [
+        'POST /api/memories/15/like',
+        'POST /api/memories/15/save',
+      ]);
+    } finally {
+      await api.close();
+    }
+  });
 }

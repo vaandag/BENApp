@@ -15,6 +15,10 @@ abstract interface class MemoryRepositoryContract {
 
   Future<Memory?> getById(int id);
 
+  Future<bool> toggleLike(int memoryId);
+
+  Future<bool> toggleSave(int memoryId);
+
   Future<int?> create(
     Memory memory, {
     int? userId,

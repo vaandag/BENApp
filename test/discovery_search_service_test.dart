@@ -27,6 +27,21 @@ final class _FakeSocialRepository implements SocialRepositoryContract {
     required int followerId,
     required int followingId,
   }) async => <String, dynamic>{'active': true};
+
+  @override
+  Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId) async => const [];
+
+  @override
+  Future<int> createComment({required int memoryId, required String body, int? parentCommentId}) async => 1;
+
+  @override
+  Future<void> editComment({required int commentId, required String body}) async {}
+
+  @override
+  Future<Map<String, dynamic>> toggleCommentLike(int commentId) async => {'active': true};
+
+  @override
+  Future<void> deleteComment(int commentId) async {}
 }
 
 final class _FakeMemoryRepository implements MemoryRepositoryContract {
@@ -59,6 +74,12 @@ final class _FakeMemoryRepository implements MemoryRepositoryContract {
   @override
   Future<int?> create(Memory memory, {int? userId, String? clientId}) async =>
       null;
+
+  @override
+  Future<bool> toggleLike(int memoryId) async => true;
+
+  @override
+  Future<bool> toggleSave(int memoryId) async => true;
 }
 
 void main() {

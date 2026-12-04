@@ -11,4 +11,18 @@ abstract interface class SocialRepositoryContract {
     required int followerId,
     required int followingId,
   });
+
+  Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId);
+
+  Future<int> createComment({
+    required int memoryId,
+    required String body,
+    int? parentCommentId,
+  });
+
+  Future<void> editComment({required int commentId, required String body});
+
+  Future<Map<String, dynamic>> toggleCommentLike(int commentId);
+
+  Future<void> deleteComment(int commentId);
 }

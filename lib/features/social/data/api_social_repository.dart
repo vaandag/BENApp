@@ -33,6 +33,68 @@ final class ApiSocialRepository implements SocialRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId) async {
+    if (memoryId <= 0) throw ArgumentError('Geçerli anı kimliği gerekli.');
+    final result = await _api.get('memories/$memoryId/comments');
+    final rows = result is List
+        ? result
+        : result is Map && result['data'] is List
+            ? result['data'] as List
+            : const <dynamic>[];
+    return rows.whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<int> createComment({
+    required int memoryId,
+    required String body,
+    int? parentCommentId,
+  }) async {
+    final normalizedBody = body.trim();
+    if (memoryId <= 0 || normalizedBody.isEmpty || normalizedBody.length > 5000) {
+      throw ArgumentError('Geçerli anı ve 1-5000 karakterlik yorum gerekli.');
+    }
+    final result = await _api.post('comments', body: {
+      'memory_id': memoryId,
+      'body': normalizedBody,
+      if (parentCommentId != null && parentCommentId > 0)
+        'parent_comment_id': parentCommentId,
+    });
+    final id = result is Map ? int.tryParse('${result['id'] ?? ''}') : null;
+    if (id == null || id <= 0) {
+      throw const FormatException('Sunucu yorumu kaydettiğini doğrulamadı.');
+    }
+    return id;
+  }
+
+  @override
+  Future<void> editComment({required int commentId, required String body}) async {
+    final normalizedBody = body.trim();
+    if (commentId <= 0 || normalizedBody.isEmpty || normalizedBody.length > 5000) {
+      throw ArgumentError('Geçerli yorum ve 1-5000 karakterlik metin gerekli.');
+    }
+    await _api.post('comments/$commentId/edit', body: {'body': normalizedBody});
+  }
+
+  @override
+  Future<Map<String, dynamic>> toggleCommentLike(int commentId) async {
+    if (commentId <= 0) throw ArgumentError('Geçerli yorum kimliği gerekli.');
+    final result = await _api.post('comments/$commentId/like');
+    if (result is! Map || result['active'] is! bool) {
+      throw const FormatException('Yorum beğeni durumu doğrulanamadı.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
+  Future<void> deleteComment(int commentId) async {
+    if (commentId <= 0) throw ArgumentError('Geçerli yorum kimliği gerekli.');
+    await _api.delete('comments/$commentId');
+  }
+
+  @override
   Future<Map<String, dynamic>> followUser({
     required int followerId,
     required int followingId,
