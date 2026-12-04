@@ -103,6 +103,105 @@ void main() {
     }
   });
 
+  test('typed messaging methods preserve routes and payload ownership', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      dynamic body;
+      switch ('${request.method} ${request.url.path}') {
+        case 'GET /api/messages/conversations':
+          body = [{'id': 7, 'username': 'ada'}];
+          break;
+        case 'GET /api/users/7':
+          body = {'id': 7, 'username': 'ada'};
+          break;
+        case 'GET /api/users':
+          body = [{'id': 7, 'username': 'ada'}];
+          break;
+        case 'GET /api/messages':
+          body = [{'id': 21, 'sender_id': 7, 'body': 'Merhaba'}];
+          break;
+        case 'POST /api/messages':
+          expect(jsonDecode(request.body), {
+            'receiver_id': 7,
+            'body': 'Merhaba BEN',
+          });
+          body = {'ok': true, 'id': 22};
+          break;
+        case 'POST /api/messages/read':
+          expect(jsonDecode(request.body), {'with_user_id': 7});
+          body = {'ok': true};
+          break;
+        case 'POST /api/messages/22/edit':
+          expect(jsonDecode(request.body), {'body': 'Düzenlenmiş'});
+          body = {'ok': true};
+          break;
+        case 'DELETE /api/messages/22':
+          body = {'ok': true};
+          break;
+        default:
+          body = {'ok': true};
+      }
+      return http.Response(
+        jsonEncode(body),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiConnectRepository(api);
+      expect((await repository.listConversations(userId: 4)).single['id'], 7);
+      expect((await repository.getUser(7))['username'], 'ada');
+      expect((await repository.searchUsers('ada')).single['id'], 7);
+      expect((await repository.listMessages(7)).single['id'], 21);
+      await repository.markConversationRead(7);
+      expect(await repository.sendMessage(receiverId: 7, body: ' Merhaba BEN '), 22);
+      await repository.editMessage(messageId: 22, body: ' Düzenlenmiş ');
+      await repository.deleteMessage(22);
+
+      expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
+        'GET /api/messages/conversations',
+        'GET /api/users/7',
+        'GET /api/users',
+        'GET /api/messages',
+        'POST /api/messages/read',
+        'POST /api/messages',
+        'POST /api/messages/22/edit',
+        'DELETE /api/messages/22',
+      ]);
+      expect(requests[0].url.queryParameters['user_id'], '4');
+      expect(requests[2].url.queryParameters['q'], 'ada');
+      expect(requests[3].url.queryParameters['with_user_id'], '7');
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('typed messaging methods reject invalid user and message ids', () async {
+    final api = ApiClient(
+      client: MockClient((_) async => http.Response('{}', 200)),
+      baseUrl: 'https://api.example.test/api',
+    );
+    final repository = ApiConnectRepository(api);
+    try {
+      await expectLater(repository.getUser(0), throwsArgumentError);
+      await expectLater(repository.listMessages(-1), throwsArgumentError);
+      await expectLater(repository.markConversationRead(0), throwsArgumentError);
+      await expectLater(
+        repository.sendMessage(receiverId: 0, body: 'Merhaba'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.editMessage(messageId: 1, body: ''),
+        throwsArgumentError,
+      );
+      await expectLater(repository.deleteMessage(0), throwsArgumentError);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('named live methods preserve listing, ICE and session routes', () async {
     final calls = <String>[];
     final client = MockClient((request) async {
