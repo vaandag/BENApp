@@ -8,6 +8,8 @@ import '../core/theme/app_tokens.dart';
 import '../features/memories/data/php_memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/intelligence/domain/discovery_search_service.dart';
+import '../features/social/data/api_social_repository.dart';
+import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
