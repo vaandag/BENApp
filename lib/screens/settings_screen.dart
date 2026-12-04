@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import 'trust_safety_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeChanged;
+  final TrustRepositoryContract trustRepository;
+  final ConnectRepositoryContract connectRepository;
 
   const SettingsScreen({
     super.key,
     required this.themeMode,
     required this.onThemeChanged,
+    required this.trustRepository,
+    required this.connectRepository,
   });
 
   @override
@@ -120,7 +126,12 @@ class SettingsScreen extends StatelessWidget {
             title: 'Güvenlik ve gizlilik',
             subtitle: 'Engellenen kişiler ve BEN topluluk kuralları',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const TrustSafetyScreen()),
+              MaterialPageRoute(
+                builder: (_) => TrustSafetyScreen(
+                  repository: trustRepository,
+                  connectRepository: connectRepository,
+                ),
+              ),
             ),
           ),
         ],
