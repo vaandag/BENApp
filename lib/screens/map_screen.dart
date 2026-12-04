@@ -14,6 +14,7 @@ import '../features/social/domain/social_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../core/navigation/ben_routes.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'ben_3d_map_screen.dart';
@@ -46,6 +47,7 @@ class MapScreen extends StatefulWidget {
   final List<Memory> memories;
   final Memory? focusMemory;
   final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
   final ConnectRepositoryContract connectRepository;
@@ -57,6 +59,7 @@ class MapScreen extends StatefulWidget {
     required this.memories,
     this.focusMemory,
     required this.apiClient,
+    required this.mediaRepository,
     required this.memoryRepository,
     required this.socialRepository,
     required this.connectRepository,
@@ -482,7 +485,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             memory: pin.memory!,
             memories: widget.memories,
             socialRepository: widget.socialRepository,
-            apiClient: widget.apiClient,
+            mediaRepository: widget.mediaRepository,
             memoryRepository: widget.memoryRepository,
             connectRepository: widget.connectRepository,
             trustRepository: widget.trustRepository,
