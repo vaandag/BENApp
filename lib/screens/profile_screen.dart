@@ -177,7 +177,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       trustRepository: widget.trustRepository,
       identityRepository: widget.identityRepository,
       mediaRepository: widget.mediaRepository,
-      mediaRepository: widget.mediaRepository,
       connectRepository: widget.connectRepository,
       worldRepository: widget.worldRepository,
       followers: followers,
@@ -1828,10 +1827,10 @@ class _MemoryCover extends StatelessWidget {
     final mediaUrl = item.mediaUrl?.trim();
     if (mediaUrl == null || mediaUrl.isEmpty) return fallback;
     try {
-      final uri = mediaRepository.resolveProtectedMedia(mediaUrl).uri;
+      final request = mediaRepository.resolveProtectedMedia(mediaUrl);
       return Image.network(
-        uri.toString(),
-        headers: mediaRepository.resolveProtectedMedia(mediaUrl).headers,
+        request.uri.toString(),
+        headers: request.headers,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => fallback,
       );
