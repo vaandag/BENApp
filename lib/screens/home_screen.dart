@@ -362,32 +362,17 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _stories(BuildContext context) {
+    final people = _people;
+    if (people.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       height: 104,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
         scrollDirection: Axis.horizontal,
-        itemCount: _people.length + 1,
+        itemCount: people.length,
         separatorBuilder: (_, _) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
-          if (index == 0) {
-            return GestureDetector(
-              onTap: widget.onCreate,
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, shape: BoxShape.circle, border: Border.all(color: BenTokens.cyan.withValues(alpha: .75), width: 1.5)),
-                    child: const Icon(Icons.camera_alt_rounded, color: BenTokens.cyan, size: 23),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text('Sen', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                ],
-              ),
-            );
-          }
-          final p = _people[index - 1];
+          final p = people[index];
           return SizedBox(
             width: 76,
             child: InkWell(
@@ -469,45 +454,119 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _filterBar(BuildContext context) {
     const items = [
-      ('Akış', Icons.explore_rounded),
-      ('Bağlar', Icons.hub_rounded),
+      (
+        'Akış',
+        'BEN dünyasındaki herkese açık anları keşfet.',
+        Icons.explore_rounded,
+      ),
+      (
+        'Bağlar',
+        'Takip ettiğin kişilerin paylaşımlarını gör.',
+        Icons.hub_rounded,
+      ),
     ];
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return SizedBox(
-      height: 52,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(18, 7, 18, 7),
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, index) {
-          final active = _activeFilter == index;
-          return GestureDetector(
-            onTap: () => setState(() {
-              _activeFilter = index;
-              _page = 0;
-              _canLoadMore = true;
-              _lastLoadRequestKey = null;
-              if (_pageController.hasClients) _pageController.jumpToPage(0);
-            }),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-              decoration: BoxDecoration(
-                gradient: active ? const LinearGradient(colors: [BenTokens.cyan, BenTokens.cyanBright]) : null,
-                color: active ? null : (dark ? Colors.white.withValues(alpha: .045) : Colors.white.withValues(alpha: .72)),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: active ? Colors.transparent : Theme.of(context).dividerColor.withValues(alpha: .24)),
-                boxShadow: active ? [BoxShadow(color: BenTokens.cyan.withValues(alpha: .14), blurRadius: 14, offset: const Offset(0, 5))] : const [],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 7, 18, 9),
+      child: Column(
+        children: [
+          for (var index = 0; index < items.length; index++) ...[
+            if (index > 0) const SizedBox(height: 8),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() {
+                _activeFilter = index;
+                _page = 0;
+                _canLoadMore = true;
+                _lastLoadRequestKey = null;
+                if (_pageController.hasClients) _pageController.jumpToPage(0);
+              }),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: _activeFilter == index
+                      ? const LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [BenTokens.cyan, BenTokens.cyanBright],
+                        )
+                      : null,
+                  color: _activeFilter == index
+                      ? null
+                      : (dark
+                          ? Colors.white.withValues(alpha: .045)
+                          : Colors.white.withValues(alpha: .72)),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                    color: _activeFilter == index
+                        ? Colors.transparent
+                        : Theme.of(context).dividerColor.withValues(alpha: .24),
+                  ),
+                  boxShadow: _activeFilter == index
+                      ? [
+                          BoxShadow(
+                            color: BenTokens.cyan.withValues(alpha: .14),
+                            blurRadius: 14,
+                            offset: const Offset(0, 5),
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      items[index].$3,
+                      size: 19,
+                      color: _activeFilter == index
+                          ? BenTokens.ink
+                          : Theme.of(context).colorScheme.onSurface.withValues(alpha: .72),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            items[index].$1,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: _activeFilter == index
+                                  ? BenTokens.ink
+                                  : Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            items[index].$2,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: _activeFilter == index
+                                  ? BenTokens.ink.withValues(alpha: .72)
+                                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: .52),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      _activeFilter == index
+                          ? Icons.check_circle_rounded
+                          : Icons.chevron_right_rounded,
+                      size: 18,
+                      color: _activeFilter == index
+                          ? BenTokens.ink.withValues(alpha: .8)
+                          : Theme.of(context).colorScheme.onSurface.withValues(alpha: .38),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(children: [
-                Icon(items[index].$2, size: 15, color: active ? BenTokens.ink : Theme.of(context).colorScheme.onSurface.withValues(alpha: .58)),
-                const SizedBox(width: 6),
-                Text(items[index].$1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: active ? BenTokens.ink : Theme.of(context).colorScheme.onSurface.withValues(alpha: .72))),
-              ]),
             ),
-          );
-        },
+          ],
+        ],
       ),
     );
   }
