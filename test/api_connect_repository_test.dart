@@ -83,6 +83,62 @@ void main() {
     }
   });
 
+  test('incremental notification feed parses cursor, items and unread count', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/notifications/feed');
+      return http.Response(
+        jsonEncode({
+          'items': [
+            {'id': 51, 'type': 'comment', 'is_read': 0},
+            {'id': 52, 'type': 'follow', 'is_read': 1},
+          ],
+          'next_cursor': 52,
+          'unread_count': 6,
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final feed = await ApiConnectRepository(api).fetchNotificationFeed(
+        afterId: 50,
+        limit: 25,
+      );
+      expect(feed.items.map((item) => item['id']), [51, 52]);
+      expect(feed.nextCursor, 52);
+      expect(feed.unreadCount, 6);
+      expect(requests.single.url.queryParameters, {
+        'after_id': '50',
+        'limit': '25',
+      });
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('incremental notification feed rejects invalid cursor and limit', () async {
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    final repository = ApiConnectRepository(api);
+    try {
+      await expectLater(repository.fetchNotificationFeed(afterId: -1), throwsArgumentError);
+      await expectLater(repository.fetchNotificationFeed(limit: 101), throwsArgumentError);
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('typed notification mutations reject invalid identifiers', () async {
     final api = ApiClient(
       client: MockClient((_) async => http.Response('{}', 200)),
