@@ -54,61 +54,7 @@ try {
   }
   // Old app versions persisted public upload URLs in the memories table.
   $pdo->exec("UPDATE memories SET media_url=REPLACE(media_url,'/uploads/media/','/api/media/') WHERE media_url LIKE '%/uploads/media/%'");
-
-  if (preg_match('#^media/([A-Za-z0-9._-]{1,200})$#', $path, $mediaMatch) && $method === 'GET') {
-    $viewerId = ben_require_user_id($pdo);
-    $filename = basename($mediaMatch[1]);
-    $mediaPath = '/api/media/' . $filename;
-    if (!ben_media_is_visible($pdo, $mediaPath, $viewerId)) {
-      ben_error('Medya bulunamadı veya görüntüleme yetkin yok.',404,'MEDIA_NOT_FOUND');
-    }
-
-    $mediaFile = $privateMediaDir . '/' . $filename;
-    if (!is_file($mediaFile) || !is_readable($mediaFile)) ben_error('Medya dosyası bulunamadı.',404,'MEDIA_NOT_FOUND');
-    $mime = ben_detect_mime($mediaFile) ?: 'application/octet-stream';
-    $size = filesize($mediaFile);
-    if ($size === false) ben_error('Medya dosyası okunamadı.',500,'MEDIA_READ_FAILED');
-
-    header_remove('Content-Type');
-    header('Content-Type: ' . $mime);
-    header('X-Content-Type-Options: nosniff');
-    header('Cache-Control: private, no-store');
-    header('Accept-Ranges: bytes');
-
-    $start = 0;
-    $end = $size - 1;
-    $range = $_SERVER['HTTP_RANGE'] ?? '';
-    if ($range !== '' && preg_match('/bytes=(\\d*)-(\\d*)/', $range, $rangeMatch)) {
-      if ($rangeMatch[1] === '' && $rangeMatch[2] !== '') {
-        $suffix = (int)$rangeMatch[2];
-        $start = max(0, $size - $suffix);
-      } else {
-        $start = (int)$rangeMatch[1];
-        if ($rangeMatch[2] !== '') $end = min($end, (int)$rangeMatch[2]);
-      }
-      if ($start > $end || $start >= $size) {
-        http_response_code(416);
-        header('Content-Range: bytes */' . $size);
-        exit;
-      }
-      http_response_code(206);
-      header("Content-Range: bytes $start-$end/$size");
-    }
-    $length = max(0, $end - $start + 1);
-    header('Content-Length: ' . $length);
-    $handle = fopen($mediaFile, 'rb');
-    if ($handle === false) ben_error('Medya dosyası açılamadı.',500,'MEDIA_READ_FAILED');
-    fseek($handle, $start);
-    $remaining = $length;
-    while ($remaining > 0 && !feof($handle)) {
-      $chunk = fread($handle, min(1024 * 1024, $remaining));
-      if ($chunk === false || $chunk === '') break;
-      echo $chunk;
-      $remaining -= strlen($chunk);
-    }
-    fclose($handle);
-    exit;
-  }
+  ben_dispatch_media_stream($pdo, $path, $method, $privateMediaDir);
 
   if ($path === 'health' || $path === '') { echo json_encode(['ok'=>true,'service'=>'BEN API','version'=>'200']); exit; }
   ben_dispatch_identity_routes($pdo, $path, $method, $input);
