@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V330 verified at `6438d6f3344426788689af97087b96e36f970371` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V330_STATUS.md`  
-**Quality gate:** [GitHub Actions #47299047436](https://github.com/vaandag/BENApp/actions/runs/47299047436) — PHP, Flutter analysis and 85 Flutter tests passed.
+**Current baseline:** V332 verified at `3b458a38abc51afd1fd1d89df313aa33c88989fd` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V332_STATUS.md`  
+**Quality gate:** [GitHub Actions #47300260881](https://github.com/vaandag/BENApp/actions/runs/47300260881) — PHP, Flutter analysis and 90 Flutter tests passed.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -30,14 +30,18 @@
 - [x] Add projection coverage for missing/invalid coordinates, expiry and immutable results.
 - [x] Add World repository contract and API adapter for region and regional-room operations.
 - [x] Resolve the visible region from the single 3D MapLibre camera after a short idle debounce.
-- [ ] Continue testing map lifecycle, pin reconciliation and notification-to-memory deep links before visual changes.
-- [ ] Add device coverage for region changes during camera movement and location jumps.
+- [x] Extract camera-idle region debounce, coordinate-bucket de-duplication and stale-response handling into the testable `WorldRegionResolver`.
+- [x] Add World resolver regression tests for rapid camera movement, duplicate buckets, late responses, invalid coordinates and retry.
+- [ ] Finish physical-device map lifecycle, pin reconciliation and location-jump verification.
 
 ## Stage 3 — Social + Connect
 
 - [x] Isolate profile lookup, user search, follow and relationship-count access behind Social.
 - [x] Isolate direct messaging and notification operations behind Connect.
 - [x] Preserve existing notification destinations and endpoint payloads.
+- [x] Keep destination metadata in incremental Connect feed responses.
+- [x] Save sender/conversation targets on new message notifications.
+- [x] Save exact comment IDs on comment/reply/comment-like notifications and route them to the highlighted comment.
 - [x] Apply bilateral block filtering and rate limits to server-side user discovery.
 - [x] Move live-session, live-chat, peer/signaling, regional chat, ICE and admin announcement route groups into the Connect backend module.
 - [x] Add focused client-boundary tests for message ownership, notification unread/read behavior, live-chat routes and live cleanup.
@@ -79,7 +83,7 @@
 
 ## Current implementation milestone
 
-The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328, V329 and V330 quality-only workflows passed PHP behavior tests, Flutter analysis and the Flutter test suite. V330 is verified by quality run #47299047436 (85 Flutter tests).
+The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 through V332 quality-only workflows passed the configured PHP behavior tests, Flutter analysis and Flutter test suites. V330 is verified by #47299047436 (85 tests); V331 and V332 are verified by #47299574647 and #47300260881 (90 tests each). V332 also verifies notification destination metadata through Connect, Messaging and Social backend tests.
 
 ## Stage 6 — Backend modular monolith
 
