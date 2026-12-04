@@ -1806,10 +1806,12 @@ class _RouteGroup {
 class _MemoryCover extends StatelessWidget {
   final Memory? memory;
   final Widget fallback;
+  final MediaRepositoryContract mediaRepository;
 
   const _MemoryCover({
     required this.memory,
     required this.fallback,
+    required this.mediaRepository,
   });
 
   @override
@@ -1842,8 +1844,14 @@ class _MemoryCover extends StatelessWidget {
 
 class _RouteCard extends StatelessWidget {
   final _RouteGroup route;
+  final MediaRepositoryContract mediaRepository;
   final VoidCallback onTap;
-  const _RouteCard({required this.route, required this.mediaRepository, required this.onTap});
+
+  const _RouteCard({
+    required this.route,
+    required this.mediaRepository,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1924,8 +1932,14 @@ class _RouteCard extends StatelessWidget {
 
 class _PinCard extends StatelessWidget {
   final Memory memory;
+  final MediaRepositoryContract mediaRepository;
   final VoidCallback onTap;
-  const _PinCard({required this.memory, required this.mediaRepository, required this.onTap});
+
+  const _PinCard({
+    required this.memory,
+    required this.mediaRepository,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
