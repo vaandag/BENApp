@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_tokens.dart';
 import 'ben_mark.dart';
 
 class BENNavIcon extends StatelessWidget {
@@ -16,17 +17,12 @@ class BENNavIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected
-        ? const Color(0xFFFFD200)
-        : Theme.of(context).colorScheme.onSurface.withValues(alpha: .48);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = selected ? BenTokens.cyanBright : (dark ? const Color(0xFFB8C9C5) : const Color(0xFF52645F));
     if (type == BENNavIconType.ben) {
       return BENMark(size: size, glow: selected);
     }
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(painter: _BENNavPainter(type, color, selected)),
-    );
+    return Container(width: size + 8, height: size + 8, decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: selected ? const [Color(0xFF245B55), Color(0xFF102D2A), Color(0xFF071815)] : dark ? const [Color(0xFF293B37), Color(0xFF14221F), Color(0xFF0B1513)] : const [Color(0xFFFFFFFF), Color(0xFFE1ECE8), Color(0xFFC4D5CF)]), border: Border.all(color: selected ? BenTokens.cyanBright.withValues(alpha: .72) : (dark ? Colors.white.withValues(alpha: .10) : Colors.white)), boxShadow: [BoxShadow(color: (selected ? BenTokens.cyan : Colors.black).withValues(alpha: selected ? .30 : (dark ? .28 : .12)), blurRadius: selected ? 12 : 6, offset: const Offset(0, 3)), BoxShadow(color: Colors.white.withValues(alpha: dark ? .10 : .85), blurRadius: 2, offset: const Offset(-1, -1))]), child: Center(child: SizedBox(width: size, height: size, child: CustomPaint(painter: _BENNavPainter(type, color, selected)))));
   }
 }
 

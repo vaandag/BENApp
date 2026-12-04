@@ -25,15 +25,15 @@ class BenHeaderAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final lineColor = dark ? const Color(0xFFE8F3F0) : BenTokens.ink;
-    final surfaceColor = dark
-        ? const Color(0xCC14221F)
-        : const Color(0xEFFFFFFF);
+    final surfaceColors = dark ? const [Color(0xFF29443E), Color(0xFF142722), Color(0xFF091512)] : const [Color(0xFFFFFFFF), Color(0xFFE2F0EB), Color(0xFFC6DAD2)];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Tooltip(
         message: _tooltip,
-        child: Material(
-          color: surfaceColor,
+        child: Container(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: surfaceColors), border: Border.all(color: BenTokens.cyan.withValues(alpha: dark ? .42 : .35)), boxShadow: [BoxShadow(color: BenTokens.cyan.withValues(alpha: dark ? .16 : .13), blurRadius: 12, offset: const Offset(0, 4)), BoxShadow(color: Colors.white.withValues(alpha: dark ? .10 : .9), blurRadius: 2, offset: const Offset(-1, -1))]),
+          child: Material(
+          color: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
@@ -52,7 +52,7 @@ class BenHeaderAction extends StatelessWidget {
                 painter: _BenHeaderActionPainter(
                   type,
                   lineColor: lineColor,
-                  accentColor: dark ? BenTokens.gold : const Color(0xFF9C761F),
+                  accentColor: BenTokens.cyanBright,
                 ),
               ),
             ),
