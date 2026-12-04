@@ -224,3 +224,34 @@ if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
     $uid=ben_require_user_id($pdo);$liveId=(int)$m[1];$q=$pdo->prepare("UPDATE lives SET status='ended' WHERE id=? AND user_id=? AND status='live'");$q->execute([$liveId,$uid]);$pdo->prepare('DELETE FROM live_peers WHERE live_id=?')->execute([$liveId]);$pdo->prepare('DELETE FROM live_signals WHERE live_id=?')->execute([$liveId]);echo json_encode(['ok'=>$q->rowCount()>0]);exit;
   }
 }
+
+/**
+ * Dispatch Connect's regional chat and WebRTC ICE configuration routes.
+ */
+function ben_dispatch_connect_aux_routes(
+  PDO $pdo,
+  string $path,
+  string $method,
+  array $input,
+  array $query
+): void {
+if ($path === 'regional/messages' && $method === 'GET') { $viewer=ben_require_user_id($pdo); $rid=(int)($_GET['room_id']??0); $q=$pdo->prepare('SELECT rm.*,u.username,u.avatar_url FROM regional_messages rm LEFT JOIN users u ON u.id=rm.user_id WHERE rm.room_id=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=rm.user_id) OR (b.blocker_id=rm.user_id AND b.blocked_id=?)) ORDER BY rm.id DESC LIMIT 100');$q->execute([$rid,$viewer,$viewer]);echo json_encode(array_reverse($q->fetchAll()));exit; }
+  if ($path === 'regional/messages' && $method === 'POST') { $rid=(int)($input['room_id']??0);$uid=ben_require_user_id($pdo);$body=trim((string)($input['body']??''));if($rid<=0||$uid<=0||$body===''){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Geçerli oda ve mesaj gerekli.']);exit;}$q=$pdo->prepare('INSERT INTO regional_messages(room_id,user_id,body) VALUES(?,?,?)');$q->execute([$rid,$uid,$body]);echo json_encode(['ok'=>true,'id'=>$pdo->lastInsertId()]);exit; }
+
+if ($path === 'live/ice-servers' && $method === 'GET') {
+    $uid=ben_require_user_id($pdo);
+    $stunUrls=['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478'];
+    $servers=[['urls'=>$stunUrls]];
+    $turnUrls=array_values(array_filter(array_map('trim',explode(',',(string)ben_env('BEN_TURN_URLS','')))));
+    $turnSecret=ben_env('BEN_TURN_SHARED_SECRET');
+    if(count($turnUrls)>0 && is_string($turnSecret) && trim($turnSecret)!==''){
+      // Coturn REST API credentials are signed on the server and expire quickly.
+      // Never ship the shared secret inside the mobile application.
+      $expiresAt=time()+3600;
+      $username=$expiresAt.':'.$uid;
+      $credential=base64_encode(hash_hmac('sha1',$username,$turnSecret,true));
+      $servers[]=['urls'=>$turnUrls,'username'=>$username,'credential'=>$credential];
+    }
+    ben_json(['ok'=>true,'ice_servers'=>$servers,'turn_available'=>count($servers)>1]);
+  }
+}

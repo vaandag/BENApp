@@ -17,6 +17,7 @@ require __DIR__ . '/lib/notifications.php';
 require __DIR__ . '/lib/notification_engine.php';
 require __DIR__ . '/lib/coins.php';
 require __DIR__ . '/lib/memories.php';
+require __DIR__ . '/lib/world.php';
 
 $requestId = ben_bootstrap_http();
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -117,8 +118,10 @@ try {
   ben_dispatch_social_comment_routes($pdo, $path, $method, $input);
   ben_dispatch_connect_routes($pdo, $path, $method, $input, $_GET, $_POST);
   ben_dispatch_connect_live_routes($pdo, $path, $method, $input, $_GET);
+  ben_dispatch_connect_aux_routes($pdo, $path, $method, $input, $_GET);
   ben_dispatch_economy_routes($pdo, $path, $method, $input, $_GET);
   ben_dispatch_media_upload_routes($pdo, $path, $method, $input);
+  ben_dispatch_world_routes($pdo, $path, $method, $_GET);
   if ($path === 'admin/users' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     if (!ben_is_admin_user($uid)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
@@ -154,25 +157,6 @@ try {
     }
     ben_json(['sent' => true] + $result);
   }
-  if ($path === 'regions/resolve' && $method === 'GET') {
-    $lat=(float)($_GET['lat']??0); $lng=(float)($_GET['lng']??0);
-    if(abs($lat)>90||abs($lng)>180){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Geçersiz konum.']);exit;}
-    $region=''; $country='TR';
-    $url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='.rawurlencode((string)$lat).'&lon='.rawurlencode((string)$lng).'&zoom=10&addressdetails=1';
-    $ctx=stream_context_create(['http'=>['timeout'=>3,'header'=>"User-Agent: BENApp/1.0\r\nAccept: application/json\r\n"]]);
-    $raw=@file_get_contents($url,false,$ctx); $geo=$raw?json_decode($raw,true):null;
-    if(is_array($geo)&&isset($geo['address'])){ $a=$geo['address']; $region=(string)($a['city']??$a['town']??$a['municipality']??$a['county']??$a['state']??''); $country=(string)($a['country_code']??'tr'); }
-    echo json_encode(['ok'=>true,'region'=>$region?:'Bölgesel BEN','country'=>strtoupper($country),'lat'=>$lat,'lng'=>$lng]);exit;
-  }
-  if ($path === 'regional/rooms' && $method === 'GET') {
-    $lat=(float)($_GET['lat']??0); $lng=(float)($_GET['lng']??0);
-    $url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='.rawurlencode((string)$lat).'&lon='.rawurlencode((string)$lng).'&zoom=10&addressdetails=1';
-    $ctx=stream_context_create(['http'=>['timeout'=>3,'header'=>"User-Agent: BENApp/1.0\r\nAccept: application/json\r\n"]]); $raw=@file_get_contents($url,false,$ctx); $geo=$raw?json_decode($raw,true):null; $a=is_array($geo)?($geo['address']??[]):[];
-    $region=(string)($a['city']??$a['town']??$a['municipality']??$a['county']??$a['state']??'Bölgesel BEN'); $country=strtoupper((string)($a['country_code']??'tr')); $slug=strtolower(preg_replace('/[^a-z0-9]+/i','-',iconv('UTF-8','ASCII//TRANSLIT',$country.'-'.$region))); if($slug==='')$slug='tr-regional';
-    $q=$pdo->prepare('INSERT OR IGNORE INTO regional_rooms(slug,name,country) VALUES(?,?,?)');$q->execute([$slug,$region,$country]);$q=$pdo->prepare('SELECT id,slug,name,country FROM regional_rooms WHERE slug=?');$q->execute([$slug]);$room=$q->fetch(); echo json_encode(['ok'=>true,'room_id'=>$room['id']??null,'region'=>$region,'country'=>$country,'room'=>$room]);exit;
-  }
-  if ($path === 'regional/messages' && $method === 'GET') { $viewer=ben_require_user_id($pdo); $rid=(int)($_GET['room_id']??0); $q=$pdo->prepare('SELECT rm.*,u.username,u.avatar_url FROM regional_messages rm LEFT JOIN users u ON u.id=rm.user_id WHERE rm.room_id=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=rm.user_id) OR (b.blocker_id=rm.user_id AND b.blocked_id=?)) ORDER BY rm.id DESC LIMIT 100');$q->execute([$rid,$viewer,$viewer]);echo json_encode(array_reverse($q->fetchAll()));exit; }
-  if ($path === 'regional/messages' && $method === 'POST') { $rid=(int)($input['room_id']??0);$uid=ben_require_user_id($pdo);$body=trim((string)($input['body']??''));if($rid<=0||$uid<=0||$body===''){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Geçerli oda ve mesaj gerekli.']);exit;}$q=$pdo->prepare('INSERT INTO regional_messages(room_id,user_id,body) VALUES(?,?,?)');$q->execute([$rid,$uid,$body]);echo json_encode(['ok'=>true,'id'=>$pdo->lastInsertId()]);exit; }
   if ($path === 'rank' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     $query = $pdo->prepare(
@@ -251,23 +235,6 @@ try {
       ],
     ]);
   }
-  if ($path === 'live/ice-servers' && $method === 'GET') {
-    $uid=ben_require_user_id($pdo);
-    $stunUrls=['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478'];
-    $servers=[['urls'=>$stunUrls]];
-    $turnUrls=array_values(array_filter(array_map('trim',explode(',',(string)ben_env('BEN_TURN_URLS','')))));
-    $turnSecret=ben_env('BEN_TURN_SHARED_SECRET');
-    if(count($turnUrls)>0 && is_string($turnSecret) && trim($turnSecret)!==''){
-      // Coturn REST API credentials are signed on the server and expire quickly.
-      // Never ship the shared secret inside the mobile application.
-      $expiresAt=time()+3600;
-      $username=$expiresAt.':'.$uid;
-      $credential=base64_encode(hash_hmac('sha1',$username,$turnSecret,true));
-      $servers[]=['urls'=>$turnUrls,'username'=>$username,'credential'=>$credential];
-    }
-    ben_json(['ok'=>true,'ice_servers'=>$servers,'turn_available'=>count($servers)>1]);
-  }
-
   http_response_code(404); echo json_encode(['ok'=>false,'message'=>'Endpoint bulunamadı']);
 } catch (Throwable $e) {
   error_log(sprintf(
