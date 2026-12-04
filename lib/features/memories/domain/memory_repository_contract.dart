@@ -17,6 +17,8 @@ abstract interface class MemoryRepositoryContract {
 
   Future<void> deleteById(int id);
 
+  Future<void> update(Memory memory);
+
   Future<bool> toggleLike(int memoryId);
 
   Future<bool> toggleSave(int memoryId);
