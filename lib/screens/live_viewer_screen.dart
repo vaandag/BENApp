@@ -5,6 +5,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../core/network/api_client.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/live_chat_panel.dart';
@@ -12,7 +13,8 @@ import '../widgets/live_chat_panel.dart';
 class LiveViewerScreen extends StatefulWidget {
   final int liveId;
   final ConnectRepositoryContract connect;
-  const LiveViewerScreen({super.key, required this.liveId, required this.connect});
+  final EconomyRepositoryContract economy;
+  const LiveViewerScreen({super.key, required this.liveId, required this.connect, required this.economy});
   @override
   State<LiveViewerScreen> createState() => _LiveViewerScreenState();
 }
@@ -396,7 +398,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                 right: 14,
                 bottom: 14,
                 height: 188,
-                child: LiveChatPanel(liveId: widget.liveId),
+                child: LiveChatPanel(liveId: widget.liveId, connectRepository: widget.connect, economyRepository: widget.economy),
               ),
             Positioned(
               top: 0,
