@@ -625,6 +625,8 @@ class _HomeScreenState extends State<HomeScreen>
           onDelete: widget.onDelete,
           onRefresh: widget.onRefresh,
           socialRepository: widget.socialRepository,
+          apiClient: widget.apiClient,
+          memoryRepository: widget.memoryRepository,
         ),
       ),
     );
@@ -701,6 +703,8 @@ class _HomeScreenState extends State<HomeScreen>
           memories: widget.memories,
           worldRepository: widget.worldRepository,
           socialRepository: widget.socialRepository,
+          apiClient: widget.apiClient,
+          memoryRepository: widget.memoryRepository,
           focusMemory: memory,
         ),
       ),
@@ -949,6 +953,8 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
           memory: memory,
           memories: widget.memories,
           socialRepository: widget.socialRepository,
+          apiClient: widget.apiClient,
+          memoryRepository: widget.memoryRepository,
         ),
       ),
     );
@@ -1079,6 +1085,7 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                                 : story.memory?.type == MemoryType.video &&
                                         (story.memory!.video != null || story.memory!.mediaUrl?.contains('/media/') == true)
                                     ? _LocalVideoPreview(
+                                        apiClient: widget.apiClient,
                                         path: story.memory!.video ?? story.memory!.mediaUrl!,
                                         fallbackColor: BenTokens.panel,
                                         icon: story.icon,

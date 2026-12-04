@@ -15,6 +15,8 @@ import '../services/memory_repository.dart';
 import '../services/trust_safety_actions.dart';
 import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
+import '../features/memories/data/php_memory_repository.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
 import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
@@ -28,6 +30,8 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final Future<void> Function()? onRefresh;
   final bool openCommentsOnStart;
   final SocialRepositoryContract? socialRepository;
+  final ApiClient? apiClient;
+  final MemoryRepositoryContract? memoryRepository;
 
   const MemoryFullscreenViewer({
     super.key,
@@ -37,6 +41,8 @@ class MemoryFullscreenViewer extends StatefulWidget {
     this.onRefresh,
     this.openCommentsOnStart = false,
     this.socialRepository,
+    this.apiClient,
+    this.memoryRepository,
   });
 
   @override
@@ -45,7 +51,9 @@ class MemoryFullscreenViewer extends StatefulWidget {
 
 class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   final MemoryRepository _repository = MemoryRepository();
-  final ApiClient _api = ApiClient();
+  late final ApiClient _api = widget.apiClient ?? ApiClient();
+  MemoryRepositoryContract get _memoryRepository =>
+      widget.memoryRepository ?? PhpMemoryRepository(_api);
   SocialRepositoryContract get _socialRepository =>
       widget.socialRepository ?? ApiSocialRepository(_api);
   late Memory _memory;
@@ -166,19 +174,14 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     setState(() => _actionBusy = true);
     try {
       if (_isServerMemory) {
-        final result = await _api.post('memories/${_memory.id}/like');
-        final active = result is Map && result['active'] is bool
-            ? result['active'] as bool
-            : !_liked;
-        final count = result is Map
-            ? int.tryParse('${result['count'] ?? ''}')
-            : null;
+        final memoryId = int.parse(_memory.id);
+        final active = await _memoryRepository.toggleLike(memoryId);
         if (!mounted) return;
         setState(() {
           _liked = active;
           _memory = _memory.copyWith(
             isFavorite: active,
-            likesCount: count ?? (_memory.likesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff).toInt(),
+            likesCount: (_memory.likesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff).toInt(),
           );
         });
       } else {
@@ -206,19 +209,14 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     setState(() => _actionBusy = true);
     try {
       if (_isServerMemory) {
-        final result = await _api.post('memories/${_memory.id}/save');
-        final active = result is Map && result['active'] is bool
-            ? result['active'] as bool
-            : !_pinned;
-        final count = result is Map
-            ? int.tryParse('${result['count'] ?? ''}')
-            : null;
+        final memoryId = int.parse(_memory.id);
+        final active = await _memoryRepository.toggleSave(memoryId);
         if (!mounted) return;
         setState(() {
           _pinned = active;
           _memory = _memory.copyWith(
             isPinned: active,
-            savesCount: count ?? (_memory.savesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff).toInt(),
+            savesCount: (_memory.savesCount + (active ? 1 : -1)).clamp(0, 0x7fffffff).toInt(),
           );
         });
       } else {
@@ -311,7 +309,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
         deleted = await widget.onDelete!(_memory);
       } else {
         if (_isServerMemory) {
-          await _api.delete('memories/${_memory.id}');
+          await _memoryRepository.deleteById(int.parse(_memory.id));
         } else {
           await _repository.remove(_memory.id);
         }

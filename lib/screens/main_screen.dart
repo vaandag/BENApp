@@ -267,6 +267,9 @@ class _MainScreenState
             onDelete: _deleteMemory,
             onRefresh: _refreshMemories,
             openCommentsOnStart: openComments,
+            socialRepository: widget.dependencies.social,
+            apiClient: widget.dependencies.api,
+            memoryRepository: widget.dependencies.memories,
           ),
         ),
       );
@@ -708,6 +711,8 @@ class _MainScreenState
             memories: _memories,
             worldRepository: widget.dependencies.world,
             socialRepository: widget.dependencies.social,
+            apiClient: widget.dependencies.api,
+            memoryRepository: widget.dependencies.memories,
             focusMemory: _mapFocusMemory,
             embedded: true,
             profilePreview: _selectedIndex == 4,

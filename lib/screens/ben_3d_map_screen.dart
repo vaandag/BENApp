@@ -14,6 +14,8 @@ import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
+import '../features/memories/data/php_memory_repository.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -27,6 +29,8 @@ class Ben3DMapScreen extends StatefulWidget {
   final List<Memory> memories;
   final WorldRepositoryContract worldRepository;
   final SocialRepositoryContract? socialRepository;
+  final ApiClient? apiClient;
+  final MemoryRepositoryContract? memoryRepository;
   final bool embedded;
   final bool profilePreview;
   final Memory? focusMemory;
@@ -39,6 +43,8 @@ class Ben3DMapScreen extends StatefulWidget {
     required this.memories,
     required this.worldRepository,
     this.socialRepository,
+    this.apiClient,
+    this.memoryRepository,
     this.embedded = false,
     this.profilePreview = false,
     this.focusMemory,
@@ -56,6 +62,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   static const _style = 'https://tiles.openfreemap.org/styles/dark';
   static const _buildingsLayer = 'ben-3d-buildings';
 
+  late final ApiClient _api = widget.apiClient ?? ApiClient();
+  MemoryRepositoryContract get _memoryRepository =>
+      widget.memoryRepository ?? PhpMemoryRepository(_api);
   MapLibreMapController? _controller;
   bool _loading3D = false;
   bool _styleReady = false;
@@ -485,6 +494,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                               onDelete: widget.onDelete,
                               onRefresh: widget.onRefresh,
                               socialRepository: widget.socialRepository,
+                              apiClient: _api,
+                              memoryRepository: _memoryRepository,
                             ),
                           ),
                         ),
@@ -857,6 +868,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           onDelete: widget.onDelete,
           onRefresh: widget.onRefresh,
           socialRepository: widget.socialRepository,
+          apiClient: _api,
+          memoryRepository: _memoryRepository,
         ),
       ),
     );
@@ -1253,8 +1266,8 @@ class _WorldMemoryTile extends StatelessWidget {
                 else if (memory.type == MemoryType.photo &&
                     memory.mediaUrl?.trim().isNotEmpty == true)
                   Image.network(
-                    ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
-                    headers: ApiClient().authorizationHeaders,
+                    _api.resolveMediaUri(memory.mediaUrl!).toString(),
+                    headers: _api.authorizationHeaders,
                     fit: BoxFit.cover,
                     filterQuality: FilterQuality.high,
                     errorBuilder: (_, __, ___) => _fallback(accent),
@@ -1580,8 +1593,8 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                                                 else if (memory.type == MemoryType.photo &&
                                                     memory.mediaUrl?.trim().isNotEmpty == true)
                                                   Image.network(
-                                                    ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
-                                                    headers: ApiClient().authorizationHeaders,
+                                                    _api.resolveMediaUri(memory.mediaUrl!).toString(),
+                                                    headers: _api.authorizationHeaders,
                                                     fit: BoxFit.cover,
                                                     filterQuality: FilterQuality.high,
                                                     errorBuilder: (_, __, ___) => _memoryFallback(memory),
@@ -2188,8 +2201,8 @@ class _MemoryThumbState extends State<_MemoryThumb> {
               File(localPath).existsSync()
           ? VideoPlayerController.file(File(localPath))
           : VideoPlayerController.networkUrl(
-              ApiClient().resolveMediaUri(remotePath!),
-              httpHeaders: ApiClient().authorizationHeaders,
+              _api.resolveMediaUri(remotePath!),
+              httpHeaders: _api.authorizationHeaders,
             );
       await controller.initialize();
       await controller.setVolume(0);
@@ -2248,8 +2261,8 @@ class _MemoryThumbState extends State<_MemoryThumb> {
     } else if (memory.type == MemoryType.photo &&
         memory.mediaUrl?.isNotEmpty == true) {
       media = Image.network(
-        ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
-        headers: ApiClient().authorizationHeaders,
+        _api.resolveMediaUri(memory.mediaUrl!).toString(),
+        headers: _api.authorizationHeaders,
         width: 78,
         height: 92,
         fit: BoxFit.cover,
