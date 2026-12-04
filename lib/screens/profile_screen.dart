@@ -1331,6 +1331,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                                 final route = routes[index];
                                 return _RouteCard(
                                   route: route,
+                                  apiClient: widget.apiClient,
                                   onTap: () => _showMemoryGroup(
                                     'Anı rotası • ${_formatDate(route.date)}',
                                     route.memories,
@@ -1363,6 +1364,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                                 final memory = pins[index];
                                 return _PinCard(
                                   memory: memory,
+                                  apiClient: widget.apiClient,
                                   onTap: () => _showMemory(memory),
                                 );
                               },
@@ -1816,8 +1818,9 @@ class _MemoryCover extends StatelessWidget {
 
 class _RouteCard extends StatelessWidget {
   final _RouteGroup route;
+  final ApiClient apiClient;
   final VoidCallback onTap;
-  const _RouteCard({required this.route, required this.onTap});
+  const _RouteCard({required this.route, required this.apiClient, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1844,6 +1847,7 @@ class _RouteCard extends StatelessWidget {
                     children: [
                       _MemoryCover(
                         memory: cover,
+                        apiClient: apiClient,
                         fallback: const _ScenicFallback(icon: Icons.route_rounded),
                       ),
                       const DecoratedBox(
@@ -1897,8 +1901,9 @@ class _RouteCard extends StatelessWidget {
 
 class _PinCard extends StatelessWidget {
   final Memory memory;
+  final ApiClient apiClient;
   final VoidCallback onTap;
-  const _PinCard({required this.memory, required this.onTap});
+  const _PinCard({required this.memory, required this.apiClient, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1924,6 +1929,7 @@ class _PinCard extends StatelessWidget {
                     children: [
                       _MemoryCover(
                         memory: memory,
+                        apiClient: apiClient,
                         fallback: const _ScenicFallback(icon: Icons.location_on_rounded),
                       ),
                       const DecoratedBox(
