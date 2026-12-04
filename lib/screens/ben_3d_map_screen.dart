@@ -502,7 +502,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                               socialRepository: widget.socialRepository,
                               apiClient: _api,
                               memoryRepository: _memoryRepository,
-          connectRepository: widget.connectRepository,
                               connectRepository: widget.connectRepository,
                             ),
                           ),
@@ -878,6 +877,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           socialRepository: widget.socialRepository,
           apiClient: _api,
           memoryRepository: _memoryRepository,
+          connectRepository: widget.connectRepository,
         ),
       ),
     );
