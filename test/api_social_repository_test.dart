@@ -76,6 +76,62 @@ void main() {
       await api.close();
     }
   });
+  test('updateOwnProfile preserves profile fields and returns the saved user', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/users/profile');
+      expect(jsonDecode(request.body), {
+        'username': 'ben_user',
+        'bio': 'Yeni bio',
+        'avatar_url': '/api/media/avatar.webp',
+        'bio_font': 'default',
+        'bio_color': 123456,
+      });
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'user': {'id': 4, 'username': 'ben_user', 'avatar_url': '/api/media/avatar.webp'},
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final user = await ApiSocialRepository(api).updateOwnProfile(
+        username: ' ben_user ',
+        bio: 'Yeni bio',
+        avatarUrl: '/api/media/avatar.webp',
+        bioFont: 'default',
+        bioColor: 123456,
+      );
+      expect(user['username'], 'ben_user');
+      expect(user['id'], 4);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('getProgression maps the current account rank endpoint', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/rank');
+      return http.Response(
+        jsonEncode({'xp': 800, 'level': 2, 'badges': []}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final rank = await ApiSocialRepository(api).getProgression();
+      expect(rank['xp'], 800);
+      expect(rank['level'], 2);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('comment operations preserve existing routes and payloads', () async {
     final calls = <String>[];
     final client = MockClient((request) async {
