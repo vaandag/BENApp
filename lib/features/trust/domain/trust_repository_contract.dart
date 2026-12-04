@@ -10,4 +10,13 @@ abstract interface class TrustRepositoryContract {
     required String reason,
     String details = '',
   });
+
+  Future<List<Map<String, dynamic>>> listReports({String status = 'open'});
+
+  Future<void> resolveReport({
+    required int reportId,
+    required String status,
+  });
+
+  Future<List<Map<String, dynamic>>> searchAdminUsers(String query);
 }
