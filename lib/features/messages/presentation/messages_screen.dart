@@ -165,7 +165,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
     if (!mounted || chat == null) return;
     _initialConversationOpened = true;
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => _ChatScreen(chat: chat!)),
+      MaterialPageRoute(
+        builder: (_) => _ChatScreen(
+          chat: chat!,
+          repository: _repository,
+        ),
+      ),
     );
     if (mounted) _load();
   }
