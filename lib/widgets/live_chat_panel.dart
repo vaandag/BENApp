@@ -2,20 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../core/network/api_client.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
 
 class LiveChatPanel extends StatefulWidget {
   final int liveId;
-  const LiveChatPanel({super.key, required this.liveId});
+  final ConnectRepositoryContract connectRepository;
+  final EconomyRepositoryContract economyRepository;
+
+  const LiveChatPanel({
+    super.key,
+    required this.liveId,
+    required this.connectRepository,
+    required this.economyRepository,
+  });
 
   @override
   State<LiveChatPanel> createState() => _LiveChatPanelState();
 }
 
 class _LiveChatPanelState extends State<LiveChatPanel> {
-  final ApiClient _api = ApiClient();
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   Timer? _pollTimer;
@@ -39,7 +47,7 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
     final wasAtBottom = !_scroll.hasClients ||
         (_scroll.position.maxScrollExtent - _scroll.position.pixels) < 42;
     try {
-      final result = await _api.get('live/${widget.liveId}/chat');
+      final result = await widget.connectRepository.getLiveChat(widget.liveId);
       if (!mounted || result is! Map) return;
       final rawMessages = result['messages'] is List ? result['messages'] as List : const [];
       final rawGifts = result['gifts'] is List ? result['gifts'] as List : const [];
@@ -68,7 +76,10 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
     if (body.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      await _api.post('live/${widget.liveId}/chat', body: {'body': body});
+      await widget.connectRepository.sendLiveChatMessage(
+        liveId: widget.liveId,
+        body: body,
+      );
       _input.clear();
       await _load();
     } catch (error) {
@@ -108,7 +119,10 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
     );
     if (giftKey == null || !mounted) return;
     try {
-      await _api.post('live/${widget.liveId}/gift', body: {'gift_key': giftKey});
+      await widget.economyRepository.sendLiveGift(
+        liveId: widget.liveId,
+        giftKey: giftKey,
+      );
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
