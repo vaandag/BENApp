@@ -350,6 +350,69 @@ void main() {
     }
   });
 
+  test('live chat reads messages and posts through Connect', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET') {
+        expect(request.url.path, '/api/live/72/chat');
+        return http.Response(
+          jsonEncode({
+            'messages': [{'id': 4, 'body': 'Merhaba'}],
+            'gifts': [{'id': 2, 'gift_key': 'rose'}],
+            'host_user_id': 9,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.url.path, '/api/live/72/chat');
+      expect(jsonDecode(request.body), {'body': 'BEN canlı'});
+      return http.Response(
+        jsonEncode({'ok': true, 'id': 5}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiConnectRepository(api);
+      final chat = await repository.getLiveChat(72);
+      expect((chat['messages'] as List).single['body'], 'Merhaba');
+      expect((chat['gifts'] as List).single['gift_key'], 'rose');
+      expect(chat['host_user_id'], 9);
+      await repository.sendLiveChatMessage(liveId: 72, body: ' BEN canlı ');
+      expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
+        'GET /api/live/72/chat',
+        'POST /api/live/72/chat',
+      ]);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('live chat rejects invalid ids and blank messages', () async {
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    final repository = ApiConnectRepository(api);
+    try {
+      await expectLater(repository.getLiveChat(0), throwsArgumentError);
+      await expectLater(
+        repository.sendLiveChatMessage(liveId: 72, body: '   '),
+        throwsArgumentError,
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('named live methods preserve listing, ICE and session routes', () async {
     final calls = <String>[];
     final client = MockClient((request) async {
