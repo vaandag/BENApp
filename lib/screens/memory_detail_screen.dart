@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/memory.dart';
-import '../core/network/api_client.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -14,7 +14,7 @@ class MemoryDetailScreen extends StatelessWidget {
   final Future<bool> Function(Memory memory)? onDelete;
   final Future<void> Function()? onRefresh;
   final SocialRepositoryContract socialRepository;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
   final TrustRepositoryContract trustRepository;
@@ -25,7 +25,7 @@ class MemoryDetailScreen extends StatelessWidget {
     this.onDelete,
     this.onRefresh,
     required this.socialRepository,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.memoryRepository,
     required this.connectRepository,
     required this.trustRepository,
@@ -38,7 +38,7 @@ class MemoryDetailScreen extends StatelessWidget {
         onDelete: onDelete,
         onRefresh: onRefresh,
         socialRepository: socialRepository,
-        apiClient: apiClient,
+        mediaRepository: mediaRepository,
         memoryRepository: memoryRepository,
         connectRepository: connectRepository,
         trustRepository: trustRepository,
