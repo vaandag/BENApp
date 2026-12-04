@@ -220,6 +220,7 @@ class _MainScreenState
               memoryRepository: widget.dependencies.memories,
               apiClient: widget.dependencies.api,
               connectRepository: widget.dependencies.connect,
+            trustRepository: widget.dependencies.trust,
             ),
           ),
         );
