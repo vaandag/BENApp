@@ -717,7 +717,15 @@ class _MainScreenState
       onRefresh: _refreshMemories,
       onLoadMore: _loadMoreFeed,
       onCreate: _openMemoryMenu,
-      onOpenLive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(connect: widget.dependencies.connect))),
+      onOpenLive: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LiveScreen(
+            connect: widget.dependencies.connect,
+            economy: widget.dependencies.economy,
+          ),
+        ),
+      ),
       onOpenMap: (memory) {
         setState(() {
           _mapFocusMemory = memory;
