@@ -12,6 +12,7 @@ import '../features/memories/data/php_memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../models/memory.dart';
@@ -43,8 +44,9 @@ class ProfileScreen extends StatefulWidget {
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
   final Future<void> Function()? onRefreshMemories;
-  final MemoryRepositoryContract? memoryRepository;
-  final SocialRepositoryContract? socialRepository;
+  final MemoryRepositoryContract memoryRepository;
+  final SocialRepositoryContract socialRepository;
+  final TrustRepositoryContract trustRepository;
 
   const ProfileScreen({
     super.key,
@@ -59,8 +61,9 @@ class ProfileScreen extends StatefulWidget {
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
     this.onRefreshMemories,
-    this.memoryRepository,
-    this.socialRepository,
+    required this.memoryRepository,
+    required this.socialRepository,
+    required this.trustRepository,
   });
 
   @override
@@ -70,7 +73,6 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   int followers = 0;
   int followingCount = 0;
-  final ApiClient _api = ApiClient();
   late final MemoryRepositoryContract _memoryRepository;
   List<Memory> _remoteOwnMemories = const <Memory>[];
   bool _ownMemoriesLoaded = false;
@@ -132,8 +134,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _socialRepository = widget.socialRepository ?? ApiSocialRepository(_api);
-    _memoryRepository = widget.memoryRepository ?? PhpMemoryRepository(_api);
+    _socialRepository = widget.socialRepository;
+    _memoryRepository = widget.memoryRepository;
     _loadSocial();
     _loadOwnMemories();
   }
@@ -162,6 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return _ProfileExperience(
       memories: _profileMemories,
       socialRepository: widget.socialRepository,
+      trustRepository: widget.trustRepository,
       followers: followers,
       followingCount: followingCount,
       themeMode: widget.themeMode,
@@ -183,7 +186,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 class _ProfileExperience extends StatefulWidget {
   final List<Memory> memories;
-  final SocialRepositoryContract? socialRepository;
+  final SocialRepositoryContract socialRepository;
+  final TrustRepositoryContract trustRepository;
   final int followers;
   final int followingCount;
   final ThemeMode themeMode;
@@ -200,7 +204,8 @@ class _ProfileExperience extends StatefulWidget {
 
   const _ProfileExperience({
     required this.memories,
-    this.socialRepository,
+    required this.socialRepository,
+    required this.trustRepository,
     required this.followers,
     required this.followingCount,
     required this.themeMode,
@@ -250,8 +255,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
 
   Future<void> _loadAdminStatus() async {
     try {
-      final result = await _api.get('admin/status');
-      final isAdmin = result is Map && result['is_admin'] == true;
+      final isAdmin = await widget.trustRepository.isCurrentUserAdmin();
       if (mounted && isAdmin != _isAdmin) {
         setState(() => _isAdmin = isAdmin);
       }
@@ -692,7 +696,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 onTap: () {
                   Navigator.pop(sheetContext);
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const TrustSafetyScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => TrustSafetyScreen(
+                        repository: widget.trustRepository,
+                      ),
+                    ),
                   );
                 },
               ),
