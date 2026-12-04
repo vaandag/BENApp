@@ -6,13 +6,15 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../core/network/api_client.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/live_chat_panel.dart';
 
 class LiveStudioScreen extends StatefulWidget {
   final ConnectRepositoryContract connect;
-  const LiveStudioScreen({super.key, required this.connect});
+  final EconomyRepositoryContract economy;
+  const LiveStudioScreen({super.key, required this.connect, required this.economy});
   @override
   State<LiveStudioScreen> createState() => _LiveStudioScreenState();
 }
@@ -439,7 +441,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
                 right: 14,
                 bottom: 78,
                 height: 190,
-                child: LiveChatPanel(liveId: _liveId!),
+                child: LiveChatPanel(liveId: _liveId!, connectRepository: widget.connect, economyRepository: widget.economy),
               ),
             if (_live)
               Positioned(
