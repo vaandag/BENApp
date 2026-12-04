@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../modules/progression/routes.php';
+
 /**
  * BEN API composition root.
  *
@@ -22,7 +24,7 @@ function ben_dispatch_api_routes(
   ben_dispatch_trust_routes($pdo, $path, $method, $input, $query);
   ben_dispatch_social_routes($pdo, $path, $method, $input, $query);
   ben_dispatch_social_comment_routes($pdo, $path, $method, $input);
-  ben_dispatch_social_progress_routes($pdo, $path, $method);
+  ben_dispatch_progression_routes($pdo, $path, $method);
   ben_dispatch_connect_routes($pdo, $path, $method, $input, $query, $post);
   ben_dispatch_connect_live_routes($pdo, $path, $method, $input, $query);
   ben_dispatch_connect_aux_routes($pdo, $path, $method, $input, $query);
