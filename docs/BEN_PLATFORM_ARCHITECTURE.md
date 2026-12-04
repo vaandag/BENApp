@@ -1,7 +1,7 @@
 # BEN Platform — Architecture Baseline
 
 **Status:** Accepted direction  
-**Baseline:** V253  
+**Baseline:** V256  
 **Working branch:** `ui/ben-design-system-v1`
 
 ## Product definition
@@ -34,6 +34,7 @@ These are product boundaries. They do not imply separate servers or databases to
 - **Connect:** direct messages and notification operations use the Connect contract; the current implementation folder remains `features/messages/` for compatibility.
 - **Trust:** report, block/unblock, blocked-user list and fail-closed admin checks use the Trust contract.
 - **Intelligence:** the discovery service combines Social users and Memory results, filters the current user and avoids requests for short queries.
+- **Media:** Memory creation consumes a device media-capture contract for photo, video and audio selection; existing local-file persistence behavior is retained.
 
 The PHP server is still a modular-monolith migration target; client-side extraction has not yet moved public PHP routes or changed their payloads.
 

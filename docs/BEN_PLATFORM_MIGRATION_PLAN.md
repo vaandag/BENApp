@@ -1,6 +1,6 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V253 on `ui/ben-design-system-v1`
+**Current baseline:** V256 on `ui/ben-design-system-v1`
 
 ## Stage 0 — Baseline and guardrails
 
@@ -13,6 +13,7 @@
 
 - [x] Introduce the Identity contract and domain user model; retain the existing AuthService implementation.
 - [x] Introduce Memory, Social, Connect and Trust repository contracts.
+- [x] Introduce the Media capture contract and inject the device adapter into Memory creation.
 - [x] Make `AppDependencies` the composition root for shared remote repositories and orchestration services.
 - [x] Separate remote Memory repository operations from local draft/cache operations.
 - [ ] Continue removing remaining direct transport construction from feature screens.
