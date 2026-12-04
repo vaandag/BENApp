@@ -8,6 +8,7 @@ class PhpMemoryRepository implements MemoryRepositoryContract {
   PhpMemoryRepository(this._api);
   final ApiClient _api;
 
+  @override
   Future<List<Memory>> list({
     String query = '',
     int? userId,
@@ -28,6 +29,7 @@ class PhpMemoryRepository implements MemoryRepositoryContract {
 
   /// Load one memory for notification deep links. The API re-checks expiry,
   /// privacy and block rules before returning the content.
+  @override
   Future<Memory?> getById(int id) async {
     if (id <= 0) return null;
     final result = await _api.get('memories/$id');
@@ -53,7 +55,6 @@ class PhpMemoryRepository implements MemoryRepositoryContract {
     throw const FormatException('Anı tepkisi sunucu tarafından doğrulanamadı.');
   }
 
-  @override
   @override
   Future<void> deleteById(int id) async {
     if (id <= 0) throw ArgumentError('Geçerli anı kimliği gerekli.');
