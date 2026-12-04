@@ -7,7 +7,7 @@ import 'package:video_player/video_player.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../core/navigation/ben_routes.dart';
-import '../core/network/api_client.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
@@ -31,7 +31,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final bool openCommentsOnStart;
   final int? initialCommentId;
   final SocialRepositoryContract socialRepository;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
   final TrustRepositoryContract trustRepository;
@@ -45,7 +45,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
     this.openCommentsOnStart = false,
     this.initialCommentId,
     required this.socialRepository,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.memoryRepository,
     required this.connectRepository,
     required this.trustRepository,
@@ -57,7 +57,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
 
 class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   final MemoryRepository _repository = MemoryRepository();
-  late final ApiClient _api = widget.apiClient;
+  late final MediaRepositoryContract _mediaRepository = widget.mediaRepository;
   late final MemoryRepositoryContract _memoryRepository = widget.memoryRepository;
   late final SocialRepositoryContract _socialRepository = widget.socialRepository;
   late Memory _memory;
@@ -107,8 +107,8 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       final nextController = file.existsSync()
           ? VideoPlayerController.file(file)
           : VideoPlayerController.networkUrl(
-              _api.resolveMediaUri(source),
-              httpHeaders: _api.authorizationHeaders,
+              _mediaRepository.resolveProtectedMedia(source).uri,
+              httpHeaders: _mediaRepository.resolveProtectedMedia(source).headers,
             );
       controller = nextController;
       await nextController.initialize();
@@ -145,7 +145,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     try {
       final file = File(source);
       if (file.existsSync()) { await _audioPlayer.setFilePath(source); }
-      else { await _audioPlayer.setUrl(_api.resolveMediaUri(source).toString(), headers: _api.authorizationHeaders); }
+      else { await _audioPlayer.setUrl(_mediaRepository.resolveProtectedMedia(source).uri.toString(), headers: _mediaRepository.resolveProtectedMedia(source).headers); }
       if (mounted) setState(() { _audioReady = true; _audioLoading = false; });
     } catch (_) { if (mounted) setState(() { _audioReady = false; _audioLoading = false; _audioFailed = true; }); }
   }
@@ -400,8 +400,8 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
         minScale: .75,
         maxScale: 4,
         child: Image.network(
-          _api.resolveMediaUri(memory.mediaUrl!).toString(),
-          headers: _api.authorizationHeaders,
+          _mediaRepository.resolveProtectedMedia(memory.mediaUrl!).uri.toString(),
+          headers: _mediaRepository.resolveProtectedMedia(memory.mediaUrl!).headers,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.high,
           loadingBuilder: (context, child, progress) {
