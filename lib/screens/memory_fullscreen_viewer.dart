@@ -24,6 +24,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final Future<bool> Function(Memory memory)? onDelete;
   final Future<void> Function()? onRefresh;
   final bool openCommentsOnStart;
+  final int? initialCommentId;
 
   const MemoryFullscreenViewer({
     super.key,
@@ -32,6 +33,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
     this.onDelete,
     this.onRefresh,
     this.openCommentsOnStart = false,
+    this.initialCommentId,
   });
 
   @override
@@ -223,6 +225,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       memoryId: int.tryParse(_memory.id),
       memoryKey: _memory.id,
       initialCount: _memory.commentsCount,
+      initialCommentId: widget.initialCommentId,
     );
     final id = int.tryParse(_memory.id);
     if (id == null || !mounted) return;
