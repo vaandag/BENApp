@@ -12,6 +12,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/network/api_client.dart';
 import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
+import '../features/world/domain/world_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -25,6 +26,7 @@ import 'memory_fullscreen_viewer.dart';
 /// deneyimi verilir.
 class Ben3DMapScreen extends StatefulWidget {
   final List<Memory> memories;
+  final WorldRepositoryContract worldRepository;
   final bool embedded;
   final bool profilePreview;
   final Memory? focusMemory;
@@ -35,6 +37,7 @@ class Ben3DMapScreen extends StatefulWidget {
   const Ben3DMapScreen({
     super.key,
     required this.memories,
+    required this.worldRepository,
     this.embedded = false,
     this.profilePreview = false,
     this.focusMemory,
@@ -74,6 +77,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   LatLng? _initialCenter;
   bool _initialCenterReady = false;
   final LocationService _locationService = LocationService();
+  Timer? _regionResolveTimer;
+  int _regionResolutionRequest = 0;
+  int? _resolvedRegionLatBucket;
+  int? _resolvedRegionLngBucket;
+  String? _currentRegionLabel;
 
   double _zoom = 15.2;
   List<Memory> _visibleDiscoveryMemories = const <Memory>[];
@@ -204,6 +212,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   void dispose() {
     _previewSnapshotTimer?.cancel();
     _worldTileTimer?.cancel();
+    _regionResolveTimer?.cancel();
+    _regionResolutionRequest++;
     _worldTileProjectionRequest++;
     _pulseController.dispose();
     super.dispose();
@@ -423,7 +433,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
             Positioned(
               left: 14,
               top: widget.embedded ? 10 : 74,
-              child: const _MapPinLegend(),
+              child: _MapPinLegend(regionName: _currentRegionLabel),
             ),
           if (_streetMode)
             Positioned(
@@ -634,7 +644,60 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
+  void _scheduleRegionResolution() {
+    _regionResolveTimer?.cancel();
+    _regionResolveTimer = Timer(
+      const Duration(milliseconds: 650),
+      () => unawaited(_resolveRegionForCamera()),
+    );
+  }
+
+  Future<void> _resolveRegionForCamera() async {
+    final latitude = _target.latitude;
+    final longitude = _target.longitude;
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180) {
+      return;
+    }
+
+    // The backend caches geocoding by a 0.01-degree coordinate bucket.
+    // Match that bucket here to avoid duplicate requests within one area.
+    final latitudeBucket = (latitude * 100).round();
+    final longitudeBucket = (longitude * 100).round();
+    if (latitudeBucket == _resolvedRegionLatBucket &&
+        longitudeBucket == _resolvedRegionLngBucket) {
+      return;
+    }
+
+    _resolvedRegionLatBucket = latitudeBucket;
+    _resolvedRegionLngBucket = longitudeBucket;
+    final requestId = ++_regionResolutionRequest;
+    try {
+      final region = await widget.worldRepository.resolveRegion(
+        latitude,
+        longitude,
+      );
+      if (!mounted || requestId != _regionResolutionRequest) return;
+      final label = region.region.trim();
+      if (label.isNotEmpty && label != _currentRegionLabel) {
+        setState(() => _currentRegionLabel = label);
+      }
+    } catch (_) {
+      if (requestId == _regionResolutionRequest) {
+        _resolvedRegionLatBucket = null;
+        _resolvedRegionLngBucket = null;
+      }
+      // Region labels are supplemental; geocoding failures must never block
+      // map gestures, memory pins or location navigation.
+    }
+  }
+
   void _onCameraIdle() {
+    _scheduleRegionResolution();
     _scheduleWorldTileProjection(idle: true);
     if (!_styleReady || !mounted) return;
     final controller = _controller;
@@ -1620,7 +1683,8 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
 }
 
 class _MapPinLegend extends StatelessWidget {
-  const _MapPinLegend();
+  final String? regionName;
+  const _MapPinLegend({this.regionName});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1630,10 +1694,24 @@ class _MapPinLegend extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.white.withValues(alpha: .10)),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _LegendDot(color: Color(0xFFF2C66D)),
+            if (regionName != null && regionName!.isNotEmpty) ...[
+              const Icon(Icons.location_on_rounded, color: BenTokens.cyan, size: 11),
+              const SizedBox(width: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 100),
+                child: Text(
+                  regionName!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            const _LegendDot(color: Color(0xFFF2C66D)),
             SizedBox(width: 5),
             Text('Kişisel', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
             SizedBox(width: 11),

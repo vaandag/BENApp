@@ -10,6 +10,8 @@ import '../../features/trust/data/api_trust_repository.dart';
 import '../../features/trust/domain/trust_repository_contract.dart';
 import '../../features/economy/data/api_economy_repository.dart';
 import '../../features/economy/domain/economy_repository_contract.dart';
+import '../../features/world/data/api_world_repository.dart';
+import '../../features/world/domain/world_repository_contract.dart';
 import '../../features/intelligence/domain/discovery_search_service.dart';
 import '../../features/identity/domain/identity_repository_contract.dart';
 import '../../features/media/data/device_media_capture.dart';
@@ -31,6 +33,7 @@ final class AppDependencies {
     required this.social,
     required this.trust,
     required this.economy,
+    required this.world,
     required this.discoverySearch,
     required this.mediaCapture,
     required this.localMemoryRepository,
@@ -45,6 +48,7 @@ final class AppDependencies {
     final social = ApiSocialRepository(api);
     final trust = ApiTrustRepository(api);
     final economy = ApiEconomyRepository(api);
+    final world = ApiWorldRepository(api);
 
     return AppDependencies._(
       api: api,
@@ -54,6 +58,7 @@ final class AppDependencies {
       social: social,
       trust: trust,
       economy: economy,
+      world: world,
       mediaCapture: DeviceMediaCapture(),
       discoverySearch: DiscoverySearchService(
         socialRepository: social,
@@ -72,6 +77,7 @@ final class AppDependencies {
   final SocialRepositoryContract social;
   final TrustRepositoryContract trust;
   final EconomyRepositoryContract economy;
+  final WorldRepositoryContract world;
   final DiscoverySearchService discoverySearch;
   final MediaCaptureContract mediaCapture;
   final MemoryRepository localMemoryRepository;

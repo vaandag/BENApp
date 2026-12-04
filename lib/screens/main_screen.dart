@@ -702,6 +702,7 @@ class _MainScreenState
         ? Ben3DMapScreen(
             key: const PageStorageKey('ben-world-map-3d'),
             memories: _memories,
+            worldRepository: widget.dependencies.world,
             focusMemory: _mapFocusMemory,
             embedded: true,
             profilePreview: _selectedIndex == 4,
