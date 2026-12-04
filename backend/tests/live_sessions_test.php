@@ -68,22 +68,28 @@ $live->execute([8,'Visible host','Istanbul','host-visible']);
 $visibleHostLiveId = (int)$pdo->lastInsertId();
 $peer->execute(['host-visible',$visibleHostLiveId,8,'host']);
 $peer->execute(['viewer-hidden-by-block',$visibleHostLiveId,7,'viewer']);
+$live->execute([11,'Host blocked the viewer','Istanbul','host-blocked-viewer']);
+$blockedByHostLiveId = (int)$pdo->lastInsertId();
+$peer->execute(['host-blocked-viewer',$blockedByHostLiveId,11,'host']);
 $pdo->prepare('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(?,?)')
   ->execute([9,6]);
+$pdo->prepare('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(?,?)')
+  ->execute([11,9]);
 $pdo->prepare('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(?,?)')
   ->execute([9,7]);
 
 $forBlockedViewer = ben_get_active_live_sessions($pdo, 9);
 $forUnblockedViewer = ben_get_active_live_sessions($pdo, 10);
-$blockedViewerRows = array_column($forBlockedViewer, 'id');
+$blockedRowsById = [];
 $unblockedRowsById = [];
+foreach ($forBlockedViewer as $row) $blockedRowsById[(int)$row['id']] = $row;
 foreach ($forUnblockedViewer as $row) $unblockedRowsById[(int)$row['id']] = $row;
 $checks['live discovery hides hosts blocked in either direction'] =
-  !in_array($blockedHostLiveId, $blockedViewerRows, true) &&
-  count($forBlockedViewer) === 1 &&
-  (int)$forBlockedViewer[0]['id'] === $visibleHostLiveId;
+  !isset($blockedRowsById[$blockedHostLiveId]) &&
+  !isset($blockedRowsById[$blockedByHostLiveId]) &&
+  isset($blockedRowsById[$visibleHostLiveId]);
 $checks['live discovery viewer count excludes blocked viewers'] =
-  (int)$forBlockedViewer[0]['viewers'] === 0 &&
+  (int)$blockedRowsById[$visibleHostLiveId]['viewers'] === 0 &&
   (int)$unblockedRowsById[$visibleHostLiveId]['viewers'] === 1 &&
   isset($unblockedRowsById[$blockedHostLiveId]);
 
