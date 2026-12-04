@@ -35,7 +35,7 @@ These are product boundaries. They do not imply separate servers or databases to
 - **Connect:** direct messages, notification inbox/read/count, regional chat, live chat/signaling and admin announcement operations use named Connect methods; the current implementation folder remains `features/messages/` for compatibility. External APNs/FCM push delivery is still a separate integration.
 - **Trust:** report, block/unblock, blocked-user list, admin moderation, fail-closed admin checks and the server-backed account search-visibility preference use the Trust contract. Social search enforces the saved preference for authenticated and anonymous queries.
 - **Intelligence:** the discovery service combines Social users and Memory results, filters the current user and avoids requests for short queries.
-- **Media:** Memory creation consumes a device media-capture contract; avatar and memory-media uploads use the Media repository; protected delivery and local-file persistence behavior are retained.
+- **Media:** Memory creation consumes a device media-capture contract; avatar and memory-media uploads use the Media repository; memory uploads accept a stable per-memory upload ID so identical retries resolve to the same private media path; protected delivery and local-file persistence behavior are retained.
 
 The PHP server remains a modular monolith. Product routes now dispatch through domain handlers under `backend/modules/`; `backend/public/index.php` is retained as a thin public adapter for health, protected file streaming, legacy media relocation and module dispatch.
 
