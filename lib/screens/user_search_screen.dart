@@ -197,7 +197,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         followingId: widget.userId,
       );
       if (!mounted) return;
-      setState(() => _following = data is Map && data['active'] == true);
+      setState(() => _following = data['active'] == true);
       await _load();
     } catch (_) {}
   }
