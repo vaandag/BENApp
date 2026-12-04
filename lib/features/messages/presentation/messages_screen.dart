@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../widgets/ben_cosmic_backdrop.dart';
 import '../../../widgets/ben_surface.dart';
 import '../domain/connect_repository_contract.dart';
-import '../data/api_connect_repository.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../models/memory.dart';
 import '../../../services/auth_service.dart';
@@ -14,13 +12,13 @@ import '../../../widgets/ben_button.dart';
 
 class MessagesScreen extends StatefulWidget {
   final Memory? memoryToShare;
-  final ConnectRepositoryContract? repository;
+  final ConnectRepositoryContract repository;
   final int? initialUserId;
 
   const MessagesScreen({
     super.key,
     this.memoryToShare,
-    this.repository,
+    required this.repository,
     this.initialUserId,
   });
 
@@ -75,7 +73,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? ApiConnectRepository(ApiClient());
+    _repository = widget.repository;
     _load().then((_) {
       if (widget.initialUserId != null) _openInitialConversation();
     });
@@ -98,14 +96,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     _refreshing = true;
     try {
-      final raw = await _repository.get(
-        'messages/conversations',
-        query: {
-          'user_id': '$uid',
-        },
-      );
-
-      final list = raw is List ? raw : const <dynamic>[];
+      final list = await _repository.listConversations(userId: uid);
 
       final chats = list
           .whereType<Map>()
@@ -155,7 +146,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     if (chat == null) {
       try {
-        final result = await _repository.get('users/$userId');
+        final result = await _repository.getUser(userId);
         if (result is Map) {
           chat = _Chat(
             userId,
@@ -195,13 +186,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     _peopleSearchDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
-        final raw = await _repository.get(
-          'users',
-          query: {'q': query},
-        );
+        final list = await _repository.searchUsers(query);
 
         final uid = AuthService.currentUser?.id;
-        final list = raw is List ? raw : const <dynamic>[];
 
         final people = list
             .whereType<Map>()
@@ -578,12 +565,8 @@ class _ChatScreenState extends State<_ChatScreen> {
     _polling = true;
 
     try {
-      final raw = await _repository.get(
-        'messages',
-        query: {'with_user_id': '${widget.chat.id}'},
-      );
-      final rows = raw is List ? raw : const <dynamic>[];
-      final loaded = rows.whereType<Map>().map((row) {
+      final rows = await _repository.listMessages(widget.chat.id);
+      final loaded = rows.map((row) {
         final sender = int.tryParse('${row['sender_id']}') ?? 0;
         return _Message(
           int.tryParse('${row['id']}') ?? 0,
@@ -612,10 +595,7 @@ class _ChatScreenState extends State<_ChatScreen> {
         _scrollToLatest();
       }
 
-      await _repository.post(
-        'messages/read',
-        body: {'with_user_id': widget.chat.id},
-      );
+      await _repository.markConversationRead(widget.chat.id);
     } catch (_) {
       // A temporary network failure must not interrupt the open conversation.
     } finally {
@@ -642,19 +622,9 @@ class _ChatScreenState extends State<_ChatScreen> {
     }
 
     try {
-      final raw = await _repository.get(
-        'messages',
-        query: {
-          'user_id': '$uid',
-          'with_user_id': '${widget.chat.id}',
-        },
-      );
+      final list = await _repository.listMessages(widget.chat.id);
 
-      final list = raw is List ? raw : const <dynamic>[];
-
-      final loaded = list
-          .whereType<Map>()
-          .map((m) {
+      final loaded = list.map((m) {
             final sender =
                 int.tryParse('${m['sender_id']}') ?? 0;
 
@@ -672,13 +642,7 @@ class _ChatScreenState extends State<_ChatScreen> {
         setState(() => _messages = loaded);
       }
 
-      await _repository.post(
-        'messages/read',
-        body: {
-          'user_id': uid,
-          'with_user_id': widget.chat.id,
-        },
-      );
+      await _repository.markConversationRead(widget.chat.id);
     } catch (_) {}
 
     if (mounted) {
@@ -704,18 +668,10 @@ class _ChatScreenState extends State<_ChatScreen> {
     setState(() => _sending = true);
 
     try {
-      final r = await _repository.post(
-        'messages',
-        body: {
-          'sender_id': uid,
-          'receiver_id': widget.chat.id,
-          'body': text,
-        },
+      final id = await _repository.sendMessage(
+        receiverId: widget.chat.id,
+        body: text,
       );
-
-      final id = r is Map
-          ? int.tryParse('${r['id']}') ?? 0
-          : 0;
 
       if (mounted) {
         setState(() {
@@ -781,13 +737,9 @@ class _ChatScreenState extends State<_ChatScreen> {
               }
 
               try {
-                await _repository.post(
-                  'messages/${m.id}/edit',
-                  body: {
-                    'user_id':
-                        AuthService.currentUser?.id ?? 0,
-                    'body': t,
-                  },
+                await _repository.editMessage(
+                  messageId: m.id,
+                  body: t,
                 );
 
                 if (mounted) {
@@ -811,7 +763,7 @@ class _ChatScreenState extends State<_ChatScreen> {
     final m = _messages[i];
 
     try {
-      await _repository.delete('messages/${m.id}');
+      await _repository.deleteMessage(m.id);
 
       if (mounted) {
         setState(() => _messages.removeAt(i));
