@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'dart:ui';
 
 import '../core/theme/app_tokens.dart';
+import '../core/notifications/notification_destination.dart';
 import '../core/di/app_dependencies.dart';
 import '../core/network/api_client.dart';
 import '../features/memories/data/php_memory_repository.dart';
@@ -178,105 +179,97 @@ class _MainScreenState
   Future<void> _openNotificationDestination(
     Map<String, dynamic> notification,
   ) async {
-    final type = '${notification['type'] ?? ''}';
-    final targetType = '${notification['target_type'] ?? ''}';
-    final targetId = int.tryParse('${notification['target_id'] ?? ''}');
-    final actorId = int.tryParse('${notification['actor_user_id'] ?? ''}');
+    final destination = BenNotificationDestination.fromMap(notification);
 
-    if (type == 'announcement' || targetType == 'announcement') {
-      await _openNotificationDetails(notification);
-      return;
-    }
+    switch (destination.kind) {
+      case BenNotificationDestinationKind.announcement:
+        await _openNotificationDetails(notification);
+        return;
 
-    if (type == 'message') {
-      final userId = targetId ?? actorId;
-      if (userId != null && userId > 0) {
+      case BenNotificationDestinationKind.conversation:
+        final userId = destination.id;
+        if (userId != null) {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => MessagesScreen(initialUserId: userId),
+            ),
+          );
+        } else {
+          await _discardNotification(notification);
+        }
+        return;
+
+      case BenNotificationDestinationKind.profile:
+        final userId = destination.id;
+        if (userId != null) {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PublicProfileScreen(userId: userId),
+            ),
+          );
+        } else {
+          await _discardNotification(notification);
+        }
+        return;
+
+      case BenNotificationDestinationKind.live:
+        final liveId = destination.id;
+        if (liveId != null) {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => LiveViewerScreen(liveId: liveId),
+            ),
+          );
+        } else {
+          await _discardNotification(notification);
+        }
+        return;
+
+      case BenNotificationDestinationKind.memory:
+        final memoryId = destination.id;
+        if (memoryId == null) {
+          await _discardNotification(notification);
+          return;
+        }
+
+        Memory? memory;
+        for (final item in _memories) {
+          if (int.tryParse(item.id) == memoryId) {
+            memory = item;
+            break;
+          }
+        }
+        if (memory == null) {
+          try {
+            memory = await _phpRepository.getById(memoryId);
+          } catch (_) {
+            // A missing or inaccessible target is removed below.
+          }
+        }
+        if (!mounted) return;
+        if (memory == null) {
+          await _discardNotification(notification);
+          return;
+        }
+
         await Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => MessagesScreen(initialUserId: userId),
+            builder: (_) => MemoryFullscreenViewer(
+              memory: memory!,
+              memories: _memories,
+              onDelete: _deleteMemory,
+              onRefresh: _refreshMemories,
+              openCommentsOnStart: destination.openComments,
+              initialCommentId: destination.commentId,
+            ),
           ),
         );
-      } else {
-        await _discardNotification(notification);
-      }
-      return;
-    }
+        return;
 
-    if (targetType == 'user' || type == 'follow') {
-      final userId = targetId ?? (type == 'follow' ? actorId : null);
-      if (userId != null && userId > 0) {
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PublicProfileScreen(userId: userId),
-          ),
-        );
-      } else {
-        await _discardNotification(notification);
-      }
-      return;
-    }
-
-    if (targetType == 'live' || type == 'live_gift') {
-      if (targetId != null && targetId > 0) {
-        await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId)),
-        );
-      } else {
-        await _discardNotification(notification);
-      }
-      return;
-    }
-
-    const memoryNotificationTypes = {
-      'like',
-      'comment',
-      'comment_reply',
-      'comment_like',
-    };
-    if (targetType == 'memory' || memoryNotificationTypes.contains(type)) {
-      if (targetId == null || targetId <= 0) {
+      case BenNotificationDestinationKind.invalid:
         await _discardNotification(notification);
         return;
-      }
-
-      Memory? memory;
-      for (final item in _memories) {
-        if (int.tryParse(item.id) == targetId) {
-          memory = item;
-          break;
-        }
-      }
-      if (memory == null) {
-        try {
-          memory = await _phpRepository.getById(targetId);
-        } catch (_) {
-          // The full-page fallback below explains unavailable content.
-        }
-      }
-      if (!mounted) return;
-      if (memory == null) {
-        await _discardNotification(notification);
-        return;
-      }
-
-      final openComments = type == 'comment' ||
-          type == 'comment_reply' ||
-          type == 'comment_like';
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => MemoryFullscreenViewer(
-            memory: memory!,
-            memories: _memories,
-            onDelete: _deleteMemory,
-            onRefresh: _refreshMemories,
-            openCommentsOnStart: openComments,
-          ),
-        ),
-      );
-      return;
     }
-
-    await _discardNotification(notification);
   }
 
   Future<void> _loadMemories() async {
