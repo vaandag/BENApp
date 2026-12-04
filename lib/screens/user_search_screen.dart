@@ -4,27 +4,34 @@ import '../widgets/ben_secondary_bottom_nav.dart';
 import '../core/network/api_client.dart';
 import '../services/auth_service.dart';
 import '../models/memory.dart';
-import '../features/memories/data/php_memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import 'memory_fullscreen_viewer.dart';
 import '../services/trust_safety_actions.dart';
-import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
-import '../features/trust/data/api_trust_repository.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 
 class UserSearchScreen extends StatefulWidget {
-  final SocialRepositoryContract? repository;
-  final MemoryRepositoryContract? memoryRepository;
+  final SocialRepositoryContract repository;
+  final MemoryRepositoryContract memoryRepository;
+  final TrustRepositoryContract trustRepository;
+  final ApiClient apiClient;
+  final ConnectRepositoryContract connectRepository;
 
-  const UserSearchScreen({super.key, this.repository, this.memoryRepository});
+  const UserSearchScreen({
+    super.key,
+    required this.repository,
+    required this.memoryRepository,
+    required this.trustRepository,
+    required this.apiClient,
+    required this.connectRepository,
+  });
 
   @override
   State<UserSearchScreen> createState() => _UserSearchScreenState();
 }
 
 class _UserSearchScreenState extends State<UserSearchScreen> {
-  final ApiClient _api = ApiClient();
   late final SocialRepositoryContract _socialRepository;
   final TextEditingController _controller = TextEditingController();
   List<Map<String, dynamic>> _users = [];
@@ -33,7 +40,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   @override
   void initState() {
     super.initState();
-    _socialRepository = widget.repository ?? ApiSocialRepository(_api);
+    _socialRepository = widget.repository;
   }
 
   Future<void> _search() async {
@@ -113,7 +120,10 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                       builder: (_) => PublicProfileScreen(
                                         userId: id,
                                         repository: _socialRepository,
+                                        trustRepository: widget.trustRepository,
                                         memoryRepository: widget.memoryRepository,
+                                        apiClient: widget.apiClient,
+                                        connectRepository: widget.connectRepository,
                                       ),
                                     ),
                                   ),
@@ -130,16 +140,20 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
 
 class PublicProfileScreen extends StatefulWidget {
   final int userId;
-  final SocialRepositoryContract? repository;
-  final TrustRepositoryContract? trustRepository;
-  final MemoryRepositoryContract? memoryRepository;
+  final SocialRepositoryContract repository;
+  final TrustRepositoryContract trustRepository;
+  final MemoryRepositoryContract memoryRepository;
+  final ApiClient apiClient;
+  final ConnectRepositoryContract connectRepository;
 
   const PublicProfileScreen({
     super.key,
     required this.userId,
-    this.repository,
-    this.trustRepository,
-    this.memoryRepository,
+    required this.repository,
+    required this.trustRepository,
+    required this.memoryRepository,
+    required this.apiClient,
+    required this.connectRepository,
   });
 
   @override
@@ -147,7 +161,6 @@ class PublicProfileScreen extends StatefulWidget {
 }
 
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
-  final ApiClient _api = ApiClient();
   late final SocialRepositoryContract _socialRepository;
   late final TrustRepositoryContract _trustRepository;
   late final MemoryRepositoryContract _memoryRepository;
@@ -160,9 +173,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _socialRepository = widget.repository ?? ApiSocialRepository(_api);
-    _trustRepository = widget.trustRepository ?? ApiTrustRepository(_api);
-    _memoryRepository = widget.memoryRepository ?? PhpMemoryRepository(_api);
+    _socialRepository = widget.repository;
+    _trustRepository = widget.trustRepository;
+    _memoryRepository = widget.memoryRepository;
     _load();
   }
 
@@ -348,11 +361,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 .take(12)
                 .map((memory) => _PublicMemoryTile(
                       memory: memory,
+                      apiClient: widget.apiClient,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => MemoryFullscreenViewer(
                             memory: memory,
                             memories: _memories,
+                            socialRepository: _socialRepository,
+                            apiClient: widget.apiClient,
+                            memoryRepository: _memoryRepository,
+                            connectRepository: widget.connectRepository,
                           ),
                         ),
                       ),
@@ -391,11 +409,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 .take(30)
                 .map((memory) => _PublicMemoryTile(
                       memory: memory,
+                      apiClient: widget.apiClient,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => MemoryFullscreenViewer(
                             memory: memory,
                             memories: _memories,
+                            socialRepository: _socialRepository,
+                            apiClient: widget.apiClient,
+                            memoryRepository: _memoryRepository,
+                            connectRepository: widget.connectRepository,
                           ),
                         ),
                       ),
@@ -408,10 +431,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
 
 class _PublicMemoryTile extends StatelessWidget {
   final Memory memory;
+  final ApiClient apiClient;
   final VoidCallback onTap;
 
   const _PublicMemoryTile({
     required this.memory,
+    required this.apiClient,
     required this.onTap,
   });
 
@@ -429,8 +454,8 @@ class _PublicMemoryTile extends StatelessWidget {
         url != null &&
         url.contains('/media/')) {
       return Image.network(
-        ApiClient().resolveMediaUri(url).toString(),
-        headers: ApiClient().authorizationHeaders,
+        apiClient.resolveMediaUri(url).toString(),
+        headers: apiClient.authorizationHeaders,
         width: 64,
         height: 64,
         fit: BoxFit.cover,
