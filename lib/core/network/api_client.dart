@@ -113,7 +113,7 @@ class ApiClient {
     request.files.add(await http.MultipartFile.fromPath(field, path));
 
     try {
-      final streamed = await request.send().timeout(_uploadTimeout);
+      final streamed = await _client.send(request).timeout(_uploadTimeout);
       final response = await http.Response.fromStream(streamed);
       final decoded = _decode(response.body);
       _throwForStatus(response, decoded);
