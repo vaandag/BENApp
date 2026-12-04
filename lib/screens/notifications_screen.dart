@@ -59,7 +59,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           _repository.listNotifications(userId: id),
           _repository.unreadNotificationCount(),
         ]);
-        final items = results[0] as List<Map<String, dynamic>>
+        final items = (results[0] as List<Map<String, dynamic>>)
           ..sort((a, b) {
             final aId = int.tryParse('${a['id']}') ?? 0;
             final bId = int.tryParse('${b['id']}') ?? 0;
