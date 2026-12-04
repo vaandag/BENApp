@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V333 verified at `2dd2a274b00f31fde2926161eb1b05cc6574a9b3` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V333_STATUS.md`  
-**Quality gate:** [GitHub Actions #47300793905](https://github.com/vaandag/BENApp/actions/runs/47300793905) — PHP, Flutter analysis and 91 Flutter tests passed.
+**Current baseline:** V334 verified at `8b60684234e7c96c87ef04b933fbfd6a8a2bc6b5` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V334_STATUS.md`  
+**Quality gate:** [GitHub Actions #47301898499](https://github.com/vaandag/BENApp/actions/runs/47301898499) — PHP, Flutter analysis and 95 Flutter tests passed.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -18,6 +18,9 @@
 - [x] Introduce the Media capture contract and inject the device adapter into Memory creation.
 - [x] Make `AppDependencies` the composition root for shared remote repositories and orchestration services.
 - [x] Separate remote Memory repository operations from local draft/cache operations.
+- [x] Scope pending offline Memory sync queues by authenticated account.
+- [x] Persist the local draft owner before queueing and stop sync on account change.
+- [x] Migrate legacy unscoped queue entries only after local owner verification.
 - [ ] Continue removing remaining direct transport construction from feature screens.
 - [x] Introduce a shared immutable cursor-page envelope for Memory and Connect notification feeds.
 - [x] Preserve backend error codes and request-correlation IDs in typed client exceptions.
@@ -70,6 +73,7 @@
 - [x] Route coin transfers/live gifts through Economy from the live UI.
 - [x] Keep the 2D map deprecated and out of the primary navigation.
 - [ ] Finish device-level validation for camera/pin lifecycle, upload retry, notification deep links and moderation journeys.
+- [x] Isolate offline pending Memory synchronization by account and protect in-flight upload/create from account changes.
 - [x] Persist and enforce the account's search discoverability preference through Trust and Social.
 - [ ] Connect APNs/FCM native delivery if remote push notifications are required for the release scope.
 
@@ -85,7 +89,7 @@
 
 ## Current implementation milestone
 
-The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 through V332 quality-only workflows passed the configured PHP behavior tests, Flutter analysis and Flutter test suites. V330 is verified by #47299047436 (85 tests); V331 and V332 are verified by #47299574647 and #47300260881 (90 tests each). V332 also verifies notification destination metadata through Connect, Messaging and Social backend tests.
+The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 through V334 quality-only workflows passed the configured PHP behavior tests, Flutter analysis and Flutter test suites. V330 is verified by #47299047436 (85 tests); V331/V332 by #47299574647 and #47300260881 (90 tests); V333 by #47300793905 (91 tests); V334 by #47301898499 (95 tests). V334 verifies account-isolated pending-memory queues and owner-checked legacy migration.
 
 ## Stage 6 — Backend modular monolith
 
@@ -98,4 +102,4 @@ The client has live domain boundaries and adapters for Identity, Memory, World, 
 - [x] Extract Economy coin transfer and live-gift transaction logic.
 - [x] Move shared HTTP, auth/session/rate limiting, schema and database bootstrap under `backend/core/`.
 - [x] Move Identity, Memory, Social, Connect, Trust, Media, Economy and World API route groups behind module dispatchers while retaining the public route adapter.
-- [x] Run PHP syntax and backend behavior tests through the quality-only workflow; latest V328 run passed.
+- [x] Run PHP syntax and backend behavior tests through the quality-only workflow; V334 quality run #47301898499 passed.

@@ -124,7 +124,8 @@ The target layout is being reached incrementally. The public entry point and com
 ## Data ownership
 
 - Remote account content and relationships are authoritative on the BEN API.
-- Local persistence supports drafts, cache and explicitly queued offline work.
+- Local persistence supports drafts and cache; explicitly queued offline work is scoped to the authenticated account.
+- Pending Memory sync records their owner before queueing. Legacy unscoped entries migrate only after the stored Memory owner matches the current account; an account switch stops the in-flight sync loop.
 - A successful local write must not be presented as server-synced until the server confirms it.
 - Memory IDs, owner identity, privacy and expiry are validated at the API boundary.
 - World map points are projections of authorized memory/place data, not a separate duplicate memory store.
