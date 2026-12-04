@@ -1,53 +1,140 @@
 import 'package:flutter/material.dart';
-import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
-import '../services/auth_service.dart';
 import '../services/location_service.dart';
+import '../features/world/domain/world_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/social/domain/social_repository_contract.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 class CommunityScreen extends StatefulWidget {
-  const CommunityScreen({super.key});
-  @override State<CommunityScreen> createState() => _CommunityScreenState();
+  final WorldRepositoryContract worldRepository;
+  final ConnectRepositoryContract connectRepository;
+  final SocialRepositoryContract socialRepository;
+
+  const CommunityScreen({
+    super.key,
+    required this.worldRepository,
+    required this.connectRepository,
+    required this.socialRepository,
+  });
+
+  @override
+  State<CommunityScreen> createState() => _CommunityScreenState();
 }
 
-class _CommunityScreenState extends State<CommunityScreen> with SingleTickerProviderStateMixin {
-  final _api = ApiClient();
-  final _location = LocationService();
+class _CommunityScreenState extends State<CommunityScreen>
+    with SingleTickerProviderStateMixin {
+  final LocationService _location = LocationService();
   late final TabController _tabs = TabController(length: 2, vsync: this);
-  final _message = TextEditingController();
-  String? _roomId;
+  final TextEditingController _message = TextEditingController();
+  int? _roomId;
   String _regionName = 'Bölgen hazırlanıyor…';
-  List<dynamic> _messages = const [];
+  List<Map<String, dynamic>> _messages = const [];
   Map<String, dynamic> _rank = const {};
   bool _busy = true;
+  bool _sending = false;
+  bool _loadingMessages = false;
 
-  @override void initState() { super.initState(); _prepare(); }
-  @override void dispose() { _tabs.dispose(); _message.dispose(); super.dispose(); }
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _message.dispose();
+    super.dispose();
+  }
 
   Future<void> _prepare() async {
     try {
-      final r = await _location.getCurrent(context, showFeedback: false);
-      if (r.snapshot != null) {
-        final rooms = await _api.get('regional/rooms', query: {'lat': '${r.snapshot!.latLng.latitude}', 'lng': '${r.snapshot!.latLng.longitude}'});
-        if (rooms is Map) { _roomId = rooms['room_id']?.toString(); _regionName = rooms['region']?.toString() ?? 'Bölgesel sohbet'; }
-        if (_roomId != null) await _loadMessages();
-      } else { _regionName = 'Konum olmadan bölgesel oda belirlenemiyor'; }
-      final rank = await _api.get('rank', query: {'user_id': '${AuthService.currentUser?.id ?? 1}'});
-      if (rank is Map) _rank = Map<String,dynamic>.from(rank);
-    } catch (_) {}
-    if (mounted) setState(() => _busy = false);
+      final location = await _location.getCurrent(
+        context,
+        showFeedback: false,
+      );
+      if (location.snapshot != null) {
+        final point = location.snapshot!.latLng;
+        final room = await widget.worldRepository.getOrCreateRegionalRoom(
+          point.latitude,
+          point.longitude,
+        );
+        _roomId = room.id;
+        _regionName = room.name;
+        await _loadMessages();
+      } else {
+        _regionName = 'Konum olmadan bölgesel oda belirlenemiyor';
+      }
+
+      _rank = await widget.socialRepository.getProgression();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error.toString().replaceFirst('ApiException: ', ''),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _loadMessages() async {
-    if (_roomId == null) return;
-    try { final r = await _api.get('regional/messages', query: {'room_id': _roomId!}); if (mounted && r is List) setState(() => _messages = r); } catch (_) {}
+    final roomId = _roomId;
+    if (roomId == null || _loadingMessages) return;
+    _loadingMessages = true;
+    try {
+      final messages = await widget.connectRepository.listRegionalMessages(
+        roomId,
+      );
+      if (mounted) {
+        setState(() => _messages = messages);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Bölgesel mesajlar alınamadı: ${error.toString().replaceFirst('ApiException: ', '')}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      _loadingMessages = false;
+    }
   }
 
   Future<void> _send() async {
-    final body = _message.text.trim(); if (body.isEmpty || _roomId == null) return;
-    _message.clear();
-    try { await _api.post('regional/messages', body: {'room_id': _roomId, 'user_id': AuthService.currentUser?.id ?? 1, 'body': body}); await _loadMessages(); }
-    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('ApiException: ', '')))); }
+    final body = _message.text.trim();
+    final roomId = _roomId;
+    if (_sending || body.isEmpty || roomId == null) return;
+
+    setState(() => _sending = true);
+    try {
+      await widget.connectRepository.sendRegionalMessage(
+        roomId: roomId,
+        body: body,
+      );
+      _message.clear();
+      await _loadMessages();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error.toString().replaceFirst('ApiException: ', ''),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override Widget build(BuildContext context) {
