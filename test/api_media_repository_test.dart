@@ -7,6 +7,32 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('protected media requests use BEN origin and current auth headers', () async {
+    final api = ApiClient(
+      client: MockClient((_) async => http.Response('{}', 200)),
+      baseUrl: 'https://api.example.test/api',
+    );
+    ApiClient.token = 'media-test-token';
+    try {
+      final request = ApiMediaRepository(api).resolveProtectedMedia(
+        'https://untrusted.example/old-prefix/media/photo_123.webp?download=1',
+      );
+
+      expect(
+        request.uri,
+        Uri.parse('https://api.example.test/api/media/photo_123.webp'),
+      );
+      expect(request.headers['Accept'], '*/*');
+      expect(
+        request.headers['Authorization'],
+        'Bearer media-test-token',
+      );
+    } finally {
+      ApiClient.token = null;
+      await api.close();
+    }
+  });
+
   test('avatar upload uses the authenticated media endpoint and field', () async {
     final directory = await Directory.systemTemp.createTemp('ben-avatar-test-');
     final file = File('${directory.path}/avatar.webp');
