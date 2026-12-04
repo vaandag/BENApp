@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V356 at `8b544ff677557a231301b5a354ffcb6c2cc21d76` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V356_STATUS.md`  
-**Quality gate:** V356 run #139 validates the recovered LiveChatPanel together with the V355 Identity password change.
+**Current baseline:** V362 at `3844c848d0ec2f75dd705fbbea65049c8586e95f` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V362_STATUS.md`  
+**Quality gate:** V362 Quality Gate #145 passed all configured PHP behavior checks, Flutter Analyze and the full Flutter test suite.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -76,7 +76,7 @@
 - [x] Route regional-room creation and the single 3D map through World.
 - [x] Route coin transfers/live gifts through Economy from the live UI.
 - [x] Refresh the authenticated user's cached coin balance from the live-gift receipt after a successful transfer.
-- [ ] Persist unresolved live-gift idempotency keys per account and live room so a process restart cannot turn an ambiguous retry into a second charge. (V354 attempt reverted in V356 after Flutter Analyze found malformed Dart syntax; same-process retry protection remains.)
+- [x] Persist unresolved live-gift idempotency keys per account and live room so a process restart cannot turn an ambiguous retry into a second charge. V362 isolates persistence in a testable Economy store and restores the same request key before retry.
 - [x] Make coin gifts and live-room gifts idempotent using sender-scoped request keys; duplicate retries do not debit twice and conflicting key reuse is rejected.
 - [x] Keep the 2D map deprecated and out of the primary navigation.
 - [x] Route protected media retrieval for profile, public profile, search, fullscreen/detail and timeline paths through the Media contract.
@@ -112,3 +112,15 @@ The client has live domain boundaries and adapters for Identity, Memory, World, 
 - [x] Move shared HTTP, auth/session/rate limiting, schema and database bootstrap under `backend/core/`.
 - [x] Move Identity, Memory, Social, Connect, Trust, Media, Economy and World API route groups behind module dispatchers while retaining the public route adapter.
 - [x] Run PHP syntax and backend behavior tests through the quality-only workflow; V334 quality run #47301898499 passed.
+
+
+## Latest verified increments — V340 to V362
+
+- V340–V342: Finished remaining Explore/map-detail protected-media retrieval through Media; removed generic Connect HTTP passthrough methods; confirmed active navigation retains MapLibre 3D while legacy 2D remains outside it.
+- V343–V347: Added live-gift duplicate-submit protection, server-side idempotency for coin transfers/live gifts, unique ledger/event indexes and migration tests. Identity password change verifies the existing password, preserves the current session and revokes other account sessions.
+- V348–V351: Added pull-to-refresh to Trust settings; enforced bilateral block rules on direct profiles, follower/following, notification feeds/unread counts and live discovery/viewer counts.
+- V352–V357: Updated cached wallet from the server receipt and repaired/verified LiveChatPanel after an intermediate persistence attempt caused a Dart syntax failure.
+- V358–V361: Added per-IP/account World geocoding limits and a global cache-miss provider limit; added and corrected regression tests for World cache behavior and bilateral Trust filtering in live discovery.
+- V362: Added account- and live-room-scoped persistent pending live-gift request storage in an isolated Economy service. Restarts retain the same idempotency key, invalid/corrupt records are discarded, and five focused Flutter tests cover restoration, account/room isolation, clear behavior and invalid payloads.
+
+Latest quality verification: V362 run #145 (47326393082) passed PHP syntax, API router and all configured backend behavior checks (including password change, coin idempotency, notifications, live sessions and World regions), Flutter Analyze and Flutter tests. This verifies repository tests, not physical-device behavior or production provider configuration.
