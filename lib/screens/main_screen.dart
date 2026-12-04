@@ -220,7 +220,6 @@ class _MainScreenState
               memoryRepository: widget.dependencies.memories,
               apiClient: widget.dependencies.api,
               connectRepository: widget.dependencies.connect,
-            trustRepository: widget.dependencies.trust,
             ),
           ),
         );
@@ -288,6 +287,7 @@ class _MainScreenState
             apiClient: widget.dependencies.api,
             memoryRepository: widget.dependencies.memories,
             connectRepository: widget.dependencies.connect,
+            trustRepository: widget.dependencies.trust,
           ),
         ),
       );
@@ -703,6 +703,7 @@ class _MainScreenState
       socialRepository: widget.dependencies.social,
       worldRepository: widget.dependencies.world,
       connectRepository: widget.dependencies.connect,
+      trustRepository: widget.dependencies.trust,
       connectionMemories: _connectionMemories,
       currentUser: widget.currentUser,
       onDelete: _deleteMemory,
@@ -731,6 +732,7 @@ class _MainScreenState
             apiClient: widget.dependencies.api,
             memoryRepository: widget.dependencies.memories,
             connectRepository: widget.dependencies.connect,
+            trustRepository: widget.dependencies.trust,
             focusMemory: _mapFocusMemory,
             embedded: true,
             profilePreview: _selectedIndex == 4,
