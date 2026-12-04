@@ -4,15 +4,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:benapp/models/memory.dart';
 import 'package:benapp/screens/home_screen.dart';
 import 'package:benapp/screens/memory_fullscreen_viewer.dart';
+import 'package:benapp/core/network/api_client.dart';
+import 'package:benapp/features/memories/data/php_memory_repository.dart';
+import 'package:benapp/features/social/data/api_social_repository.dart';
+import 'package:benapp/features/world/data/api_world_repository.dart';
+import 'package:benapp/features/messages/data/api_connect_repository.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:benapp/services/auth_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Memory story;
+  late ApiClient api;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    api = ApiClient(
+      client: MockClient((_) async => http.Response(
+        '{}',
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      )),
+      baseUrl: 'https://api.example.test/api',
+    );
     story = Memory(
       id: 'story-test-1',
       ownerId: 2,
@@ -25,8 +41,9 @@ void main() {
     );
   });
 
-  tearDown(() {
+  tearDown(() async {
     AuthService.currentUser = null;
+    await api.close();
   });
 
   Future<void> openStory(WidgetTester tester) async {
@@ -36,6 +53,11 @@ void main() {
         home: Scaffold(
           body: HomeScreen(
             memories: const [],
+            apiClient: api,
+            memoryRepository: PhpMemoryRepository(api),
+            socialRepository: ApiSocialRepository(api),
+            worldRepository: ApiWorldRepository(api),
+            connectRepository: ApiConnectRepository(api),
             connectionMemories: [story],
             currentUser: const BenUser(
               id: 1,
