@@ -197,6 +197,7 @@ class _MainScreenState
             builder: (_) => PublicProfileScreen(
               userId: userId,
               repository: widget.dependencies.social,
+              trustRepository: widget.dependencies.trust,
             ),
           ),
         );
@@ -948,6 +949,7 @@ class _MainScreenState
       MaterialPageRoute(
         builder: (_) => GlobalSearchScreen(
           socialRepository: widget.dependencies.social,
+          trustRepository: widget.dependencies.trust,
         ),
       ),
     );
@@ -970,7 +972,9 @@ class _MainScreenState
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const TrustSafetyScreen(),
+                    builder: (_) => TrustSafetyScreen(
+                      repository: widget.dependencies.trust,
+                    ),
                   ),
                 );
               },

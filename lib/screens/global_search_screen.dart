@@ -8,6 +8,7 @@ import '../core/theme/app_tokens.dart';
 import '../features/memories/data/php_memory_repository.dart';
 import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -15,8 +16,13 @@ import 'user_search_screen.dart';
 
 class GlobalSearchScreen extends StatefulWidget {
   final SocialRepositoryContract? socialRepository;
+  final TrustRepositoryContract? trustRepository;
 
-  const GlobalSearchScreen({super.key, this.socialRepository});
+  const GlobalSearchScreen({
+    super.key,
+    this.socialRepository,
+    this.trustRepository,
+  });
 
   @override
   State<GlobalSearchScreen> createState() => _GlobalSearchScreenState();
@@ -171,6 +177,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             onTap: id <= 0 ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(
               userId: id,
               repository: _socialRepository,
+              trustRepository: widget.trustRepository,
             ))),
           );
         },

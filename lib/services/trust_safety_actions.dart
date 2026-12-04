@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
+import '../features/trust/data/api_trust_repository.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 
 class TrustSafetyActions {
   static const _reasons = <String, String>{
@@ -19,6 +21,7 @@ class TrustSafetyActions {
     BuildContext context, {
     required String targetType,
     required int targetId,
+    TrustRepositoryContract? repository,
   }) async {
     if (targetId <= 0) return;
     var reason = 'other';
@@ -82,12 +85,13 @@ class TrustSafetyActions {
       return;
     }
     try {
-      await ApiClient().post('reports', body: {
-        'target_type': targetType,
-        'target_id': targetId,
-        'reason': selected,
-        'details': details.text.trim(),
-      });
+      final trust = repository ?? ApiTrustRepository(ApiClient());
+      await trust.submitReport(
+        targetType: targetType,
+        targetId: targetId,
+        reason: selected,
+        details: details.text.trim(),
+      );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Şikâyetin alındı. Teşekkür ederiz.')),
@@ -108,6 +112,7 @@ class TrustSafetyActions {
     BuildContext context, {
     required int userId,
     required String username,
+    TrustRepositoryContract? repository,
   }) async {
     if (userId <= 0) return;
     final confirmed = await showDialog<bool>(
@@ -131,7 +136,8 @@ class TrustSafetyActions {
     );
     if (confirmed != true || !context.mounted) return;
     try {
-      await ApiClient().post('users/$userId/block');
+      final trust = repository ?? ApiTrustRepository(ApiClient());
+      await trust.blockUser(userId);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('@$username engellendi.')),

@@ -6,6 +6,8 @@ import '../../features/messages/data/api_connect_repository.dart';
 import '../../features/messages/domain/connect_repository_contract.dart';
 import '../../features/social/data/api_social_repository.dart';
 import '../../features/social/domain/social_repository_contract.dart';
+import '../../features/trust/data/api_trust_repository.dart';
+import '../../features/trust/domain/trust_repository_contract.dart';
 import '../../services/auth_service.dart';
 import '../../services/memory_repository.dart';
 import '../../services/memory_storage_service.dart';
@@ -21,6 +23,7 @@ final class AppDependencies {
     required this.memories,
     required this.connect,
     required this.social,
+    required this.trust,
     required this.localMemoryRepository,
   });
 
@@ -34,6 +37,7 @@ final class AppDependencies {
       memories: PhpMemoryRepository(api),
       connect: ApiConnectRepository(api),
       social: ApiSocialRepository(api),
+      trust: ApiTrustRepository(api),
       localMemoryRepository: MemoryRepository(
         storageService: MemoryStorageService(),
       ),
@@ -45,5 +49,6 @@ final class AppDependencies {
   final MemoryRepositoryContract memories;
   final ConnectRepositoryContract connect;
   final SocialRepositoryContract social;
+  final TrustRepositoryContract trust;
   final MemoryRepository localMemoryRepository;
 }

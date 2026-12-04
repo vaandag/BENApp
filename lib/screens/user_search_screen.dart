@@ -9,6 +9,8 @@ import 'memory_fullscreen_viewer.dart';
 import '../services/trust_safety_actions.dart';
 import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
+import '../features/trust/data/api_trust_repository.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 
 class UserSearchScreen extends StatefulWidget {
   final SocialRepositoryContract? repository;
@@ -126,11 +128,13 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
 class PublicProfileScreen extends StatefulWidget {
   final int userId;
   final SocialRepositoryContract? repository;
+  final TrustRepositoryContract? trustRepository;
 
   const PublicProfileScreen({
     super.key,
     required this.userId,
     this.repository,
+    this.trustRepository,
   });
 
   @override
@@ -140,6 +144,7 @@ class PublicProfileScreen extends StatefulWidget {
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   final ApiClient _api = ApiClient();
   late final SocialRepositoryContract _socialRepository;
+  late final TrustRepositoryContract _trustRepository;
   Map<String, dynamic>? _user;
   List<Memory> _memories = [];
   bool _busy = true;
@@ -150,6 +155,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   void initState() {
     super.initState();
     _socialRepository = widget.repository ?? ApiSocialRepository(_api);
+    _trustRepository = widget.trustRepository ?? ApiTrustRepository(_api);
     _load();
   }
 
@@ -224,12 +230,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     context,
                     targetType: 'user',
                     targetId: widget.userId,
+                    repository: _trustRepository,
                   );
                 } else if (value == 'block') {
                   TrustSafetyActions.block(
                     context,
                     userId: widget.userId,
                     username: name,
+                    repository: _trustRepository,
                   );
                 }
               },
