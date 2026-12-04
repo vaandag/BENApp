@@ -49,6 +49,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'notifications',
         query: {'user_id': '$id'},
       );
+      int? serverUnreadCount;
+      try {
+        final unreadResult = await _api.get('notifications/unread-count');
+        if (unreadResult is Map) {
+          serverUnreadCount = int.tryParse('${unreadResult['count'] ?? 0}');
+        }
+      } catch (_) {
+        // The visible list remains useful when the count endpoint is offline.
+      }
+
       final rows = result is List ? result : <dynamic>[];
       final items = rows
           .whereType<Map>()
@@ -63,7 +73,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (!mounted) return;
       setState(() {
         _items = items;
-        _unreadCount = items.where(_isUnread).length;
+        _unreadCount = serverUnreadCount ?? items.where(_isUnread).length;
         _loading = false;
       });
     } catch (_) {
@@ -107,6 +117,34 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Future<void> _markAllRead() async {
+    if (_unreadCount <= 0) return;
+    final previousItems = _items;
+    final previousUnreadCount = _unreadCount;
+
+    setState(() {
+      _items = _items
+          .map((item) => {...item, 'is_read': 1})
+          .toList(growable: false);
+      _unreadCount = 0;
+    });
+
+    try {
+      await _api.post('notifications/read');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _items = previousItems;
+        _unreadCount = previousUnreadCount;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bildirimler okundu olarak işaretlenemedi. Tekrar dene.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _openNotification(Map<String, dynamic> notification) async {
     await _markRead(notification);
     if (!mounted) return;
@@ -144,6 +182,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         backgroundColor: (dark ? BenTokens.night : Colors.white).withValues(alpha: .82),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        actions: [
+          if (_unreadCount > 0)
+            IconButton(
+              onPressed: _markAllRead,
+              tooltip: 'Tümünü okundu işaretle',
+              icon: const Icon(
+                Icons.done_all_rounded,
+                color: BenTokens.cyanBright,
+              ),
+            ),
+        ],
         title: Row(
           children: [
             const Expanded(
