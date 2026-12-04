@@ -42,6 +42,16 @@ void main() {
             'media_url': '',
             'created_at': '2026-01-03 10:00:00',
           },
+          {
+            'id': 13,
+            'user_id': 2,
+            'title': 'Müzik anısı',
+            'body': '',
+            'media_type': 'music',
+            'media_url': '/api/media/audio.mp3',
+            'post_type': 'memory',
+            'created_at': '2026-01-04 10:00:00',
+          },
         ]),
         200,
         headers: {'content-type': 'application/json; charset=utf-8'},
@@ -56,13 +66,16 @@ void main() {
     try {
       final memories = await PhpMemoryRepository(api).list();
 
-      expect(memories, hasLength(3));
+      expect(memories, hasLength(4));
       expect(memories[0].type, MemoryType.photo);
       expect(memories[0].mediaUrl, '/api/media/old_photo.jpg');
       expect(memories[0].tags, ['istanbul', 'sahil']);
       expect(memories[1].type, MemoryType.video);
       expect(memories[1].video, '/api/media/old_video.mp4');
       expect(memories[2].type, MemoryType.text);
+      expect(memories[3].type, MemoryType.music);
+      expect(memories[3].music, '/api/media/audio.mp3');
+      expect(memories[3].mediaUrl, '/api/media/audio.mp3');
     } finally {
       await api.close();
     }

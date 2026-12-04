@@ -544,7 +544,6 @@ class _MainScreenState
       MemoryAction.video => MemoryActionType.video,
       MemoryAction.music => MemoryActionType.music,
       MemoryAction.location => MemoryActionType.location,
-      MemoryAction.music => MemoryActionType.music,
       MemoryAction.live => MemoryActionType.text,
     };
     final memory = await Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => CreateMemoryScreen(initialType: type)));

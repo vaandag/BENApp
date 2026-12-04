@@ -24,6 +24,23 @@ void main() {
       expect(memory.hasLocation, isTrue);
     });
 
+    test('music preserves story type, expiry, privacy and audio source', () {
+      final memory = Memory.music(
+        music: 'audio_fixture.mp3',
+        location: LatLng(41.0082, 28.9784),
+        privacy: 'followers',
+        postType: 'story',
+        expiresAt: expiry,
+      );
+
+      expect(memory.type, MemoryType.music);
+      expect(memory.music, 'audio_fixture.mp3');
+      expect(memory.privacy, 'followers');
+      expect(memory.postType, 'story');
+      expect(memory.expiresAt, expiry);
+      expect(memory.hasLocation, isTrue);
+    });
+
     test('location preserves story type, expiry and privacy', () {
       final memory = Memory.location(
         latitude: 41.0082,
