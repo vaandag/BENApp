@@ -72,6 +72,7 @@ class PhpMemoryRepository {
       tags: _tags(row['tags']),
       mediaUrl: mediaUrl,
       video: type == MemoryType.video ? mediaUrl : null,
+      music: type == MemoryType.music ? mediaUrl : null,
       text: row['body']?.toString(),
       description: row['place']?.toString(),
       privacy: row['privacy']?.toString() ?? 'public',

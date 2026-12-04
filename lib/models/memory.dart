@@ -169,6 +169,11 @@ class Memory {
     );
   }
 
+  factory Memory.music({required String music, LatLng? location, double? locationAccuracy, String? title, String? description, List<String> tags = const [], String privacy = 'public', String postType = 'memory', DateTime? expiresAt}) {
+    final now = DateTime.now();
+    return Memory(id: now.microsecondsSinceEpoch.toString(), type: MemoryType.music, music: music, latitude: location?.latitude, longitude: location?.longitude, locationAccuracy: locationAccuracy, title: title, description: description, tags: List.unmodifiable(tags), privacy: privacy, postType: postType, expiresAt: expiresAt, createdAt: now, updatedAt: now);
+  }
+
   factory Memory.location({
     required double latitude,
     required double longitude,

@@ -490,6 +490,12 @@ class _MainScreenState
       );
       remoteMemory = memory.copyWith(mediaUrl: url);
       await _repository.replace(remoteMemory);
+    } else if (!hasRemoteMedia && memory.type == MemoryType.music) {
+      final audioPath = memory.music;
+      if (audioPath == null || audioPath.trim().isEmpty || !await File(audioPath).exists()) throw const ApiException('Ses dosyası bulunamadı. Yerel anı korunuyor.');
+      final url = await _api.uploadFile(audioPath, field: 'media', endpoint: 'uploads/media');
+      remoteMemory = memory.copyWith(mediaUrl: url);
+      await _repository.replace(remoteMemory);
     } else if (!hasRemoteMedia && memory.type == MemoryType.video) {
       final videoPath = memory.video;
       if (videoPath == null || videoPath.trim().isEmpty) {
@@ -531,16 +537,13 @@ class _MainScreenState
       await Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveScreen()));
       return;
     }
-    if (action == MemoryAction.music) {
-      _showMessage('Müzik anısı için ses dosyası seçimi yakında eklenecek.');
-      return;
-    }
     final type = switch (action) {
       MemoryAction.text => MemoryActionType.text,
       MemoryAction.photo => MemoryActionType.photo,
       MemoryAction.video => MemoryActionType.video,
+      MemoryAction.music => MemoryActionType.music,
       MemoryAction.location => MemoryActionType.location,
-      MemoryAction.music => MemoryActionType.text,
+      MemoryAction.music => MemoryActionType.music,
       MemoryAction.live => MemoryActionType.text,
     };
     final memory = await Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => CreateMemoryScreen(initialType: type)));

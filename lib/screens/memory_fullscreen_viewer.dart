@@ -4,6 +4,7 @@ import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
+import 'package:just_audio/just_audio.dart';
 
 import '../core/navigation/ben_routes.dart';
 import '../core/network/api_client.dart';
@@ -49,6 +50,10 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   bool _videoReady = false;
   bool _videoLoading = false;
   bool _videoFailed = false;
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  bool _audioReady = false;
+  bool _audioLoading = false;
+  bool _audioFailed = false;
 
   @override
   void initState() {
@@ -61,7 +66,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
         if (mounted) _openComments();
       });
     }
-    _prepareVideo();
+    if (_memory.type == MemoryType.music) { _prepareAudio(); } else { _prepareVideo(); }
   }
 
   Future<void> _prepareVideo() async {
@@ -115,8 +120,21 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     }
   }
 
+  Future<void> _prepareAudio() async {
+    final source = _memory.music ?? _memory.mediaUrl;
+    if (source == null || source.isEmpty) { if (mounted) setState(() => _audioFailed = true); return; }
+    if (mounted) setState(() { _audioLoading = true; _audioFailed = false; });
+    try {
+      final file = File(source);
+      if (file.existsSync()) { await _audioPlayer.setFilePath(source); }
+      else { await _audioPlayer.setUrl(_api.resolveMediaUri(source).toString(), headers: _api.authorizationHeaders); }
+      if (mounted) setState(() { _audioReady = true; _audioLoading = false; });
+    } catch (_) { if (mounted) setState(() { _audioReady = false; _audioLoading = false; _audioFailed = true; }); }
+  }
+
   @override
   void dispose() {
+    _audioPlayer.dispose();
     _video?.dispose();
     super.dispose();
   }
@@ -380,6 +398,17 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
         ),
       );
     }
+    if (memory.type == MemoryType.music) {
+      if (_audioLoading) return _mediaLoading();
+      if (_audioFailed) return _mediaFailure('Ses dosyası yüklenemedi.', onRetry: _prepareAudio);
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.music_note_rounded, color: BenTokens.cyan, size: 88),
+        Text(memory.title ?? 'Müzik anısı', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 20),
+        StreamBuilder<PlayerState>(stream: _audioPlayer.playerStateStream, builder: (context, snapshot) { final playing = snapshot.data?.playing ?? false; return IconButton.filledTonal(onPressed: !_audioReady ? null : () => playing ? _audioPlayer.pause() : _audioPlayer.play(), iconSize: 44, icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded)); }),
+        SizedBox(width: 280, child: StreamBuilder<Duration?>(stream: _audioPlayer.durationStream, builder: (context, ds) { final duration = ds.data ?? Duration.zero; return StreamBuilder<Duration>(stream: _audioPlayer.positionStream, builder: (context, ps) { final pos = ps.data ?? Duration.zero; return Column(children: [Slider(min: 0, max: duration.inMilliseconds <= 0 ? 1 : duration.inMilliseconds.toDouble(), value: pos.inMilliseconds.clamp(0, duration.inMilliseconds).toDouble(), onChanged: !_audioReady ? null : (value) => _audioPlayer.seek(Duration(milliseconds: value.round()))), Text('${_formatAudioTime(pos)} / ${_formatAudioTime(duration)}', style: const TextStyle(color: Colors.white70))]); }); })),
+      ]));
+    }
     if (_videoReady && _video != null) {
       return Center(
         child: AspectRatio(
@@ -397,6 +426,8 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     }
     return _textMemory();
   }
+
+  String _formatAudioTime(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2,'0')}:${d.inSeconds.remainder(60).toString().padLeft(2,'0')}';
 
   Widget _mediaLoading() {
     return const Center(

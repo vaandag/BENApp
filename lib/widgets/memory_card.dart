@@ -173,6 +173,8 @@ class MemoryCard extends StatelessWidget {
       );
     }
 
+    if (memory.hasMusic) return Container(width: double.infinity, height: 190, color: BenTokens.panel2, child: const Center(child: Icon(Icons.music_note_rounded, size: 64, color: BenTokens.cyan)));
+
     if (memory.hasText) {
       return _TextMemoryPreview(
         text: memory.text!,

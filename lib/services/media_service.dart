@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 class MediaService {
@@ -64,6 +65,19 @@ class MediaService {
     }
 
     return _persistPickedFile(picked);
+  }
+
+  Future<File?> pickAudioFromDevice() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['mp3','m4a','aac','wav','ogg','flac']);
+    if (result == null || result.files.single.path == null) return null;
+    final source = File(result.files.single.path!);
+    if (!await source.exists()) throw const FileSystemException('Seçilen ses dosyası bulunamadı.');
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory('${documents.path}/ben_media');
+    await directory.create(recursive: true);
+    final extension = result.files.single.extension ?? 'mp3';
+    final destination = File('${directory.path}/audio_${DateTime.now().microsecondsSinceEpoch}.$extension');
+    return source.copy(destination.path);
   }
 
   Future<File> _persistPickedFile(XFile picked) async {
