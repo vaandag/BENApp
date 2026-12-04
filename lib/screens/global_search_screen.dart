@@ -236,6 +236,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               apiClient: widget.apiClient,
               memoryRepository: _memoryRepository,
               connectRepository: widget.connectRepository,
+              trustRepository: widget.trustRepository,
             ))),
           );
         },
