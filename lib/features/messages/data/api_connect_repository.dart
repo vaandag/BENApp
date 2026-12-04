@@ -67,6 +67,89 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listConversations({int? userId}) async {
+    final result = await _api.get(
+      'messages/conversations',
+      query: userId == null ? null : {'user_id': '$userId'},
+    );
+    return _asRows(result);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getUser(int userId) async {
+    if (userId <= 0) throw ArgumentError('Geçerli kullanıcı kimliği gerekli.');
+    return _asMap(
+      await _api.get('users/$userId'),
+      'Kullanıcı yanıtı geçersiz.',
+    );
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> searchUsers(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return const [];
+    final result = await _api.get('users', query: {'q': normalized});
+    return _asRows(result);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listMessages(int otherUserId) async {
+    if (otherUserId <= 0) throw ArgumentError('Geçerli kullanıcı kimliği gerekli.');
+    final result = await _api.get(
+      'messages',
+      query: {'with_user_id': '$otherUserId'},
+    );
+    return _asRows(result);
+  }
+
+  @override
+  Future<void> markConversationRead(int otherUserId) async {
+    if (otherUserId <= 0) throw ArgumentError('Geçerli kullanıcı kimliği gerekli.');
+    await _api.post('messages/read', body: {'with_user_id': otherUserId});
+  }
+
+  @override
+  Future<int> sendMessage({
+    required int receiverId,
+    required String body,
+  }) async {
+    final normalized = body.trim();
+    if (receiverId <= 0 || normalized.isEmpty || normalized.length > 5000) {
+      throw ArgumentError('Geçerli alıcı ve 1-5000 karakterlik mesaj gerekli.');
+    }
+    final result = _asMap(
+      await _api.post('messages', body: {
+        'receiver_id': receiverId,
+        'body': normalized,
+      }),
+      'Mesaj gönderme yanıtı geçersiz.',
+    );
+    final id = int.tryParse('${result['id'] ?? ''}');
+    if (id == null || id <= 0) {
+      throw const FormatException('Sunucu mesaj kimliği döndürmedi.');
+    }
+    return id;
+  }
+
+  @override
+  Future<void> editMessage({
+    required int messageId,
+    required String body,
+  }) async {
+    final normalized = body.trim();
+    if (messageId <= 0 || normalized.isEmpty || normalized.length > 5000) {
+      throw ArgumentError('Geçerli mesaj ve 1-5000 karakterlik içerik gerekli.');
+    }
+    await _api.post('messages/$messageId/edit', body: {'body': normalized});
+  }
+
+  @override
+  Future<void> deleteMessage(int messageId) async {
+    if (messageId <= 0) throw ArgumentError('Geçerli mesaj kimliği gerekli.');
+    await _api.delete('messages/$messageId');
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listLiveSessions() async {
     final result = await _api.get('live');
     final rows = result is List
@@ -156,6 +239,18 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   @override
   Future<void> stopLiveSession(int liveId) async {
     await _api.post('live/$liveId/stop');
+  }
+
+  List<Map<String, dynamic>> _asRows(dynamic value) {
+    final rows = value is List
+        ? value
+        : value is Map && value['data'] is List
+            ? value['data'] as List
+            : const <dynamic>[];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
   }
 
   Map<String, dynamic> _asMap(dynamic value, String message) {
