@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
-import '../core/network/api_client.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
@@ -20,7 +19,6 @@ import 'timeline_screen.dart';
 class ExploreScreen
     extends StatefulWidget {
   final List<Memory> memories;
-  final ApiClient apiClient;
   final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
@@ -30,7 +28,6 @@ class ExploreScreen
   const ExploreScreen({
     super.key,
     required this.memories,
-    required this.apiClient,
     required this.mediaRepository,
     required this.socialRepository,
     required this.trustRepository,
@@ -261,7 +258,7 @@ class _ExploreScreenState
               MemoryMapDetailScreen(
             memory: memory,
             memories: _results,
-            apiClient: widget.apiClient,
+            mediaRepository: widget.mediaRepository,
             socialRepository: widget.socialRepository,
             trustRepository: widget.trustRepository,
           ),

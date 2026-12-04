@@ -8,7 +8,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../core/config/map_config.dart';
-import '../core/network/api_client.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -46,7 +45,6 @@ Widget _benDarkTileBuilder(BuildContext _, Widget tileWidget, TileImage __) {
 class MapScreen extends StatefulWidget {
   final List<Memory> memories;
   final Memory? focusMemory;
-  final ApiClient apiClient;
   final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
@@ -58,7 +56,6 @@ class MapScreen extends StatefulWidget {
     super.key,
     required this.memories,
     this.focusMemory,
-    required this.apiClient,
     required this.mediaRepository,
     required this.memoryRepository,
     required this.socialRepository,

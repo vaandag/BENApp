@@ -8,7 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../models/memory.dart';
 import '../services/memory_repository.dart';
-import '../core/network/api_client.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../core/navigation/ben_routes.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -16,7 +16,7 @@ import '../features/trust/domain/trust_repository_contract.dart';
 class MemoryMapDetailScreen extends StatefulWidget {
   final Memory memory;
   final List<Memory> memories;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
 
@@ -24,7 +24,7 @@ class MemoryMapDetailScreen extends StatefulWidget {
     super.key,
     required this.memory,
     required this.memories,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.socialRepository,
     required this.trustRepository,
   });
@@ -41,7 +41,6 @@ class _MemoryMapDetailScreenState
 
   final MemoryRepository _repository =
       MemoryRepository();
-  ApiClient get _api => widget.apiClient;
 
   late Memory _memory;
 
@@ -57,6 +56,14 @@ class _MemoryMapDetailScreenState
     _prepareVideo();
   }
 
+  VideoPlayerController _networkVideoController(String storedUrl) {
+    final request = widget.mediaRepository.resolveProtectedMedia(storedUrl);
+    return VideoPlayerController.networkUrl(
+      request.uri,
+      httpHeaders: request.headers,
+    );
+  }
+
   Future<void> _prepareVideo() async {
     if (_memory.video == null ||
         _memory.video!.isEmpty) {
@@ -68,10 +75,7 @@ class _MemoryMapDetailScreenState
       final file = File(videoPath);
       final controller = file.existsSync()
           ? VideoPlayerController.file(file)
-          : VideoPlayerController.networkUrl(
-              _api.resolveMediaUri(videoPath),
-              httpHeaders: _api.authorizationHeaders,
-            );
+          : _networkVideoController(videoPath);
 
       await controller.initialize();
 
