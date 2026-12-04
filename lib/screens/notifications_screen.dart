@@ -275,20 +275,33 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               height: 43,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: unread
-                                    ? BenTokens.cyan.withValues(alpha: .16)
-                                    : (dark ? Colors.white.withValues(alpha: .055) : BenTokens.ink.withValues(alpha: .045)),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: unread
+                                      ? const [Color(0xFF28615A), Color(0xFF153A35), Color(0xFF0A211E)]
+                                      : dark
+                                          ? const [Color(0xFF263B37), Color(0xFF172824), Color(0xFF0D1917)]
+                                          : const [Color(0xFFFFFFFF), Color(0xFFE4F1EC), Color(0xFFC8DDD5)],
+                                ),
                                 border: Border.all(
                                   color: (unread ? BenTokens.cyan : theme.colorScheme.onSurface)
-                                      .withValues(alpha: unread ? .25 : .10),
+                                      .withValues(alpha: unread ? .55 : .16),
                                 ),
+                                boxShadow: [
+                                  BoxShadow(color: BenTokens.cyan.withValues(alpha: unread ? .20 : .08), blurRadius: 10, offset: const Offset(0, 3)),
+                                ],
                               ),
-                              child: Icon(
-                                _icon('${notification['type']}'),
-                                color: unread ? BenTokens.cyanBright : muted,
-                                size: 20,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Positioned(top: 5, left: 11, right: 11, child: Container(height: 1, color: Colors.white24)),
+                                  Icon(_icon('${notification['type']}'), color: unread ? BenTokens.cyanBright : muted, size: 20,
+                                    shadows: const [Shadow(color: Color(0x5532E0D4), blurRadius: 5)]),
+                                ],
                               ),
                             ),
+
                             title: Text(
                               title,
                               maxLines: isAnnouncement ? 2 : 3,

@@ -1527,7 +1527,7 @@ class _RoundAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xE8101010),
+      color: Colors.transparent,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -1537,14 +1537,29 @@ class _RoundAction extends StatelessWidget {
           height: 38,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: _line.withValues(alpha: .9)),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF315A52), Color(0xFF142C28), Color(0xFF081614)],
+            ),
+            border: Border.all(color: _teal.withValues(alpha: .62)),
+            boxShadow: [
+              BoxShadow(color: _teal.withValues(alpha: .22), blurRadius: 11, offset: const Offset(0, 4)),
+              const BoxShadow(color: Color(0x553FFFFFFF), blurRadius: 2, offset: Offset(-1, -1)),
+            ],
           ),
-          child: Icon(icon, color: _teal, size: 20, semanticLabel: tooltip),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(top: 4, left: 9, right: 9, child: Container(height: 1.2, color: Colors.white24)),
+              Icon(icon, color: _tealSoft, size: 19, semanticLabel: tooltip,
+                shadows: const [Shadow(color: Color(0xAA2ED9D0), blurRadius: 7)]),
+            ],
+          ),
         ),
       ),
     );
-  }
-}
+  }}
 
 class _ProfileMapLegend extends StatelessWidget {
   final int pinCount;
