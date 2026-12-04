@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
-import '../core/network/api_client.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 
 class AdminAnnouncementHistoryScreen extends StatefulWidget {
-  const AdminAnnouncementHistoryScreen({super.key});
+  final ConnectRepositoryContract repository;
+
+  const AdminAnnouncementHistoryScreen({
+    super.key,
+    required this.repository,
+  });
 
   @override
   State<AdminAnnouncementHistoryScreen> createState() =>
@@ -13,7 +18,6 @@ class AdminAnnouncementHistoryScreen extends StatefulWidget {
 
 class _AdminAnnouncementHistoryScreenState
     extends State<AdminAnnouncementHistoryScreen> {
-  final ApiClient _api = ApiClient();
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   String? _error;
@@ -30,15 +34,10 @@ class _AdminAnnouncementHistoryScreenState
       _error = null;
     });
     try {
-      final result = await _api.get(
-        'admin/notifications',
-        query: const {'limit': '50'},
-      );
-      final rows = result is List ? result : const [];
+      final rows = await widget.repository.listAdminAnnouncements(limit: 50);
       if (!mounted) return;
       setState(() {
-        _items = rows.whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row)).toList();
+        _items = rows;
         _loading = false;
       });
     } catch (error) {
