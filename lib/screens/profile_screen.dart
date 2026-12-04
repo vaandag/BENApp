@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/network/api_client.dart';
 import '../features/memories/data/php_memory_repository.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
@@ -42,6 +43,7 @@ class ProfileScreen extends StatefulWidget {
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
   final Future<void> Function()? onRefreshMemories;
+  final MemoryRepositoryContract? memoryRepository;
   final SocialRepositoryContract? socialRepository;
 
   const ProfileScreen({
@@ -57,6 +59,7 @@ class ProfileScreen extends StatefulWidget {
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
     this.onRefreshMemories,
+    this.memoryRepository,
     this.socialRepository,
   });
 
@@ -68,7 +71,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int followers = 0;
   int followingCount = 0;
   final ApiClient _api = ApiClient();
-  late final PhpMemoryRepository _memoryRepository;
+  late final MemoryRepositoryContract _memoryRepository;
   List<Memory> _remoteOwnMemories = const <Memory>[];
   bool _ownMemoriesLoaded = false;
 
@@ -130,7 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _socialRepository = widget.socialRepository ?? ApiSocialRepository(_api);
-    _memoryRepository = PhpMemoryRepository(_api);
+    _memoryRepository = widget.memoryRepository ?? PhpMemoryRepository(_api);
     _loadSocial();
     _loadOwnMemories();
   }

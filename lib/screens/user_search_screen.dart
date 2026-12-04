@@ -5,6 +5,7 @@ import '../core/network/api_client.dart';
 import '../services/auth_service.dart';
 import '../models/memory.dart';
 import '../features/memories/data/php_memory_repository.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
 import 'memory_fullscreen_viewer.dart';
 import '../services/trust_safety_actions.dart';
 import '../features/social/data/api_social_repository.dart';
@@ -14,8 +15,9 @@ import '../features/trust/domain/trust_repository_contract.dart';
 
 class UserSearchScreen extends StatefulWidget {
   final SocialRepositoryContract? repository;
+  final MemoryRepositoryContract? memoryRepository;
 
-  const UserSearchScreen({super.key, this.repository});
+  const UserSearchScreen({super.key, this.repository, this.memoryRepository});
 
   @override
   State<UserSearchScreen> createState() => _UserSearchScreenState();
@@ -111,6 +113,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                       builder: (_) => PublicProfileScreen(
                                         userId: id,
                                         repository: _socialRepository,
+                                        memoryRepository: widget.memoryRepository,
                                       ),
                                     ),
                                   ),
@@ -129,12 +132,14 @@ class PublicProfileScreen extends StatefulWidget {
   final int userId;
   final SocialRepositoryContract? repository;
   final TrustRepositoryContract? trustRepository;
+  final MemoryRepositoryContract? memoryRepository;
 
   const PublicProfileScreen({
     super.key,
     required this.userId,
     this.repository,
     this.trustRepository,
+    this.memoryRepository,
   });
 
   @override
@@ -145,6 +150,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   final ApiClient _api = ApiClient();
   late final SocialRepositoryContract _socialRepository;
   late final TrustRepositoryContract _trustRepository;
+  late final MemoryRepositoryContract _memoryRepository;
   Map<String, dynamic>? _user;
   List<Memory> _memories = [];
   bool _busy = true;
@@ -156,6 +162,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     super.initState();
     _socialRepository = widget.repository ?? ApiSocialRepository(_api);
     _trustRepository = widget.trustRepository ?? ApiTrustRepository(_api);
+    _memoryRepository = widget.memoryRepository ?? PhpMemoryRepository(_api);
     _load();
   }
 
@@ -168,7 +175,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       );
       List<Memory> memories = [];
       try {
-        memories = await PhpMemoryRepository(_api).list(
+        memories = await _memoryRepository.list(
           userId: widget.userId,
           scope: 'discover',
           limit: 100,

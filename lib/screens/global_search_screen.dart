@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/memories/data/php_memory_repository.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/intelligence/domain/discovery_search_service.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../models/memory.dart';
@@ -16,12 +17,14 @@ import 'user_search_screen.dart';
 class GlobalSearchScreen extends StatefulWidget {
   final SocialRepositoryContract? socialRepository;
   final TrustRepositoryContract? trustRepository;
+  final MemoryRepositoryContract? memoryRepository;
   final DiscoverySearchService? discoverySearch;
 
   const GlobalSearchScreen({
     super.key,
     this.socialRepository,
     this.trustRepository,
+    this.memoryRepository,
     this.discoverySearch,
   });
 
@@ -32,6 +35,7 @@ class GlobalSearchScreen extends StatefulWidget {
 class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   final TextEditingController _controller = TextEditingController();
   late final DiscoverySearchService _searchService;
+  late final MemoryRepositoryContract _memoryRepository;
 
   Timer? _debounce;
   int _generation = 0;
@@ -45,9 +49,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   void initState() {
     super.initState();
     final api = ApiClient();
+    _memoryRepository = widget.memoryRepository ?? PhpMemoryRepository(api);
     _searchService = widget.discoverySearch ?? DiscoverySearchService(
       socialRepository: widget.socialRepository ?? ApiSocialRepository(api),
-      memoryRepository: PhpMemoryRepository(api),
+      memoryRepository: _memoryRepository,
     );
   }
 
@@ -177,6 +182,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             onTap: id <= 0 ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(
               userId: id,
               trustRepository: widget.trustRepository,
+              memoryRepository: _memoryRepository,
             ))),
           );
         },

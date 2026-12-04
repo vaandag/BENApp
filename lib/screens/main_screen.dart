@@ -203,6 +203,7 @@ class _MainScreenState
               userId: userId,
               repository: widget.dependencies.social,
               trustRepository: widget.dependencies.trust,
+              memoryRepository: widget.dependencies.memories,
             ),
           ),
         );
@@ -714,6 +715,7 @@ class _MainScreenState
       key: const PageStorageKey('ben-profile'),
       memories: _memories,
       currentUser: widget.currentUser,
+      memoryRepository: widget.dependencies.memories,
       socialRepository: widget.dependencies.social,
       themeMode: widget.themeMode,
       onThemeChanged: widget.onThemeChanged,
@@ -955,6 +957,7 @@ class _MainScreenState
         builder: (_) => GlobalSearchScreen(
           socialRepository: widget.dependencies.social,
           trustRepository: widget.dependencies.trust,
+          memoryRepository: widget.dependencies.memories,
           discoverySearch: widget.dependencies.discoverySearch,
         ),
       ),
