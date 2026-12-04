@@ -1,11 +1,6 @@
 name: BENApp CI and iOS IPA Build
 
 on:
-  push:
-    branches:
-      - ui/ben-design-system-v1
-      - release/v207-candidate
-      - benapp-v195-social-live-repair
   workflow_dispatch:
     inputs:
       api_url:
