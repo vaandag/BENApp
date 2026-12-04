@@ -6,7 +6,7 @@ import 'dart:ui';
 import '../core/theme/app_tokens.dart';
 import '../core/di/app_dependencies.dart';
 import '../core/network/api_client.dart';
-import '../features/memories/data/php_memory_repository.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
 import '../models/memory.dart';
@@ -57,7 +57,7 @@ class _MainScreenState
     extends State<MainScreen>
     with WidgetsBindingObserver {
   late final MemoryRepository _repository;
-  late final PhpMemoryRepository _phpRepository;
+  late final MemoryRepositoryContract _phpRepository;
   late final ApiClient _api;
   late final PendingMemorySync _pendingMemorySync;
   bool _syncingPending = false;

@@ -1,6 +1,7 @@
 import '../network/api_client.dart';
 import '../network/auth_token_store.dart';
 import '../../features/memories/data/php_memory_repository.dart';
+import '../../features/memories/domain/memory_repository_contract.dart';
 import '../../services/auth_service.dart';
 import '../../services/memory_repository.dart';
 import '../../services/memory_storage_service.dart';
@@ -33,6 +34,6 @@ final class AppDependencies {
 
   final ApiClient api;
   final AuthService auth;
-  final PhpMemoryRepository memories;
+  final MemoryRepositoryContract memories;
   final MemoryRepository localMemoryRepository;
 }

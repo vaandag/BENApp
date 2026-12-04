@@ -1,9 +1,10 @@
 import 'dart:convert';
 import '../../../core/network/api_client.dart';
 import '../../../models/memory.dart';
+import '../domain/memory_repository_contract.dart';
 
 /// PHP API'den gelen anıları uygulamanın domain modeline dönüştürür.
-class PhpMemoryRepository {
+class PhpMemoryRepository implements MemoryRepositoryContract {
   PhpMemoryRepository(this._api);
   final ApiClient _api;
 
