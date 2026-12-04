@@ -64,3 +64,60 @@ function ben_send_message(PDO $pdo, int $senderId, int $receiverId, string $body
     throw $error;
   }
 }
+
+/**
+ * List only messages the requesting account may still access.
+ * The unscoped inbox path must not reveal a prior conversation after either
+ * party blocks the other; the direct-conversation path returns a stable 403.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function ben_list_messages(PDO $pdo, int $userId, ?int $otherUserId = null): array {
+  if ($userId <= 0) {
+    throw new DomainException('Oturum gerekli.', 401);
+  }
+
+  if ($otherUserId !== null && $otherUserId > 0) {
+    if ($otherUserId === $userId) {
+      throw new DomainException('Kendinle mesajlaşma kaydı bulunamadı.', 422);
+    }
+    $blocked = $pdo->prepare(
+      'SELECT 1 FROM user_blocks
+       WHERE (blocker_id=? AND blocked_id=?)
+          OR (blocker_id=? AND blocked_id=?)
+       LIMIT 1'
+    );
+    $blocked->execute([$userId, $otherUserId, $otherUserId, $userId]);
+    if ($blocked->fetchColumn()) {
+      throw new DomainException('Bu kullanıcıyla mesajlaşma engellendi.', 403);
+    }
+    $statement = $pdo->prepare(
+      'SELECT * FROM messages
+       WHERE (sender_id=? AND receiver_id=?)
+          OR (sender_id=? AND receiver_id=?)
+       ORDER BY id'
+    );
+    $statement->execute([$userId, $otherUserId, $otherUserId, $userId]);
+    return $statement->fetchAll(PDO::FETCH_ASSOC);
+  }
+
+  $statement = $pdo->prepare(
+    'SELECT m.*
+     FROM messages m
+     WHERE (m.sender_id=? OR m.receiver_id=?)
+       AND NOT EXISTS (
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=? AND b.blocked_id=
+           CASE WHEN m.sender_id=? THEN m.receiver_id ELSE m.sender_id END)
+            OR (b.blocked_id=? AND b.blocker_id=
+           CASE WHEN m.sender_id=? THEN m.receiver_id ELSE m.sender_id END)
+       )
+     ORDER BY m.id'
+  );
+  $statement->execute([
+    $userId, $userId,
+    $userId, $userId, $userId, $userId,
+  ]);
+  return $statement->fetchAll(PDO::FETCH_ASSOC);
+}
+

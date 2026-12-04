@@ -20,7 +20,24 @@ if ($path === 'messages/conversations' && $method === 'GET') {
     $sql="SELECT u.id,u.username,u.avatar_url,m.body AS preview,m.created_at,m.sender_id,m.is_read FROM users u JOIN (SELECT CASE WHEN sender_id=$uid THEN receiver_id ELSE sender_id END AS other_id,MAX(id) AS last_id FROM messages WHERE sender_id=$uid OR receiver_id=$uid GROUP BY other_id) x ON x.other_id=u.id JOIN messages m ON m.id=x.last_id AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$uid AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$uid)) ORDER BY m.id DESC";
     echo json_encode($pdo->query($sql)->fetchAll());exit;
   }
-  if ($path === 'messages' && $method === 'GET') { $uid=ben_require_user_id($pdo);$other=(int)($query['with_user_id']??0);if($other>0){$blocked=$pdo->prepare('SELECT 1 FROM user_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)');$blocked->execute([$uid,$other,$other,$uid]);if($blocked->fetchColumn()){ben_error('Bu kullanıcıyla mesajlaşma engellendi.',403,'USER_BLOCKED');}$s=$pdo->prepare('SELECT * FROM messages WHERE (sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?) ORDER BY id');$s->execute([$uid,$other,$other,$uid]);}else{$s=$pdo->prepare('SELECT * FROM messages WHERE sender_id=? OR receiver_id=? ORDER BY id');$s->execute([$uid,$uid]);}echo json_encode($s->fetchAll());exit; }
+  if ($path === 'messages' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    $rawOther = trim((string)($query['with_user_id'] ?? ''));
+    $other = $rawOther === '' ? null : (int)$rawOther;
+    if ($other !== null && $other <= 0) {
+      ben_error('Geçerli kullanıcı bulunamadı.', 422, 'INVALID_RECIPIENT');
+    }
+    try {
+      ben_json(ben_list_messages($pdo, $uid, $other));
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        $status === 403 ? 'USER_BLOCKED' : 'INVALID_MESSAGE_QUERY'
+      );
+    }
+  }
   if ($path === 'messages' && $method === 'POST') {
     $uid=ben_require_user_id($pdo);
     ben_enforce_rate_limit($pdo, 'messages-user:'.$uid, 120, 3600);

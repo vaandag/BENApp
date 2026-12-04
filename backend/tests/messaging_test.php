@@ -42,8 +42,28 @@ $checks = [
   'message and notification committed together' => !$pdo->inTransaction(),
 ];
 
+$user->execute(['third', 'third@example.test', 'hash']);
+$thirdId = (int)$pdo->lastInsertId();
+$visibleMessageId = ben_send_message($pdo, $thirdId, $senderId, 'Visible unrelated conversation');
+
 $pdo->prepare('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(?,?)')
   ->execute([$receiverId, $senderId]);
+
+$senderInbox = ben_list_messages($pdo, $senderId);
+$receiverInbox = ben_list_messages($pdo, $receiverId);
+$senderInboxIds = array_map(static fn(array $row): int => (int)$row['id'], $senderInbox);
+$receiverInboxIds = array_map(static fn(array $row): int => (int)$row['id'], $receiverInbox);
+$checks['unscoped inbox hides blocked conversation in both directions'] =
+  !in_array($messageId, $senderInboxIds, true) &&
+  !in_array($messageId, $receiverInboxIds, true) &&
+  in_array($visibleMessageId, $senderInboxIds, true);
+$explicitBlockedReadRejected = false;
+try {
+  ben_list_messages($pdo, $senderId, $receiverId);
+} catch (DomainException $error) {
+  $explicitBlockedReadRejected = (int)$error->getCode() === 403;
+}
+$checks['explicit blocked conversation read returns forbidden'] = $explicitBlockedReadRejected;
 
 $blockedRejected = false;
 try {
@@ -62,7 +82,7 @@ try {
 $checks['blocked pair cannot message'] = $blockedRejected;
 $checks['self message rejected'] = $invalidRejected;
 $count = (int)$pdo->query('SELECT COUNT(*) FROM messages')->fetchColumn();
-$checks['rejected sends do not create messages'] = $count === 1;
+$checks['rejected sends do not create messages'] = $count === 2;
 
 foreach ($checks as $name => $passed) {
   if (!$passed) throw new RuntimeException("Messaging test failed: $name");
