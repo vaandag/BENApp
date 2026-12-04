@@ -15,6 +15,7 @@ $cases = [
   'ogg' => ['OggS' . str_repeat("\0", 12), 'audio/ogg'],
   'flac' => ['fLaC' . str_repeat("\0", 12), 'audio/flac'],
   'm4a' => [pack('N', 16) . 'ftypM4A ', 'audio/mp4'],
+  'aac' => ["\xFF\xF1" . str_repeat("\0", 12), 'audio/aac'],
 ];
 
 foreach ($cases as $label => [$bytes, $expected]) {
