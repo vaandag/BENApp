@@ -6,3 +6,4 @@ declare(strict_types=1);
 // domain module.
 require_once __DIR__ . '/../../modules/memories/memory_update.php';
 require_once __DIR__ . '/../../modules/memories/routes.php';
+require_once __DIR__ . '/../../modules/memories/migrations.php';

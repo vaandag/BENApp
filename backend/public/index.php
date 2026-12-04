@@ -34,26 +34,10 @@ try {
   $pdo = db();
   ben_migrate($pdo);
 
-  // Migrate any legacy public media files into storage outside the web root.
   $privateMediaDir = dirname(__DIR__) . '/storage/media';
   $legacyMediaDir = __DIR__ . '/uploads/media';
-  if (is_dir($legacyMediaDir) && (!is_dir($privateMediaDir) && @mkdir($privateMediaDir, 0775, true) || is_dir($privateMediaDir))) {
-    foreach (new DirectoryIterator($legacyMediaDir) as $legacyFile) {
-      if ($legacyFile->isDot() || !$legacyFile->isFile()) continue;
-      $destination = $privateMediaDir . '/' . basename($legacyFile->getFilename());
-      if (!is_file($destination)) {
-        @rename($legacyFile->getPathname(), $destination);
-        if (!is_file($destination) && @copy($legacyFile->getPathname(), $destination)) {
-          if (filesize($destination) === $legacyFile->getSize()) @unlink($legacyFile->getPathname());
-        }
-      } else {
-        // Remove duplicate public copies after the private copy is confirmed.
-        if (filesize($destination) === $legacyFile->getSize()) @unlink($legacyFile->getPathname());
-      }
-    }
-  }
-  // Old app versions persisted public upload URLs in the memories table.
-  $pdo->exec("UPDATE memories SET media_url=REPLACE(media_url,'/uploads/media/','/api/media/') WHERE media_url LIKE '%/uploads/media/%'");
+  ben_migrate_legacy_media_files($legacyMediaDir, $privateMediaDir);
+  ben_migrate_legacy_memory_media_urls($pdo);
   ben_dispatch_media_stream($pdo, $path, $method, $privateMediaDir);
 
   if ($path === 'health' || $path === '') { echo json_encode(['ok'=>true,'service'=>'BEN API','version'=>'200']); exit; }
