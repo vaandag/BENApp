@@ -6,10 +6,12 @@ abstract interface class EconomyRepositoryContract {
   Future<void> sendCoinGift({
     required int recipientUserId,
     required int amount,
+    String? idempotencyKey,
   });
 
   Future<Map<String, dynamic>> sendLiveGift({
     required int liveId,
     required String giftKey,
+    String? idempotencyKey,
   });
 }

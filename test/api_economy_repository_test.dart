@@ -36,7 +36,7 @@ void main() {
     final client = MockClient((request) async {
       expect(request.method, 'POST');
       expect(request.url.path, '/api/live/17/gift');
-      expect(jsonDecode(request.body), {'gift_key': 'rose'});
+      expect(jsonDecode(request.body), {'gift_key': 'rose', 'idempotency_key': 'live-gift-test-request-0001'});
       return http.Response(
         jsonEncode({
           'ok': true,
@@ -54,6 +54,7 @@ void main() {
       final receipt = await ApiEconomyRepository(api).sendLiveGift(
         liveId: 17,
         giftKey: ' rose ',
+        idempotencyKey: 'live-gift-test-request-0001',
       );
       expect(receipt['gift_key'], 'rose');
       expect(receipt['amount'], 10);
@@ -78,6 +79,14 @@ void main() {
       );
       await expectLater(
         repository.sendLiveGift(liveId: 0, giftKey: 'rose'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.sendLiveGift(
+          liveId: 17,
+          giftKey: 'rose',
+          idempotencyKey: 'short',
+        ),
         throwsArgumentError,
       );
       expect(requestCount, 0);

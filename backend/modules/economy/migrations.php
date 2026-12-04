@@ -9,7 +9,7 @@ function ben_economy_schema_migrations(): array {
     '001_core' => [
       9 => "CREATE TABLE IF NOT EXISTS coin_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, from_user INTEGER, to_user INTEGER, amount INTEGER NOT NULL, type TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
     ],
-    '002_idempotency' => [
+    '016_coin_idempotency' => [
       1 => 'ALTER TABLE coin_transactions ADD COLUMN idempotency_key TEXT',
       2 => 'CREATE UNIQUE INDEX IF NOT EXISTS idx_coin_transactions_sender_request ON coin_transactions(from_user,idempotency_key) WHERE idempotency_key IS NOT NULL',
       3 => 'ALTER TABLE live_gifts ADD COLUMN idempotency_key TEXT',

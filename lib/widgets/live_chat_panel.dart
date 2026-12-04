@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -33,6 +34,8 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
   bool _loading = true;
   bool _sending = false;
   bool _giftBusy = false;
+  String? _pendingGiftKey;
+  String? _pendingGiftRequestId;
   bool _polling = false;
 
   @override
@@ -123,10 +126,20 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
       );
       if (giftKey == null || !mounted) return;
 
+      final requestId = _pendingGiftKey == giftKey &&
+              _pendingGiftRequestId != null
+          ? _pendingGiftRequestId!
+          : _newGiftRequestId();
+      _pendingGiftKey = giftKey;
+      _pendingGiftRequestId = requestId;
+
       await widget.economyRepository.sendLiveGift(
         liveId: widget.liveId,
         giftKey: giftKey,
+        idempotencyKey: requestId,
       );
+      _pendingGiftKey = null;
+      _pendingGiftRequestId = null;
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -142,6 +155,12 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
     } finally {
       if (mounted) setState(() => _giftBusy = false);
     }
+  }
+
+  String _newGiftRequestId() {
+    final timestamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final random = math.Random().nextInt(1 << 32).toRadixString(36);
+    return 'live-gift-${widget.liveId}-$timestamp-$random';
   }
 
   Widget _giftChoice(BuildContext context, String key, String emoji, String name, String price) {
