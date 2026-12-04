@@ -248,6 +248,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       memoryKey: _memory.id,
       initialCount: _memory.commentsCount,
       repository: _socialRepository,
+      trustRepository: widget.trustRepository,
     );
     final id = int.tryParse(_memory.id);
     if (id == null || !mounted) return;
