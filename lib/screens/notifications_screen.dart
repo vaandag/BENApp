@@ -30,6 +30,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _refreshing = false;
   Timer? _pollTimer;
   int _unreadCount = 0;
+  int _notificationCursor = 0;
+  bool _hasLoaded = false;
 
   @override
   void initState() {
@@ -41,7 +43,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     if (_refreshing) return;
 
     final id = AuthService.currentUser?.id;
@@ -52,19 +54,64 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     _refreshing = true;
     try {
-      final results = await Future.wait([
-        _repository.listNotifications(userId: id),
-        _repository.unreadNotificationCount(),
-      ]);
-      final items = results[0] as List<Map<String, dynamic>>;
-      final unreadCount = results[1] as int;
+      if (!_hasLoaded || forceRefresh) {
+        final results = await Future.wait([
+          _repository.listNotifications(userId: id),
+          _repository.unreadNotificationCount(),
+        ]);
+        final items = results[0] as List<Map<String, dynamic>>
+          ..sort((a, b) {
+            final aId = int.tryParse('${a['id']}') ?? 0;
+            final bId = int.tryParse('${b['id']}') ?? 0;
+            return bId.compareTo(aId);
+          });
+        final unreadCount = results[1] as int;
+        var cursor = 0;
+        for (final item in items) {
+          final notificationId = int.tryParse('${item['id']}') ?? 0;
+          if (notificationId > cursor) cursor = notificationId;
+        }
 
-      if (!mounted) return;
-      setState(() {
-        _items = items;
-        _unreadCount = unreadCount;
-        _loading = false;
-      });
+        if (!mounted) return;
+        setState(() {
+          _items = items;
+          _unreadCount = unreadCount;
+          _notificationCursor = cursor;
+          _hasLoaded = true;
+          _loading = false;
+        });
+      } else {
+        final feed = await _repository.fetchNotificationFeed(
+          afterId: _notificationCursor,
+          limit: 50,
+        );
+        final knownIds = _items
+            .map((item) => int.tryParse('${item['id']}') ?? 0)
+            .toSet();
+        final additions = feed.items
+            .where((item) {
+              final notificationId = int.tryParse('${item['id']}') ?? 0;
+              return notificationId > 0 && !knownIds.contains(notificationId);
+            })
+            .toList()
+          ..sort((a, b) {
+            final aId = int.tryParse('${a['id']}') ?? 0;
+            final bId = int.tryParse('${b['id']}') ?? 0;
+            return bId.compareTo(aId);
+          });
+
+        if (!mounted) return;
+        setState(() {
+          if (additions.isNotEmpty) {
+            _items = [...additions, ..._items];
+          }
+          _unreadCount = feed.unreadCount;
+          if (feed.nextCursor > _notificationCursor) {
+            _notificationCursor = feed.nextCursor;
+          }
+          _loading = false;
+        });
+      }
     } catch (_) {
       // Keep the last successful notification list during temporary outages.
       if (mounted) setState(() => _loading = false);
@@ -232,7 +279,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           else
             RefreshIndicator(
               color: BenTokens.cyan,
-              onRefresh: _load,
+              onRefresh: () => _load(forceRefresh: true),
               child: _items.isEmpty
                   ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
