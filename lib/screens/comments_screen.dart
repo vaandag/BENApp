@@ -4,6 +4,7 @@ import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/social/domain/comment_focus_order.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
@@ -424,42 +425,13 @@ class _CommentsScreenState extends State<CommentsScreen> {
   }
 
 
-  List<_Comment> get _orderedComments {
-    final roots = _comments.where((comment) => comment.parentCommentId == null).toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-    // Put the thread containing the notification target first.
-    final focusId = widget.initialCommentId;
-    if (focusId != null) {
-      _Comment? focused;
-      for (final comment in _comments) {
-        if (comment.id == focusId) {
-          focused = comment;
-          break;
-        }
-      }
-      final rootId = focused?.parentCommentId ?? focused?.id;
-      if (rootId != null) {
-        final rootIndex = roots.indexWhere((comment) => comment.id == rootId);
-        if (rootIndex > 0) roots.insert(0, roots.removeAt(rootIndex));
-      }
-    }
-
-    final ordered = <_Comment>[];
-    final placed = <_Comment>{};
-    for (final root in roots) {
-      ordered.add(root);
-      placed.add(root);
-      final replies = _comments
-          .where((comment) => root.id != null && comment.parentCommentId == root.id)
-          .toList()
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      ordered.addAll(replies);
-      placed.addAll(replies);
-    }
-    ordered.addAll(_comments.where((comment) => !placed.contains(comment)));
-    return ordered;
-  }
+  List<_Comment> get _orderedComments => orderCommentThreads<_Comment>(
+        comments: _comments,
+        focusCommentId: widget.initialCommentId,
+        idOf: (comment) => comment.id,
+        parentIdOf: (comment) => comment.parentCommentId,
+        createdAtOf: (comment) => comment.createdAt,
+      );
 
   @override
   Widget build(BuildContext context) {
