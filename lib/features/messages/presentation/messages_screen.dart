@@ -15,11 +15,13 @@ import '../../../widgets/ben_button.dart';
 class MessagesScreen extends StatefulWidget {
   final Memory? memoryToShare;
   final ConnectRepositoryContract? repository;
+  final int? initialUserId;
 
   const MessagesScreen({
     super.key,
     this.memoryToShare,
     this.repository,
+    this.initialUserId,
   });
 
   @override
@@ -74,7 +76,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
   void initState() {
     super.initState();
     _repository = widget.repository ?? ApiConnectRepository(ApiClient());
-    _load();
+    _load().then((_) {
+      if (widget.initialUserId != null) _openInitialConversation();
+    });
     _inboxPollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
       if (!mounted || _query.trim().isNotEmpty || _refreshing) return;
       _load();
@@ -132,6 +136,47 @@ class _MessagesScreenState extends State<MessagesScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  bool _initialConversationOpened = false;
+
+  Future<void> _openInitialConversation() async {
+    if (_initialConversationOpened || !mounted) return;
+    final userId = widget.initialUserId;
+    if (userId == null || userId <= 0) return;
+
+    _Chat? chat;
+    for (final item in _chats) {
+      if (item.id == userId) {
+        chat = item;
+        break;
+      }
+    }
+
+    if (chat == null) {
+      try {
+        final result = await _repository.get('users/$userId');
+        if (result is Map) {
+          chat = _Chat(
+            userId,
+            '${result['username'] ?? 'BEN kullanıcısı'}',
+            '${result['avatar_url'] ?? ''}',
+            '',
+            '',
+            0,
+          );
+        }
+      } catch (_) {
+        // The user may have been deleted or blocked after the message arrived.
+      }
+    }
+
+    if (!mounted || chat == null) return;
+    _initialConversationOpened = true;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => _ChatScreen(chat: chat!)),
+    );
+    if (mounted) _load();
   }
 
   Future<void> _searchPeople(String value) async {
