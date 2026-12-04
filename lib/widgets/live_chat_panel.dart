@@ -32,6 +32,7 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
   int? _hostUserId;
   bool _loading = true;
   bool _sending = false;
+  bool _giftBusy = false;
   bool _polling = false;
 
   @override
@@ -94,31 +95,34 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
   }
 
   Future<void> _chooseGift() async {
-    final giftKey = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: const Color(0xFF10231F),
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text('CANLI HEDİYESİ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
-              ),
-              const SizedBox(height: 12),
-              _giftChoice(sheetContext, 'rose', '🌹', 'Gül', '10 coin'),
-              _giftChoice(sheetContext, 'star', '⭐', 'Yıldız', '25 coin'),
-              _giftChoice(sheetContext, 'diamond', '💎', 'Elmas', '100 coin'),
-            ],
+    if (_giftBusy) return;
+    setState(() => _giftBusy = true);
+    try {
+      final giftKey = await showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: const Color(0xFF10231F),
+        showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('CANLI HEDİYESİ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                ),
+                const SizedBox(height: 12),
+                _giftChoice(sheetContext, 'rose', '🌹', 'Gül', '10 coin'),
+                _giftChoice(sheetContext, 'star', '⭐', 'Yıldız', '25 coin'),
+                _giftChoice(sheetContext, 'diamond', '💎', 'Elmas', '100 coin'),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    if (giftKey == null || !mounted) return;
-    try {
+      );
+      if (giftKey == null || !mounted) return;
+
       await widget.economyRepository.sendLiveGift(
         liveId: widget.liveId,
         giftKey: giftKey,
@@ -135,6 +139,8 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
           SnackBar(content: Text('Hediye gönderilemedi: $error')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _giftBusy = false);
     }
   }
 
@@ -251,8 +257,21 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
               if (canGift)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  onPressed: _chooseGift,
-                  icon: const Icon(Icons.card_giftcard_rounded, color: BenTokens.gold, size: 20),
+                  onPressed: _giftBusy ? null : _chooseGift,
+                  icon: _giftBusy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: BenTokens.gold,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.card_giftcard_rounded,
+                          color: BenTokens.gold,
+                          size: 20,
+                        ),
                 ),
             ],
           ),

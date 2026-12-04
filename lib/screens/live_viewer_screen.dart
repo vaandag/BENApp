@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
-import '../core/network/api_client.dart';
+import '../core/errors/app_exception.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
@@ -89,7 +89,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       
       _hostPeerId = result['host_peer_id']?.toString();
       if (_hostPeerId == null || _hostPeerId!.isEmpty) {
-        throw const ApiException('Yayıncı bağlantı kimliği alınamadı.');
+        throw const FormatException('Yayıncı bağlantı kimliği alınamadı.');
       }
       _title = result['title']?.toString() ?? 'CANLI';
       _hostUsername = result['username']?.toString() ?? result['host_username']?.toString() ?? 'BEN';
@@ -236,7 +236,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         if (kind == 'candidate') await _handleCandidate(payload);
       }
     } catch (error) {
-      if (error is ApiException && error.statusCode == 404 && mounted) {
+      if (error is AppException && error.statusCode == 404 && mounted) {
         setState(() => _status = 'Yayın sona erdi.');
         await _leave();
         if (mounted) Navigator.pop(context);

@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
-import '../core/network/api_client.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
@@ -90,7 +89,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       await _loadIceServers();
       final result = await _connect.startLiveSession(title: _title.trim().isEmpty ? 'BEN CANLI' : _title.trim(), hostPeerId: _peerId);
       final id = int.tryParse('${result['id'] ?? ''}');
-      if (id == null) throw const ApiException('Canlı yayın kimliği alınamadı.');
+      if (id == null) throw const FormatException('Canlı yayın kimliği alınamadı.');
       _liveId = id;
       _live = true;
       _status = 'CANLI • bağlantılar bekleniyor';
@@ -234,7 +233,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         (await nextPc.getLocalDescription())?.toMap() ?? offer.toMap(),
       );
       if (!sent) {
-        throw const ApiException('Canlı bağlantı teklifi sunucuya gönderilemedi.');
+        throw StateError('Canlı bağlantı teklifi sunucuya gönderilemedi.');
       }
       _peerRetryAfter.remove(viewerPeer);
     } catch (_) {
