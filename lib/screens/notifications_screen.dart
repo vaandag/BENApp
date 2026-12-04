@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../core/network/api_client.dart';
-import '../features/messages/data/api_connect_repository.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../core/theme/app_tokens.dart';
@@ -13,12 +11,12 @@ import '../widgets/ben_secondary_bottom_nav.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final Future<void> Function(Map<String, dynamic> notification)? onOpenNotification;
-  final ConnectRepositoryContract? repository;
+  final ConnectRepositoryContract repository;
 
   const NotificationsScreen({
     super.key,
     this.onOpenNotification,
-    this.repository,
+    required this.repository,
   });
 
   @override
@@ -36,7 +34,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? ApiConnectRepository(ApiClient());
+    _repository = widget.repository;
     _load();
     _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted && !_refreshing) _load();
@@ -54,25 +52,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     _refreshing = true;
     try {
-      final result = await _repository.get(
-        'notifications',
-        query: {'user_id': '$id'},
-      );
-      final rows = result is List ? result : <dynamic>[];
-      final items = rows
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList()
-        ..sort((a, b) {
-          final aId = int.tryParse('${a['id']}') ?? 0;
-          final bId = int.tryParse('${b['id']}') ?? 0;
-          return bId.compareTo(aId);
-        });
+      final results = await Future.wait([
+        _repository.listNotifications(userId: id),
+        _repository.unreadNotificationCount(),
+      ]);
+      final items = results[0] as List<Map<String, dynamic>>;
+      final unreadCount = results[1] as int
+        ..clamp(0, 1 << 30);
 
       if (!mounted) return;
       setState(() {
         _items = items;
-        _unreadCount = items.where(_isUnread).length;
+        _unreadCount = unreadCount;
         _loading = false;
       });
     } catch (_) {
@@ -102,7 +93,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
 
     try {
-      await _repository.post('notifications/$id/read');
+      await _repository.markNotificationRead(id);
     } catch (_) {
       // Restore the unread state if the server could not save the change.
       if (!mounted) return;
@@ -113,6 +104,34 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         }).toList();
         _unreadCount++;
       });
+    }
+  }
+
+  Future<void> _markAllRead() async {
+    if (_unreadCount <= 0) return;
+    final previousItems = _items;
+    final previousUnreadCount = _unreadCount;
+
+    setState(() {
+      _items = _items
+          .map((item) => {...item, 'is_read': 1})
+          .toList(growable: false);
+      _unreadCount = 0;
+    });
+
+    try {
+      await _repository.markAllNotificationsRead();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _items = previousItems;
+        _unreadCount = previousUnreadCount;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bildirimler okundu olarak işaretlenemedi. Tekrar dene.'),
+        ),
+      );
     }
   }
 
@@ -153,6 +172,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         backgroundColor: (dark ? BenTokens.night : Colors.white).withValues(alpha: .82),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        actions: [
+          if (_unreadCount > 0)
+            IconButton(
+              onPressed: _markAllRead,
+              tooltip: 'Tümünü okundu işaretle',
+              icon: const Icon(Icons.done_all_rounded, color: BenTokens.cyanBright),
+            ),
+        ],
         title: Row(
           children: [
             const Expanded(
