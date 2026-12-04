@@ -55,3 +55,95 @@ if ($path === 'follow' && $method === 'POST') {
     echo json_encode(['ok'=>true,'active'=>$active]); exit;
   }
 }
+
+/**
+ * Dispatch BEN Social comment and reply endpoints.
+ * Memory visibility, owner checks, rate limits and nested reply behavior remain intact.
+ */
+function ben_dispatch_social_comment_routes(
+  PDO $pdo,
+  string $path,
+  string $method,
+  array $input
+): void {
+if (preg_match('#^memories/(\d+)/comments$#',$path,$m) && $method==='GET') {
+    $mid=(int)$m[1]; $viewer=ben_optional_user_id($pdo);
+    $visible=$pdo->prepare("SELECT 1 FROM memories m WHERE m.id=? AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP) AND (m.privacy='public' OR m.user_id=? OR (m.privacy='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=m.user_id))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=m.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=?))");
+    $visible->execute([$mid,$viewer,$viewer,$viewer,$viewer]);
+    if(!$visible->fetchColumn()){ben_error('Anı bulunamadı veya görüntüleme yetkin yok.',404,'MEMORY_NOT_FOUND');}
+    $s=$pdo->prepare('SELECT c.id,c.memory_id,c.user_id,c.parent_comment_id,c.body,c.updated_at,u.username,u.avatar_url,(SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id=c.id) AS likes_count,EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id=c.id AND cl.user_id=?) AS liked FROM comments c LEFT JOIN users u ON u.id=c.user_id WHERE c.memory_id=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=c.user_id) OR (b.blocker_id=c.user_id AND b.blocked_id=?)) ORDER BY c.id ASC');
+    $s->execute([$viewer,$mid,$viewer,$viewer]); echo json_encode($s->fetchAll()); exit;
+  }
+  if (preg_match('#^comments/(\d+)/like$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'comment-like-user:'.$uid, 300, 3600);
+    try {
+      $result = ben_toggle_comment_like($pdo, (int)$m[1], $uid);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error($error->getMessage(), $status, $status === 404 ? 'COMMENT_NOT_FOUND' : 'COMMENT_LIKE_FORBIDDEN');
+    }
+    ben_json(['ok'=>true] + $result);
+  }
+  if ($path === 'comments' && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'comments-user:'.$uid, 80, 3600);
+    $mid = (int)($input['memory_id'] ?? 0);
+    $body = trim((string)($input['body'] ?? ''));
+    $parentCommentId = isset($input['parent_comment_id']) ? (int)$input['parent_comment_id'] : null;
+    if ($parentCommentId === 0) $parentCommentId = null;
+    try {
+      $commentId = ben_create_comment($pdo, $mid, $uid, $body, $parentCommentId);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      $code = match ($status) {
+        403 => 'COMMENT_REPLY_FORBIDDEN',
+        404 => 'MEMORY_OR_COMMENT_NOT_FOUND',
+        default => 'INVALID_COMMENT',
+      };
+      ben_error($error->getMessage(), $status, $code);
+    }
+    ben_json(['ok'=>true,'id'=>$commentId,'parent_comment_id'=>$parentCommentId]);
+  }
+  if (preg_match('#^comments/(\\d+)/edit$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $commentId = (int)$m[1];
+    $body = trim((string)($input['body'] ?? ''));
+    if ($body === '' || strlen($body) > 5000) {
+      ben_error('Yorum 1-5000 karakter arasında olmalı.', 422, 'INVALID_COMMENT');
+    }
+    $owner = $pdo->prepare('SELECT user_id FROM comments WHERE id=?');
+    $owner->execute([$commentId]);
+    $ownerId = $owner->fetchColumn();
+    if ($ownerId === false) ben_error('Yorum bulunamadı.', 404, 'COMMENT_NOT_FOUND');
+    if ((int)$ownerId !== $uid) ben_error('Bu yorumu düzenleme yetkin yok.', 403, 'COMMENT_FORBIDDEN');
+    $pdo->prepare('UPDATE comments SET body=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?')
+      ->execute([$body,$commentId,$uid]);
+    ben_ok();
+  }
+  if (preg_match('#^comments/(\\d+)$#', $path, $m) && $method === 'DELETE') {
+    $uid = ben_require_user_id($pdo);
+    $commentId = (int)$m[1];
+    $owner = $pdo->prepare('SELECT id FROM comments WHERE id=? AND user_id=?');
+    $owner->execute([$commentId, $uid]);
+    if (!$owner->fetchColumn()) ben_error('Yorum bulunamadı veya silme yetkin yok.', 404, 'COMMENT_NOT_FOUND');
+    $pdo->beginTransaction();
+    try {
+      $children = $pdo->prepare('SELECT id FROM comments WHERE parent_comment_id=?');
+      $children->execute([$commentId]);
+      foreach ($children->fetchAll(PDO::FETCH_COLUMN) as $childId) {
+        $pdo->prepare('DELETE FROM comment_likes WHERE comment_id=?')->execute([(int)$childId]);
+        $pdo->prepare('DELETE FROM comments WHERE id=?')->execute([(int)$childId]);
+      }
+      $pdo->prepare('DELETE FROM comment_likes WHERE comment_id=?')->execute([$commentId]);
+      $pdo->prepare('DELETE FROM comments WHERE id=? AND user_id=?')->execute([$commentId, $uid]);
+      $pdo->commit();
+      ben_ok();
+    } catch (Throwable $error) {
+      if ($pdo->inTransaction()) $pdo->rollBack();
+      ben_error('Yorum ve yanıtları silinemedi.', 500, 'COMMENT_DELETE_FAILED');
+    }
+  }
+}
