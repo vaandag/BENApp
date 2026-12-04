@@ -40,6 +40,69 @@ void main() {
       await api.close();
     }
   });
+  test('typed notification methods preserve inbox and read actions', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      dynamic body;
+      if (request.url.path == '/api/notifications') {
+        body = [
+          {'id': 4, 'type': 'like', 'is_read': 0},
+        ];
+      } else if (request.url.path == '/api/notifications/unread-count') {
+        body = {'count': 3};
+      } else {
+        body = {'ok': true};
+      }
+      return http.Response(
+        jsonEncode(body),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiConnectRepository(api);
+      final notifications = await repository.listNotifications(userId: 7);
+      expect(notifications.single['id'], 4);
+      expect(await repository.unreadNotificationCount(), 3);
+      await repository.markNotificationRead(4);
+      await repository.markAllNotificationsRead();
+      await repository.deleteNotification(5);
+
+      expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
+        'GET /api/notifications',
+        'GET /api/notifications/unread-count',
+        'POST /api/notifications/4/read',
+        'POST /api/notifications/read',
+        'DELETE /api/notifications/5',
+      ]);
+      expect(requests.first.url.queryParameters['user_id'], '7');
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('typed notification mutations reject invalid identifiers', () async {
+    final api = ApiClient(
+      client: MockClient((_) async => http.Response('{}', 200)),
+      baseUrl: 'https://api.example.test/api',
+    );
+    final repository = ApiConnectRepository(api);
+    try {
+      await expectLater(
+        repository.markNotificationRead(0),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.deleteNotification(-1),
+        throwsArgumentError,
+      );
+    } finally {
+      await api.close();
+    }
+  });
+
   test('named live methods preserve listing, ICE and session routes', () async {
     final calls = <String>[];
     final client = MockClient((request) async {
