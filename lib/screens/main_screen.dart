@@ -1014,7 +1014,12 @@ class _MainScreenState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Ayarlar'), onTap: () { Navigator.pop(sheetContext); Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(themeMode: widget.themeMode, onThemeChanged: widget.onThemeChanged))); }),
+            ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Ayarlar'), onTap: () { Navigator.pop(sheetContext); Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(
+                      themeMode: widget.themeMode,
+                      onThemeChanged: widget.onThemeChanged,
+                      trustRepository: widget.dependencies.trust,
+                      connectRepository: widget.dependencies.connect,
+                    ))); }),
             ListTile(
               leading: const Icon(Icons.lock_outline_rounded),
               title: const Text('Gizlilik ve güvenlik'),
@@ -1025,6 +1030,7 @@ class _MainScreenState
                   MaterialPageRoute(
                     builder: (_) => TrustSafetyScreen(
                       repository: widget.dependencies.trust,
+                      connectRepository: widget.dependencies.connect,
                     ),
                   ),
                 );
