@@ -46,5 +46,8 @@ function ben_connect_schema_migrations(): array {
       7 => 'CREATE INDEX IF NOT EXISTS idx_live_gifts_live_id ON live_gifts(live_id, id DESC)',
       8 => 'CREATE INDEX IF NOT EXISTS idx_notifications_target ON notifications(target_type, target_id)',
     ],
+    '015_notification_comment_targets' => [
+      1 => 'ALTER TABLE notifications ADD COLUMN target_comment_id INTEGER',
+    ],
   ];
 }

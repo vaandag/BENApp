@@ -109,7 +109,7 @@ if ($path === 'messages/conversations' && $method === 'GET') {
     ben_json(['count' => ben_unread_notification_count($pdo, $uid)]);
   }
   if ($path === 'notifications/read' && $method === 'POST') { $uid=ben_require_user_id($pdo); $pdo->prepare('UPDATE notifications SET is_read=1 WHERE user_id=?')->execute([$uid]); echo json_encode(['ok'=>true]); exit; }
-  if ($path === 'notifications' && $method === 'GET') { $uid=ben_require_user_id($pdo); $s=$pdo->prepare('SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100'); $s->execute([$uid]); echo json_encode($s->fetchAll()); exit; }
+  if ($path === 'notifications' && $method === 'GET') { $uid=ben_require_user_id($pdo); $s=$pdo->prepare('SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id,target_comment_id FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100'); $s->execute([$uid]); echo json_encode($s->fetchAll()); exit; }
 }
 
 /**
