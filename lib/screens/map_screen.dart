@@ -624,7 +624,6 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         memories: widget.memories,
                         worldRepository: widget.worldRepository,
                         socialRepository: widget.socialRepository,
-                        apiClient: widget.apiClient,
                         mediaRepository: widget.mediaRepository,
                         memoryRepository: widget.memoryRepository,
                         connectRepository: widget.connectRepository,
