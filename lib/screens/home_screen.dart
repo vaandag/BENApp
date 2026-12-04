@@ -15,6 +15,7 @@ import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 import '../models/memory.dart';
 import 'ben_3d_map_screen.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -29,6 +30,7 @@ class HomeScreen extends StatefulWidget {
   final SocialRepositoryContract socialRepository;
   final WorldRepositoryContract worldRepository;
   final ConnectRepositoryContract connectRepository;
+  final TrustRepositoryContract trustRepository;
   final List<Memory> connectionMemories;
   final Future<bool> Function(Memory memory)? onDelete;
   final VoidCallback? onCreate;
@@ -46,6 +48,7 @@ class HomeScreen extends StatefulWidget {
     required this.socialRepository,
     required this.worldRepository,
     required this.connectRepository,
+    required this.trustRepository,
     this.connectionMemories = const <Memory>[],
     this.onDelete,
     this.onCreate,
@@ -631,6 +634,7 @@ class _HomeScreenState extends State<HomeScreen>
           apiClient: widget.apiClient,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
+          trustRepository: widget.trustRepository,
         ),
       ),
     );
@@ -710,6 +714,7 @@ class _HomeScreenState extends State<HomeScreen>
           apiClient: widget.apiClient,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
+          trustRepository: widget.trustRepository,
           focusMemory: memory,
         ),
       ),
@@ -964,6 +969,7 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
           apiClient: widget.apiClient,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
+          trustRepository: widget.trustRepository,
         ),
       ),
     );
