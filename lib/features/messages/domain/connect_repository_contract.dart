@@ -49,6 +49,13 @@ abstract interface class ConnectRepositoryContract {
 
   Future<void> deleteMessage(int messageId);
 
+  Future<List<Map<String, dynamic>>> listRegionalMessages(int roomId);
+
+  Future<void> sendRegionalMessage({
+    required int roomId,
+    required String body,
+  });
+
   Future<List<Map<String, dynamic>>> listLiveSessions();
   Future<Map<String, dynamic>> getLiveIceServers();
   Future<Map<String, dynamic>> startLiveSession({
