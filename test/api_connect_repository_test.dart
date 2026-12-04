@@ -202,6 +202,74 @@ void main() {
     }
   });
 
+  test('regional chat uses the Connect room message routes', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode([
+            {'id': 31, 'room_id': 9, 'username': 'ada', 'body': 'Merhaba'},
+          ]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(jsonDecode(request.body), {
+        'room_id': 9,
+        'body': 'BEN topluluk',
+      });
+      return http.Response(
+        jsonEncode({'ok': true, 'id': 32}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiConnectRepository(api);
+      final messages = await repository.listRegionalMessages(9);
+      expect(messages.single['username'], 'ada');
+      await repository.sendRegionalMessage(
+        roomId: 9,
+        body: ' BEN topluluk ',
+      );
+      expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
+        'GET /api/regional/messages',
+        'POST /api/regional/messages',
+      ]);
+      expect(requests.first.url.queryParameters['room_id'], '9');
+      expect(jsonDecode(requests.last.body), {
+        'room_id': 9,
+        'body': 'BEN topluluk',
+      });
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('regional chat rejects invalid rooms and empty messages', () async {
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    final repository = ApiConnectRepository(api);
+    try {
+      await expectLater(repository.listRegionalMessages(0), throwsArgumentError);
+      await expectLater(
+        repository.sendRegionalMessage(roomId: 2, body: '   '),
+        throwsArgumentError,
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('named live methods preserve listing, ICE and session routes', () async {
     final calls = <String>[];
     final client = MockClient((request) async {
