@@ -1,0 +1,83 @@
+name: BENApp Quality Gate
+
+on:
+  push:
+    branches:
+      - ui/ben-design-system-v1
+  workflow_dispatch:
+
+concurrency:
+  group: benapp-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Backend, analysis and Flutter tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3
+
+      - name: PHP syntax
+        run: find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: PHP API router
+        run: php backend/tests/api_router_test.php
+      - name: PHP account deletion
+        run: php backend/tests/account_deletion_test.php
+      - name: PHP admin access
+        run: php backend/tests/admin_access_test.php
+      - name: PHP admin announcements
+        run: php backend/tests/admin_notifications_test.php
+      - name: PHP admin report context
+        run: php backend/tests/admin_report_context_test.php
+      - name: PHP coin transactions
+        run: php backend/tests/coins_test.php
+      - name: PHP comments
+        run: php backend/tests/comments_test.php
+      - name: PHP live chat
+        run: php backend/tests/live_chat_test.php
+      - name: PHP live sessions
+        run: php backend/tests/live_sessions_test.php
+      - name: PHP media access
+        run: php backend/tests/media_access_test.php
+      - name: PHP media MIME
+        run: php backend/tests/media_mime_test.php
+      - name: PHP memory updates
+        run: php backend/tests/memory_update_test.php
+      - name: PHP messaging
+        run: php backend/tests/messaging_test.php
+      - name: PHP notifications
+        run: php backend/tests/notifications_test.php
+      - name: PHP progression
+        run: php backend/tests/progression_test.php
+      - name: PHP schema migrations
+        run: php backend/tests/schema_migration_test.php
+      - name: PHP social search
+        run: php backend/tests/social_search_test.php
+      - name: PHP World regions
+        run: php backend/tests/world_region_test.php
+
+      - name: Flutter analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Flutter tests
+        run: flutter test
