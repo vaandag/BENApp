@@ -9,6 +9,7 @@ class BenRoutes {
     String? memoryKey,
     String title = 'Yorumlar',
     int initialCount = 0,
+    int? initialCommentId,
   }) {
     return Navigator.of(context, rootNavigator: true).push<int>(
       PageRouteBuilder<int>(
@@ -20,6 +21,7 @@ class BenRoutes {
           initialCount: initialCount,
           memoryId: memoryId,
           memoryKey: memoryKey,
+          initialCommentId: initialCommentId,
         ),
         transitionsBuilder: (routeContext, animation, secondaryAnimation, child) {
           final curved = CurvedAnimation(
