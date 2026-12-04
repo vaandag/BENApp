@@ -442,7 +442,7 @@ class _MainScreenState
             final remoteId = int.tryParse(storedMemory.id);
             if (remoteId != null) {
               try {
-                await _api.delete('memories/$remoteId');
+                await _phpRepository.deleteById(remoteId);
               } catch (_) {
                 // A later reconciliation can clean up a failed compensating delete.
               }
@@ -604,7 +604,7 @@ class _MainScreenState
         if (id == null || id <= 0) {
           throw StateError('Anı kimliği geçersiz; sunucudan silinemedi.');
         }
-        await _api.delete('memories/$id');
+        await _phpRepository.deleteById(id);
       }
       await _pendingMemorySync.remove(memory.id);
       await _repository.remove(memory.id);

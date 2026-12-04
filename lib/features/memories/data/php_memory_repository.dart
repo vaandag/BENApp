@@ -54,6 +54,13 @@ class PhpMemoryRepository implements MemoryRepositoryContract {
   }
 
   @override
+  @override
+  Future<void> deleteById(int id) async {
+    if (id <= 0) throw ArgumentError('Geçerli anı kimliği gerekli.');
+    await _api.delete('memories/$id');
+  }
+
+  @override
   Future<int?> create(Memory memory, {int? userId, String? clientId}) async {
     final result = await _api.post('memories', retrySafe: clientId != null, body: {
         if (userId != null) 'user_id': userId,

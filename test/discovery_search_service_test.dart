@@ -72,6 +72,9 @@ final class _FakeMemoryRepository implements MemoryRepositoryContract {
   Future<Memory?> getById(int id) async => null;
 
   @override
+  Future<void> deleteById(int id) async {}
+
+  @override
   Future<int?> create(Memory memory, {int? userId, String? clientId}) async =>
       null;
 

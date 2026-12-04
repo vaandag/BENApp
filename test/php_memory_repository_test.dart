@@ -135,4 +135,21 @@ void main() {
       await api.close();
     }
   });
+  test('deleteById preserves the remote memory delete endpoint', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'DELETE');
+      expect(request.url.path, '/api/memories/26');
+      return http.Response(
+        jsonEncode({'ok': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      await PhpMemoryRepository(api).deleteById(26);
+    } finally {
+      await api.close();
+    }
+  });
 }
