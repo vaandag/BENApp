@@ -72,3 +72,11 @@ Bu bir kaynak kodu denetimidir; üretim sunucusuna dağıtım, gerçek hesaplarl
 - `main` dalı değiştirilmedi.
 - 3D MapLibre harita deneyimi, BEN | Harita | + | Mesajlar | Profil navigasyonu ve mevcut turkuaz/koyu tema korunmalı.
 - Kaynakta veya testte doğrulanmayan özellikler çalışıyor diye işaretlenmemeli.
+
+
+## V217–V224 ek çalışması
+
+- PHP MIME algılama katmanı MP3, M4A, AAC, WAV, OGG ve FLAC imzalarını tanıyacak şekilde genişletildi.
+- Medya upload endpoint'i doğrulanmış audio MIME türlerini kabul eder; ses dosyası boyutu 25 MB ile sınırlandırılır.
+- MIME testlerine MP3/WAV/OGG/FLAC/M4A/AAC imza örnekleri eklendi.
+- Sınır: Flutter tarafında dosya seçme, müzik anısı yayınlama ve ses oynatma akışı henüz eklenmedi. Bu yüzden müzik özelliği uçtan uca tamamlandı sayılmaz.
