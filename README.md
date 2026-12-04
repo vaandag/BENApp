@@ -49,6 +49,10 @@ flutter run --dart-define=BEN_API_URL=http://10.0.2.2:8080/api
 
 Fiziksel cihazda bilgisayarın yerel ağ IP adresini kullan. Üretim derlemesinde API kökü HTTPS olmalı ve `/api` ile bitmelidir.
 
+## Sesli anı medya desteği
+
+PHP medya katmanı MP3, M4A, AAC, WAV, OGG ve FLAC dosyalarının MIME imzasını doğrular ve ses yüklemelerini 25 MB ile sınırlar. Bu backend hazırlığıdır; Flutter tarafındaki ses dosyası seçimi, yayınlama ve oynatma deneyimi ayrı geliştirme/test gerektirir.
+
 ## CI ve iOS testi
 
 `.github/workflows/ios.yml` iş akışı PHP testleri, Flutter analiz/test, Android debug APK ve iOS imzasız IPA üretimini kapsar. iOS IPA, SideStore gibi yan yükleme akışlarıyla cihaz testi içindir; App Store dağıtım paketi değildir.
