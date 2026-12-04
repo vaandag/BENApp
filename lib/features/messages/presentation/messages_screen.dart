@@ -147,16 +147,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
     if (chat == null) {
       try {
         final result = await _repository.getUser(userId);
-        if (result is Map) {
-          chat = _Chat(
-            userId,
-            '${result['username'] ?? 'BEN kullanıcısı'}',
-            '${result['avatar_url'] ?? ''}',
-            '',
-            '',
-            0,
-          );
-        }
+        chat = _Chat(
+          userId,
+          '${result['username'] ?? 'BEN kullanıcısı'}',
+          '${result['avatar_url'] ?? ''}',
+          '',
+          '',
+          0,
+        );
       } catch (_) {
         // The user may have been deleted or blocked after the message arrived.
       }
