@@ -1,7 +1,7 @@
 # BEN Platform — Architecture Baseline
 
 **Status:** Accepted direction  
-**Baseline:** V292  
+**Baseline:** V328  
 **Working branch:** `ui/ben-design-system-v1`
 
 ## Product definition
@@ -28,21 +28,21 @@ These are product boundaries. They do not imply separate servers or databases to
 
 ## Client extraction status
 
-- **Identity:** contract and domain user model are in place; account entry and the composition root depend on the contract.
-- **Memory:** remote repository contract is in place; local offline drafts/cache remain separate.
-- **World:** `WorldRepositoryContract` and `ApiWorldRepository` resolve geographic labels and regional rooms; the single MapLibre 3D surface requests the visible region after camera idle, while `WorldMemoryProjection` filters expired and invalid/unlocated memories.
-- **Social:** user search, public profile fetch, follow action and profile relationship counts use the Social contract; server search filters bilateral block relationships and is rate-limited.
-- **Connect:** direct messages and notification operations use the Connect contract; the current implementation folder remains `features/messages/` for compatibility.
-- **Trust:** report, block/unblock, blocked-user list and fail-closed admin checks use the Trust contract.
+- **Identity:** contract and domain user model are in place; AuthService implements the boundary, account deletion is routed through Identity and the composition root registers it.
+- **Memory:** remote contract and PHP adapter own list/detail/create/update/delete/like/save operations; local offline drafts/cache remain separate. Uploads are delegated to Media.
+- **World:** `WorldRepositoryContract` and `ApiWorldRepository` resolve geographic labels and regional rooms; Community and the single MapLibre 3D surface consume World. `WorldMemoryProjection` filters expired and invalid/unlocated memories. The legacy 2D screen is deprecated and not used as the primary map.
+- **Social:** user search, public profile, follow, profile editing, progression, comments/replies and comment reactions use the Social contract; server search filters bilateral block relationships and is rate-limited.
+- **Connect:** direct messages, notification inbox/read/count, regional chat, live chat/signaling and admin announcement operations use named Connect methods; the current implementation folder remains `features/messages/` for compatibility. External APNs/FCM push delivery is still a separate integration.
+- **Trust:** report, block/unblock, blocked-user list, admin moderation and fail-closed admin checks use the Trust contract.
 - **Intelligence:** the discovery service combines Social users and Memory results, filters the current user and avoids requests for short queries.
-- **Media:** Memory creation consumes a device media-capture contract for photo, video and audio selection; existing local-file persistence behavior is retained.
+- **Media:** Memory creation consumes a device media-capture contract; avatar and memory-media uploads use the Media repository; protected delivery and local-file persistence behavior are retained.
 
 The PHP server remains a modular monolith. Product routes now dispatch through domain handlers under `backend/modules/`; `backend/public/index.php` is retained as a thin public adapter for health, protected file streaming, legacy media relocation and module dispatch.
 
 
 ## Backend extraction status
 
-Backend domain code and route groups are now separated into Identity, Memories, Social, Connect, Trust, Media, Economy and World modules. The public URL contract remains in place through module dispatchers.
+Backend domain code and route groups are separated into Identity, Memories, Social, Connect, Trust, Media, Economy and World modules. The public URL contract remains in place through module dispatchers.
 
 - **Identity:** registration, login, current-session lookup/logout and account deletion.
 - **Memories:** feed/detail, creation, edit, deletion and like/save; owner-verified update rules remain in the Memory helper.
@@ -55,7 +55,7 @@ Backend domain code and route groups are now separated into Identity, Memories, 
 
 Shared HTTP, session authentication/rate limiting, schema migrations and database bootstrap are under `backend/core/`. Existing public include files are compatibility bridges. The SQLite file remains at `backend/data/ben.sqlite`.
 
-No public API path or response envelope was intentionally changed by these extractions. Automated verification for the latest module-routing commits has not yet been run; the repository workflow is manual-only at the user's direction.
+No public API path or response envelope was intentionally changed by these extractions. The V328 quality-only workflow passed PHP syntax and behavior tests, Flutter analysis and 74 Flutter tests. APK/IPA builds remain manual/user-started and are not part of the quality workflow.
 
 ## Shared platform foundation
 
@@ -147,3 +147,10 @@ The target layout is being reached incrementally. The public entry point and com
 - API compatibility and authorization tests pass.
 - Flutter analyze, Flutter tests, PHP syntax and relevant PHP behavior tests pass.
 - No navigation, map or data regression is introduced.
+
+
+## V328 completion boundary
+
+The native Flutter client has repository-backed feature flows for Identity, Memory, Social, Connect, Trust, Media, World and Economy, with Intelligence orchestration for discovery. The remaining native work is primarily physical-device regression coverage for map/camera/pin lifecycle, upload retry, notification deep links and moderation journeys, plus shared pagination/error/request-correlation conventions.
+
+The in-app notification inbox and destination routing are implemented. Native remote push delivery through production APNs/FCM credentials and handlers is not yet complete. BEN Web and desktop remain future clients, outside the current native-client completion percentage. See `docs/BEN_PLATFORM_V328_STATUS.md` for the module-by-module estimate and evidence.
