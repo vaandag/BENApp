@@ -14,6 +14,7 @@ import '../core/network/api_client.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import '../models/memory.dart';
 import 'ben_3d_map_screen.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -27,6 +28,7 @@ class HomeScreen extends StatefulWidget {
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
   final WorldRepositoryContract worldRepository;
+  final ConnectRepositoryContract connectRepository;
   final List<Memory> connectionMemories;
   final Future<bool> Function(Memory memory)? onDelete;
   final VoidCallback? onCreate;
@@ -43,6 +45,7 @@ class HomeScreen extends StatefulWidget {
     required this.memoryRepository,
     required this.socialRepository,
     required this.worldRepository,
+    required this.connectRepository,
     this.connectionMemories = const <Memory>[],
     this.onDelete,
     this.onCreate,
@@ -627,6 +630,7 @@ class _HomeScreenState extends State<HomeScreen>
           socialRepository: widget.socialRepository,
           apiClient: widget.apiClient,
           memoryRepository: widget.memoryRepository,
+          connectRepository: widget.connectRepository,
         ),
       ),
     );
@@ -705,6 +709,7 @@ class _HomeScreenState extends State<HomeScreen>
           socialRepository: widget.socialRepository,
           apiClient: widget.apiClient,
           memoryRepository: widget.memoryRepository,
+          connectRepository: widget.connectRepository,
           focusMemory: memory,
         ),
       ),
@@ -732,7 +737,10 @@ class _HomeScreenState extends State<HomeScreen>
                 Navigator.pop(sheetContext);
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => MessagesScreen(memoryToShare: memory),
+                    builder: (_) => MessagesScreen(
+                      repository: widget.connectRepository,
+                      memoryToShare: memory,
+                    ),
                   ),
                 );
               },
