@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
-import '../core/network/api_client.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../models/memory.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
@@ -15,7 +15,7 @@ class UserSearchScreen extends StatefulWidget {
   final SocialRepositoryContract repository;
   final MemoryRepositoryContract memoryRepository;
   final TrustRepositoryContract trustRepository;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
 
   const UserSearchScreen({
@@ -23,7 +23,7 @@ class UserSearchScreen extends StatefulWidget {
     required this.repository,
     required this.memoryRepository,
     required this.trustRepository,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.connectRepository,
   });
 
@@ -122,7 +122,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                         repository: _socialRepository,
                                         trustRepository: widget.trustRepository,
                                         memoryRepository: widget.memoryRepository,
-                                        apiClient: widget.apiClient,
+                                        mediaRepository: widget.mediaRepository,
                                         connectRepository: widget.connectRepository,
                                       ),
                                     ),
@@ -143,7 +143,7 @@ class PublicProfileScreen extends StatefulWidget {
   final SocialRepositoryContract repository;
   final TrustRepositoryContract trustRepository;
   final MemoryRepositoryContract memoryRepository;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
 
   const PublicProfileScreen({
@@ -152,7 +152,7 @@ class PublicProfileScreen extends StatefulWidget {
     required this.repository,
     required this.trustRepository,
     required this.memoryRepository,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.connectRepository,
   });
 
@@ -361,14 +361,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 .take(12)
                 .map((memory) => _PublicMemoryTile(
                       memory: memory,
-                      apiClient: widget.apiClient,
+                      mediaRepository: widget.mediaRepository,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => MemoryFullscreenViewer(
                             memory: memory,
                             memories: _memories,
                             socialRepository: _socialRepository,
-                            apiClient: widget.apiClient,
+                            mediaRepository: widget.mediaRepository,
                             memoryRepository: _memoryRepository,
                             connectRepository: widget.connectRepository,
                             trustRepository: widget.trustRepository,
@@ -410,14 +410,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 .take(30)
                 .map((memory) => _PublicMemoryTile(
                       memory: memory,
-                      apiClient: widget.apiClient,
+                      mediaRepository: widget.mediaRepository,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => MemoryFullscreenViewer(
                             memory: memory,
                             memories: _memories,
                             socialRepository: _socialRepository,
-                            apiClient: widget.apiClient,
+                            mediaRepository: widget.mediaRepository,
                             memoryRepository: _memoryRepository,
                             connectRepository: widget.connectRepository,
                             trustRepository: widget.trustRepository,
@@ -433,12 +433,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
 
 class _PublicMemoryTile extends StatelessWidget {
   final Memory memory;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final VoidCallback onTap;
 
   const _PublicMemoryTile({
     required this.memory,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.onTap,
   });
 
@@ -456,8 +456,8 @@ class _PublicMemoryTile extends StatelessWidget {
         url != null &&
         url.contains('/media/')) {
       return Image.network(
-        apiClient.resolveMediaUri(url).toString(),
-        headers: apiClient.authorizationHeaders,
+        mediaRepository.resolveProtectedMedia(url).uri.toString(),
+        headers: mediaRepository.resolveProtectedMedia(url).headers,
         width: 64,
         height: 64,
         fit: BoxFit.cover,
