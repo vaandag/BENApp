@@ -49,6 +49,67 @@ void main() {
     );
   }
 
+  test('deleteAccount confirms the password and clears the local session', () async {
+    final requests = <http.Request>[];
+    final tokenStore = _MemoryTokenStore()..value = 'active-token';
+    final api = ApiClient(
+      client: MockClient((request) async {
+        requests.add(request);
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/account/delete');
+        expect(jsonDecode(request.body), {'password': 'correct-password'});
+        return http.Response(
+          jsonEncode({'ok': true}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      tokenStore: tokenStore,
+      baseUrl: 'https://api.example.test/api',
+    );
+    final auth = AuthService(api, tokenStore: tokenStore);
+    AuthService.currentUser = const BenUser(
+      id: 42,
+      username: 'ben_test',
+      email: 'ben@example.test',
+    );
+    try {
+      await auth.deleteAccount(password: 'correct-password');
+      expect(requests, hasLength(1));
+      expect(AuthService.currentUser, isNull);
+      expect(tokenStore.value, isNull);
+      expect(
+        (await SharedPreferences.getInstance()).containsKey('ben_current_user'),
+        isFalse,
+      );
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('deleteAccount rejects an empty password without making a request', () async {
+    var requests = 0;
+    final tokenStore = _MemoryTokenStore()..value = 'active-token';
+    final api = ApiClient(
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+      tokenStore: tokenStore,
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      await expectLater(
+        AuthService(api, tokenStore: tokenStore).deleteAccount(password: ''),
+        throwsA(isA<Exception>()),
+      );
+      expect(requests, 0);
+      expect(tokenStore.value, 'active-token');
+    } finally {
+      await api.close();
+    }
+  });
+
   test('temporary server outage preserves the cached session', () async {
     await seedCachedUser();
     final tokenStore = _MemoryTokenStore()..value = 'test-token';
