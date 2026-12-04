@@ -9,6 +9,7 @@ import 'package:benapp/features/memories/data/php_memory_repository.dart';
 import 'package:benapp/features/social/data/api_social_repository.dart';
 import 'package:benapp/features/world/data/api_world_repository.dart';
 import 'package:benapp/features/messages/data/api_connect_repository.dart';
+import 'package:benapp/features/trust/data/api_trust_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:benapp/services/auth_service.dart';
@@ -58,6 +59,7 @@ void main() {
             socialRepository: ApiSocialRepository(api),
             worldRepository: ApiWorldRepository(api),
             connectRepository: ApiConnectRepository(api),
+            trustRepository: ApiTrustRepository(api),
             connectionMemories: [story],
             currentUser: const BenUser(
               id: 1,
