@@ -16,6 +16,7 @@ import '../services/trust_safety_actions.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
@@ -32,6 +33,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final ApiClient apiClient;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
+  final TrustRepositoryContract trustRepository;
 
   const MemoryFullscreenViewer({
     super.key,
@@ -44,6 +46,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
     required this.apiClient,
     required this.memoryRepository,
     required this.connectRepository,
+    required this.trustRepository,
   });
 
   @override
@@ -519,6 +522,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                               context,
                               targetType: 'memory',
                               targetId: int.parse(memory.id),
+                              repository: widget.trustRepository,
                             );
                             break;
                         }
