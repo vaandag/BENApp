@@ -4,9 +4,8 @@ import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../core/network/api_client.dart';
-import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
 import '../services/trust_safety_actions.dart';
@@ -55,7 +54,8 @@ class CommentsScreen extends StatefulWidget {
   final int initialCount;
   final int? memoryId;
   final String? memoryKey;
-  final SocialRepositoryContract? repository;
+  final SocialRepositoryContract repository;
+  final TrustRepositoryContract trustRepository;
 
   const CommentsScreen({
     super.key,
@@ -63,7 +63,8 @@ class CommentsScreen extends StatefulWidget {
     this.initialCount = 0,
     this.memoryId,
     this.memoryKey,
-    this.repository,
+    required this.repository,
+    required this.trustRepository,
   });
 
   @override
@@ -97,7 +98,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? ApiSocialRepository(ApiClient());
+    _repository = widget.repository;
     _loadComments();
   }
 
@@ -358,6 +359,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
       context,
       targetType: 'comment',
       targetId: commentId,
+      repository: widget.trustRepository,
     );
   }
 
