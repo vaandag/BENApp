@@ -5,6 +5,7 @@ import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/media/domain/media_repository_contract.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
@@ -20,6 +21,7 @@ class ExploreScreen
     extends StatefulWidget {
   final List<Memory> memories;
   final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
   final MemoryRepositoryContract memoryRepository;
@@ -29,6 +31,7 @@ class ExploreScreen
     super.key,
     required this.memories,
     required this.apiClient,
+    required this.mediaRepository,
     required this.socialRepository,
     required this.trustRepository,
     required this.memoryRepository,
@@ -237,7 +240,7 @@ class _ExploreScreenState
       MaterialPageRoute(
         builder: (_) => TimelineScreen(
           memories: _results,
-          apiClient: widget.apiClient,
+          mediaRepository: widget.mediaRepository,
           socialRepository: widget.socialRepository,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
