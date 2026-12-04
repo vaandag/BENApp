@@ -259,11 +259,12 @@ class _MemorySearchThumb extends StatelessWidget {
         child: const Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan),
       );
     }
+    final request = mediaRepository.resolveProtectedMedia(url);
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Image.network(
-        mediaRepository.resolveProtectedMedia(url).uri.toString(),
-        headers: mediaRepository.resolveProtectedMedia(url).headers,
+        request.uri.toString(),
+        headers: request.headers,
         width: 52,
         height: 52,
         fit: BoxFit.cover,
