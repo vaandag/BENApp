@@ -1,7 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V330 on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V330_STATUS.md`
+**Current baseline:** V330 verified at `6438d6f3344426788689af97087b96e36f970371` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V330_STATUS.md`  
+**Quality gate:** [GitHub Actions #47299047436](https://github.com/vaandag/BENApp/actions/runs/47299047436) — PHP, Flutter analysis and 85 Flutter tests passed.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -78,7 +79,7 @@
 
 ## Current implementation milestone
 
-The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 and V329 quality-only workflows passed PHP behavior tests, Flutter analysis and the Flutter test suite. V330 adds shared cursor pagination and typed API error correlation; its quality gate is pending.
+The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328, V329 and V330 quality-only workflows passed PHP behavior tests, Flutter analysis and the Flutter test suite. V330 is verified by quality run #47299047436 (85 Flutter tests).
 
 ## Stage 6 — Backend modular monolith
 
