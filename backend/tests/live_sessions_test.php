@@ -61,6 +61,32 @@ $checks['peer ID cannot be hijacked by another account'] = $peerConflictRejected
 $checks['wrong owner cannot remove a live peer'] = $wrongOwnerCannotRemove && $peerStillPresent;
 $checks['authorized leave removes only own peer and queued signals'] = $ownPeerRemoved && $signalAfterLeave;
 
+$live->execute([6,'Blocked host','Istanbul','host-blocked']);
+$blockedHostLiveId = (int)$pdo->lastInsertId();
+$peer->execute(['host-blocked',$blockedHostLiveId,6,'host']);
+$live->execute([8,'Visible host','Istanbul','host-visible']);
+$visibleHostLiveId = (int)$pdo->lastInsertId();
+$peer->execute(['host-visible',$visibleHostLiveId,8,'host']);
+$peer->execute(['viewer-hidden-by-block',$visibleHostLiveId,7,'viewer']);
+$pdo->prepare('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(?,?)')
+  ->execute([9,6]);
+$pdo->prepare('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(?,?)')
+  ->execute([9,7]);
+
+$forBlockedViewer = ben_get_active_live_sessions($pdo, 9);
+$forUnblockedViewer = ben_get_active_live_sessions($pdo, 10);
+$blockedViewerRows = array_column($forBlockedViewer, 'id');
+$unblockedRowsById = [];
+foreach ($forUnblockedViewer as $row) $unblockedRowsById[(int)$row['id']] = $row;
+$checks['live discovery hides hosts blocked in either direction'] =
+  !in_array($blockedHostLiveId, $blockedViewerRows, true) &&
+  count($forBlockedViewer) === 1 &&
+  (int)$forBlockedViewer[0]['id'] === $visibleHostLiveId;
+$checks['live discovery viewer count excludes blocked viewers'] =
+  (int)$forBlockedViewer[0]['viewers'] === 0 &&
+  (int)$unblockedRowsById[$visibleHostLiveId]['viewers'] === 1 &&
+  isset($unblockedRowsById[$blockedHostLiveId]);
+
 foreach ($checks as $name => $passed) {
   if (!$passed) throw new RuntimeException("Live session cleanup test failed: $name");
 }

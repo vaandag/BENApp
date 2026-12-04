@@ -156,8 +156,8 @@ if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
 
   if ($path === 'live' && $method === 'GET') {
     ben_prune_stale_live_sessions($pdo);
-    $sql = "SELECT l.*,u.username,u.avatar_url,(SELECT COUNT(*) FROM live_peers lp WHERE lp.live_id=l.id AND lp.role='viewer' AND lp.last_seen_at > datetime('now','-30 seconds')) viewers FROM lives l LEFT JOIN users u ON u.id=l.user_id WHERE l.status='live' ORDER BY l.id DESC";
-    echo json_encode($pdo->query($sql)->fetchAll()); exit;
+    $viewerId = ben_optional_user_id($pdo);
+    ben_json(ben_get_active_live_sessions($pdo, $viewerId));
   }
   if ($path === 'live' && $method === 'POST') {
     $uid = ben_require_user_id($pdo);

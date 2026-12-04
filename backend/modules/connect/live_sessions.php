@@ -45,6 +45,37 @@ function ben_prune_stale_live_sessions(PDO $pdo): int {
   }
 }
 
+/**
+ * Return active live rooms and viewer counts with bilateral Trust blocks applied.
+ * A blocked host is omitted from discovery; blocked viewers are excluded from
+ * the aggregate count shown to this caller.
+ */
+function ben_get_active_live_sessions(PDO $pdo, int $viewerId): array {
+  $statement = $pdo->prepare(
+    "SELECT l.*,u.username,u.avatar_url,
+       (SELECT COUNT(*) FROM live_peers lp
+        WHERE lp.live_id=l.id AND lp.role='viewer'
+          AND lp.last_seen_at > datetime('now','-30 seconds')
+          AND NOT EXISTS (
+            SELECT 1 FROM user_blocks b
+            WHERE (b.blocker_id=? AND b.blocked_id=lp.user_id)
+               OR (b.blocker_id=lp.user_id AND b.blocked_id=?)
+          )
+       ) AS viewers
+     FROM lives l
+     LEFT JOIN users u ON u.id=l.user_id
+     WHERE l.status='live'
+       AND NOT EXISTS (
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=? AND b.blocked_id=l.user_id)
+            OR (b.blocker_id=l.user_id AND b.blocked_id=?)
+       )
+     ORDER BY l.id DESC"
+  );
+  $statement->execute([$viewerId, $viewerId, $viewerId, $viewerId]);
+  return $statement->fetchAll(PDO::FETCH_ASSOC);
+}
+
 /** Confirm the host is still present before accepting a viewer's signaling poll. */
 function ben_live_has_active_host(PDO $pdo, int $liveId): bool {
   if ($liveId <= 0) return false;
