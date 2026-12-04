@@ -58,7 +58,6 @@ class _MainScreenState
     with WidgetsBindingObserver {
   late final MemoryRepository _repository;
   late final MemoryRepositoryContract _phpRepository;
-  late final ApiClient _api;
   late final PendingMemorySync _pendingMemorySync;
   bool _syncingPending = false;
   Timer? _notificationTimer;
@@ -90,7 +89,6 @@ class _MainScreenState
     super.initState();
     _repository = widget.dependencies.localMemoryRepository;
     _phpRepository = widget.dependencies.memories;
-    _api = widget.dependencies.api;
     _pendingMemorySync = PendingMemorySync();
     BENNavigationBridge.selectedTab.addListener(_onBridgeTabChanged);
     BENNavigationBridge.openCreate = _openMemoryMenu;
