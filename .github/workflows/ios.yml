@@ -71,6 +71,8 @@ jobs:
         run: php backend/tests/notifications_test.php
       - name: PHP coin gift transaction safety
         run: php backend/tests/coins_test.php
+      - name: PHP World region cache and room behavior
+        run: php backend/tests/world_region_test.php
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos

@@ -15,7 +15,7 @@ Existing URL paths, HTTP methods, authorization, rate limits and response shapes
 | Trust | \`trust/moderation.php\` | \`trust/routes.php\` — block/unblock, blocked-user list, reports, admin status and moderation | \`trust/migrations.php\` — blocks and content reports |
 | Media | \`media/media_access.php\` | \`media/routes.php\` — avatar/media uploads; protected file delivery remains streamed by the public adapter | File relocation remains in \`media/migrations.php\` |
 | Economy | \`economy/coins.php\` | \`economy/routes.php\` — coin gifts and live-room gifts | \`economy/migrations.php\` — coin transaction ledger |
-| World | — | \`world/routes.php\` — region resolution and regional room lookup/creation | \`world/migrations.php\` — regional room identity |
+| World | \`world/region_service.php\` | \`world/routes.php\` — cached region resolution and regional room lookup/creation | \`world/migrations.php\` — regional room identity and coordinate-bucket geocoding cache |
 
 ## Shared backend core
 
@@ -27,7 +27,7 @@ These implementations now live under \`backend/core/\`:
 - \`database.php\`: SQLite PDO bootstrap.
 - \`api_router.php\`: API composition root; preserves domain dispatcher order.
 
-The historical migration IDs (\`001_core\` through \`013_live_chat_and_notification_targets\`), statement order within each batch, transaction boundaries and idempotent legacy-column behavior remain stable. Existing deployed SQLite databases therefore continue using their already-recorded migration versions; no database reset is required.
+The historical migration IDs (\`001_core\` through \`014_world_region_cache\`), statement order within each batch, transaction boundaries and idempotent legacy-column behavior remain stable. Existing deployed SQLite databases therefore continue using their already-recorded migration versions; no database reset is required.
 
 The public include paths under \`backend/public/lib/\` and \`backend/public/db.php\` are compatibility bridges. The SQLite database remains at \`backend/data/ben.sqlite\`.
 
