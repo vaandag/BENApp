@@ -8,11 +8,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/network/api_client.dart';
-import '../features/memories/data/php_memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
-import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/identity/domain/identity_repository_contract.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../models/memory.dart';
@@ -47,6 +47,9 @@ class ProfileScreen extends StatefulWidget {
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
+  final IdentityRepositoryContract identityRepository;
+  final MediaRepositoryContract mediaRepository;
+  final ApiClient apiClient;
 
   const ProfileScreen({
     super.key,
@@ -64,6 +67,9 @@ class ProfileScreen extends StatefulWidget {
     required this.memoryRepository,
     required this.socialRepository,
     required this.trustRepository,
+    required this.identityRepository,
+    required this.mediaRepository,
+    required this.apiClient,
   });
 
   @override
@@ -165,6 +171,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       memories: _profileMemories,
       socialRepository: widget.socialRepository,
       trustRepository: widget.trustRepository,
+      identityRepository: widget.identityRepository,
+      mediaRepository: widget.mediaRepository,
+      apiClient: widget.apiClient,
       followers: followers,
       followingCount: followingCount,
       themeMode: widget.themeMode,
@@ -188,6 +197,9 @@ class _ProfileExperience extends StatefulWidget {
   final List<Memory> memories;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
+  final IdentityRepositoryContract identityRepository;
+  final MediaRepositoryContract mediaRepository;
+  final ApiClient apiClient;
   final int followers;
   final int followingCount;
   final ThemeMode themeMode;
@@ -206,6 +218,9 @@ class _ProfileExperience extends StatefulWidget {
     required this.memories,
     required this.socialRepository,
     required this.trustRepository,
+    required this.identityRepository,
+    required this.mediaRepository,
+    required this.apiClient,
     required this.followers,
     required this.followingCount,
     required this.themeMode,
@@ -226,7 +241,6 @@ class _ProfileExperience extends StatefulWidget {
 }
 
 class _ProfileExperienceState extends State<_ProfileExperience> {
-  final ApiClient _api = ApiClient();
   final ImagePicker _picker = ImagePicker();
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
@@ -435,29 +449,23 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       if (avatarUrl.isNotEmpty && !avatarUrl.startsWith('http')) {
         final file = File(avatarUrl);
         if (await file.exists()) {
-          avatarUrl = await _api.uploadFile(
-            avatarUrl,
-            field: 'avatar',
-            endpoint: 'uploads/avatar',
+          avatarUrl = await widget.mediaRepository.uploadAvatar(
+            filePath: avatarUrl,
           );
         }
       }
-      final result = await _api.post(
-        'users/profile',
-        body: {
-          'user_id': user.id,
-          'username': username,
-          'bio': _bio,
-          'avatar_url': avatarUrl,
-          'bio_font': _bioFont,
-          'bio_color': _bioColor,
-        },
+      final userData = await widget.socialRepository.updateOwnProfile(
+        username: username,
+        bio: _bio,
+        avatarUrl: avatarUrl,
+        bioFont: _bioFont,
+        bioColor: _bioColor,
       );
-      AuthService.currentUser = BenUser.fromJson(
-        Map<String, dynamic>.from(result['user'] as Map),
-      );
-      _avatarPath = AuthService.currentUser?.avatarUrl ?? avatarUrl;
-      await AuthService.persistCurrentUser();
+      final updatedUser = BenUser.fromJson(userData);
+      await widget.identityRepository.updateCachedUser(updatedUser);
+      _avatarPath = updatedUser.avatarUrl.isNotEmpty
+          ? updatedUser.avatarUrl
+          : avatarUrl;
       if (!mounted) return;
       setState(() {
         _editing = false;
@@ -826,7 +834,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     if (password == null || password.isEmpty || !mounted) return;
 
     try {
-      await _api.post('account/delete', body: {'password': password});
+      await widget.identityRepository.deleteAccount(password: password);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Hesabın ve ilişkili verilerin silindi.')),
@@ -846,9 +854,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: _panel,
-      builder: (_) => const SizedBox(
+      builder: (_) => SizedBox(
         height: 560,
-        child: _BadgesTab(),
+        child: _BadgesTab(repository: widget.socialRepository),
       ),
     );
   }
@@ -1770,10 +1778,12 @@ class _RouteGroup {
 class _MemoryCover extends StatelessWidget {
   final Memory? memory;
   final Widget fallback;
+  final ApiClient apiClient;
 
   const _MemoryCover({
     required this.memory,
     required this.fallback,
+    required this.apiClient,
   });
 
   @override
@@ -1791,11 +1801,10 @@ class _MemoryCover extends StatelessWidget {
     final mediaUrl = item.mediaUrl?.trim();
     if (mediaUrl == null || mediaUrl.isEmpty) return fallback;
     try {
-      final api = ApiClient();
-      final uri = api.resolveMediaUri(mediaUrl);
+      final uri = apiClient.resolveMediaUri(mediaUrl);
       return Image.network(
         uri.toString(),
-        headers: api.authorizationHeaders,
+        headers: apiClient.authorizationHeaders,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => fallback,
       );
@@ -2412,14 +2421,15 @@ class _BioEditorPageState extends State<_BioEditorPage> {
 }
 
 class _BadgesTab extends StatefulWidget {
-  const _BadgesTab();
+  final SocialRepositoryContract repository;
+
+  const _BadgesTab({required this.repository});
 
   @override
   State<_BadgesTab> createState() => _BadgesTabState();
 }
 
 class _BadgesTabState extends State<_BadgesTab> {
-  final ApiClient _api = ApiClient();
   Map<String, dynamic>? _rank;
   bool _loading = true;
   String? _error;
@@ -2432,13 +2442,10 @@ class _BadgesTabState extends State<_BadgesTab> {
 
   Future<void> _loadRank() async {
     try {
-      final result = await _api.get('rank');
+      final result = await widget.repository.getProgression();
       if (!mounted) return;
-      if (result is! Map) {
-        throw const ApiException('İlerleme bilgisi alınamadı.');
-      }
       setState(() {
-        _rank = Map<String, dynamic>.from(result);
+        _rank = result;
         _loading = false;
         _error = null;
       });
