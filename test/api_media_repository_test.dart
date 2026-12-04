@@ -1,0 +1,66 @@
+import 'dart:io';
+
+import 'package:benapp/core/network/api_client.dart';
+import 'package:benapp/features/media/data/api_media_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  test('avatar upload uses the authenticated media endpoint and field', () async {
+    final directory = await Directory.systemTemp.createTemp('ben-avatar-test-');
+    final file = File('${directory.path}/avatar.webp');
+    await file.writeAsBytes([1, 2, 3, 4]);
+
+    final api = ApiClient(
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/uploads/avatar');
+        expect(request.headers['content-type'], startsWith('multipart/form-data'));
+        expect(request.body, contains('name="avatar"'));
+        expect(request.body, contains('filename="avatar.webp"'));
+        return http.Response(
+          '{"ok":true,"url":"/api/media/avatar.webp"}',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+
+    try {
+      final url = await ApiMediaRepository(api).uploadAvatar(
+        filePath: file.path,
+      );
+      expect(url, '/api/media/avatar.webp');
+    } finally {
+      await api.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test('avatar upload rejects an empty or missing file before network', () async {
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    final repository = ApiMediaRepository(api);
+    try {
+      await expectLater(
+        repository.uploadAvatar(filePath: '  '),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.uploadAvatar(filePath: '/path/that/does/not/exist/avatar.png'),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+}
