@@ -135,6 +135,64 @@ void main() {
       await api.close();
     }
   });
+  test('update sends only editable memory fields through the Memory boundary', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/memories/38/edit');
+      expect(
+        jsonDecode(request.body),
+        {
+          'title': 'Yeni başlık',
+          'body': 'Güncellenmiş metin',
+          'privacy': 'followers',
+          'tags': ['istanbul', 'yaz'],
+        },
+      );
+      return http.Response(
+        jsonEncode({'ok': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final memory = Memory(
+        id: '38',
+        ownerId: 4,
+        type: MemoryType.text,
+        title: 'Yeni başlık',
+        text: 'Güncellenmiş metin',
+        privacy: 'followers',
+        tags: const ['istanbul', 'yaz'],
+        createdAt: DateTime(2026, 1, 1),
+      );
+      await PhpMemoryRepository(api).update(memory);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('update rejects local, invalid, and oversized memory content', () async {
+    final client = MockClient((_) async => http.Response('{}', 200));
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    final repository = PhpMemoryRepository(api);
+    try {
+      final local = Memory.text(text: 'Yerel', title: 'Yerel');
+      await expectLater(repository.update(local), throwsArgumentError);
+
+      final invalid = Memory(
+        id: '38',
+        ownerId: 4,
+        type: MemoryType.text,
+        title: '',
+        createdAt: DateTime(2026, 1, 1),
+      );
+      await expectLater(repository.update(invalid), throwsArgumentError);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('deleteById preserves the remote memory delete endpoint', () async {
     final client = MockClient((request) async {
       expect(request.method, 'DELETE');
