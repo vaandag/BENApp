@@ -12,6 +12,16 @@ abstract interface class SocialRepositoryContract {
     required int followingId,
   });
 
+  Future<Map<String, dynamic>> updateOwnProfile({
+    required String username,
+    required String bio,
+    required String avatarUrl,
+    required String bioFont,
+    required int bioColor,
+  });
+
+  Future<Map<String, dynamic>> getProgression();
+
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId);
 
   Future<int> createComment({
