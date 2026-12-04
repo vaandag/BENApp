@@ -1,7 +1,7 @@
 # BEN Platform — Architecture Baseline
 
 **Status:** Accepted direction  
-**Baseline:** V265  
+**Baseline:** V280  
 **Working branch:** `ui/ben-design-system-v1`
 
 ## Product definition
@@ -14,13 +14,13 @@ The platform is organized around product capabilities and shared services, not a
 
 | Domain | Responsibility | Existing foundation |
 |---|---|---|
-| World | 3D map, places, geospatial discovery and memory locations | MapLibre screens and location services |
+| World | 3D map, places, geospatial discovery and memory locations | MapLibre screens, location services and backend region/room routes |
 | Memory | Stories, permanent memories, media, collections and memory tree | `Memory`, `PhpMemoryRepository`, memory screens |
 | Social | Profiles, follows, relationships and communities | Profile, community and user APIs/screens |
-| Connect | Direct messages, notifications and live sessions | Messages, notifications and live modules |
+| Connect | Direct messages, notifications and live sessions | Messages, notifications, live-session, regional chat and admin announcement routes |
 | Intelligence | Search, discovery and future recommendations | DiscoverySearchService orchestrating Social and Memory repositories |
 | Economy | Coin balance, transfers and virtual gifts | Existing coin API behavior; backend Economy module extracted |
-| Trust | Privacy, blocking, reporting, moderation and account controls | Trust repository contract, API adapter and backend moderation module |
+| Trust | Privacy, blocking, reporting, moderation and account controls | Trust repository contract, API adapter, block/report/admin routes and moderation module |
 
 Identity is also represented as a client capability: `IdentityRepositoryContract` owns the app-facing session/login/register boundary, `BenUser` is its domain model, and the existing `AuthService` is the current implementation.
 
@@ -37,22 +37,25 @@ These are product boundaries. They do not imply separate servers or databases to
 - **Intelligence:** the discovery service combines Social users and Memory results, filters the current user and avoids requests for short queries.
 - **Media:** Memory creation consumes a device media-capture contract for photo, video and audio selection; existing local-file persistence behavior is retained.
 
-The PHP server is still a modular-monolith migration target; client-side extraction has not yet moved public PHP routes or changed their payloads.
+The PHP server remains a modular monolith. Product routes now dispatch through domain handlers under `backend/modules/`; `backend/public/index.php` is retained as a thin public adapter for health, protected file streaming, legacy media relocation and module dispatch.
 
 
 ## Backend extraction status
 
-The following function groups have been moved under `backend/modules/` while legacy `backend/public/lib/*.php` files remain thin include bridges:
+Backend domain code and route groups are now separated into Identity, Memories, Social, Connect, Trust, Media, Economy and World modules. The public URL contract remains in place through module dispatchers.
 
-- Identity: account deletion and associated data/file cleanup.
-- Memories: owner-verified memory updates.
-- Social: comment creation, replies and comment reactions.
-- Connect: direct messaging, notification counts/feed/device registration, live sessions, live chat and admin announcements.
-- Trust: admin moderation report queries.
-- Media: media visibility checks and unreferenced media cleanup.
-- Economy: coin transfers and live gifts.
+- **Identity:** registration, login, current-session lookup/logout and account deletion.
+- **Memories:** feed/detail, creation, edit, deletion and like/save; owner-verified update rules remain in the Memory helper.
+- **Social:** user/profile lookup, follow relationships, comments/replies, comment reactions, XP, levels and badges.
+- **Connect:** conversations and messages, notification list/read/feed/device registration, live sessions/chat/peer signaling, regional chat, ICE settings and admin announcements.
+- **Trust:** block/unblock, blocked-user list, report creation, admin status and moderation review.
+- **Media:** avatar and media upload routes, protected media visibility and unreferenced-file cleanup. Protected byte-range streaming remains in the public adapter.
+- **Economy:** coin transfers and live gifts.
+- **World:** region resolution and regional room creation.
 
-Shared `http.php`, `auth.php`, `schema.php` and database bootstrap remain in the public infrastructure layer for a separate core extraction. No public route or payload was changed by these module moves.
+Shared HTTP, session authentication/rate limiting, schema migrations and database bootstrap are under `backend/core/`. Existing public include files are compatibility bridges. The SQLite file remains at `backend/data/ben.sqlite`.
+
+No public API path or response envelope was intentionally changed by these extractions. Automated verification for the latest module-routing commits has not yet been run; the repository workflow is manual-only at the user's direction.
 
 ## Shared platform foundation
 
@@ -105,15 +108,18 @@ backend/
   core/                      # auth, database, HTTP, security primitives
   modules/
     world/
+    identity/
     memories/
     social/
     connect/
     intelligence/
     trust/
+    media/
+    economy/
   tests/
 ```
 
-The target layout is a migration destination, not permission to move live routes in one large change. Preserve the current public entry point and route behavior while extracting one domain at a time.
+The target layout is being reached incrementally. The public entry point and compatibility includes remain during transition; route handlers and domain logic are delegated to module-owned files.
 
 ## Data ownership
 

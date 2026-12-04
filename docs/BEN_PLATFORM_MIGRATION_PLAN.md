@@ -1,6 +1,6 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V265 on `ui/ben-design-system-v1`
+**Current baseline:** V280 on `ui/ben-design-system-v1`
 
 ## Stage 0 — Baseline and guardrails
 
@@ -31,7 +31,7 @@
 - [x] Isolate profile lookup, user search, follow and relationship-count access behind Social.
 - [x] Isolate direct messaging and notification operations behind Connect.
 - [x] Preserve existing notification destinations and endpoint payloads.
-- [ ] Bring live-session and live-chat operations under Connect contracts.
+- [x] Move live-session, live-chat, peer/signaling, regional chat, ICE and admin announcement route groups into the Connect backend module.
 - [ ] Add focused tests for message ownership, unread counts and live cleanup at the client boundary.
 
 ## Stage 4 — Trust + Intelligence
@@ -60,7 +60,7 @@
 
 ## Current implementation milestone
 
-The client has initial, live domain boundaries for Identity, Memory, World, Social, Connect, Trust and Intelligence. The current PHP adapter implementations continue to use the existing `/api` routes and payload shapes. The PHP backend remains a modular-monolith target; its public route entry point is intentionally unchanged.
+The client has live domain boundaries for Identity, Memory, World, Social, Connect, Trust, Intelligence and Media. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and legacy include bridges. The backend remains one PHP modular monolith and the database path is unchanged.
 
 ## Stage 6 — Backend modular monolith
 
@@ -71,6 +71,6 @@ The client has initial, live domain boundaries for Identity, Memory, World, Soci
 - [x] Extract Trust moderation query logic.
 - [x] Extract Media visibility and unreferenced-file cleanup.
 - [x] Extract Economy coin transfer and live-gift transaction logic.
-- [ ] Move shared HTTP, auth/session, schema and database bootstrap under `backend/core/`.
-- [ ] Move inline route groups behind module handlers while retaining the public route adapter.
-- [ ] Run the existing PHP behavior suite through the legacy compatibility includes.
+- [x] Move shared HTTP, auth/session/rate limiting, schema and database bootstrap under `backend/core/`.
+- [x] Move Identity, Memory, Social, Connect, Trust, Media, Economy and World API route groups behind module dispatchers while retaining the public route adapter.
+- [ ] Run the existing PHP behavior suite through the legacy compatibility includes during the next user-started Run workflow verification.

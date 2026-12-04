@@ -18,7 +18,8 @@ Product capabilities live under this directory. A feature may contain:
 | Trust | `TrustRepositoryContract` | Reports, blocks, blocked-user management and fail-closed admin check use the Trust adapter |
 | Intelligence | `DiscoverySearchService` | Global discovery orchestrates Social users and Memory results |
 | Media | `MediaCaptureContract` | Memory creation uses the device capture adapter through app dependencies; backend media visibility is in `backend/modules/media/` |
-| Economy | Current client-facing coin APIs | Backend coin transfer and live-gift logic is in `backend/modules/economy/` |
+| Economy | Current client-facing coin APIs | Backend coin and live-gift routes/helpers are in `backend/modules/economy/` |
+| Progression | Profile XP, levels and badges currently presented by Social | `/rank` route is dispatched by the Social backend module |
 
 The current Connect implementation lives under `features/messages/` for compatibility with the existing folder and imports. It is a Connect capability; the directory can be renamed after call sites are migrated safely.
 
