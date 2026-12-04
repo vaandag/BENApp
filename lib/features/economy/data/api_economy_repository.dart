@@ -59,8 +59,16 @@ final class ApiEconomyRepository implements EconomyRepositoryContract {
   String? _validatedIdempotencyKey(String? value) {
     if (value == null) return null;
     final key = value.trim();
-    if (!RegExp(r'^[A-Za-z0-9._:-]{12,128}
-).hasMatch(key)) {
+    final validLength = key.length >= 12 && key.length <= 128;
+    final validCharacters = key.codeUnits.every((unit) =>
+        (unit >= 48 && unit <= 57) ||
+        (unit >= 65 && unit <= 90) ||
+        (unit >= 97 && unit <= 122) ||
+        unit == 46 ||
+        unit == 95 ||
+        unit == 58 ||
+        unit == 45);
+    if (!validLength || !validCharacters) {
       throw ArgumentError('İşlem anahtarı 12-128 güvenli karakterden oluşmalı.');
     }
     return key;
