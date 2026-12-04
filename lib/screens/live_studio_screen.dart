@@ -69,7 +69,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   Future<void> _loadIceServers() async {
     try {
       final result = await _connect.getLiveIceServers();
-      if (result is! Map || result['ice_servers'] is! List) return;
+      if (result['ice_servers'] is! List) return;
       final servers = (result['ice_servers'] as List)
           .whereType<Map>()
           .map((server) => Map<String, dynamic>.from(server))
@@ -89,7 +89,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     try {
       await _loadIceServers();
       final result = await _connect.startLiveSession(title: _title.trim().isEmpty ? 'BEN CANLI' : _title.trim(), hostPeerId: _peerId);
-      final id = result is Map ? int.tryParse('${result['id'] ?? ''}') : null;
+      final id = int.tryParse('${result['id'] ?? ''}');
       if (id == null) throw const ApiException('Canlı yayın kimliği alınamadı.');
       _liveId = id;
       _live = true;
@@ -113,7 +113,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     _polling = true;
     try {
       final peerResult = await _connect.getLivePeers(liveId);
-      final rawPeers = peerResult is Map && peerResult['peers'] is List ? peerResult['peers'] as List : const [];
+      final rawPeers = peerResult['peers'] is List ? peerResult['peers'] as List : const [];
       final ids = <String>{};
       for (final item in rawPeers) {
         if (item is! Map) continue;
@@ -135,7 +135,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       }
 
       final signals = await _connect.getLiveSignals(liveId, peerId: _peerId);
-      final list = signals is Map && signals['signals'] is List ? signals['signals'] as List : const [];
+      final list = signals['signals'] is List ? signals['signals'] as List : const [];
       for (final item in list) {
         if (item is! Map) continue;
         final fromPeer = item['from_peer']?.toString();
