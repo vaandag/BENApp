@@ -15,7 +15,7 @@ final class WorldRegionResolver {
   });
 
   final WorldRepositoryContract repository;
-  final ValueChanged<WorldRegion> onResolved;
+  final void Function(WorldRegion region) onResolved;
   final Duration debounce;
 
   Timer? _timer;
