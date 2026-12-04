@@ -2,13 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import 'admin_moderation_screen.dart';
 import 'legal_information_screen.dart';
 
 class TrustSafetyScreen extends StatefulWidget {
   final TrustRepositoryContract repository;
+  final ConnectRepositoryContract connectRepository;
 
-  const TrustSafetyScreen({super.key, required this.repository});
+  const TrustSafetyScreen({
+    super.key,
+    required this.repository,
+    required this.connectRepository,
+  });
 
   @override
   State<TrustSafetyScreen> createState() => _TrustSafetyScreenState();
@@ -121,7 +127,12 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
                 subtitle: const Text('Kullanıcı bildirimlerini incele ve sonuçlandır'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AdminModerationScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => AdminModerationScreen(
+                      trustRepository: widget.repository,
+                      connectRepository: widget.connectRepository,
+                    ),
+                  ),
                 ),
               ),
             ),
