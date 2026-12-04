@@ -41,7 +41,13 @@ function ben_detect_mime(string $path): string {
       $finfo = new \finfo(FILEINFO_MIME_TYPE);
       $detected = $finfo->file($path);
       if (is_string($detected) && in_array($detected, $allowed, true)) {
-        return $detected;
+        return match ($detected) {
+          'audio/x-wav' => 'audio/wav',
+          'audio/x-flac' => 'audio/flac',
+          'audio/x-m4a' => 'audio/mp4',
+          'audio/x-aac' => 'audio/aac',
+          default => $detected,
+        };
       }
     } catch (\Throwable $error) {
       // Continue with signature detection if fileinfo is unavailable or fails.
