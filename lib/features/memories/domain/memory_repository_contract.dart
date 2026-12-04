@@ -6,10 +6,10 @@ import '../../../models/memory.dart';
 /// transport adapter. Local drafts/offline cache remain a separate concern.
 abstract interface class MemoryRepositoryContract {
   Future<List<Memory>> list({
-    String query,
+    String query = '',
     int? userId,
-    String scope,
-    int limit,
+    String scope = 'mine',
+    int limit = 50,
     int? beforeId,
   });
 
