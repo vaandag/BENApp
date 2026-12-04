@@ -16,6 +16,8 @@ import '../../features/intelligence/domain/discovery_search_service.dart';
 import '../../features/identity/domain/identity_repository_contract.dart';
 import '../../features/media/data/device_media_capture.dart';
 import '../../features/media/domain/media_capture_contract.dart';
+import '../../features/media/data/api_media_repository.dart';
+import '../../features/media/domain/media_repository_contract.dart';
 import '../../services/auth_service.dart';
 import '../../services/memory_repository.dart';
 import '../../services/memory_storage_service.dart';
@@ -36,6 +38,7 @@ final class AppDependencies {
     required this.world,
     required this.discoverySearch,
     required this.mediaCapture,
+    required this.media,
     required this.localMemoryRepository,
   });
 
@@ -60,6 +63,7 @@ final class AppDependencies {
       economy: economy,
       world: world,
       mediaCapture: DeviceMediaCapture(),
+      media: ApiMediaRepository(api),
       discoverySearch: DiscoverySearchService(
         socialRepository: social,
         memoryRepository: memories,
@@ -80,5 +84,6 @@ final class AppDependencies {
   final WorldRepositoryContract world;
   final DiscoverySearchService discoverySearch;
   final MediaCaptureContract mediaCapture;
+  final MediaRepositoryContract media;
   final MemoryRepository localMemoryRepository;
 }
