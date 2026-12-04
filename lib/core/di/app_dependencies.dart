@@ -8,6 +8,8 @@ import '../../features/social/data/api_social_repository.dart';
 import '../../features/social/domain/social_repository_contract.dart';
 import '../../features/trust/data/api_trust_repository.dart';
 import '../../features/trust/domain/trust_repository_contract.dart';
+import '../../features/economy/data/api_economy_repository.dart';
+import '../../features/economy/domain/economy_repository_contract.dart';
 import '../../features/intelligence/domain/discovery_search_service.dart';
 import '../../features/identity/domain/identity_repository_contract.dart';
 import '../../features/media/data/device_media_capture.dart';
@@ -28,6 +30,7 @@ final class AppDependencies {
     required this.connect,
     required this.social,
     required this.trust,
+    required this.economy,
     required this.discoverySearch,
     required this.mediaCapture,
     required this.localMemoryRepository,
@@ -37,17 +40,24 @@ final class AppDependencies {
     final tokenStore = AuthTokenStore();
     final api = ApiClient(tokenStore: tokenStore);
     final auth = AuthService(api, tokenStore: tokenStore);
+    final memories = PhpMemoryRepository(api);
+    final connect = ApiConnectRepository(api);
+    final social = ApiSocialRepository(api);
+    final trust = ApiTrustRepository(api);
+    final economy = ApiEconomyRepository(api);
+
     return AppDependencies._(
       api: api,
       auth: auth,
-      memories: PhpMemoryRepository(api),
-      connect: ApiConnectRepository(api),
-      social: ApiSocialRepository(api),
-      trust: ApiTrustRepository(api),
+      memories: memories,
+      connect: connect,
+      social: social,
+      trust: trust,
+      economy: economy,
       mediaCapture: DeviceMediaCapture(),
       discoverySearch: DiscoverySearchService(
-        socialRepository: ApiSocialRepository(api),
-        memoryRepository: PhpMemoryRepository(api),
+        socialRepository: social,
+        memoryRepository: memories,
       ),
       localMemoryRepository: MemoryRepository(
         storageService: MemoryStorageService(),
@@ -61,6 +71,7 @@ final class AppDependencies {
   final ConnectRepositoryContract connect;
   final SocialRepositoryContract social;
   final TrustRepositoryContract trust;
+  final EconomyRepositoryContract economy;
   final DiscoverySearchService discoverySearch;
   final MediaCaptureContract mediaCapture;
   final MemoryRepository localMemoryRepository;

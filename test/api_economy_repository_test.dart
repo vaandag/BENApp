@@ -1,0 +1,88 @@
+import 'dart:convert';
+
+import 'package:benapp/core/network/api_client.dart';
+import 'package:benapp/features/economy/data/api_economy_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  test('coin gift preserves the existing route and request payload', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/coins/gift');
+      expect(
+        jsonDecode(request.body),
+        {'to_user': 42, 'amount': 25},
+      );
+      return http.Response(
+        '{"ok":true}',
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      await ApiEconomyRepository(api).sendCoinGift(
+        recipientUserId: 42,
+        amount: 25,
+      );
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('live gift maps the existing route and returns the sender balance', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/live/17/gift');
+      expect(jsonDecode(request.body), {'gift_key': 'rose'});
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'gift': 'Gül',
+          'gift_key': 'rose',
+          'amount': 10,
+          'sender_balance': 90,
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final receipt = await ApiEconomyRepository(api).sendLiveGift(
+        liveId: 17,
+        giftKey: ' rose ',
+      );
+      expect(receipt['gift_key'], 'rose');
+      expect(receipt['amount'], 10);
+      expect(receipt['sender_balance'], 90);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('invalid gift input is rejected before making a request', () async {
+    var requestCount = 0;
+    final client = MockClient((request) async {
+      requestCount++;
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiEconomyRepository(api);
+      await expectLater(
+        repository.sendCoinGift(recipientUserId: 0, amount: 10),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.sendLiveGift(liveId: 0, giftKey: 'rose'),
+        throwsArgumentError,
+      );
+      expect(requestCount, 0);
+    } finally {
+      await api.close();
+    }
+  });
+}

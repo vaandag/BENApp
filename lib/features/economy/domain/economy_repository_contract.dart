@@ -1,0 +1,15 @@
+/// BEN Economy operations used by wallet, gifting and live experiences.
+///
+/// Sender identity is deliberately omitted from write operations: the backend
+/// resolves it from the authenticated session.
+abstract interface class EconomyRepositoryContract {
+  Future<void> sendCoinGift({
+    required int recipientUserId,
+    required int amount,
+  });
+
+  Future<Map<String, dynamic>> sendLiveGift({
+    required int liveId,
+    required String giftKey,
+  });
+}
