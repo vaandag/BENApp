@@ -513,17 +513,17 @@ class _MainScreenState
           'Fotoğraf dosyası bulunamadı. Anın yerel kaydı korunuyor; fotoğraf kurtarılmadan yüklenmeyecek.',
         );
       }
-      final url = await _api.uploadFile(
-        photo.path,
-        field: 'media',
-        endpoint: 'uploads/media',
+      final url = await widget.dependencies.media.uploadMemoryMedia(
+        filePath: photo.path,
       );
       remoteMemory = memory.copyWith(mediaUrl: url);
       await _repository.replace(remoteMemory);
     } else if (!hasRemoteMedia && memory.type == MemoryType.music) {
       final audioPath = memory.music;
       if (audioPath == null || audioPath.trim().isEmpty || !await File(audioPath).exists()) throw const ApiException('Ses dosyası bulunamadı. Yerel anı korunuyor.');
-      final url = await _api.uploadFile(audioPath, field: 'media', endpoint: 'uploads/media');
+      final url = await widget.dependencies.media.uploadMemoryMedia(
+        filePath: audioPath,
+      );
       remoteMemory = memory.copyWith(mediaUrl: url);
       await _repository.replace(remoteMemory);
     } else if (!hasRemoteMedia && memory.type == MemoryType.video) {
@@ -539,10 +539,8 @@ class _MainScreenState
           'Video dosyası bulunamadı. Anının yerel kaydı korunuyor; video kurtarılmadan yüklenmeyecek.',
         );
       }
-      final url = await _api.uploadFile(
-        file.path,
-        field: 'media',
-        endpoint: 'uploads/media',
+      final url = await widget.dependencies.media.uploadMemoryMedia(
+        filePath: file.path,
       );
       remoteMemory = memory.copyWith(mediaUrl: url);
       await _repository.replace(remoteMemory);
