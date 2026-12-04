@@ -7,7 +7,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../core/network/api_client.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -51,7 +50,6 @@ class ProfileScreen extends StatefulWidget {
   final TrustRepositoryContract trustRepository;
   final IdentityRepositoryContract identityRepository;
   final MediaRepositoryContract mediaRepository;
-  final ApiClient apiClient;
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
 
@@ -73,7 +71,6 @@ class ProfileScreen extends StatefulWidget {
     required this.trustRepository,
     required this.identityRepository,
     required this.mediaRepository,
-    required this.apiClient,
     required this.connectRepository,
     required this.worldRepository,
   });
@@ -180,7 +177,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       trustRepository: widget.trustRepository,
       identityRepository: widget.identityRepository,
       mediaRepository: widget.mediaRepository,
-      apiClient: widget.apiClient,
+      mediaRepository: widget.mediaRepository,
       connectRepository: widget.connectRepository,
       worldRepository: widget.worldRepository,
       followers: followers,
@@ -209,7 +206,6 @@ class _ProfileExperience extends StatefulWidget {
   final TrustRepositoryContract trustRepository;
   final IdentityRepositoryContract identityRepository;
   final MediaRepositoryContract mediaRepository;
-  final ApiClient apiClient;
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
   final int followers;
@@ -233,7 +229,6 @@ class _ProfileExperience extends StatefulWidget {
     required this.trustRepository,
     required this.identityRepository,
     required this.mediaRepository,
-    required this.apiClient,
     required this.connectRepository,
     required this.worldRepository,
     required this.followers,
@@ -947,7 +942,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
           onDelete: widget.onDeleteMemory,
           onRefresh: _refreshProfileMemories,
           socialRepository: widget.socialRepository,
-          apiClient: widget.apiClient,
+          mediaRepository: widget.mediaRepository,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
           trustRepository: widget.trustRepository,
@@ -1363,7 +1358,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                                 final route = routes[index];
                                 return _RouteCard(
                                   route: route,
-                                  apiClient: widget.apiClient,
+                                  mediaRepository: widget.mediaRepository,
                                   onTap: () => _showMemoryGroup(
                                     'Anı rotası • ${_formatDate(route.date)}',
                                     route.memories,
@@ -1396,7 +1391,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                                 final memory = pins[index];
                                 return _PinCard(
                                   memory: memory,
-                                  apiClient: widget.apiClient,
+                                  mediaRepository: widget.mediaRepository,
                                   onTap: () => _showMemory(memory),
                                 );
                               },
@@ -1812,12 +1807,10 @@ class _RouteGroup {
 class _MemoryCover extends StatelessWidget {
   final Memory? memory;
   final Widget fallback;
-  final ApiClient apiClient;
 
   const _MemoryCover({
     required this.memory,
     required this.fallback,
-    required this.apiClient,
   });
 
   @override
@@ -1835,10 +1828,10 @@ class _MemoryCover extends StatelessWidget {
     final mediaUrl = item.mediaUrl?.trim();
     if (mediaUrl == null || mediaUrl.isEmpty) return fallback;
     try {
-      final uri = apiClient.resolveMediaUri(mediaUrl);
+      final uri = mediaRepository.resolveProtectedMedia(mediaUrl).uri;
       return Image.network(
         uri.toString(),
-        headers: apiClient.authorizationHeaders,
+        headers: mediaRepository.resolveProtectedMedia(mediaUrl).headers,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => fallback,
       );
@@ -1850,9 +1843,8 @@ class _MemoryCover extends StatelessWidget {
 
 class _RouteCard extends StatelessWidget {
   final _RouteGroup route;
-  final ApiClient apiClient;
   final VoidCallback onTap;
-  const _RouteCard({required this.route, required this.apiClient, required this.onTap});
+  const _RouteCard({required this.route, required this.mediaRepository, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1879,7 +1871,7 @@ class _RouteCard extends StatelessWidget {
                     children: [
                       _MemoryCover(
                         memory: cover,
-                        apiClient: apiClient,
+                        mediaRepository: mediaRepository,
                         fallback: const _ScenicFallback(icon: Icons.route_rounded),
                       ),
                       const DecoratedBox(
@@ -1933,9 +1925,8 @@ class _RouteCard extends StatelessWidget {
 
 class _PinCard extends StatelessWidget {
   final Memory memory;
-  final ApiClient apiClient;
   final VoidCallback onTap;
-  const _PinCard({required this.memory, required this.apiClient, required this.onTap});
+  const _PinCard({required this.memory, required this.mediaRepository, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1961,7 +1952,7 @@ class _PinCard extends StatelessWidget {
                     children: [
                       _MemoryCover(
                         memory: memory,
-                        apiClient: apiClient,
+                        mediaRepository: mediaRepository,
                         fallback: const _ScenicFallback(icon: Icons.location_on_rounded),
                       ),
                       const DecoratedBox(
