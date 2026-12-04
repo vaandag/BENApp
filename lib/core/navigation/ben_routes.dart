@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../screens/comments_screen.dart';
+import '../../features/social/domain/social_repository_contract.dart';
 
 class BenRoutes {
   static Future<int?> openComments(
@@ -9,6 +10,7 @@ class BenRoutes {
     String? memoryKey,
     String title = 'Yorumlar',
     int initialCount = 0,
+    SocialRepositoryContract? repository,
   }) {
     return Navigator.of(context, rootNavigator: true).push<int>(
       PageRouteBuilder<int>(
@@ -20,6 +22,7 @@ class BenRoutes {
           initialCount: initialCount,
           memoryId: memoryId,
           memoryKey: memoryKey,
+          repository: repository,
         ),
         transitionsBuilder: (routeContext, animation, secondaryAnimation, child) {
           final curved = CurvedAnimation(

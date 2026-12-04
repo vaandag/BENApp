@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/network/api_client.dart';
+import '../features/social/data/api_social_repository.dart';
+import '../features/social/domain/social_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
 import '../services/trust_safety_actions.dart';
@@ -53,6 +55,7 @@ class CommentsScreen extends StatefulWidget {
   final int initialCount;
   final int? memoryId;
   final String? memoryKey;
+  final SocialRepositoryContract? repository;
 
   const CommentsScreen({
     super.key,
@@ -60,6 +63,7 @@ class CommentsScreen extends StatefulWidget {
     this.initialCount = 0,
     this.memoryId,
     this.memoryKey,
+    this.repository,
   });
 
   @override
@@ -69,7 +73,7 @@ class CommentsScreen extends StatefulWidget {
 class _CommentsScreenState extends State<CommentsScreen> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _commentFocusNode = FocusNode();
-  final ApiClient _api = ApiClient();
+  late final SocialRepositoryContract _repository;
   final List<_Comment> _comments = <_Comment>[];
   int? _editingIndex;
   int? _replyingToId;
@@ -93,6 +97,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? ApiSocialRepository(ApiClient());
     _loadComments();
   }
 
@@ -119,14 +124,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
       _comments.addAll(cached);
     } else {
       try {
-        final json = await _api.get('memories/$id/comments');
-        final rows = json is List
-            ? json
-            : (json is Map && json['data'] is List
-                ? json['data'] as List
-                : const []);
-        for (final rawRow in rows.whereType<Map>()) {
-          final row = Map<String, dynamic>.from(rawRow);
+        final rows = await _repository.listMemoryComments(id);
+        for (final row in rows) {
           final rawMemoryId = row['memory_id'] ?? row['memoryId'];
           if (rawMemoryId == null ||
               int.tryParse('$rawMemoryId') != widget.memoryId) {
@@ -183,10 +182,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
     if (editingIndex != null && comment.id != null) {
       setState(() => _sending = true);
       try {
-        await _api.post(
-          'comments/${comment.id}/edit',
-          body: {'body': text},
-        );
+        await _repository.editComment(commentId: comment.id!, body: text);
       } catch (error) {
         if (!mounted) return;
         setState(() => _sending = false);
@@ -200,15 +196,11 @@ class _CommentsScreenState extends State<CommentsScreen> {
     if (editingIndex == null && widget.memoryId != null) {
       setState(() => _sending = true);
       try {
-        final response = await _api.post('comments', body: {
-          'memory_id': widget.memoryId,
-          'body': text,
-          if (_replyingToId != null) 'parent_comment_id': _replyingToId,
-        });
-        if (response is! Map || int.tryParse('${response['id']}') == null) {
-          throw const ApiException('Sunucu yorumu kaydettiğini doğrulamadı.');
-        }
-        comment.id = int.parse('${response['id']}');
+        comment.id = await _repository.createComment(
+          memoryId: widget.memoryId!,
+          body: text,
+          parentCommentId: _replyingToId,
+        );
       } catch (error) {
         if (!mounted) return;
         setState(() => _sending = false);
@@ -242,10 +234,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
     final comment = _comments[index];
     if (widget.memoryId != null && comment.id != null) {
       try {
-        final response = await _api.post('comments/${comment.id}/like');
-        if (response is! Map || response['active'] is! bool) {
-          throw const ApiException('Sunucu beğeni durumunu doğrulamadı.');
-        }
+        final response = await _repository.toggleCommentLike(comment.id!);
         if (!mounted) return;
         setState(() {
           comment.liked = response['active'] as bool;
@@ -324,7 +313,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
     if (comment.id != null) {
       try {
-        await _api.delete('comments/${comment.id}');
+        await _repository.deleteComment(comment.id!);
       } catch (error) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(

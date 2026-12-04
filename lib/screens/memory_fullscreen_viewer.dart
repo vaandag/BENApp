@@ -13,6 +13,8 @@ import '../models/memory.dart';
 import '../services/auth_service.dart';
 import '../services/memory_repository.dart';
 import '../services/trust_safety_actions.dart';
+import '../features/social/data/api_social_repository.dart';
+import '../features/social/domain/social_repository_contract.dart';
 import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
@@ -25,6 +27,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final Future<bool> Function(Memory memory)? onDelete;
   final Future<void> Function()? onRefresh;
   final bool openCommentsOnStart;
+  final SocialRepositoryContract? socialRepository;
 
   const MemoryFullscreenViewer({
     super.key,
@@ -33,6 +36,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
     this.onDelete,
     this.onRefresh,
     this.openCommentsOnStart = false,
+    this.socialRepository,
   });
 
   @override
@@ -42,6 +46,8 @@ class MemoryFullscreenViewer extends StatefulWidget {
 class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   final MemoryRepository _repository = MemoryRepository();
   final ApiClient _api = ApiClient();
+  SocialRepositoryContract get _socialRepository =>
+      widget.socialRepository ?? ApiSocialRepository(_api);
   late Memory _memory;
   late bool _liked;
   late bool _pinned;
@@ -241,17 +247,13 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       memoryId: int.tryParse(_memory.id),
       memoryKey: _memory.id,
       initialCount: _memory.commentsCount,
+      repository: _socialRepository,
     );
     final id = int.tryParse(_memory.id);
     if (id == null || !mounted) return;
     try {
-      final response = await _api.get('memories/$id/comments');
-      final rows = response is List
-          ? response
-          : response is Map && response['data'] is List
-              ? response['data'] as List
-              : null;
-      if (rows != null && mounted) {
+      final rows = await _socialRepository.listMemoryComments(id);
+      if (mounted) {
         setState(() => _memory = _memory.copyWith(commentsCount: rows.length));
       }
     } catch (_) {
