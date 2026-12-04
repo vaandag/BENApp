@@ -180,6 +180,8 @@ class _MainScreenState
     final targetType = '${notification['target_type'] ?? ''}';
     final targetId = int.tryParse('${notification['target_id'] ?? ''}');
     final actorId = int.tryParse('${notification['actor_user_id'] ?? ''}');
+    final targetCommentId =
+        int.tryParse('${notification['target_comment_id'] ?? ''}');
 
     if (type == 'announcement' || targetType == 'announcement') {
       await _openNotificationDetails(notification);
@@ -282,6 +284,7 @@ class _MainScreenState
             onDelete: _deleteMemory,
             onRefresh: _refreshMemories,
             openCommentsOnStart: openComments,
+            initialCommentId: targetCommentId,
             socialRepository: widget.dependencies.social,
             apiClient: widget.dependencies.api,
             memoryRepository: widget.dependencies.memories,

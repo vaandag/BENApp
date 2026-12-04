@@ -11,6 +11,7 @@ class BenRoutes {
     String? memoryKey,
     String title = 'Yorumlar',
     int initialCount = 0,
+    int? initialCommentId,
     required SocialRepositoryContract repository,
     required TrustRepositoryContract trustRepository,
   }) {
@@ -23,6 +24,7 @@ class BenRoutes {
           title: title,
           initialCount: initialCount,
           memoryId: memoryId,
+          initialCommentId: initialCommentId,
           memoryKey: memoryKey,
           repository: repository,
           trustRepository: trustRepository,

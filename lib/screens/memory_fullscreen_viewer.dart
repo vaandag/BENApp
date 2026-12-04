@@ -29,6 +29,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final Future<bool> Function(Memory memory)? onDelete;
   final Future<void> Function()? onRefresh;
   final bool openCommentsOnStart;
+  final int? initialCommentId;
   final SocialRepositoryContract socialRepository;
   final ApiClient apiClient;
   final MemoryRepositoryContract memoryRepository;
@@ -42,6 +43,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
     this.onDelete,
     this.onRefresh,
     this.openCommentsOnStart = false,
+    this.initialCommentId,
     required this.socialRepository,
     required this.apiClient,
     required this.memoryRepository,
@@ -247,6 +249,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       memoryId: int.tryParse(_memory.id),
       memoryKey: _memory.id,
       initialCount: _memory.commentsCount,
+      initialCommentId: widget.initialCommentId,
       repository: _socialRepository,
       trustRepository: widget.trustRepository,
     );
