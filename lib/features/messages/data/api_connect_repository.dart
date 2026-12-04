@@ -88,9 +88,9 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
     if (!const {'all', 'user'}.contains(audience) ||
         (audience == 'user' && (targetUserId == null || targetUserId <= 0)) ||
         normalizedTitle.isEmpty ||
-        normalizedTitle.length > 120 ||
+        normalizedTitle.length > 200 ||
         normalizedBody.isEmpty ||
-        normalizedBody.length > 5000) {
+        normalizedBody.length > 3000) {
       throw ArgumentError('Duyuru bilgileri geçersiz.');
     }
     return _asMap(
