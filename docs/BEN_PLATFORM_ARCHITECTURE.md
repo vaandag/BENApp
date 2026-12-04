@@ -1,7 +1,7 @@
 # BEN Platform — Architecture Baseline
 
 **Status:** Accepted direction  
-**Baseline:** V256  
+**Baseline:** V265  
 **Working branch:** `ui/ben-design-system-v1`
 
 ## Product definition
@@ -19,7 +19,8 @@ The platform is organized around product capabilities and shared services, not a
 | Social | Profiles, follows, relationships and communities | Profile, community and user APIs/screens |
 | Connect | Direct messages, notifications and live sessions | Messages, notifications and live modules |
 | Intelligence | Search, discovery and future recommendations | DiscoverySearchService orchestrating Social and Memory repositories |
-| Trust | Privacy, blocking, reporting, moderation and account controls | Trust repository contract, API adapter and trust/safety screens |
+| Economy | Coin balance, transfers and virtual gifts | Existing coin API behavior; backend Economy module extracted |
+| Trust | Privacy, blocking, reporting, moderation and account controls | Trust repository contract, API adapter and backend moderation module |
 
 Identity is also represented as a client capability: `IdentityRepositoryContract` owns the app-facing session/login/register boundary, `BenUser` is its domain model, and the existing `AuthService` is the current implementation.
 
@@ -37,6 +38,21 @@ These are product boundaries. They do not imply separate servers or databases to
 - **Media:** Memory creation consumes a device media-capture contract for photo, video and audio selection; existing local-file persistence behavior is retained.
 
 The PHP server is still a modular-monolith migration target; client-side extraction has not yet moved public PHP routes or changed their payloads.
+
+
+## Backend extraction status
+
+The following function groups have been moved under `backend/modules/` while legacy `backend/public/lib/*.php` files remain thin include bridges:
+
+- Identity: account deletion and associated data/file cleanup.
+- Memories: owner-verified memory updates.
+- Social: comment creation, replies and comment reactions.
+- Connect: direct messaging, notification counts/feed/device registration, live sessions, live chat and admin announcements.
+- Trust: admin moderation report queries.
+- Media: media visibility checks and unreferenced media cleanup.
+- Economy: coin transfers and live gifts.
+
+Shared `http.php`, `auth.php`, `schema.php` and database bootstrap remain in the public infrastructure layer for a separate core extraction. No public route or payload was changed by these module moves.
 
 ## Shared platform foundation
 

@@ -17,7 +17,8 @@ Product capabilities live under this directory. A feature may contain:
 | Connect | `ConnectRepositoryContract` | Messaging and notifications use the Connect adapter |
 | Trust | `TrustRepositoryContract` | Reports, blocks, blocked-user management and fail-closed admin check use the Trust adapter |
 | Intelligence | `DiscoverySearchService` | Global discovery orchestrates Social users and Memory results |
-| Media | `MediaCaptureContract` | Memory creation uses the device capture adapter through app dependencies |
+| Media | `MediaCaptureContract` | Memory creation uses the device capture adapter through app dependencies; backend media visibility is in `backend/modules/media/` |
+| Economy | Current client-facing coin APIs | Backend coin transfer and live-gift logic is in `backend/modules/economy/` |
 
 The current Connect implementation lives under `features/messages/` for compatibility with the existing folder and imports. It is a Connect capability; the directory can be renamed after call sites are migrated safely.
 

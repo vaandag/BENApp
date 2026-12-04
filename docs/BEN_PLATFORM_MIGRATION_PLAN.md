@@ -1,6 +1,6 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V256 on `ui/ben-design-system-v1`
+**Current baseline:** V265 on `ui/ben-design-system-v1`
 
 ## Stage 0 — Baseline and guardrails
 
@@ -61,3 +61,16 @@
 ## Current implementation milestone
 
 The client has initial, live domain boundaries for Identity, Memory, World, Social, Connect, Trust and Intelligence. The current PHP adapter implementations continue to use the existing `/api` routes and payload shapes. The PHP backend remains a modular-monolith target; its public route entry point is intentionally unchanged.
+
+## Stage 6 — Backend modular monolith
+
+- [x] Extract Identity account deletion behind its legacy include bridge.
+- [x] Extract Memory update ownership/validation logic.
+- [x] Extract Social comment creation and comment reactions.
+- [x] Extract Connect direct messages, notification operations, live sessions/chat and admin announcements.
+- [x] Extract Trust moderation query logic.
+- [x] Extract Media visibility and unreferenced-file cleanup.
+- [x] Extract Economy coin transfer and live-gift transaction logic.
+- [ ] Move shared HTTP, auth/session, schema and database bootstrap under `backend/core/`.
+- [ ] Move inline route groups behind module handlers while retaining the public route adapter.
+- [ ] Run the existing PHP behavior suite through the legacy compatibility includes.
