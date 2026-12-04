@@ -175,6 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return _ProfileExperience(
       memories: _profileMemories,
+      memoryRepository: widget.memoryRepository,
       socialRepository: widget.socialRepository,
       trustRepository: widget.trustRepository,
       identityRepository: widget.identityRepository,
@@ -203,6 +204,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 class _ProfileExperience extends StatefulWidget {
   final List<Memory> memories;
+  final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
   final IdentityRepositoryContract identityRepository;
@@ -226,6 +228,7 @@ class _ProfileExperience extends StatefulWidget {
 
   const _ProfileExperience({
     required this.memories,
+    required this.memoryRepository,
     required this.socialRepository,
     required this.trustRepository,
     required this.identityRepository,
