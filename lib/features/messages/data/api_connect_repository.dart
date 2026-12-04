@@ -188,6 +188,31 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listRegionalMessages(int roomId) async {
+    if (roomId <= 0) throw ArgumentError('Geçerli bölgesel oda gerekli.');
+    final result = await _api.get(
+      'regional/messages',
+      query: {'room_id': '$roomId'},
+    );
+    return _asRows(result);
+  }
+
+  @override
+  Future<void> sendRegionalMessage({
+    required int roomId,
+    required String body,
+  }) async {
+    final normalized = body.trim();
+    if (roomId <= 0 || normalized.isEmpty || normalized.length > 2000) {
+      throw ArgumentError('Geçerli bölgesel oda ve mesaj gerekli.');
+    }
+    await _api.post('regional/messages', body: {
+      'room_id': roomId,
+      'body': normalized,
+    });
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listLiveSessions() async {
     final result = await _api.get('live');
     final rows = result is List
