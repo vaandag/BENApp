@@ -29,6 +29,18 @@ final class _FakeSocialRepository implements SocialRepositoryContract {
   }) async => <String, dynamic>{'active': true};
 
   @override
+  Future<Map<String, dynamic>> updateOwnProfile({
+    required String username,
+    required String bio,
+    required String avatarUrl,
+    required String bioFont,
+    required int bioColor,
+  }) async => {'id': 1, 'username': username};
+
+  @override
+  Future<Map<String, dynamic>> getProgression() async => {'xp': 0, 'level': 1};
+
+  @override
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId) async => const [];
 
   @override
