@@ -14,7 +14,7 @@ Product capabilities live under this directory. A feature may contain:
 | Memories | `MemoryRepositoryContract` | PHP adapter is injected; local drafts/cache remain a separate service |
 | World | `WorldMemoryProjection` | 3D MapLibre screen consumes validated, located memory projections |
 | Social | `SocialRepositoryContract` | User search, public profiles, follow action and profile counts use the Social adapter |
-| Connect | `ConnectRepositoryContract` | Messaging and notifications use the Connect adapter |
+| Connect | `ConnectRepositoryContract` | Messaging, notifications, live listings, live studio and WebRTC viewer operations use the injected Connect adapter |
 | Trust | `TrustRepositoryContract` | Reports, blocks, blocked-user management and fail-closed admin check use the Trust adapter |
 | Intelligence | `DiscoverySearchService` | Global discovery orchestrates Social users and Memory results |
 | Media | `MediaCaptureContract` | Memory creation uses the device capture adapter through app dependencies; backend media visibility is in `backend/modules/media/` |

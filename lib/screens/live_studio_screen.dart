@@ -5,18 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../core/network/api_client.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/live_chat_panel.dart';
 
 class LiveStudioScreen extends StatefulWidget {
-  const LiveStudioScreen({super.key});
+  final ConnectRepositoryContract connect;
+  const LiveStudioScreen({super.key, required this.connect});
   @override
   State<LiveStudioScreen> createState() => _LiveStudioScreenState();
 }
 
 class _LiveStudioScreenState extends State<LiveStudioScreen> {
-  final ApiClient _api = ApiClient();
+  ConnectRepositoryContract get _connect => widget.connect;
   final RTCVideoRenderer _renderer = RTCVideoRenderer();
   final String _peerId = _randomId();
   final Map<String, RTCPeerConnection> _peers = <String, RTCPeerConnection>{};
@@ -64,7 +66,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   Future<void> _loadIceServers() async {
     try {
-      final result = await _api.get('live/ice-servers');
+      final result = await _connect.get('live/ice-servers');
       if (result is! Map || result['ice_servers'] is! List) return;
       final servers = (result['ice_servers'] as List)
           .whereType<Map>()
@@ -84,7 +86,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     setState(() { _busy = true; _status = 'CANLI başlatılıyor…'; });
     try {
       await _loadIceServers();
-      final result = await _api.post('live', body: {'title': _title.trim().isEmpty ? 'BEN CANLI' : _title.trim(), 'host_peer_id': _peerId});
+      final result = await _connect.post('live', body: {'title': _title.trim().isEmpty ? 'BEN CANLI' : _title.trim(), 'host_peer_id': _peerId});
       final id = result is Map ? int.tryParse('${result['id'] ?? ''}') : null;
       if (id == null) throw const ApiException('Canlı yayın kimliği alınamadı.');
       _liveId = id;
@@ -108,7 +110,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     if (!_live || liveId == null || !mounted || _polling) return;
     _polling = true;
     try {
-      final peerResult = await _api.get('live/$liveId/peers');
+      final peerResult = await _connect.get('live/$liveId/peers');
       final rawPeers = peerResult is Map && peerResult['peers'] is List ? peerResult['peers'] as List : const [];
       final ids = <String>{};
       for (final item in rawPeers) {
@@ -130,7 +132,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         _peerRetryAfter.remove(id);
       }
 
-      final signals = await _api.get('live/$liveId/signals', query: {'peer_id': _peerId});
+      final signals = await _connect.get('live/$liveId/signals', query: {'peer_id': _peerId});
       final list = signals is Map && signals['signals'] is List ? signals['signals'] as List : const [];
       for (final item in list) {
         if (item is! Map) continue;
@@ -248,7 +250,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   Future<bool> _sendSignal(int liveId, String toPeer, String kind, Map<String, dynamic> payload) async {
     try {
-      await _api.post('live/$liveId/signal', body: {
+      await _connect.post('live/$liveId/signal', body: {
         'from_peer': _peerId,
         'to_peer': toPeer,
         'kind': kind,
@@ -269,12 +271,12 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   Future<void> _heartbeat() async {
     final id = _liveId;
     if (!_live || id == null) return;
-    try { await _api.post('live/$id/heartbeat', body: {'peer_id': _peerId}); } catch (_) {}
+    try { await _connect.post('live/$id/heartbeat', body: {'peer_id': _peerId}); } catch (_) {}
   }
 
   Future<void> _stopLive() async {
     final id = _liveId;
-    if (id != null) { try { await _api.post('live/$id/stop'); } catch (_) {} }
+    if (id != null) { try { await _connect.post('live/$id/stop'); } catch (_) {} }
     _live = false;
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
@@ -295,7 +297,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   Future<void> _stopLiveOnDispose(int liveId) async {
     try {
-      await _api.post('live/$liveId/stop');
+      await _connect.post('live/$liveId/stop');
     } catch (_) {
       // The server expires an abandoned room after its host heartbeat grace period.
     }

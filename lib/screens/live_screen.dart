@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
-import '../core/network/api_client.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import 'live_studio_screen.dart';
 import 'live_viewer_screen.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 
 class LiveScreen extends StatefulWidget {
-  const LiveScreen({super.key});
+  final ConnectRepositoryContract connect;
+  const LiveScreen({super.key, required this.connect});
   @override
   State<LiveScreen> createState() => _LiveScreenState();
 }
 
 class _LiveScreenState extends State<LiveScreen> {
-  final ApiClient _api = ApiClient();
+  ConnectRepositoryContract get _connect => widget.connect;
   bool _loading = true;
   String? _error;
   List<dynamic> _lives = const [];
@@ -32,7 +33,7 @@ class _LiveScreenState extends State<LiveScreen> {
       });
     }
     try {
-      final result = await _api.get('live');
+      final result = await _connect.get('live');
       if (!mounted) return;
       final lives = result is List
           ? result
@@ -54,7 +55,7 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _openStudio() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveStudioScreen()));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveStudioScreen(connect: widget.connect)));
     if (mounted) _loadLives();
   }
 
@@ -132,7 +133,7 @@ class _LiveScreenState extends State<LiveScreen> {
                               return Card(
                                 margin: const EdgeInsets.only(bottom: 12),
                                 child: ListTile(
-                                  onTap: id == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: id))),
+                                  onTap: id == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: id, connect: widget.connect))),
                                   leading: Stack(alignment: Alignment.bottomRight, children: [const CircleAvatar(child: Icon(Icons.videocam_rounded)), Container(width: 10, height: 10, decoration: BoxDecoration(color: BenTokens.success, shape: BoxShape.circle, border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2)))]),
                                   title: Text(live['title']?.toString() ?? 'CANLI'),
                                   subtitle: Text('${live['username'] ?? 'BEN'} • ${live['viewers'] ?? 0} izleyici'),

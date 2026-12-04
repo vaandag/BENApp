@@ -216,7 +216,7 @@ class _MainScreenState
     if (targetType == 'live' || type == 'live_gift') {
       if (targetId != null && targetId > 0) {
         await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId)),
+          MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId, connect: widget.dependencies.connect)),
         );
       } else {
         await _discardUnavailableNotification(notification);
@@ -545,7 +545,7 @@ class _MainScreenState
 
   Future<void> _handleMemoryAction(MemoryAction action) async {
     if (action == MemoryAction.live) {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveScreen()));
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(connect: widget.dependencies.connect)));
       return;
     }
     final type = switch (action) {
@@ -685,7 +685,7 @@ class _MainScreenState
       onRefresh: _refreshMemories,
       onLoadMore: _loadMoreFeed,
       onCreate: _openMemoryMenu,
-      onOpenLive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveScreen())),
+      onOpenLive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(connect: widget.dependencies.connect))),
       onOpenMap: (memory) {
         setState(() {
           _mapFocusMemory = memory;

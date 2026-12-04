@@ -4,19 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../core/network/api_client.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/live_chat_panel.dart';
 
 class LiveViewerScreen extends StatefulWidget {
   final int liveId;
-  const LiveViewerScreen({super.key, required this.liveId});
+  final ConnectRepositoryContract connect;
+  const LiveViewerScreen({super.key, required this.liveId, required this.connect});
   @override
   State<LiveViewerScreen> createState() => _LiveViewerScreenState();
 }
 
 class _LiveViewerScreenState extends State<LiveViewerScreen> {
-  final ApiClient _api = ApiClient();
+  ConnectRepositoryContract get _connect => widget.connect;
   final RTCVideoRenderer _renderer = RTCVideoRenderer();
   String _peerId = _newPeerId();
   final List<RTCIceCandidate> _pendingCandidates = <RTCIceCandidate>[];
@@ -49,7 +51,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
 
   Future<void> _loadIceServers() async {
     try {
-      final result = await _api.get('live/ice-servers');
+      final result = await _connect.get('live/ice-servers');
       if (result is! Map || result['ice_servers'] is! List) return;
       final servers = (result['ice_servers'] as List)
           .whereType<Map>()
@@ -80,7 +82,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         await _renderer.initialize();
         _rendererInitialized = true;
       }
-      final result = await _api.post(
+      final result = await _connect.post(
         'live/${widget.liveId}/join',
         body: {'peer_id': _peerId},
       );
@@ -155,7 +157,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     } catch (error) {
       if (peerRegistered) {
         try {
-          await _api.post(
+          await _connect.post(
             'live/${widget.liveId}/leave',
             body: {'peer_id': _peerId},
           );
@@ -226,7 +228,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     if (!_joined || !mounted || _polling) return;
     _polling = true;
     try {
-      final result = await _api.get('live/${widget.liveId}/signals', query: {'peer_id': _peerId});
+      final result = await _connect.get('live/${widget.liveId}/signals', query: {'peer_id': _peerId});
       final signals = result is Map && result['signals'] is List ? result['signals'] as List : const [];
       for (final item in signals) {
         if (item is! Map || item['payload'] is! Map) continue;
@@ -276,16 +278,16 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   Future<void> _sendSignal(String kind, Map<String, dynamic> payload) async {
     final to = _hostPeerId;
     if (to == null) return;
-    try { await _api.post('live/${widget.liveId}/signal', body: {'from_peer': _peerId, 'to_peer': to, 'kind': kind, 'payload': payload}); } catch (_) {}
+    try { await _connect.post('live/${widget.liveId}/signal', body: {'from_peer': _peerId, 'to_peer': to, 'kind': kind, 'payload': payload}); } catch (_) {}
   }
 
   Future<void> _heartbeat() async {
     if (!_joined) return;
-    try { await _api.post('live/${widget.liveId}/heartbeat', body: {'peer_id': _peerId}); } catch (_) {}
+    try { await _connect.post('live/${widget.liveId}/heartbeat', body: {'peer_id': _peerId}); } catch (_) {}
   }
 
   Future<void> _leave() async {
-    if (_joined) { try { await _api.post('live/${widget.liveId}/leave', body: {'peer_id': _peerId}); } catch (_) {} }
+    if (_joined) { try { await _connect.post('live/${widget.liveId}/leave', body: {'peer_id': _peerId}); } catch (_) {} }
     _joined = false;
     _connectionTimeoutTimer?.cancel();
     _pollTimer?.cancel();
@@ -305,7 +307,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     final shouldLeave = _joined;
     _joined = false;
     if (shouldLeave) {
-      unawaited(_api.post(
+      unawaited(_connect.post(
         'live/${widget.liveId}/leave',
         body: {'peer_id': _peerId},
       ).then((_) {}));
