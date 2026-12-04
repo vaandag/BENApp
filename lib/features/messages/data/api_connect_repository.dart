@@ -67,6 +67,44 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listAdminAnnouncements({int limit = 50}) async {
+    final bounded = limit.clamp(1, 100);
+    final result = await _api.get(
+      'admin/notifications',
+      query: {'limit': '$bounded'},
+    );
+    return _asRows(result);
+  }
+
+  @override
+  Future<Map<String, dynamic>> sendAdminAnnouncement({
+    required String audience,
+    int? targetUserId,
+    required String title,
+    required String body,
+  }) async {
+    final normalizedTitle = title.trim();
+    final normalizedBody = body.trim();
+    if (!const {'all', 'user'}.contains(audience) ||
+        (audience == 'user' && (targetUserId == null || targetUserId <= 0)) ||
+        normalizedTitle.isEmpty ||
+        normalizedTitle.length > 120 ||
+        normalizedBody.isEmpty ||
+        normalizedBody.length > 5000) {
+      throw ArgumentError('Duyuru bilgileri geçersiz.');
+    }
+    return _asMap(
+      await _api.post('admin/notifications', body: {
+        'audience': audience,
+        if (audience == 'user') 'user_id': targetUserId,
+        'title': normalizedTitle,
+        'body': normalizedBody,
+      }),
+      'Duyuru gönderme yanıtı geçersiz.',
+    );
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listConversations({int? userId}) async {
     final result = await _api.get(
       'messages/conversations',
