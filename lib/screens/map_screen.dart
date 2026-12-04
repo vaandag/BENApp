@@ -13,6 +13,7 @@ import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/world/domain/world_repository_contract.dart';
 import '../core/navigation/ben_routes.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'ben_3d_map_screen.dart';
@@ -49,6 +50,7 @@ class MapScreen extends StatefulWidget {
   final SocialRepositoryContract socialRepository;
   final ConnectRepositoryContract connectRepository;
   final TrustRepositoryContract trustRepository;
+  final WorldRepositoryContract worldRepository;
 
   const MapScreen({
     super.key,
@@ -59,6 +61,7 @@ class MapScreen extends StatefulWidget {
     required this.socialRepository,
     required this.connectRepository,
     required this.trustRepository,
+    required this.worldRepository,
   });
 
   @override
@@ -612,7 +615,20 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   locating: _locating,
                   show3D: true,
                   onLocate: _locateMe,
-                  onOpen3D: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Ben3DMapScreen(memories: widget.memories))),
+                  onOpen3D: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => Ben3DMapScreen(
+                        memories: widget.memories,
+                        worldRepository: widget.worldRepository,
+                        socialRepository: widget.socialRepository,
+                        apiClient: widget.apiClient,
+                        memoryRepository: widget.memoryRepository,
+                        connectRepository: widget.connectRepository,
+                        trustRepository: widget.trustRepository,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 9),
                 _MapFilters(selected: _filter, onChanged: (value) => setState(() { _filter = value; _selectedPin = null; _expandedClusterKey = null; })),
