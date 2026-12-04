@@ -16,6 +16,7 @@ import '../features/world/domain/world_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -32,6 +33,7 @@ class Ben3DMapScreen extends StatefulWidget {
   final ApiClient apiClient;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
+  final TrustRepositoryContract trustRepository;
   final bool embedded;
   final bool profilePreview;
   final Memory? focusMemory;
@@ -47,6 +49,7 @@ class Ben3DMapScreen extends StatefulWidget {
     required this.apiClient,
     required this.memoryRepository,
     required this.connectRepository,
+    required this.trustRepository,
     this.embedded = false,
     this.profilePreview = false,
     this.focusMemory,
@@ -501,6 +504,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                               apiClient: _api,
                               memoryRepository: _memoryRepository,
                               connectRepository: widget.connectRepository,
+                              trustRepository: widget.trustRepository,
                             ),
                           ),
                         ),
@@ -876,6 +880,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           apiClient: _api,
           memoryRepository: _memoryRepository,
           connectRepository: widget.connectRepository,
+                              trustRepository: widget.trustRepository,
         ),
       ),
     );
