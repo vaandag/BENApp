@@ -54,4 +54,26 @@ if (count($next['items']) !== 2 ||
     (int)$next['items'][1]['target_comment_id'] !== 101) {
   throw new RuntimeException('Incremental notification cursor did not preserve all destination fields.');
 }
+
+// A bilateral block hides the blocked actor's notifications and unread count.
+// The raw cursor still advances across hidden-only pages.
+$pdo->prepare('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(1,9)')
+  ->execute();
+if (ben_unread_notification_count($pdo, 1) !== 1) {
+  throw new RuntimeException('Unread notification count included an actor hidden by Trust blocks.');
+}
+$hiddenPage = ben_notification_feed($pdo, 1, 0, 2);
+if ($hiddenPage['items'] !== [] || (int)$hiddenPage['next_cursor'] !== 2 ||
+    (int)$hiddenPage['unread_count'] !== 1) {
+  throw new RuntimeException('Hidden-only notification page failed to filter or advance its cursor.');
+}
+$visibleAfterBlock = ben_notification_feed(
+  $pdo, 1, (int)$hiddenPage['next_cursor'], 20
+);
+if (count($visibleAfterBlock['items']) !== 2 ||
+    (int)$visibleAfterBlock['items'][0]['id'] !== 3 ||
+    (int)$visibleAfterBlock['items'][1]['id'] !== 4 ||
+    array_key_exists('actor_visible', $visibleAfterBlock['items'][0])) {
+  throw new RuntimeException('Notification feed leaked blocked actors or exposed an internal filter field.');
+}
 echo "Notification counts, device registry and incremental feed are scoped and cursor-safe.\\n";

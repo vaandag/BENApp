@@ -33,18 +33,37 @@ function ben_notification_register_device(PDO $pdo, int $userId, string $deviceI
 }
 
 function ben_notification_feed(PDO $pdo, int $userId, int $afterId, int $limit): array {
+  // Fetch the raw page before filtering actors. The cursor must advance over
+  // hidden notifications too, otherwise an all-hidden page can trap clients
+  // on the same cursor forever.
   $statement = $pdo->prepare(
-    'SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id,target_comment_id FROM notifications
-     WHERE user_id=? AND id>? ORDER BY id ASC LIMIT ?'
+    'SELECT n.id,n.type,n.text,n.is_read,n.created_at,n.target_type,n.target_id,
+            n.actor_user_id,n.target_comment_id,
+            CASE WHEN n.actor_user_id IS NULL OR NOT EXISTS (
+              SELECT 1 FROM user_blocks b
+              WHERE (b.blocker_id=n.user_id AND b.blocked_id=n.actor_user_id)
+                 OR (b.blocker_id=n.actor_user_id AND b.blocked_id=n.user_id)
+            ) THEN 1 ELSE 0 END AS actor_visible
+     FROM notifications n
+     WHERE n.user_id=? AND n.id>? ORDER BY n.id ASC LIMIT ?'
   );
   $statement->bindValue(1, $userId, PDO::PARAM_INT);
   $statement->bindValue(2, max(0, $afterId), PDO::PARAM_INT);
   $statement->bindValue(3, max(1, min(100, $limit)), PDO::PARAM_INT);
   $statement->execute();
-  $items = $statement->fetchAll(PDO::FETCH_ASSOC);
+  $rawItems = $statement->fetchAll(PDO::FETCH_ASSOC);
+  $nextCursor = $rawItems
+    ? (int)$rawItems[count($rawItems) - 1]['id']
+    : max(0, $afterId);
+  $items = [];
+  foreach ($rawItems as $item) {
+    if ((int)($item['actor_visible'] ?? 1) !== 1) continue;
+    unset($item['actor_visible']);
+    $items[] = $item;
+  }
   return [
     'items' => $items,
-    'next_cursor' => $items ? (int)$items[count($items) - 1]['id'] : max(0, $afterId),
+    'next_cursor' => $nextCursor,
     'unread_count' => ben_unread_notification_count($pdo, $userId),
   ];
 }

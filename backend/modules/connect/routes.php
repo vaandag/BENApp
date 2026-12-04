@@ -109,7 +109,23 @@ if ($path === 'messages/conversations' && $method === 'GET') {
     ben_json(['count' => ben_unread_notification_count($pdo, $uid)]);
   }
   if ($path === 'notifications/read' && $method === 'POST') { $uid=ben_require_user_id($pdo); $pdo->prepare('UPDATE notifications SET is_read=1 WHERE user_id=?')->execute([$uid]); echo json_encode(['ok'=>true]); exit; }
-  if ($path === 'notifications' && $method === 'GET') { $uid=ben_require_user_id($pdo); $s=$pdo->prepare('SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id,target_comment_id FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100'); $s->execute([$uid]); echo json_encode($s->fetchAll()); exit; }
+  if ($path === 'notifications' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    $statement = $pdo->prepare(
+      'SELECT n.id,n.type,n.text,n.is_read,n.created_at,n.target_type,n.target_id,
+              n.actor_user_id,n.target_comment_id
+       FROM notifications n
+       WHERE n.user_id=?
+         AND (n.actor_user_id IS NULL OR NOT EXISTS (
+           SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=n.user_id AND b.blocked_id=n.actor_user_id)
+              OR (b.blocker_id=n.actor_user_id AND b.blocked_id=n.user_id)
+         ))
+       ORDER BY n.id DESC LIMIT 100'
+    );
+    $statement->execute([$uid]);
+    ben_json($statement->fetchAll(PDO::FETCH_ASSOC));
+  }
 }
 
 /**
