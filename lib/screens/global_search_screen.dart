@@ -16,9 +16,9 @@ import 'memory_fullscreen_viewer.dart';
 import 'user_search_screen.dart';
 
 class GlobalSearchScreen extends StatefulWidget {
-  final SocialRepositoryContract? socialRepository;
-  final TrustRepositoryContract? trustRepository;
-  final MemoryRepositoryContract? memoryRepository;
+  final SocialRepositoryContract socialRepository;
+  final TrustRepositoryContract trustRepository;
+  final MemoryRepositoryContract memoryRepository;
   final DiscoverySearchService discoverySearch;
   final ApiClient apiClient;
   final ConnectRepositoryContract connectRepository;
