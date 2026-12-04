@@ -259,9 +259,10 @@ try {
     $size=(int)($_FILES['media']['size']??0);
     if(!is_uploaded_file($tmp)||$size<=0||$size>100*1024*1024){http_response_code(413);echo json_encode(['ok'=>false,'message'=>'Medya dosyası en fazla 100 MB olabilir.']);exit;}
     $mime=ben_detect_mime($tmp);
-    $allowed=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','video/mp4'=>'mp4','video/quicktime'=>'mov','video/webm'=>'webm'];
+    $allowed=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','video/mp4'=>'mp4','video/quicktime'=>'mov','video/webm'=>'webm','audio/mpeg'=>'mp3','audio/mp4'=>'m4a','audio/aac'=>'aac','audio/wav'=>'wav','audio/ogg'=>'ogg','audio/flac'=>'flac'];
     if(!isset($allowed[$mime])){http_response_code(415);echo json_encode(['ok'=>false,'message'=>'Desteklenmeyen medya türü.']);exit;}
     if(str_starts_with($mime,'image/')&&$size>15*1024*1024){http_response_code(413);echo json_encode(['ok'=>false,'message'=>'Fotoğraf dosyası en fazla 15 MB olabilir.']);exit;}
+    if(str_starts_with($mime,'audio/')&&$size>25*1024*1024){http_response_code(413);echo json_encode(['ok'=>false,'message'=>'Ses dosyası en fazla 25 MB olabilir.']);exit;}
     $dir=dirname(__DIR__).'/storage/media';
     if(!is_dir($dir)&&!mkdir($dir,0775,true)&&!is_dir($dir)){http_response_code(500);echo json_encode(['ok'=>false,'message'=>'Güvenli medya klasörü oluşturulamadı.']);exit;}
     $name='u_'.$uid.'_'.bin2hex(random_bytes(10)).'.'.$allowed[$mime];
