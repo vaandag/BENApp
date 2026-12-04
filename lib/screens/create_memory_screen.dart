@@ -8,11 +8,18 @@ import '../core/theme/app_tokens.dart';
 import '../widgets/ben_button.dart';
 import '../models/memory.dart';
 import '../services/location_service.dart';
-import '../services/media_service.dart';
+import '../features/media/data/device_media_capture.dart';
+import '../features/media/domain/media_capture_contract.dart';
 
 class CreateMemoryScreen extends StatefulWidget {
   final MemoryActionType initialType;
-  const CreateMemoryScreen({super.key, this.initialType = MemoryActionType.text});
+  final MediaCaptureContract? mediaCapture;
+
+  const CreateMemoryScreen({
+    super.key,
+    this.initialType = MemoryActionType.text,
+    this.mediaCapture,
+  });
 
   @override
   State<CreateMemoryScreen> createState() => _CreateMemoryScreenState();
@@ -24,7 +31,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   final _title = TextEditingController();
   final _body = TextEditingController();
   final _tags = TextEditingController();
-  final _media = MediaService();
+  late final MediaCaptureContract _media;
   final _location = LocationService();
   late MemoryActionType _type;
   File? _file;
@@ -37,6 +44,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   @override
   void initState() {
     super.initState();
+    _media = widget.mediaCapture ?? DeviceMediaCapture();
     _type = widget.initialType;
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoAttachLocation());
   }

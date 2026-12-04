@@ -556,7 +556,10 @@ class _MainScreenState
       MemoryAction.location => MemoryActionType.location,
       MemoryAction.live => MemoryActionType.text,
     };
-    final memory = await Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => CreateMemoryScreen(initialType: type)));
+    final memory = await Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => CreateMemoryScreen(
+        initialType: type,
+        mediaCapture: widget.dependencies.mediaCapture,
+      )));
     if (memory == null || !mounted) return;
     if (memory.type == MemoryType.location && !memory.hasLocation) {
       _showMessage('Konum alınamadı. Konum hizmetini açıp tekrar dene.');

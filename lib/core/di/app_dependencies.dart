@@ -10,6 +10,8 @@ import '../../features/trust/data/api_trust_repository.dart';
 import '../../features/trust/domain/trust_repository_contract.dart';
 import '../../features/intelligence/domain/discovery_search_service.dart';
 import '../../features/identity/domain/identity_repository_contract.dart';
+import '../../features/media/data/device_media_capture.dart';
+import '../../features/media/domain/media_capture_contract.dart';
 import '../../services/auth_service.dart';
 import '../../services/memory_repository.dart';
 import '../../services/memory_storage_service.dart';
@@ -27,6 +29,7 @@ final class AppDependencies {
     required this.social,
     required this.trust,
     required this.discoverySearch,
+    required this.mediaCapture,
     required this.localMemoryRepository,
   });
 
@@ -41,6 +44,7 @@ final class AppDependencies {
       connect: ApiConnectRepository(api),
       social: ApiSocialRepository(api),
       trust: ApiTrustRepository(api),
+      mediaCapture: DeviceMediaCapture(),
       discoverySearch: DiscoverySearchService(
         socialRepository: ApiSocialRepository(api),
         memoryRepository: PhpMemoryRepository(api),
@@ -58,5 +62,6 @@ final class AppDependencies {
   final SocialRepositoryContract social;
   final TrustRepositoryContract trust;
   final DiscoverySearchService discoverySearch;
+  final MediaCaptureContract mediaCapture;
   final MemoryRepository localMemoryRepository;
 }
