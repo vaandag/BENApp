@@ -58,7 +58,8 @@ function ben_world_resolve_region(
   PDO $pdo,
   float $latitude,
   float $longitude,
-  ?callable $geocoder = null
+  ?callable $geocoder = null,
+  ?callable $rateLimiter = null
 ): array {
   if (!is_finite($latitude) || !is_finite($longitude) ||
       $latitude < -90 || $latitude > 90 ||
@@ -81,6 +82,13 @@ function ben_world_resolve_region(
       'region' => (string)$row['region'],
       'country' => strtoupper((string)$row['country']),
     ];
+  }
+
+  if ($rateLimiter !== null) {
+    $rateLimiter($pdo, 'world-nominatim-global', 1, 1);
+  } elseif ($geocoder === null && function_exists('ben_enforce_rate_limit')) {
+    // Shared server-wide provider guard: cached coordinates never consume it.
+    ben_enforce_rate_limit($pdo, 'world-nominatim-global', 1, 1);
   }
 
   $geo = $geocoder !== null
@@ -129,9 +137,16 @@ function ben_world_get_or_create_regional_room(
   PDO $pdo,
   float $latitude,
   float $longitude,
-  ?callable $geocoder = null
+  ?callable $geocoder = null,
+  ?callable $rateLimiter = null
 ): array {
-  $resolved = ben_world_resolve_region($pdo, $latitude, $longitude, $geocoder);
+  $resolved = ben_world_resolve_region(
+    $pdo,
+    $latitude,
+    $longitude,
+    $geocoder,
+    $rateLimiter
+  );
   $region = $resolved['region'];
   $country = $resolved['country'];
   $transliterated = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $country . '-' . $region);

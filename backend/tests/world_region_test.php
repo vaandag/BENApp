@@ -27,6 +27,34 @@ if ($first !== ['region' => 'Beylikduzu', 'country' => 'TR'] ||
   throw new RuntimeException('World region lookup did not reuse the coordinate-bucket cache.');
 }
 
+$rateLimitCalls = [];
+$rateLimiter = static function (
+  PDO $database,
+  string $bucket,
+  int $limit,
+  int $windowSeconds
+) use (&$rateLimitCalls): void {
+  $rateLimitCalls[] = [$bucket, $limit, $windowSeconds];
+};
+$limitedA = ben_world_resolve_region(
+  $pdo,
+  42.001,
+  29.001,
+  $geocoder,
+  $rateLimiter
+);
+$limitedB = ben_world_resolve_region(
+  $pdo,
+  42.002,
+  29.002,
+  $geocoder,
+  $rateLimiter
+);
+if ($limitedA !== $limitedB || count($rateLimitCalls) !== 1 ||
+    $rateLimitCalls[0] !== ['world-nominatim-global', 1, 1]) {
+  throw new RuntimeException('World geocoder rate limit did not run on cache miss or was repeated on cache hit.');
+}
+
 $roomA = ben_world_get_or_create_regional_room($pdo, 41.001, 28.601, $geocoder);
 $roomB = ben_world_get_or_create_regional_room($pdo, 41.002, 28.602, $geocoder);
 if ($roomA['id'] <= 0 || $roomA !== $roomB ||

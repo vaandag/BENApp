@@ -14,6 +14,14 @@ function ben_dispatch_world_routes(
   array $query
 ): void {
   if (($path === 'regions/resolve' || $path === 'regional/rooms') && $method === 'GET') {
+    $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    $ipIdentity = hash('sha256', $remoteAddress !== '' ? $remoteAddress : 'unknown');
+    ben_enforce_rate_limit($pdo, 'world-region-ip:' . $ipIdentity, 180, 60);
+    $viewerId = ben_optional_user_id($pdo);
+    if ($viewerId > 0) {
+      ben_enforce_rate_limit($pdo, 'world-region-user:' . $viewerId, 120, 60);
+    }
+
     try {
       [$lat, $lng] = ben_world_coordinates_from_query($query);
     } catch (DomainException $error) {
