@@ -6,6 +6,7 @@ import 'package:benapp/screens/home_screen.dart';
 import 'package:benapp/screens/memory_fullscreen_viewer.dart';
 import 'package:benapp/core/network/api_client.dart';
 import 'package:benapp/features/memories/data/php_memory_repository.dart';
+import 'package:benapp/features/media/data/api_media_repository.dart';
 import 'package:benapp/features/social/data/api_social_repository.dart';
 import 'package:benapp/features/world/data/api_world_repository.dart';
 import 'package:benapp/features/messages/data/api_connect_repository.dart';
@@ -55,6 +56,7 @@ void main() {
           body: HomeScreen(
             memories: const [],
             apiClient: api,
+            mediaRepository: ApiMediaRepository(api),
             memoryRepository: PhpMemoryRepository(api),
             socialRepository: ApiSocialRepository(api),
             worldRepository: ApiWorldRepository(api),
