@@ -18,6 +18,7 @@ import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -32,6 +33,7 @@ class Ben3DMapScreen extends StatefulWidget {
   final WorldRepositoryContract worldRepository;
   final SocialRepositoryContract socialRepository;
   final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
   final TrustRepositoryContract trustRepository;
@@ -48,6 +50,7 @@ class Ben3DMapScreen extends StatefulWidget {
     required this.worldRepository,
     required this.socialRepository,
     required this.apiClient,
+    required this.mediaRepository,
     required this.memoryRepository,
     required this.connectRepository,
     required this.trustRepository,
@@ -508,7 +511,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                               onDelete: widget.onDelete,
                               onRefresh: widget.onRefresh,
                               socialRepository: widget.socialRepository,
-                              apiClient: _api,
+                              mediaRepository: widget.mediaRepository,
                               memoryRepository: _memoryRepository,
                               connectRepository: widget.connectRepository,
                               trustRepository: widget.trustRepository,
@@ -835,7 +838,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           onDelete: widget.onDelete,
           onRefresh: widget.onRefresh,
           socialRepository: widget.socialRepository,
-          apiClient: _api,
+          mediaRepository: widget.mediaRepository,
           memoryRepository: _memoryRepository,
           connectRepository: widget.connectRepository,
                               trustRepository: widget.trustRepository,
