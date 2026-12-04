@@ -755,6 +755,7 @@ class _MainScreenState
       mediaRepository: widget.dependencies.media,
       apiClient: widget.dependencies.api,
       connectRepository: widget.dependencies.connect,
+      worldRepository: widget.dependencies.world,
       themeMode: widget.themeMode,
       onThemeChanged: widget.onThemeChanged,
       onLogout: widget.onLogout,
