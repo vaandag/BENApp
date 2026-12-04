@@ -9,6 +9,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/network/api_client.dart';
 import '../features/memories/data/php_memory_repository.dart';
+import '../features/social/data/api_social_repository.dart';
+import '../features/social/domain/social_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../models/memory.dart';
@@ -40,6 +42,7 @@ class ProfileScreen extends StatefulWidget {
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
   final Future<void> Function()? onRefreshMemories;
+  final SocialRepositoryContract? socialRepository;
 
   const ProfileScreen({
     super.key,
@@ -54,6 +57,7 @@ class ProfileScreen extends StatefulWidget {
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
     this.onRefreshMemories,
+    this.socialRepository,
   });
 
   @override
@@ -67,14 +71,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final PhpMemoryRepository _memoryRepository;
   List<Memory> _remoteOwnMemories = const <Memory>[];
   bool _ownMemoriesLoaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _memoryRepository = PhpMemoryRepository(_api);
-    _loadSocial();
-    _loadOwnMemories();
-  }
 
   Future<void> _refreshProfileMemoryData() async {
     await widget.onRefreshMemories?.call();
@@ -128,14 +124,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
+  late final SocialRepositoryContract _socialRepository;
+
+  @override
+  void initState() {
+    super.initState();
+    _socialRepository = widget.socialRepository ?? ApiSocialRepository(_api);
+    _memoryRepository = PhpMemoryRepository(_api);
+    _loadSocial();
+    _loadOwnMemories();
+  }
+
   Future<void> _loadSocial() async {
     final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
     if (userId == null || userId <= 0) return;
 
     try {
-      final data = await _api.get(
-        'users/$userId',
-        query: {'viewer_id': '$userId'},
+      final data = await _socialRepository.getUser(
+        userId,
+        viewerId: userId,
       );
       if (!mounted) return;
       setState(() {
@@ -151,6 +158,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return _ProfileExperience(
       memories: _profileMemories,
+      socialRepository: widget.socialRepository,
       followers: followers,
       followingCount: followingCount,
       themeMode: widget.themeMode,
@@ -172,6 +180,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 class _ProfileExperience extends StatefulWidget {
   final List<Memory> memories;
+  final SocialRepositoryContract? socialRepository;
   final int followers;
   final int followingCount;
   final ThemeMode themeMode;
@@ -188,6 +197,7 @@ class _ProfileExperience extends StatefulWidget {
 
   const _ProfileExperience({
     required this.memories,
+    this.socialRepository,
     required this.followers,
     required this.followingCount,
     required this.themeMode,

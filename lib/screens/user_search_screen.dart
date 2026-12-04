@@ -7,9 +7,13 @@ import '../models/memory.dart';
 import '../features/memories/data/php_memory_repository.dart';
 import 'memory_fullscreen_viewer.dart';
 import '../services/trust_safety_actions.dart';
+import '../features/social/data/api_social_repository.dart';
+import '../features/social/domain/social_repository_contract.dart';
 
 class UserSearchScreen extends StatefulWidget {
-  const UserSearchScreen({super.key});
+  final SocialRepositoryContract? repository;
+
+  const UserSearchScreen({super.key, this.repository});
 
   @override
   State<UserSearchScreen> createState() => _UserSearchScreenState();
@@ -17,9 +21,16 @@ class UserSearchScreen extends StatefulWidget {
 
 class _UserSearchScreenState extends State<UserSearchScreen> {
   final ApiClient _api = ApiClient();
+  late final SocialRepositoryContract _socialRepository;
   final TextEditingController _controller = TextEditingController();
   List<Map<String, dynamic>> _users = [];
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _socialRepository = widget.repository ?? ApiSocialRepository(_api);
+  }
 
   Future<void> _search() async {
     final query = _controller.text.trim();
@@ -29,13 +40,10 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
     }
     setState(() => _busy = true);
     try {
-      final data = await _api.get('users', query: {'q': query});
-      final list = data is List ? data : const [];
+      final list = await _socialRepository.searchUsers(query);
       if (!mounted) return;
       setState(() {
         _users = list
-            .whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
             .toList();
       });
     } catch (_) {
@@ -98,7 +106,10 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                               : () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => PublicProfileScreen(userId: id),
+                                      builder: (_) => PublicProfileScreen(
+                                        userId: id,
+                                        repository: _socialRepository,
+                                      ),
                                     ),
                                   ),
                         );
@@ -114,8 +125,13 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
 
 class PublicProfileScreen extends StatefulWidget {
   final int userId;
+  final SocialRepositoryContract? repository;
 
-  const PublicProfileScreen({super.key, required this.userId});
+  const PublicProfileScreen({
+    super.key,
+    required this.userId,
+    this.repository,
+  });
 
   @override
   State<PublicProfileScreen> createState() => _PublicProfileScreenState();
@@ -123,6 +139,7 @@ class PublicProfileScreen extends StatefulWidget {
 
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   final ApiClient _api = ApiClient();
+  late final SocialRepositoryContract _socialRepository;
   Map<String, dynamic>? _user;
   List<Memory> _memories = [];
   bool _busy = true;
@@ -132,15 +149,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _socialRepository = widget.repository ?? ApiSocialRepository(_api);
     _load();
   }
 
   Future<void> _load() async {
     try {
       final viewer = AuthService.currentUser?.id ?? 0;
-      final data = await _api.get(
-        'users/${widget.userId}',
-        query: {'viewer_id': '$viewer'},
+      final data = await _socialRepository.getUser(
+        widget.userId,
+        viewerId: viewer,
       );
       List<Memory> memories = [];
       try {
@@ -174,12 +192,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final viewer = AuthService.currentUser?.id ?? 0;
     if (viewer <= 0 || viewer == widget.userId) return;
     try {
-      final data = await _api.post(
-        'follow',
-        body: {
-          'follower_id': viewer,
-          'following_id': widget.userId,
-        },
+      final data = await _socialRepository.followUser(
+        followerId: viewer,
+        followingId: widget.userId,
       );
       if (!mounted) return;
       setState(() => _following = data is Map && data['active'] == true);

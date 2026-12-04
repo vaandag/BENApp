@@ -6,13 +6,17 @@ import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/memories/data/php_memory_repository.dart';
+import '../features/social/data/api_social_repository.dart';
+import '../features/social/domain/social_repository_contract.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'user_search_screen.dart';
 
 class GlobalSearchScreen extends StatefulWidget {
-  const GlobalSearchScreen({super.key});
+  final SocialRepositoryContract? socialRepository;
+
+  const GlobalSearchScreen({super.key, this.socialRepository});
 
   @override
   State<GlobalSearchScreen> createState() => _GlobalSearchScreenState();
@@ -22,6 +26,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   final TextEditingController _controller = TextEditingController();
   final ApiClient _api = ApiClient();
   late final PhpMemoryRepository _memories = PhpMemoryRepository(_api);
+  late final SocialRepositoryContract _socialRepository;
   Timer? _debounce;
   int _generation = 0;
   int _tab = 0;
@@ -29,6 +34,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   String _query = '';
   List<Map<String, dynamic>> _users = [];
   List<Memory> _posts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _socialRepository = widget.socialRepository ?? ApiSocialRepository(_api);
+  }
 
   @override
   void dispose() {
@@ -57,16 +68,14 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   Future<void> _search(String query, int generation) async {
     try {
       final results = await Future.wait<dynamic>([
-        _api.get('users', query: {'q': query}),
+        _socialRepository.searchUsers(query),
         _memories.list(query: query, scope: 'discover', limit: 50),
       ]);
       if (!mounted || generation != _generation) return;
-      final userRows = results[0] is List ? results[0] as List : const [];
+      final userRows = results[0] as List<Map<String, dynamic>>;
       final currentId = AuthService.currentUser?.id;
       setState(() {
         _users = userRows
-            .whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row))
             .where((row) => int.tryParse('${row['id']}') != currentId)
             .toList(growable: false);
         _posts = results[1] is List ? results[1] as List<Memory> : <Memory>[];
@@ -159,7 +168,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             title: Text('@$name', style: const TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('Sv. ${row['xp'] ?? 0} XP'),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: id <= 0 ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: id))),
+            onTap: id <= 0 ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(
+              userId: id,
+              repository: _socialRepository,
+            ))),
           );
         },
       );

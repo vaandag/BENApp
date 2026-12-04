@@ -194,7 +194,10 @@ class _MainScreenState
       if (userId != null && userId > 0) {
         await Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => PublicProfileScreen(userId: userId),
+            builder: (_) => PublicProfileScreen(
+              userId: userId,
+              repository: widget.dependencies.social,
+            ),
           ),
         );
       } else {
@@ -705,6 +708,7 @@ class _MainScreenState
       key: const PageStorageKey('ben-profile'),
       memories: _memories,
       currentUser: widget.currentUser,
+      socialRepository: widget.dependencies.social,
       themeMode: widget.themeMode,
       onThemeChanged: widget.onThemeChanged,
       onLogout: widget.onLogout,
@@ -941,7 +945,11 @@ class _MainScreenState
 
   void _showGlobalSearch(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const GlobalSearchScreen()),
+      MaterialPageRoute(
+        builder: (_) => GlobalSearchScreen(
+          socialRepository: widget.dependencies.social,
+        ),
+      ),
     );
   }
 
