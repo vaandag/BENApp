@@ -11,6 +11,7 @@ import '../features/intelligence/domain/discovery_search_service.dart';
 import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -20,14 +21,18 @@ class GlobalSearchScreen extends StatefulWidget {
   final SocialRepositoryContract? socialRepository;
   final TrustRepositoryContract? trustRepository;
   final MemoryRepositoryContract? memoryRepository;
-  final DiscoverySearchService? discoverySearch;
+  final DiscoverySearchService discoverySearch;
+  final ApiClient apiClient;
+  final ConnectRepositoryContract connectRepository;
 
   const GlobalSearchScreen({
     super.key,
-    this.socialRepository,
-    this.trustRepository,
-    this.memoryRepository,
-    this.discoverySearch,
+    required this.socialRepository,
+    required this.trustRepository,
+    required this.memoryRepository,
+    required this.discoverySearch,
+    required this.apiClient,
+    required this.connectRepository,
   });
 
   @override
@@ -51,12 +56,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   @override
   void initState() {
     super.initState();
-    final api = ApiClient();
-    _memoryRepository = widget.memoryRepository ?? PhpMemoryRepository(api);
-    _searchService = widget.discoverySearch ?? DiscoverySearchService(
-      socialRepository: widget.socialRepository ?? ApiSocialRepository(api),
-      memoryRepository: _memoryRepository,
-    );
+    _memoryRepository = widget.memoryRepository;
+    _searchService = widget.discoverySearch;
   }
 
   @override
@@ -202,8 +203,11 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: id <= 0 ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(
               userId: id,
+              repository: widget.socialRepository,
               trustRepository: widget.trustRepository,
               memoryRepository: _memoryRepository,
+              apiClient: widget.apiClient,
+              connectRepository: widget.connectRepository,
             ))),
           );
         },
@@ -220,22 +224,30 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               : memory.text?.trim().isNotEmpty == true ? memory.text! : 'Konum anısı';
           final tags = memory.tags.map((tag) => '#$tag').join('  ');
           return ListTile(
-            leading: _MemorySearchThumb(memory: memory),
+            leading: _MemorySearchThumb(memory: memory, apiClient: widget.apiClient),
             title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
             subtitle: Text([
               if (memory.ownerUsername?.isNotEmpty == true) '@${memory.ownerUsername}',
               if (tags.isNotEmpty) tags,
             ].join('  •  '), maxLines: 2, overflow: TextOverflow.ellipsis),
             trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MemoryFullscreenViewer(memory: memory, memories: _posts))),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MemoryFullscreenViewer(
+              memory: memory,
+              memories: _posts,
+              socialRepository: widget.socialRepository,
+              apiClient: widget.apiClient,
+              memoryRepository: _memoryRepository,
+              connectRepository: widget.connectRepository,
+            ))),
           );
         },
       );
 }
 
 class _MemorySearchThumb extends StatelessWidget {
-  const _MemorySearchThumb({required this.memory});
+  const _MemorySearchThumb({required this.memory, required this.apiClient});
   final Memory memory;
+  final ApiClient apiClient;
 
   @override
   Widget build(BuildContext context) {
@@ -253,7 +265,7 @@ class _MemorySearchThumb extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Image.network(
         api.resolveMediaUri(url).toString(),
-        headers: api.authorizationHeaders,
+        headers: apiClient.authorizationHeaders,
         width: 52,
         height: 52,
         fit: BoxFit.cover,
