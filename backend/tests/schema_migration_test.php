@@ -3,6 +3,31 @@ declare(strict_types=1);
 
 require __DIR__ . '/../public/lib/schema.php';
 
+$expectedVersions = [
+  '001_core',
+  '002_indexes',
+  '003_legacy_columns',
+  '004_live_realtime',
+  '005_memory_client_id',
+  '006_auth_rate_limits',
+  '007_safety_moderation',
+  '008_admin_announcement_history',
+  '009_first_party_notification_engine',
+  '010_comment_likes',
+  '011_comment_replies',
+  '012_memory_tags',
+  '013_live_chat_and_notification_targets',
+];
+$plan = ben_schema_migrations();
+if (array_keys($plan) !== $expectedVersions) {
+  throw new RuntimeException('The domain migration registry changed historical migration IDs or order.');
+}
+foreach ($plan as $version => $statements) {
+  if ($statements === []) {
+    throw new RuntimeException("Empty schema migration batch: $version");
+  }
+}
+
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
@@ -14,6 +39,13 @@ $pdo->exec("DELETE FROM schema_migrations WHERE version IN ('004_live_realtime',
 ben_migrate($pdo);
 
 $checks = [
+  'users table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'")->fetchColumn(),
+  'memories table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memories'")->fetchColumn(),
+  'social comments table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='comments'")->fetchColumn(),
+  'connect messages table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='messages'")->fetchColumn(),
+  'world rooms table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='regional_rooms'")->fetchColumn(),
+  'economy ledger table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coin_transactions'")->fetchColumn(),
+  'trust blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
   'lives.host_peer_id' => ben_schema_column_exists($pdo, 'lives', 'host_peer_id'),
   'memories.client_id' => ben_schema_column_exists($pdo, 'memories', 'client_id'),
   'user_blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
@@ -29,4 +61,9 @@ foreach ($checks as $name => $exists) {
   }
 }
 
-echo "Schema migrations remain safe when column changes pre-exist their migration records.\n";
+$appliedVersions = $pdo->query('SELECT version FROM schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
+if ($appliedVersions !== $expectedVersions) {
+  throw new RuntimeException('Not all historical schema migration versions were applied.');
+}
+
+echo "Domain schema migrations preserve historical IDs, order and idempotent ALTER behavior.\n";
