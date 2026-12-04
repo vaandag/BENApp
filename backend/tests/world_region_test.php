@@ -27,6 +27,19 @@ if ($first !== ['region' => 'Beylikduzu', 'country' => 'TR'] ||
   throw new RuntimeException('World region lookup did not reuse the coordinate-bucket cache.');
 }
 
+$roomA = ben_world_get_or_create_regional_room($pdo, 41.001, 28.601, $geocoder);
+$roomB = ben_world_get_or_create_regional_room($pdo, 41.002, 28.602, $geocoder);
+if ($roomA['id'] <= 0 || $roomA !== $roomB ||
+    $roomA['name'] !== 'Beylikduzu' || $roomA['country'] !== 'TR') {
+  throw new RuntimeException('World regional room was not created idempotently.');
+}
+
+$cacheCount = (int)$pdo->query('SELECT COUNT(*) FROM world_region_cache')->fetchColumn();
+$roomCount = (int)$pdo->query('SELECT COUNT(*) FROM regional_rooms')->fetchColumn();
+if ($cacheCount !== 1 || $roomCount !== 1 || $geocoderCalls !== 1) {
+  throw new RuntimeException('World region cache or room records were duplicated.');
+}
+
 $rateLimitCalls = [];
 $rateLimiter = static function (
   PDO $database,
@@ -53,19 +66,6 @@ $limitedB = ben_world_resolve_region(
 if ($limitedA !== $limitedB || count($rateLimitCalls) !== 1 ||
     $rateLimitCalls[0] !== ['world-nominatim-global', 1, 1]) {
   throw new RuntimeException('World geocoder rate limit did not run on cache miss or was repeated on cache hit.');
-}
-
-$roomA = ben_world_get_or_create_regional_room($pdo, 41.001, 28.601, $geocoder);
-$roomB = ben_world_get_or_create_regional_room($pdo, 41.002, 28.602, $geocoder);
-if ($roomA['id'] <= 0 || $roomA !== $roomB ||
-    $roomA['name'] !== 'Beylikduzu' || $roomA['country'] !== 'TR') {
-  throw new RuntimeException('World regional room was not created idempotently.');
-}
-
-$cacheCount = (int)$pdo->query('SELECT COUNT(*) FROM world_region_cache')->fetchColumn();
-$roomCount = (int)$pdo->query('SELECT COUNT(*) FROM regional_rooms')->fetchColumn();
-if ($cacheCount !== 1 || $roomCount !== 1 || $geocoderCalls !== 1) {
-  throw new RuntimeException('World region cache or room records were duplicated.');
 }
 
 $fallbackCalls = 0;
