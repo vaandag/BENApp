@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:benapp/core/network/api_client.dart';
 import 'package:benapp/core/network/auth_token_store.dart';
 import 'package:benapp/services/auth_service.dart';
+import 'package:benapp/features/identity/domain/identity_repository_contract.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -61,7 +62,7 @@ void main() {
       tokenStore: tokenStore,
       baseUrl: 'https://api.example.test/api',
     );
-    final auth = AuthService(api, tokenStore: tokenStore);
+    final IdentityRepositoryContract auth = AuthService(api, tokenStore: tokenStore);
 
     expect(await auth.restoreSession(), isTrue);
     expect(AuthService.currentUser?.id, 42);
@@ -85,7 +86,7 @@ void main() {
       tokenStore: tokenStore,
       baseUrl: 'https://api.example.test/api',
     );
-    final auth = AuthService(api, tokenStore: tokenStore);
+    final IdentityRepositoryContract auth = AuthService(api, tokenStore: tokenStore);
 
     expect(await auth.restoreSession(), isFalse);
     expect(AuthService.currentUser, isNull);

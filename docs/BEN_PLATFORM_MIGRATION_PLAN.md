@@ -1,47 +1,51 @@
 # BEN Platform — Incremental Migration Plan
 
-**Starting point:** V235 on `ui/ben-design-system-v1`
+**Current baseline:** V253 on `ui/ben-design-system-v1`
 
 ## Stage 0 — Baseline and guardrails
 
-- Record the existing app composition root, API transport, auth/session flow and memory repositories.
-- Establish product-domain boundaries and non-regression invariants.
-- Keep `main` untouched and work on the platform branch.
-- Run CI after each coherent batch.
+- [x] Record the existing app composition root, API transport, auth/session flow and memory repositories.
+- [x] Establish product-domain boundaries and non-regression invariants.
+- [x] Keep `main` untouched and work on the platform branch.
+- [x] Make build workflow manual-only; run it deliberately when requested.
 
 ## Stage 1 — Core contracts
 
-- Introduce explicit repository contracts in each feature's domain layer.
-- Make `AppDependencies` the only composition root for long-lived services.
-- Separate remote source-of-truth operations from local cache/offline operations.
-- Define API error, pagination and identity conventions.
-- Do not change endpoint payloads or user-facing flows during this stage.
+- [x] Introduce the Identity contract and domain user model; retain the existing AuthService implementation.
+- [x] Introduce Memory, Social, Connect and Trust repository contracts.
+- [x] Make `AppDependencies` the composition root for shared remote repositories and orchestration services.
+- [x] Separate remote Memory repository operations from local draft/cache operations.
+- [ ] Continue removing remaining direct transport construction from feature screens.
+- [ ] Define shared pagination, error and request-correlation conventions.
 
 ## Stage 2 — Memory + World vertical slice
 
-- Make Memory the canonical domain for story/permanent-memory rules, media, privacy, expiry and ownership.
-- Treat World as a geospatial projection of authorized memories and places.
-- Keep MapLibre 3D, existing pins, clusters, camera resolution and memory detail navigation intact.
-- Add tests for memory-to-map projection and deep links before changing map presentation.
+- [x] Keep Memory as the canonical domain for Story/permanent-memory semantics, privacy, expiry and ownership.
+- [x] Treat World as a geospatial projection of authorized memories and places.
+- [x] Add projection coverage for missing/invalid coordinates, expiry and immutable results.
+- [ ] Continue testing map lifecycle, pin reconciliation and notification-to-memory deep links before visual changes.
 
 ## Stage 3 — Social + Connect
 
-- Isolate profile/follow/community capabilities.
-- Isolate direct messaging, notification routing and live-session capabilities.
-- Preserve notification destination behavior and server-side authorization.
-- Add contract tests around message ownership, unread counts and live cleanup.
+- [x] Isolate profile lookup, user search, follow and relationship-count access behind Social.
+- [x] Isolate direct messaging and notification operations behind Connect.
+- [x] Preserve existing notification destinations and endpoint payloads.
+- [ ] Bring live-session and live-chat operations under Connect contracts.
+- [ ] Add focused tests for message ownership, unread counts and live cleanup at the client boundary.
 
 ## Stage 4 — Trust + Intelligence
 
-- Centralize privacy, blocks, reports, moderation and account controls under Trust contracts.
-- Consolidate search and discovery behind stable query interfaces.
-- Add ranking/recommendation behavior only after privacy filtering and authorization are guaranteed.
+- [x] Centralize report, block/unblock, blocked-user list and admin status behind Trust contracts.
+- [x] Fail closed when admin status cannot be verified.
+- [x] Consolidate user + memory search orchestration behind Intelligence.
+- [ ] Extend privacy filtering and authorization checks before introducing ranking/recommendation behavior.
+- [ ] Extract account controls and privacy preferences incrementally.
 
 ## Stage 5 — Client expansion
 
-- Define stable client-facing API contracts.
-- Build BEN Web as another client of the same platform services.
-- Evaluate desktop only after shared identity, navigation concepts and responsive design contracts are stable.
+- [ ] Define stable client-facing API contracts.
+- [ ] Build BEN Web as another client of the same platform services.
+- [ ] Evaluate desktop only after shared identity, navigation concepts and responsive design contracts are stable.
 
 ## Execution rules
 
@@ -50,8 +54,9 @@
 - No microservices before independent scaling/deployment is justified.
 - No new OS or device work in this platform phase.
 - Keep backward compatibility for existing app versions.
-- Run CI and inspect artifacts before calling a release ready.
+- Keep the GitHub Actions build workflow manual-only; do not trigger APK/IPA builds on every module commit.
+- Run the workflow only when explicitly requested/started from GitHub Actions.
 
-## First implementation milestone
+## Current implementation milestone
 
-Create the domain-owned Memory repository contract and inject the existing PHP adapter through `AppDependencies`. Keep the existing concrete adapter and UI behavior unchanged; this is a dependency-boundary change, not a feature rewrite.
+The client has initial, live domain boundaries for Identity, Memory, World, Social, Connect, Trust and Intelligence. The current PHP adapter implementations continue to use the existing `/api` routes and payload shapes. The PHP backend remains a modular-monolith target; its public route entry point is intentionally unchanged.

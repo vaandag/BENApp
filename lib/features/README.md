@@ -2,12 +2,32 @@
 
 Product capabilities live under this directory. A feature may contain:
 
-- `domain/`: entities, value objects and repository contracts; no Flutter widgets or HTTP imports.
+- `domain/`: entities, value objects, repository contracts and application-level domain services; no Flutter widgets or HTTP imports.
 - `data/`: API/local adapters and serialization.
 - `presentation/`: screens, state/controllers and feature widgets.
 
-Shared transport, auth, persistence primitives and design tokens belong in `lib/core/`. Reusable presentation pieces belong in `lib/shared/` or the existing shared widgets location until they can be moved safely.
+## Extracted client boundaries
 
-Current migration starts with `memories/`. Other domain folders are introduced as their capabilities are extracted; do not create empty scaffolding solely to imply completion.
+| Feature | Current boundary | Existing integration |
+|---|---|---|
+| Identity | `IdentityRepositoryContract`, `BenUser` | `AuthService` implements the contract; app bootstrap and account entry depend on the interface |
+| Memories | `MemoryRepositoryContract` | PHP adapter is injected; local drafts/cache remain a separate service |
+| World | `WorldMemoryProjection` | 3D MapLibre screen consumes validated, located memory projections |
+| Social | `SocialRepositoryContract` | User search, public profiles, follow action and profile counts use the Social adapter |
+| Connect | `ConnectRepositoryContract` | Messaging and notifications use the Connect adapter |
+| Trust | `TrustRepositoryContract` | Reports, blocks, blocked-user management and fail-closed admin check use the Trust adapter |
+| Intelligence | `DiscoverySearchService` | Global discovery orchestrates Social users and Memory results |
 
-See [BEN Platform Architecture](../../docs/BEN_PLATFORM_ARCHITECTURE.md).
+The current Connect implementation lives under `features/messages/` for compatibility with the existing folder and imports. It is a Connect capability; the directory can be renamed after call sites are migrated safely.
+
+Shared transport, token storage, persistence primitives and design tokens belong in `lib/core/`. Reusable presentation pieces remain in the existing shared widgets location until they can be moved safely.
+
+## Migration guardrails
+
+- Keep existing API endpoints and payloads unchanged while extracting client boundaries.
+- Keep remote account content server-authoritative; local storage remains an offline workspace/cache.
+- Use `AppDependencies` as the composition root for shared repositories and services.
+- Keep feature-to-feature orchestration in domain/application services, not presentation screens.
+- Preserve the five-tab navigation, 3D MapLibre map, pins, Story/permanent-memory semantics and notification deep links.
+
+See [BEN Platform Architecture](../../docs/BEN_PLATFORM_ARCHITECTURE.md) and [Migration Plan](../../docs/BEN_PLATFORM_MIGRATION_PLAN.md).

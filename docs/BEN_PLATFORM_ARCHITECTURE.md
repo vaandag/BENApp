@@ -1,7 +1,7 @@
 # BEN Platform — Architecture Baseline
 
 **Status:** Accepted direction  
-**Baseline:** V235  
+**Baseline:** V253  
 **Working branch:** `ui/ben-design-system-v1`
 
 ## Product definition
@@ -18,10 +18,24 @@ The platform is organized around product capabilities and shared services, not a
 | Memory | Stories, permanent memories, media, collections and memory tree | `Memory`, `PhpMemoryRepository`, memory screens |
 | Social | Profiles, follows, relationships and communities | Profile, community and user APIs/screens |
 | Connect | Direct messages, notifications and live sessions | Messages, notifications and live modules |
-| Intelligence | Search, discovery and future recommendations | Global search and explore |
-| Trust | Privacy, blocking, reporting, moderation and account controls | Trust/safety screens and backend authorization |
+| Intelligence | Search, discovery and future recommendations | DiscoverySearchService orchestrating Social and Memory repositories |
+| Trust | Privacy, blocking, reporting, moderation and account controls | Trust repository contract, API adapter and trust/safety screens |
+
+Identity is also represented as a client capability: `IdentityRepositoryContract` owns the app-facing session/login/register boundary, `BenUser` is its domain model, and the existing `AuthService` is the current implementation.
 
 These are product boundaries. They do not imply separate servers or databases today.
+
+## Client extraction status
+
+- **Identity:** contract and domain user model are in place; account entry and the composition root depend on the contract.
+- **Memory:** remote repository contract is in place; local offline drafts/cache remain separate.
+- **World:** `WorldMemoryProjection` filters expired and invalid/unlocated memories before map use; MapLibre 3D remains unchanged.
+- **Social:** user search, public profile fetch, follow action and profile relationship counts use the Social contract.
+- **Connect:** direct messages and notification operations use the Connect contract; the current implementation folder remains `features/messages/` for compatibility.
+- **Trust:** report, block/unblock, blocked-user list and fail-closed admin checks use the Trust contract.
+- **Intelligence:** the discovery service combines Social users and Memory results, filters the current user and avoids requests for short queries.
+
+The PHP server is still a modular-monolith migration target; client-side extraction has not yet moved public PHP routes or changed their payloads.
 
 ## Shared platform foundation
 
@@ -56,10 +70,11 @@ lib/
   app/                       # bootstrap, routing, app lifecycle
   core/                      # network, auth, persistence, media, sync, design
   features/
+    identity/{domain,data,presentation}
     world/{domain,data,presentation}
     memories/{domain,data,presentation}
     social/{domain,data,presentation}
-    connect/{domain,data,presentation}
+    messages/{domain,data,presentation} # Connect capability; folder rename deferred
     intelligence/{domain,data,presentation}
     trust/{domain,data,presentation}
   shared/                    # genuinely cross-feature UI and utilities
