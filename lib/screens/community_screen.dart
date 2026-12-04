@@ -54,7 +54,9 @@ class _CommunityScreenState extends State<CommunityScreen>
         context,
         showFeedback: false,
       );
-      if (location.snapshot != null) {
+      if (location.snapshot == null) {
+        _regionName = 'Konum olmadan bölgesel oda belirlenemiyor';
+      } else {
         final point = location.snapshot!.latLng;
         final room = await widget.worldRepository.getOrCreateRegionalRoom(
           point.latitude,
@@ -63,24 +65,29 @@ class _CommunityScreenState extends State<CommunityScreen>
         _roomId = room.id;
         _regionName = room.name;
         await _loadMessages();
-      } else {
-        _regionName = 'Konum olmadan bölgesel oda belirlenemiyor';
       }
+    } catch (error) {
+      _showFailure('Bölgesel oda hazırlanamadı', error);
+    }
 
+    try {
       _rank = await widget.socialRepository.getProgression();
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error.toString().replaceFirst('ApiException: ', ''),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      _showFailure('Rank bilgisi alınamadı', error);
     }
+
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _showFailure(String label, Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '$label: ${error.toString().replaceFirst('ApiException: ', '')}',
+        ),
+      ),
+    );
   }
 
   Future<void> _loadMessages() async {
@@ -175,7 +182,16 @@ class _CommunityScreenState extends State<CommunityScreen>
         ),
       ),
       Expanded(child: _busy ? const Center(child: CircularProgressIndicator()) : _roomId == null ? const Center(child: Text('Bölgesel oda için konum gerekli.')) : ListView.builder(reverse: true, padding: const EdgeInsets.fromLTRB(14, 4, 14, 12), itemCount: _messages.length, itemBuilder: (_, i) { final m = _messages[_messages.length - 1 - i] is Map ? _messages[_messages.length - 1 - i] as Map : const {}; return Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12), decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Theme.of(context).colorScheme.surface), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('@${m['username'] ?? 'BEN'}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: BenTokens.cyan)), const SizedBox(height: 3), Text(m['body']?.toString() ?? '')])); })),
-      SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 12), child: Row(children: [Expanded(child: TextField(controller: _message, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(), decoration: const InputDecoration(hintText: 'Bölgenle paylaş…'))), const SizedBox(width: 8), IconButton.filled(onPressed: _send, icon: const Icon(Icons.send_rounded))]))),
+      SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 12), child: Row(children: [Expanded(child: TextField(controller: _message, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(), decoration: const InputDecoration(hintText: 'Bölgenle paylaş…'))), const SizedBox(width: 8), IconButton.filled(
+        onPressed: _sending ? null : _send,
+        icon: _sending
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.send_rounded),
+      )]))),
     ]);
   }
 
