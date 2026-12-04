@@ -1,7 +1,7 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V328 on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V328_STATUS.md`
+**Current baseline:** V330 on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V330_STATUS.md`
 
 ## Stage 0 — Baseline and guardrails
 
@@ -18,7 +18,9 @@
 - [x] Make `AppDependencies` the composition root for shared remote repositories and orchestration services.
 - [x] Separate remote Memory repository operations from local draft/cache operations.
 - [ ] Continue removing remaining direct transport construction from feature screens.
-- [ ] Define shared pagination, error and request-correlation conventions.
+- [x] Introduce a shared immutable cursor-page envelope for Memory and Connect notification feeds.
+- [x] Preserve backend error codes and request-correlation IDs in typed client exceptions.
+- [x] Carry request IDs through JSON and multipart transport failures.
 
 ## Stage 2 — Memory + World vertical slice
 
@@ -76,7 +78,7 @@
 
 ## Current implementation milestone
 
-The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 quality-only workflow passed PHP behavior tests, Flutter analysis and 74 Flutter tests.
+The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 and V329 quality-only workflows passed PHP behavior tests, Flutter analysis and the Flutter test suite. V330 adds shared cursor pagination and typed API error correlation; its quality gate is pending.
 
 ## Stage 6 — Backend modular monolith
 

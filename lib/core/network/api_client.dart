@@ -14,6 +14,7 @@ class ApiException extends AppException {
     super.statusCode,
     super.code,
     super.cause,
+    super.requestId,
   });
 }
 
@@ -109,14 +110,16 @@ class ApiClient {
   }) async {
     final uri = _buildUri(endpoint);
     final request = http.MultipartRequest('POST', uri);
-    request.headers.addAll(await _headers());
+    final headers = await _headers();
+    final requestId = headers['X-Request-Id'];
+    request.headers.addAll(headers);
     request.files.add(await http.MultipartFile.fromPath(field, path));
 
     try {
       final streamed = await _client.send(request).timeout(_uploadTimeout);
       final response = await http.Response.fromStream(streamed);
       final decoded = _decode(response.body);
-      _throwForStatus(response, decoded);
+      _throwForStatus(response, decoded, requestId: requestId);
       final url = decoded is Map ? decoded['url']?.toString().trim() : null;
       if (url == null || url.isEmpty) {
         throw const ApiException('Sunucu dosya adresi döndürmedi.');
@@ -125,11 +128,23 @@ class ApiClient {
     } on AppException {
       rethrow;
     } on SocketException catch (error) {
-      throw NetworkException('Medya sunucusuna bağlanılamadı.', cause: error);
+      throw NetworkException(
+        'Medya sunucusuna bağlanılamadı.',
+        cause: error,
+        requestId: requestId,
+      );
     } on TimeoutException catch (error) {
-      throw ApiException('Dosya yükleme zaman aşımına uğradı.', cause: error);
+      throw ApiException(
+        'Dosya yükleme zaman aşımına uğradı.',
+        cause: error,
+        requestId: requestId,
+      );
     } on http.ClientException catch (error) {
-      throw NetworkException('Sunucuya bağlanılamadı.', cause: error);
+      throw NetworkException(
+        'Sunucuya bağlanılamadı.',
+        cause: error,
+        requestId: requestId,
+      );
     }
   }
 
@@ -144,9 +159,11 @@ class ApiClient {
     AppException? lastError;
 
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      String? requestId;
       try {
         final uri = _buildUri(path, query: query);
         final headers = await _headers();
+        requestId = headers['X-Request-Id'];
         if (body != null) {
           headers['Content-Type'] = 'application/json; charset=UTF-8';
         }
@@ -157,19 +174,31 @@ class ApiClient {
         final streamed = await _client.send(request).timeout(_requestTimeout);
         final response = await http.Response.fromStream(streamed);
         final decoded = _decode(response.body);
-        _throwForStatus(response, decoded);
+        _throwForStatus(response, decoded, requestId: requestId);
         return decoded;
       } on AppException catch (error) {
         lastError = error;
         if (!_shouldRetry(error, attempt, maxAttempts)) rethrow;
       } on TimeoutException catch (error) {
-        lastError = ApiException('İstek zaman aşımına uğradı.', cause: error);
+        lastError = ApiException(
+          'İstek zaman aşımına uğradı.',
+          cause: error,
+          requestId: requestId,
+        );
         if (attempt == maxAttempts) throw lastError;
       } on SocketException catch (error) {
-        lastError = ApiException('Sunucuya bağlanılamadı.', cause: error);
+        lastError = ApiException(
+          'Sunucuya bağlanılamadı.',
+          cause: error,
+          requestId: requestId,
+        );
         if (attempt == maxAttempts) throw lastError;
       } on http.ClientException catch (error) {
-        lastError = ApiException('Ağ isteği başarısız oldu.', cause: error);
+        lastError = ApiException(
+          'Ağ isteği başarısız oldu.',
+          cause: error,
+          requestId: requestId,
+        );
         if (attempt == maxAttempts) throw lastError;
       }
 
@@ -228,26 +257,43 @@ class ApiClient {
     }
   }
 
-  static void _throwForStatus(http.Response response, dynamic decoded) {
+  static void _throwForStatus(
+    http.Response response,
+    dynamic decoded, {
+    String? requestId,
+  }) {
     if (response.statusCode >= 200 && response.statusCode < 400) return;
 
     final message = decoded is Map ? decoded['message']?.toString() : null;
-    final requestId = response.headers['x-request-id'];
+    final errorCode = decoded is Map ? decoded['code']?.toString() : null;
+    final responseRequestId = response.headers['x-request-id']?.trim();
+    final correlatedId = responseRequestId?.isNotEmpty == true
+        ? responseRequestId
+        : requestId;
     final text = message == null || message.isEmpty
         ? 'Sunucu isteği reddetti (${response.statusCode}).'
         : message;
 
     throw switch (response.statusCode) {
-      401 => UnauthorizedException(text, cause: requestId),
+      401 => UnauthorizedException(
+          text,
+          code: errorCode,
+          cause: correlatedId,
+          requestId: correlatedId,
+        ),
       >= 500 => ServerException(
           text,
           statusCode: response.statusCode,
-          cause: requestId,
+          code: errorCode,
+          cause: correlatedId,
+          requestId: correlatedId,
         ),
       _ => ApiException(
           text,
           statusCode: response.statusCode,
-          cause: requestId,
+          code: errorCode,
+          cause: correlatedId,
+          requestId: correlatedId,
         ),
     };
   }

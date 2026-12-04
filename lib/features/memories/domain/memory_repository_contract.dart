@@ -1,3 +1,4 @@
+import '../../../core/paging/cursor_page.dart';
 import '../../../models/memory.dart';
 
 /// Platform-facing contract for remote memory operations.
@@ -6,6 +7,14 @@ import '../../../models/memory.dart';
 /// transport adapter. Local drafts/offline cache remain a separate concern.
 abstract interface class MemoryRepositoryContract {
   Future<List<Memory>> list({
+    String query = '',
+    int? userId,
+    String scope = 'mine',
+    int limit = 50,
+    int? beforeId,
+  });
+
+  Future<CursorPage<Memory>> listPage({
     String query = '',
     int? userId,
     String scope = 'mine',

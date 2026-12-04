@@ -81,9 +81,6 @@ class _MainScreenState
 
   bool _loadingMemories = true;
 
-  int? _lastRemoteMemoryId(List<Memory> memories) =>
-      memories.isEmpty ? null : int.tryParse(memories.last.id);
-
   @override
   void initState() {
     super.initState();
@@ -302,8 +299,16 @@ class _MainScreenState
   Future<void> _loadMemories() async {
     final generation = ++_feedGeneration;
     try {
-      final remote = await _phpRepository.list(scope: 'discover');
-      final connections = await _phpRepository.list(scope: 'following');
+      final remotePage = await _phpRepository.listPage(
+        scope: 'discover',
+        limit: 50,
+      );
+      final connectionsPage = await _phpRepository.listPage(
+        scope: 'following',
+        limit: 50,
+      );
+      final remote = remotePage.items;
+      final connections = connectionsPage.items;
       if (!mounted || generation != _feedGeneration) return;
       final local = await _repository.getAll();
       final pendingIds = await _pendingMemorySync.ids();
@@ -317,10 +322,11 @@ class _MainScreenState
       setState(() {
         _memories = visible.where((m) => !m.isExpired).toList();
         _connectionMemories = connections.where((m) => !m.isExpired).toList();
-        _discoverBeforeId = _lastRemoteMemoryId(remote);
-        _followingBeforeId = _lastRemoteMemoryId(connections);
-        _hasMoreDiscover = remote.length == 50;
-        _hasMoreFollowing = connections.length == 50;
+        _discoverBeforeId = remotePage.nextCursor > 0 ? remotePage.nextCursor : null;
+        _followingBeforeId =
+            connectionsPage.nextCursor > 0 ? connectionsPage.nextCursor : null;
+        _hasMoreDiscover = remotePage.hasMore;
+        _hasMoreFollowing = connectionsPage.hasMore;
         _loadingMoreDiscover = false;
         _loadingMoreFollowing = false;
         _loadingMemories = false;
@@ -344,8 +350,16 @@ class _MainScreenState
   Future<void> _refreshMemories() async {
     final generation = ++_feedGeneration;
     try {
-      final remote = await _phpRepository.list(scope: 'discover');
-      final connections = await _phpRepository.list(scope: 'following');
+      final remotePage = await _phpRepository.listPage(
+        scope: 'discover',
+        limit: 50,
+      );
+      final connectionsPage = await _phpRepository.listPage(
+        scope: 'following',
+        limit: 50,
+      );
+      final remote = remotePage.items;
+      final connections = connectionsPage.items;
       if (!mounted || generation != _feedGeneration) return;
       final local = await _repository.getAll();
       final pendingIds = await _pendingMemorySync.ids();
@@ -359,10 +373,11 @@ class _MainScreenState
       setState(() {
         _memories = visible.where((m) => !m.isExpired).toList();
         _connectionMemories = connections.where((m) => !m.isExpired).toList();
-        _discoverBeforeId = _lastRemoteMemoryId(remote);
-        _followingBeforeId = _lastRemoteMemoryId(connections);
-        _hasMoreDiscover = remote.length == 50;
-        _hasMoreFollowing = connections.length == 50;
+        _discoverBeforeId = remotePage.nextCursor > 0 ? remotePage.nextCursor : null;
+        _followingBeforeId =
+            connectionsPage.nextCursor > 0 ? connectionsPage.nextCursor : null;
+        _hasMoreDiscover = remotePage.hasMore;
+        _hasMoreFollowing = connectionsPage.hasMore;
         _loadingMoreDiscover = false;
         _loadingMoreFollowing = false;
       });
@@ -397,7 +412,7 @@ class _MainScreenState
     });
 
     try {
-      final page = await _phpRepository.list(
+      final page = await _phpRepository.listPage(
         scope: following ? 'following' : 'discover',
         limit: _feedPageSize,
         beforeId: beforeId,
@@ -406,7 +421,7 @@ class _MainScreenState
 
       final current = following ? _connectionMemories : _memories;
       final existingIds = current.map((memory) => memory.id).toSet();
-      final additions = page
+      final additions = page.items
           .where((memory) =>
               !memory.isExpired && !existingIds.contains(memory.id))
           .toList();
@@ -415,16 +430,16 @@ class _MainScreenState
         if (following) {
           _connectionMemories = [..._connectionMemories, ...additions];
           _followingBeforeId =
-              _lastRemoteMemoryId(page) ?? _followingBeforeId;
-          _hasMoreFollowing = page.length == _feedPageSize;
+              page.nextCursor > 0 ? page.nextCursor : _followingBeforeId;
+          _hasMoreFollowing = page.hasMore;
         } else {
           _memories = [..._memories, ...additions];
           _discoverBeforeId =
-              _lastRemoteMemoryId(page) ?? _discoverBeforeId;
-          _hasMoreDiscover = page.length == _feedPageSize;
+              page.nextCursor > 0 ? page.nextCursor : _discoverBeforeId;
+          _hasMoreDiscover = page.hasMore;
         }
       });
-      return page.length == _feedPageSize;
+      return page.hasMore;
     } catch (_) {
       // The cursor is unchanged, so the same page can be retried.
       return null;

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../../../core/network/api_client.dart';
+import '../../../core/paging/cursor_page.dart';
 import '../../../models/memory.dart';
 import '../domain/memory_repository_contract.dart';
 
@@ -25,6 +26,32 @@ class PhpMemoryRepository implements MemoryRepositoryContract {
     });
     final rows = json is List ? json : (json is Map && json['data'] is List ? json['data'] as List : <dynamic>[]);
     return rows.whereType<Map>().map(_memoryFromJson).toList();
+  }
+
+  @override
+  Future<CursorPage<Memory>> listPage({
+    String query = '',
+    int? userId,
+    String scope = 'mine',
+    int limit = 50,
+    int? beforeId,
+  }) async {
+    if (limit < 1 || limit > 100 || (beforeId != null && beforeId < 1)) {
+      throw ArgumentError('Anı sayfalama parametreleri geçersiz.');
+    }
+    final items = await list(
+      query: query,
+      userId: userId,
+      scope: scope,
+      limit: limit,
+      beforeId: beforeId,
+    );
+    return CursorPage<Memory>.fromItems(
+      items: items,
+      currentCursor: beforeId ?? 0,
+      limit: limit,
+      cursorOf: (memory) => int.tryParse(memory.id) ?? 0,
+    );
   }
 
   /// Load one memory for notification deep links. The API re-checks expiry,

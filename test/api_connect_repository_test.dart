@@ -7,6 +7,35 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('incremental notification feed marks a full batch as having more', () async {
+    final rows = List.generate(
+      3,
+      (index) => {'id': index + 8, 'type': 'like', 'is_read': 0},
+    );
+    final api = ApiClient(
+      client: MockClient((_) async => http.Response(
+        jsonEncode({
+          'items': rows,
+          'next_cursor': 10,
+          'unread_count': 3,
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      )),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      final feed = await ApiConnectRepository(api).fetchNotificationFeed(
+        afterId: 7,
+        limit: 3,
+      );
+      expect(feed.hasMore, isTrue);
+      expect(feed.items, hasLength(3));
+    } finally {
+      await api.close();
+    }
+  });
+
   test('Connect adapter preserves conversation and notification endpoints', () async {
     final calls = <String>[];
     final client = MockClient((request) async {
@@ -110,6 +139,7 @@ void main() {
       );
       expect(feed.items.map((item) => item['id']), [51, 52]);
       expect(feed.nextCursor, 52);
+      expect(feed.hasMore, isFalse);
       expect(feed.unreadCount, 6);
       expect(requests.single.url.queryParameters, {
         'after_id': '50',

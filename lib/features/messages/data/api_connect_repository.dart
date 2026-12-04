@@ -51,7 +51,7 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
     if (result is! Map) {
       throw const FormatException('Bildirim feed yanıtı geçersiz.');
     }
-    return NotificationFeed.fromJson(result);
+    return NotificationFeed.fromJson(result, limit: limit);
   }
 
   @override

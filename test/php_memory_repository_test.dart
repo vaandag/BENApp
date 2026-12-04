@@ -8,6 +8,50 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('listPage returns the shared cursor and hasMore contract', () async {
+    final requests = <http.Request>[];
+    final api = ApiClient(
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 42,
+              'user_id': 3,
+              'title': 'İlk',
+              'media_type': 'text',
+              'created_at': '2026-12-01 10:00:00',
+            },
+            {
+              'id': 41,
+              'user_id': 3,
+              'title': 'İkinci',
+              'media_type': 'text',
+              'created_at': '2026-12-01 09:00:00',
+            },
+          ]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      final page = await PhpMemoryRepository(api).listPage(
+        scope: 'discover',
+        limit: 2,
+        beforeId: 50,
+      );
+      expect(page.items.map((memory) => memory.id), ['42', '41']);
+      expect(page.nextCursor, 41);
+      expect(page.hasMore, isTrue);
+      expect(requests.single.url.queryParameters['before_id'], '50');
+      expect(requests.single.url.queryParameters['limit'], '2');
+    } finally {
+      await api.close();
+    }
+  });
+
   test('PHP database media_type restores photo and video memory types', () async {
     final client = MockClient((request) async {
       expect(request.method, 'GET');
