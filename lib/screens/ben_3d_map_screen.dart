@@ -9,7 +9,6 @@ import 'package:video_player/video_player.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../core/theme/app_tokens.dart';
-import '../core/network/api_client.dart';
 import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
 import '../features/world/domain/world_region_resolver.dart';
@@ -32,7 +31,6 @@ class Ben3DMapScreen extends StatefulWidget {
   final List<Memory> memories;
   final WorldRepositoryContract worldRepository;
   final SocialRepositoryContract socialRepository;
-  final ApiClient apiClient;
   final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
@@ -49,7 +47,6 @@ class Ben3DMapScreen extends StatefulWidget {
     required this.memories,
     required this.worldRepository,
     required this.socialRepository,
-    required this.apiClient,
     required this.mediaRepository,
     required this.memoryRepository,
     required this.connectRepository,
@@ -71,7 +68,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   static const _style = 'https://tiles.openfreemap.org/styles/dark';
   static const _buildingsLayer = 'ben-3d-buildings';
 
-  late final ApiClient _api = widget.apiClient;
   late final MemoryRepositoryContract _memoryRepository = widget.memoryRepository;
   MapLibreMapController? _controller;
   bool _loading3D = false;
@@ -360,7 +356,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                                     onTap: () => _openWorldGallery(tile.memories),
                                   )
                                 : _WorldMemoryTile(
-                                    apiClient: _api,
+                                    mediaRepository: widget.mediaRepository,
                                     memory: tile.memories.first,
                                     personal: tile.isPersonal,
                                     onTap: () => _openWorldGallery(tile.memories),
@@ -381,7 +377,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   }
                 },
                 child: _WorldMemoryGalleryOverlay(
-                  apiClient: _api,
+                  mediaRepository: widget.mediaRepository,
                   memories: _worldGalleryMemories,
                   onClose: () => setState(() => _worldGalleryOpen = false),
                   onOpen: _openFullMemory,
@@ -500,7 +496,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                           ))
                     : _Memory3DCard(
                         key: ValueKey(_selectedMemory!.id),
-                        apiClient: _api,
+                        mediaRepository: widget.mediaRepository,
                         memory: _selectedMemory!,
                         onOpen: () => Navigator.push(
                           context,
@@ -1183,13 +1179,13 @@ class _WorldTilePosition {
 }
 
 class _WorldMemoryTile extends StatelessWidget {
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final Memory memory;
   final bool personal;
   final VoidCallback onTap;
 
   const _WorldMemoryTile({
-    required this.apiClient,
+    required this.mediaRepository,
     required this.memory,
     required this.personal,
     required this.onTap,
@@ -1240,8 +1236,8 @@ class _WorldMemoryTile extends StatelessWidget {
                 else if (memory.type == MemoryType.photo &&
                     memory.mediaUrl?.trim().isNotEmpty == true)
                   Image.network(
-                    apiClient.resolveMediaUri(memory.mediaUrl!).toString(),
-                    headers: apiClient.authorizationHeaders,
+                    mediaRepository.resolveProtectedMedia(memory.mediaUrl!).uri.toString(),
+                    headers: mediaRepository.resolveProtectedMedia(memory.mediaUrl!).headers,
                     fit: BoxFit.cover,
                     filterQuality: FilterQuality.high,
                     errorBuilder: (_, __, ___) => _fallback(accent),
@@ -1401,13 +1397,13 @@ class _HexagonClipper extends CustomClipper<Path> {
 }
 
 class _WorldMemoryGalleryOverlay extends StatefulWidget {
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final List<Memory> memories;
   final VoidCallback onClose;
   final ValueChanged<Memory> onOpen;
 
   const _WorldMemoryGalleryOverlay({
-    required this.apiClient,
+    required this.mediaRepository,
     required this.memories,
     required this.onClose,
     required this.onOpen,
@@ -1569,8 +1565,8 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                                                 else if (memory.type == MemoryType.photo &&
                                                     memory.mediaUrl?.trim().isNotEmpty == true)
                                                   Image.network(
-                                                    widget.apiClient.resolveMediaUri(memory.mediaUrl!).toString(),
-                                                    headers: widget.apiClient.authorizationHeaders,
+                                                    widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).uri.toString(),
+                                                    headers: widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).headers,
                                                     fit: BoxFit.cover,
                                                     filterQuality: FilterQuality.high,
                                                     errorBuilder: (_, __, ___) => _memoryFallback(memory),
@@ -2046,13 +2042,13 @@ class _WorldHint extends StatelessWidget {
 }
 
 class _Memory3DCard extends StatelessWidget {
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final Memory memory;
   final VoidCallback onOpen;
   final VoidCallback onClose;
   const _Memory3DCard({
     super.key,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.memory,
     required this.onOpen,
     required this.onClose,
@@ -2087,7 +2083,7 @@ class _Memory3DCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 12, 42, 12),
                 child: Row(
                   children: [
-                    _MemoryThumb(memory: memory, apiClient: apiClient),
+                    _MemoryThumb(memory: memory, mediaRepository: mediaRepository),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -2150,9 +2146,9 @@ class _Memory3DCard extends StatelessWidget {
 }
 
 class _MemoryThumb extends StatefulWidget {
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final Memory memory;
-  const _MemoryThumb({required this.apiClient, required this.memory});
+  const _MemoryThumb({required this.mediaRepository, required this.memory});
 
   @override
   State<_MemoryThumb> createState() => _MemoryThumbState();
@@ -2176,13 +2172,16 @@ class _MemoryThumbState extends State<_MemoryThumb> {
         (remotePath == null || remotePath.isEmpty)) return;
     VideoPlayerController? controller;
     try {
-      controller = localPath != null && localPath.isNotEmpty &&
-              File(localPath).existsSync()
-          ? VideoPlayerController.file(File(localPath))
-          : VideoPlayerController.networkUrl(
-              widget.apiClient.resolveMediaUri(remotePath!),
-              httpHeaders: widget.apiClient.authorizationHeaders,
-            );
+      if (localPath != null && localPath.isNotEmpty &&
+          File(localPath).existsSync()) {
+        controller = VideoPlayerController.file(File(localPath));
+      } else {
+        final protectedMedia = widget.mediaRepository.resolveProtectedMedia(remotePath!);
+        controller = VideoPlayerController.networkUrl(
+          protectedMedia.uri,
+          httpHeaders: protectedMedia.headers,
+        );
+      }
       await controller.initialize();
       await controller.setVolume(0);
       await controller.setLooping(true);
@@ -2240,8 +2239,8 @@ class _MemoryThumbState extends State<_MemoryThumb> {
     } else if (memory.type == MemoryType.photo &&
         memory.mediaUrl?.isNotEmpty == true) {
       media = Image.network(
-        widget.apiClient.resolveMediaUri(memory.mediaUrl!).toString(),
-        headers: widget.apiClient.authorizationHeaders,
+        widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).uri.toString(),
+        headers: widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).headers,
         width: 78,
         height: 92,
         fit: BoxFit.cover,
