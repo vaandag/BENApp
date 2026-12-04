@@ -43,6 +43,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   int _generation = 0;
   int _tab = 0;
   bool _loading = false;
+  bool _partialFailure = false;
   String _query = '';
   List<Map<String, dynamic>> _users = [];
   List<Memory> _posts = [];
@@ -74,6 +75,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _query = query;
       _users = [];
       _posts = [];
+      _partialFailure = false;
       _loading = query.length >= 2;
     });
     if (query.length < 2) return;
@@ -92,6 +94,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       setState(() {
         _users = results.users;
         _posts = results.memories;
+        _partialFailure = results.hasFailures;
         _loading = false;
       });
     } catch (_) {
@@ -99,6 +102,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       setState(() {
         _users = [];
         _posts = [];
+        _partialFailure = true;
         _loading = false;
       });
     }
@@ -148,6 +152,21 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               ),
             ),
             const SizedBox(height: 8),
+            if (_partialFailure)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _users.isEmpty && _posts.isEmpty
+                        ? 'Arama hizmetine şu anda ulaşılamıyor.'
+                        : 'Bazı arama kaynakları yanıt vermedi; mevcut sonuçlar gösteriliyor.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator(color: BenTokens.cyan))

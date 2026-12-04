@@ -8,10 +8,12 @@ final class _FakeSocialRepository implements SocialRepositoryContract {
   List<Map<String, dynamic>> users = const [];
   String? lastQuery;
   int calls = 0;
+  bool shouldFail = false;
 
   @override
   Future<List<Map<String, dynamic>>> searchUsers(String query) async {
     calls++;
+    if (shouldFail) throw StateError('Social unavailable');
     lastQuery = query;
     return users;
   }
@@ -33,6 +35,7 @@ final class _FakeMemoryRepository implements MemoryRepositoryContract {
   String? lastScope;
   int? lastLimit;
   int calls = 0;
+  bool shouldFail = false;
 
   @override
   Future<List<Memory>> list({
@@ -43,6 +46,7 @@ final class _FakeMemoryRepository implements MemoryRepositoryContract {
     int? beforeId,
   }) async {
     calls++;
+    if (shouldFail) throw StateError('Memory unavailable');
     lastQuery = query;
     lastScope = scope;
     lastLimit = limit;
@@ -120,4 +124,62 @@ void main() {
       throwsUnsupportedError,
     );
   });
+  test('one failed discovery domain does not discard the other domain', () async {
+    final social = _FakeSocialRepository()..shouldFail = true;
+    final memories = _FakeMemoryRepository()
+      ..memories = [Memory.text(text: 'Haritada bir anı')];
+    final service = DiscoverySearchService(
+      socialRepository: social,
+      memoryRepository: memories,
+    );
+
+    final result = await service.search('harita');
+
+    expect(result.users, isEmpty);
+    expect(result.memories, hasLength(1));
+    expect(result.failedSources, ['social']);
+    expect(result.hasFailures, isTrue);
+    expect(result.isCompletelyUnavailable, isFalse);
+  });
+
+  test('invalid and repeated user rows are excluded and limits are bounded', () async {
+    final social = _FakeSocialRepository()
+      ..users = [
+        {'id': 4, 'username': 'first'},
+        {'id': 4, 'username': 'duplicate'},
+        {'id': 0, 'username': 'invalid'},
+        {'username': 'missing-id'},
+        {'id': 8, 'username': 'second'},
+      ];
+    final memories = _FakeMemoryRepository();
+    final service = DiscoverySearchService(
+      socialRepository: social,
+      memoryRepository: memories,
+    );
+
+    final result = await service.search('people', limit: 1000);
+
+    expect(result.users, hasLength(2));
+    expect(result.users.map((user) => user['username']).toList(),
+        ['first', 'second']);
+    expect(memories.lastLimit, 100);
+    expect(result.failedSources, isEmpty);
+  });
+
+  test('failed memory search leaves user results available', () async {
+    final social = _FakeSocialRepository()
+      ..users = [{'id': 9, 'username': 'ben'}];
+    final memories = _FakeMemoryRepository()..shouldFail = true;
+    final service = DiscoverySearchService(
+      socialRepository: social,
+      memoryRepository: memories,
+    );
+
+    final result = await service.search('ben');
+
+    expect(result.users.single['username'], 'ben');
+    expect(result.memories, isEmpty);
+    expect(result.failedSources, ['memories']);
+  });
+
 }

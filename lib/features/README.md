@@ -16,7 +16,7 @@ Product capabilities live under this directory. A feature may contain:
 | Social | `SocialRepositoryContract` | User search, public profiles, follow action and profile counts use the Social adapter |
 | Connect | `ConnectRepositoryContract` | Messaging, notifications, live listings, live studio and WebRTC viewer operations use the injected Connect adapter |
 | Trust | `TrustRepositoryContract` | Reports, blocks, blocked-user management and fail-closed admin check use the Trust adapter |
-| Intelligence | `DiscoverySearchService` | Global discovery orchestrates Social users and Memory results |
+| Intelligence | `DiscoverySearchService` | Global discovery combines Social and Memory independently, deduplicates results, excludes the current user/expired memories and preserves partial results when one source fails |
 | Media | `MediaCaptureContract` | Memory creation uses the device capture adapter through app dependencies; backend media visibility is in `backend/modules/media/` |
 | Economy | `EconomyRepositoryContract`, `ApiEconomyRepository` | Coin transfers and live gifts use the existing Economy API routes through the shared app dependency graph |
 | Progression | Profile XP, levels and badges currently presented by Social | `/rank` route is dispatched by the Social backend module |
