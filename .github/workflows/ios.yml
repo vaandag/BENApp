@@ -48,8 +48,6 @@ jobs:
         run: find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: PHP media MIME detection
         run: php backend/tests/media_mime_test.php
-      - name: PHP audio upload policy
-        run: php backend/tests/media_mime_test.php
       - name: PHP media privacy and cleanup
         run: php backend/tests/media_access_test.php
       - name: PHP schema migration safety
