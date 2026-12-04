@@ -62,6 +62,30 @@ class PhpMemoryRepository implements MemoryRepositoryContract {
   }
 
   @override
+  Future<void> update(Memory memory) async {
+    final id = int.tryParse(memory.id);
+    if (id == null || id <= 0 || memory.ownerId == null) {
+      throw ArgumentError('Sunucuya kayıtlı geçerli anı gerekli.');
+    }
+    final title = memory.title?.trim() ?? '';
+    if (title.isEmpty || title.length > 160 || (memory.text ?? '').length > 10000) {
+      throw ArgumentError('Anı başlığı veya metni geçersiz.');
+    }
+    if (!const {'public', 'followers', 'private'}.contains(memory.privacy)) {
+      throw ArgumentError('Anı gizlilik seçimi geçersiz.');
+    }
+    if (memory.tags.length > 12 || memory.tags.any((tag) => tag.length > 32)) {
+      throw ArgumentError('Anı etiketleri geçersiz.');
+    }
+    await _api.post('memories/$id/edit', body: {
+      'title': title,
+      'body': memory.text ?? '',
+      'privacy': memory.privacy,
+      'tags': memory.tags,
+    });
+  }
+
+  @override
   Future<int?> create(Memory memory, {int? userId, String? clientId}) async {
     final result = await _api.post('memories', retrySafe: clientId != null, body: {
         if (userId != null) 'user_id': userId,
