@@ -18,6 +18,7 @@ require __DIR__ . '/lib/notification_engine.php';
 require __DIR__ . '/lib/coins.php';
 require __DIR__ . '/lib/memories.php';
 require __DIR__ . '/lib/world.php';
+require __DIR__ . '/../core/api_router.php';
 
 $requestId = ben_bootstrap_http();
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -41,19 +42,7 @@ try {
   ben_dispatch_media_stream($pdo, $path, $method, $privateMediaDir);
 
   if ($path === 'health' || $path === '') { echo json_encode(['ok'=>true,'service'=>'BEN API','version'=>'200']); exit; }
-  ben_dispatch_identity_routes($pdo, $path, $method, $input);
-  ben_dispatch_memory_routes($pdo, $path, $method, $input, $_GET, $privateMediaDir);
-  ben_dispatch_trust_routes($pdo, $path, $method, $input, $_GET);
-  ben_dispatch_social_routes($pdo, $path, $method, $input, $_GET);
-  ben_dispatch_social_comment_routes($pdo, $path, $method, $input);
-  ben_dispatch_social_progress_routes($pdo, $path, $method);
-  ben_dispatch_connect_routes($pdo, $path, $method, $input, $_GET, $_POST);
-  ben_dispatch_connect_live_routes($pdo, $path, $method, $input, $_GET);
-  ben_dispatch_connect_aux_routes($pdo, $path, $method, $input, $_GET);
-  ben_dispatch_connect_admin_routes($pdo, $path, $method, $input, $_GET);
-  ben_dispatch_economy_routes($pdo, $path, $method, $input, $_GET);
-  ben_dispatch_media_upload_routes($pdo, $path, $method, $input);
-  ben_dispatch_world_routes($pdo, $path, $method, $_GET);
+  ben_dispatch_api_routes($pdo, $path, $method, $input, $_GET, $_POST, $privateMediaDir);
   http_response_code(404); echo json_encode(['ok'=>false,'message'=>'Endpoint bulunamadı']);
 } catch (Throwable $e) {
   error_log(sprintf(
