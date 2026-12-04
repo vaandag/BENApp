@@ -109,7 +109,7 @@ class TrustSafetyActions {
     BuildContext context, {
     required int userId,
     required String username,
-    TrustRepositoryContract? repository,
+    required TrustRepositoryContract repository,
   }) async {
     if (userId <= 0) return;
     final confirmed = await showDialog<bool>(
