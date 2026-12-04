@@ -70,7 +70,6 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   final MapController _controller = MapController();
-  ApiClient get _api => widget.apiClient;
   final LocationService _locationService = LocationService();
   late final AnimationController _pulse;
 
