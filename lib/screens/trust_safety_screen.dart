@@ -1,23 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
-import '../core/network/api_client.dart';
-import '../features/trust/data/api_trust_repository.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import 'admin_moderation_screen.dart';
 import 'legal_information_screen.dart';
 
 class TrustSafetyScreen extends StatefulWidget {
-  final TrustRepositoryContract? repository;
+  final TrustRepositoryContract repository;
 
-  const TrustSafetyScreen({super.key, this.repository});
+  const TrustSafetyScreen({super.key, required this.repository});
 
   @override
   State<TrustSafetyScreen> createState() => _TrustSafetyScreenState();
 }
 
 class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
-  final ApiClient _api = ApiClient();
   late final TrustRepositoryContract _repository;
   List<Map<String, dynamic>> _blocked = [];
   bool _isAdmin = false;
@@ -27,7 +24,7 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? ApiTrustRepository(_api);
+    _repository = widget.repository;
     _load();
   }
 
