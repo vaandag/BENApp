@@ -28,8 +28,12 @@ function ben_detect_mime(string $path): string {
     'audio/mp4',
     'audio/aac',
     'audio/wav',
+    'audio/x-wav',
     'audio/ogg',
     'audio/flac',
+    'audio/x-flac',
+    'audio/x-m4a',
+    'audio/x-aac',
   ];
 
   if (class_exists(\finfo::class)) {
@@ -74,7 +78,7 @@ function ben_detect_mime(string $path): string {
   if (substr($header, 0, 4) === "\x1A\x45\xDF\xA3") {
     return 'video/webm';
   }
-  if (substr($header, 0, 3) === 'ID3' || (strlen($header) >= 2 && ord($header[0]) === 0xFF && (ord($header[1]) & 0xE0) === 0xE0)) {
+  if (substr($header, 0, 3) === 'ID3' || (strlen($header) >= 2 && ord($header[0]) === 0xFF && (ord($header[1]) & 0xE0) === 0xE0 && (ord($header[1]) & 0x06) !== 0)) {
     return 'audio/mpeg';
   }
   if (substr($header, 0, 4) === 'RIFF' && substr($header, 8, 4) === 'WAVE') {
