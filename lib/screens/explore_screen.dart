@@ -3,6 +3,8 @@ import '../core/theme/app_tokens.dart';
 import '../core/network/api_client.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
@@ -20,6 +22,8 @@ class ExploreScreen
   final ApiClient apiClient;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
+  final MemoryRepositoryContract memoryRepository;
+  final ConnectRepositoryContract connectRepository;
 
   const ExploreScreen({
     super.key,
@@ -27,6 +31,8 @@ class ExploreScreen
     required this.apiClient,
     required this.socialRepository,
     required this.trustRepository,
+    required this.memoryRepository,
+    required this.connectRepository,
   });
 
   @override
@@ -229,9 +235,13 @@ class _ExploreScreenState
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            TimelineScreen(
+        builder: (_) => TimelineScreen(
           memories: _results,
+          apiClient: widget.apiClient,
+          socialRepository: widget.socialRepository,
+          memoryRepository: widget.memoryRepository,
+          connectRepository: widget.connectRepository,
+          trustRepository: widget.trustRepository,
         ),
       ),
     );
