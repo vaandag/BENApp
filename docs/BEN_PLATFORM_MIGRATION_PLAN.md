@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V337 verified at `86433658ea7064fbb0fd2c879210552f890df627` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V337_STATUS.md`  
-**Quality gate:** [GitHub Actions #47313487198](https://github.com/vaandag/BENApp/actions/runs/47313487198) — PHP, Flutter Analyze and 101 Flutter tests passed.
+**Current baseline:** V346 at `eaf78661386a5637b3cf6ce457539726f88a6924` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V346_STATUS.md`  
+**Quality gate:** V346 quality run #129 is in progress; V345's first run exposed an old fixed migration-registry assertion, now extended to include the new Economy idempotency migration.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -74,6 +74,7 @@
 - [x] Route reports, block actions and moderation through Trust.
 - [x] Route regional-room creation and the single 3D map through World.
 - [x] Route coin transfers/live gifts through Economy from the live UI.
+- [x] Make coin gifts and live-room gifts idempotent using sender-scoped request keys; duplicate retries do not debit twice and conflicting key reuse is rejected.
 - [x] Keep the 2D map deprecated and out of the primary navigation.
 - [x] Route protected media retrieval for profile, public profile, search, fullscreen/detail and timeline paths through the Media contract.
 - [ ] Finish device-level validation for camera/pin lifecycle, upload retry, notification deep links and moderation journeys.
@@ -104,6 +105,7 @@ The client has live domain boundaries and adapters for Identity, Memory, World, 
 - [x] Extract Trust moderation query logic.
 - [x] Extract Media visibility and unreferenced-file cleanup.
 - [x] Extract Economy coin transfer and live-gift transaction logic.
+- [x] Add sender-scoped idempotency keys and unique ledger/gift-event indexes for retry-safe coin transactions.
 - [x] Move shared HTTP, auth/session/rate limiting, schema and database bootstrap under `backend/core/`.
 - [x] Move Identity, Memory, Social, Connect, Trust, Media, Economy and World API route groups behind module dispatchers while retaining the public route adapter.
 - [x] Run PHP syntax and backend behavior tests through the quality-only workflow; V334 quality run #47301898499 passed.

@@ -19,6 +19,7 @@ $expectedVersions = [
   '013_live_chat_and_notification_targets',
   '014_world_region_cache',
   '015_notification_comment_targets',
+  '016_coin_idempotency',
   '016_privacy_settings',
 ];
 $plan = ben_schema_migrations();
@@ -60,6 +61,10 @@ $checks = [
   'notification actor column' => ben_schema_column_exists($pdo, 'notifications', 'actor_user_id'),
   'notification comment target column' => ben_schema_column_exists($pdo, 'notifications', 'target_comment_id'),
   'Trust privacy settings table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_privacy_settings'")->fetchColumn(),
+  'coin transaction idempotency column' => ben_schema_column_exists($pdo, 'coin_transactions', 'idempotency_key'),
+  'live gift idempotency column' => ben_schema_column_exists($pdo, 'live_gifts', 'idempotency_key'),
+  'coin transaction idempotency index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_coin_transactions_sender_request'")->fetchColumn(),
+  'live gift idempotency index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_live_gifts_sender_request'")->fetchColumn(),
 ];
 foreach ($checks as $name => $exists) {
   if (!$exists) {
@@ -72,4 +77,4 @@ if ($appliedVersions !== $expectedVersions) {
   throw new RuntimeException('Not all historical schema migration versions were applied.');
 }
 
-echo "Domain schema migrations preserve historical IDs, order and idempotent ALTER behavior.\n";
+echo "Domain schema migrations preserve historical IDs, append new IDs and keep idempotent ALTER behavior.\n";
