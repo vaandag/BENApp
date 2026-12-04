@@ -745,6 +745,7 @@ class _MainScreenState
       currentUser: widget.currentUser,
       memoryRepository: widget.dependencies.memories,
       socialRepository: widget.dependencies.social,
+      trustRepository: widget.dependencies.trust,
       themeMode: widget.themeMode,
       onThemeChanged: widget.onThemeChanged,
       onLogout: widget.onLogout,
