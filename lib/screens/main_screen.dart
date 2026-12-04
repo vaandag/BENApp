@@ -679,6 +679,9 @@ class _MainScreenState
     final homePage = HomeScreen(
       key: const PageStorageKey('ben-home'),
       memories: _memories,
+      apiClient: widget.dependencies.api,
+      memoryRepository: widget.dependencies.memories,
+      socialRepository: widget.dependencies.social,
       connectionMemories: _connectionMemories,
       currentUser: widget.currentUser,
       onDelete: _deleteMemory,

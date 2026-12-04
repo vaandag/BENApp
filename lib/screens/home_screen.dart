@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../core/network/api_client.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/social/domain/social_repository_contract.dart';
 import '../models/memory.dart';
 import 'ben_3d_map_screen.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -20,6 +22,9 @@ import '../features/messages/presentation/messages_screen.dart';
 /// BEN ana akışı. Gerçek backend anıları kaynak veridir; demo/bot içerik eklenmez.
 class HomeScreen extends StatefulWidget {
   final List<Memory> memories;
+  final ApiClient apiClient;
+  final MemoryRepositoryContract memoryRepository;
+  final SocialRepositoryContract socialRepository;
   final List<Memory> connectionMemories;
   final Future<bool> Function(Memory memory)? onDelete;
   final VoidCallback? onCreate;
@@ -32,6 +37,9 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.memories,
+    required this.apiClient,
+    required this.memoryRepository,
+    required this.socialRepository,
     this.connectionMemories = const <Memory>[],
     this.onDelete,
     this.onCreate,
@@ -58,7 +66,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   final Set<String> _liked = <String>{};
   final Set<String> _saved = <String>{};
-  final ApiClient _api = ApiClient();
 
   List<_DemoPerson> get _people {
     final user = widget.currentUser;
@@ -340,6 +347,8 @@ class _HomeScreenState extends State<HomeScreen>
                                       onOpen: () => _openMemory(context, item),
                                       onOpenMap: item.memory?.hasLocation == true ? () => _openMemoryMap(context, item) : null,
                                       onShare: () => _shareMemory(context, item),
+                                      apiClient: widget.apiClient,
+                                      socialRepository: widget.socialRepository,
                                       canManage: item.memory != null &&
                                           _canManageFeedMemory(item.memory!),
                                       onEdit: () => _editFeedMemory(context, item),
@@ -742,11 +751,10 @@ class _HomeScreenState extends State<HomeScreen>
     }
 
     try {
-      final result = await _api.post('memories/$id/${like ? 'like' : 'save'}');
+      final active = like
+          ? await widget.memoryRepository.toggleLike(id)
+          : await widget.memoryRepository.toggleSave(id);
       if (!mounted) return;
-      final active = result is Map && result['active'] is bool
-          ? result['active'] as bool
-          : !set.contains(item.id);
       setState(() {
         if (active) {
           set.add(item.id);
@@ -1040,8 +1048,8 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                               )
                             : story.memory?.type == MemoryType.photo && story.memory?.mediaUrl?.contains('/media/') == true
                                 ? Image.network(
-                                    ApiClient().resolveMediaUri(story.memory!.mediaUrl!).toString(),
-                                    headers: ApiClient().authorizationHeaders,
+                                    widget.apiClient.resolveMediaUri(story.memory!.mediaUrl!).toString(),
+                                    headers: widget.apiClient.authorizationHeaders,
                                     fit: BoxFit.cover,
                                     frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                                       if (frame != null || wasSynchronouslyLoaded) {
@@ -1213,6 +1221,8 @@ class _FeedMemory {
 
 class _LiveMemoryCard extends StatefulWidget {
   final _FeedMemory item;
+  final ApiClient apiClient;
+  final SocialRepositoryContract socialRepository;
   final bool liked;
   final bool saved;
   final VoidCallback onLike;
@@ -1227,6 +1237,8 @@ class _LiveMemoryCard extends StatefulWidget {
   const _LiveMemoryCard({
     super.key,
     required this.item,
+    required this.apiClient,
+    required this.socialRepository,
     required this.liked,
     required this.saved,
     required this.onLike,
@@ -1245,7 +1257,6 @@ class _LiveMemoryCard extends StatefulWidget {
 
 class _LiveMemoryCardState extends State<_LiveMemoryCard> {
   final TextEditingController _commentController = TextEditingController();
-  final ApiClient _api = ApiClient();
   List<_InlineComment> _comments = <_InlineComment>[];
   bool _commentsOpen = false;
   bool _loadingComments = false;
@@ -1299,14 +1310,8 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
 
     if (id != null) {
       try {
-        final json = await _api.get('memories/$id/comments');
-        final rows = json is List
-            ? json
-            : (json is Map && json['data'] is List
-                ? json['data'] as List
-                : const []);
-        for (final rawRow in rows.whereType<Map>()) {
-          final row = Map<String, dynamic>.from(rawRow);
+        final rows = await widget.socialRepository.listMemoryComments(id);
+        for (final row in rows) {
           final rawMemoryId = row['memory_id'] ?? row['memoryId'];
           if (rawMemoryId == null || '$rawMemoryId' != widget.item.id) {
             continue;
@@ -1374,14 +1379,10 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
     if (serverBacked) {
       setState(() => _sending = true);
       try {
-        final response = await _api.post(
-          'comments',
-          body: {'memory_id': id, 'body': text},
+        comment.id = await widget.socialRepository.createComment(
+          memoryId: id,
+          body: text,
         );
-        if (response is! Map || int.tryParse('${response['id']}') == null) {
-          throw const ApiException('Sunucu yorumu kaydettiğini doğrulamadı.');
-        }
-        comment.id = int.parse('${response['id']}');
       } catch (_) {
         if (!mounted) return;
         setState(() => _sending = false);
@@ -1447,10 +1448,10 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                     )
                   else if (widget.item.memory?.mediaUrl?.contains('/media/') == true && widget.item.memory!.type == MemoryType.photo)
                     Image.network(
-                      ApiClient()
+                      widget.apiClient
                           .resolveMediaUri(widget.item.memory!.mediaUrl!)
                           .toString(),
-                      headers: ApiClient().authorizationHeaders,
+                      headers: widget.apiClient.authorizationHeaders,
                       fit: BoxFit.cover,
                       loadingBuilder: (context, child, progress) {
                         if (progress == null) return child;
@@ -1468,7 +1469,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                       ),
                     )
                   else if (widget.item.memory?.hasVideo == true && widget.item.memory!.video != null)
-                    _LocalVideoPreview(path: widget.item.memory!.video!, fallbackColor: widget.item.visualColor, icon: widget.item.visualIcon)
+                    _LocalVideoPreview(apiClient: widget.apiClient, path: widget.item.memory!.video!, fallbackColor: widget.item.visualColor, icon: widget.item.visualIcon)
                   else
                     CustomPaint(painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon)),
                   DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
@@ -1679,12 +1680,14 @@ class _InlineComment {
 }
 
 class _LocalVideoPreview extends StatefulWidget {
+  final ApiClient apiClient;
   final String path;
   final Color fallbackColor;
   final IconData icon;
   final VoidCallback? onSettled;
 
   const _LocalVideoPreview({
+    required this.apiClient,
     required this.path,
     required this.fallbackColor,
     required this.icon,
@@ -1719,8 +1722,8 @@ class _LocalVideoPreviewState extends State<_LocalVideoPreview> {
       final nextController = isLocalFile
           ? VideoPlayerController.file(file)
           : VideoPlayerController.networkUrl(
-              ApiClient().resolveMediaUri(widget.path),
-              httpHeaders: ApiClient().authorizationHeaders,
+              widget.apiClient.resolveMediaUri(widget.path),
+              httpHeaders: widget.apiClient.authorizationHeaders,
             );
       controller = nextController;
       await nextController.initialize();
