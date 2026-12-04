@@ -7,6 +7,7 @@ import '../core/errors/app_exception.dart';
 
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
+import '../features/economy/data/pending_live_gift_store.dart';
 import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
 
@@ -38,11 +39,15 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
   bool _giftBusy = false;
   String? _pendingGiftKey;
   String? _pendingGiftRequestId;
+  int? _pendingGiftAccountId;
+  final PendingLiveGiftStore _pendingGiftStore = PendingLiveGiftStore();
+  Future<void>? _pendingGiftRestore;
   bool _polling = false;
 
   @override
   void initState() {
     super.initState();
+    _pendingGiftRestore = _restorePendingGift();
     _load();
     _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) => _load());
   }
@@ -99,10 +104,68 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
     }
   }
 
+  int? get _currentAccountId => AuthService.currentUser?.id;
+
+  Future<void> _restorePendingGift() async {
+    final userId = _currentAccountId;
+    if (userId == null || userId <= 0) return;
+    final pending = await _pendingGiftStore.read(
+      userId: userId,
+      liveId: widget.liveId,
+    );
+    if (!mounted || pending == null) return;
+    _pendingGiftAccountId = userId;
+    _pendingGiftKey = pending.giftKey;
+    _pendingGiftRequestId = pending.requestId;
+  }
+
+  Future<void> _persistPendingGift() async {
+    final userId = _currentAccountId;
+    if (userId == null || userId <= 0) {
+      throw StateError('Hediye göndermek için giriş yapmalısın.');
+    }
+    await _pendingGiftStore.save(
+      userId: userId,
+      liveId: widget.liveId,
+      giftKey: _pendingGiftKey ?? '',
+      requestId: _pendingGiftRequestId ?? '',
+    );
+    _pendingGiftAccountId = userId;
+  }
+
+  Future<void> _clearPendingGift() async {
+    final userId = _pendingGiftAccountId ?? _currentAccountId;
+    _pendingGiftKey = null;
+    _pendingGiftRequestId = null;
+    _pendingGiftAccountId = null;
+    if (userId == null || userId <= 0) return;
+    try {
+      await _pendingGiftStore.clear(
+        userId: userId,
+        liveId: widget.liveId,
+      );
+    } catch (_) {
+      // A stale marker is safe: server idempotency returns the original receipt.
+    }
+  }
+
   Future<void> _chooseGift() async {
     if (_giftBusy) return;
     setState(() => _giftBusy = true);
     try {
+      await (_pendingGiftRestore ?? Future<void>.value());
+      if (!mounted) return;
+      final accountId = _currentAccountId;
+      if (accountId == null || accountId <= 0) {
+        throw StateError('Hediye göndermek için giriş yapmalısın.');
+      }
+      if (_pendingGiftAccountId != null &&
+          _pendingGiftAccountId != accountId) {
+        throw StateError(
+          'Bekleyen hediye isteği önceki hesaba ait. Güvenli tekrar için o hesapla devam et.',
+        );
+      }
+
       final giftKey = await showModalBottomSheet<String>(
         context: context,
         backgroundColor: const Color(0xFF10231F),
@@ -144,6 +207,8 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
           : _newGiftRequestId();
       _pendingGiftKey = giftKey;
       _pendingGiftRequestId = requestId;
+      _pendingGiftAccountId = accountId;
+      await _persistPendingGift();
 
       final receipt = await widget.economyRepository.sendLiveGift(
         liveId: widget.liveId,
@@ -163,8 +228,7 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
           // The confirmed server balance remains authoritative for the session.
         }
       }
-      _pendingGiftKey = null;
-      _pendingGiftRequestId = null;
+      await _clearPendingGift();
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -181,8 +245,7 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
       if (definitiveClientRejection) {
         // The server rejected the request before committing the gift. A new
         // selection may safely use a fresh request key.
-        _pendingGiftKey = null;
-        _pendingGiftRequestId = null;
+        await _clearPendingGift();
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
