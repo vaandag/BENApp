@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V335 verified at `b7242c24be7d36985f8d80aa888031b1ddf03416` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V335_STATUS.md`  
-**Quality gate:** [GitHub Actions #47303416746](https://github.com/vaandag/BENApp/actions/runs/47303416746) — PHP, Flutter analysis and 95 Flutter tests passed.
+**Current baseline:** V337 verified at `86433658ea7064fbb0fd2c879210552f890df627` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V337_STATUS.md`  
+**Quality gate:** [GitHub Actions #47313487198](https://github.com/vaandag/BENApp/actions/runs/47313487198) — PHP, Flutter Analyze and 101 Flutter tests passed.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -22,10 +22,11 @@
 - [x] Scope pending offline Memory sync queues by authenticated account.
 - [x] Persist the local draft owner before queueing and stop sync on account change.
 - [x] Migrate legacy unscoped queue entries only after local owner verification.
-- [ ] Continue removing remaining direct transport construction from feature screens.
+- [ ] Continue removing remaining direct transport construction from feature screens; Home feed/story previews and some 3D World/map cards still retain ApiClient for presentation media.
 - [x] Introduce a shared immutable cursor-page envelope for Memory and Connect notification feeds.
 - [x] Preserve backend error codes and request-correlation IDs in typed client exceptions.
 - [x] Carry request IDs through JSON and multipart transport failures.
+- [x] Expose protected media URL resolution and authenticated headers through the Media repository contract for profile, search, detail and timeline flows.
 
 ## Stage 2 — Memory + World vertical slice
 
@@ -73,6 +74,7 @@
 - [x] Route regional-room creation and the single 3D map through World.
 - [x] Route coin transfers/live gifts through Economy from the live UI.
 - [x] Keep the 2D map deprecated and out of the primary navigation.
+- [x] Route protected media retrieval for profile, public profile, search, fullscreen/detail and timeline paths through the Media contract.
 - [ ] Finish device-level validation for camera/pin lifecycle, upload retry, notification deep links and moderation journeys.
 - [x] Isolate offline pending Memory synchronization by account and protect in-flight upload/create from account changes.
 - [x] Persist and enforce the account's search discoverability preference through Trust and Social.
@@ -90,7 +92,7 @@
 
 ## Current implementation milestone
 
-The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 through V335 quality-only workflows passed the configured PHP behavior tests, Flutter analysis and Flutter test suites. V330 is verified by #47299047436 (85 tests); V331/V332 by #47299574647 and #47300260881 (90 tests); V333 by #47300793905 (91 tests); V334 and V335 by #47301898499 and #47303416746 (95 tests). V335 verifies retry-safe media upload IDs in the shared multipart transport and the backend filename helper.
+The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 through V337 quality-only workflows passed the configured PHP behavior tests, Flutter analysis and Flutter test suites. V330 is verified by #47299047436 (85 tests); V331/V332 by #47299574647 and #47300260881 (90 tests); V333 by #47300793905 (91 tests); V334/V335 by #47301898499 and #47303416746 (95 tests); V336 by #47311547976; and V337 by #47313487198 (101 tests). V335 verifies retry-safe media upload IDs and V337 moves protected media URL resolution into the Media contract for profile, search, detail and timeline flows.
 
 ## Stage 6 — Backend modular monolith
 
