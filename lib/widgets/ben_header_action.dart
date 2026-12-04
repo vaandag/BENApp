@@ -116,7 +116,7 @@ class _BenHeaderActionPainter extends CustomPainter {
           white,
         );
         canvas.drawCircle(const Offset(12, 2.5), 1.5, gold);
-        canvas.drawArc(const Rect.fromCircle(center: const Offset(12, 11), radius: 10.2), 3.55, 2.3, false, gold);
+        canvas.drawArc(Rect.fromCircle(center: const Offset(12, 11), radius: 10.2), 3.55, 2.3, false, gold);
         canvas.drawCircle(const Offset(19.5, 5), 1.5, gold);
         break;
       case BenHeaderActionType.more:
