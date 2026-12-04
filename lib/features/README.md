@@ -12,7 +12,7 @@ Product capabilities live under this directory. A feature may contain:
 |---|---|---|
 | Identity | `IdentityRepositoryContract`, `BenUser` | `AuthService` implements the contract; app bootstrap and account entry depend on the interface |
 | Memories | `MemoryRepositoryContract` | PHP adapter is injected; local drafts/cache remain a separate service |
-| World | `WorldMemoryProjection` | 3D MapLibre screen consumes validated, located memory projections |
+| World | `WorldRepositoryContract`, `ApiWorldRepository`, `WorldMemoryProjection` | 3D MapLibre screen resolves the visible region through the injected repository; region labels and regional room identities use the World API |
 | Social | `SocialRepositoryContract` | User search, public profiles, follow action and profile counts use the Social adapter |
 | Connect | `ConnectRepositoryContract` | Messaging, notifications, live listings, live studio and WebRTC viewer operations use the injected Connect adapter |
 | Trust | `TrustRepositoryContract` | Reports, blocks, blocked-user management and fail-closed admin check use the Trust adapter |

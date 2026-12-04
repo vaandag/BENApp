@@ -1,7 +1,7 @@
 # BEN Platform — Architecture Baseline
 
 **Status:** Accepted direction  
-**Baseline:** V280  
+**Baseline:** V292  
 **Working branch:** `ui/ben-design-system-v1`
 
 ## Product definition
@@ -30,7 +30,7 @@ These are product boundaries. They do not imply separate servers or databases to
 
 - **Identity:** contract and domain user model are in place; account entry and the composition root depend on the contract.
 - **Memory:** remote repository contract is in place; local offline drafts/cache remain separate.
-- **World:** `WorldMemoryProjection` filters expired and invalid/unlocated memories before map use; MapLibre 3D remains unchanged.
+- **World:** `WorldRepositoryContract` and `ApiWorldRepository` resolve geographic labels and regional rooms; the single MapLibre 3D surface requests the visible region after camera idle, while `WorldMemoryProjection` filters expired and invalid/unlocated memories.
 - **Social:** user search, public profile fetch, follow action and profile relationship counts use the Social contract.
 - **Connect:** direct messages and notification operations use the Connect contract; the current implementation folder remains `features/messages/` for compatibility.
 - **Trust:** report, block/unblock, blocked-user list and fail-closed admin checks use the Trust contract.
@@ -51,7 +51,7 @@ Backend domain code and route groups are now separated into Identity, Memories, 
 - **Trust:** block/unblock, blocked-user list, report creation, admin status and moderation review.
 - **Media:** avatar and media upload routes, protected media visibility and unreferenced-file cleanup. Protected byte-range streaming remains in the public adapter.
 - **Economy:** coin transfers and live gifts.
-- **World:** region resolution and regional room creation.
+- **World:** region resolution uses a 30-day coordinate-bucket cache; regional room creation is idempotent, and the cache is owned by the World module.
 
 Shared HTTP, session authentication/rate limiting, schema migrations and database bootstrap are under `backend/core/`. Existing public include files are compatibility bridges. The SQLite file remains at `backend/data/ben.sqlite`.
 

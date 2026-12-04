@@ -19,11 +19,9 @@ import 'memory_fullscreen_viewer.dart';
 
 /// BEN WORLD V191 — Premium spatial memory explorer.
 ///
-/// Bu ekran mevcut 2D haritayı değiştirmez. MapLibre'ın gerçek vector-tile
-/// bina/yol verisini yüksek pitch + street camera ile kullanır. Android/iOS
-/// native MapLibre'da gerçek DEM terrain/street-photography desteği olmadığı
-/// için burada sahte bir 3D dünya yerine dürüstçe "3D şehir + sokak kamerası"
-/// deneyimi verilir.
+/// This is BEN's primary and only map experience. It uses MapLibre vector-tile
+/// building/road data with a pitched camera; memory pins remain projections
+/// of canonical Memory records and the same map surface is reused in Profile.
 class Ben3DMapScreen extends StatefulWidget {
   final List<Memory> memories;
   final WorldRepositoryContract worldRepository;

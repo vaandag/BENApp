@@ -1,6 +1,6 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V280 on `ui/ben-design-system-v1`
+**Current baseline:** V292 on `ui/ben-design-system-v1`
 
 ## Stage 0 — Baseline and guardrails
 
@@ -24,7 +24,10 @@
 - [x] Keep Memory as the canonical domain for Story/permanent-memory semantics, privacy, expiry and ownership.
 - [x] Treat World as a geospatial projection of authorized memories and places.
 - [x] Add projection coverage for missing/invalid coordinates, expiry and immutable results.
+- [x] Add World repository contract and API adapter for region and regional-room operations.
+- [x] Resolve the visible region from the single 3D MapLibre camera after a short idle debounce.
 - [ ] Continue testing map lifecycle, pin reconciliation and notification-to-memory deep links before visual changes.
+- [ ] Add device coverage for region changes during camera movement and location jumps.
 
 ## Stage 3 — Social + Connect
 
