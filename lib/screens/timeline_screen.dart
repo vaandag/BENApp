@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
 import '../widgets/memory_timeline_group.dart';
-import '../core/network/api_client.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -12,7 +12,7 @@ import '../features/trust/domain/trust_repository_contract.dart';
 class TimelineScreen
     extends StatelessWidget {
   final List<Memory> memories;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
@@ -21,7 +21,7 @@ class TimelineScreen
   const TimelineScreen({
     super.key,
     required this.memories,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.socialRepository,
     required this.memoryRepository,
     required this.connectRepository,
@@ -83,7 +83,7 @@ class TimelineScreen
                 return MemoryTimelineGroup(
                   date: entry.key,
                   memories: entry.value,
-                  apiClient: apiClient,
+                  mediaRepository: mediaRepository,
                   socialRepository: socialRepository,
                   memoryRepository: memoryRepository,
                   connectRepository: connectRepository,
