@@ -13,6 +13,7 @@ import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/identity/domain/identity_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../models/memory.dart';
@@ -50,6 +51,7 @@ class ProfileScreen extends StatefulWidget {
   final IdentityRepositoryContract identityRepository;
   final MediaRepositoryContract mediaRepository;
   final ApiClient apiClient;
+  final ConnectRepositoryContract connectRepository;
 
   const ProfileScreen({
     super.key,
@@ -70,6 +72,7 @@ class ProfileScreen extends StatefulWidget {
     required this.identityRepository,
     required this.mediaRepository,
     required this.apiClient,
+    required this.connectRepository,
   });
 
   @override
@@ -174,6 +177,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       identityRepository: widget.identityRepository,
       mediaRepository: widget.mediaRepository,
       apiClient: widget.apiClient,
+      connectRepository: widget.connectRepository,
       followers: followers,
       followingCount: followingCount,
       themeMode: widget.themeMode,
@@ -200,6 +204,7 @@ class _ProfileExperience extends StatefulWidget {
   final IdentityRepositoryContract identityRepository;
   final MediaRepositoryContract mediaRepository;
   final ApiClient apiClient;
+  final ConnectRepositoryContract connectRepository;
   final int followers;
   final int followingCount;
   final ThemeMode themeMode;
@@ -221,6 +226,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.identityRepository,
     required this.mediaRepository,
     required this.apiClient,
+    required this.connectRepository,
     required this.followers,
     required this.followingCount,
     required this.themeMode,
@@ -595,7 +601,12 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   onTap: () {
                     Navigator.pop(sheetContext);
                     Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AdminModerationScreen()),
+                      MaterialPageRoute(
+                builder: (_) => AdminModerationScreen(
+                  trustRepository: widget.trustRepository,
+                  connectRepository: widget.connectRepository,
+                ),
+              ),
                     );
                   },
                 ),
