@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/memory.dart';
 import '../screens/memory_detail_screen.dart';
-import '../core/network/api_client.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -12,7 +12,7 @@ class MemoryTimelineGroup
     extends StatelessWidget {
   final DateTime date;
   final List<Memory> memories;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
@@ -22,7 +22,7 @@ class MemoryTimelineGroup
     super.key,
     required this.date,
     required this.memories,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.socialRepository,
     required this.memoryRepository,
     required this.connectRepository,
@@ -59,7 +59,7 @@ class MemoryTimelineGroup
             child:
                 _TimelineMemoryCard(
               memory: memory,
-              apiClient: apiClient,
+              mediaRepository: mediaRepository,
               socialRepository: socialRepository,
               memoryRepository: memoryRepository,
               connectRepository: connectRepository,
@@ -101,7 +101,7 @@ class MemoryTimelineGroup
 class _TimelineMemoryCard
     extends StatelessWidget {
   final Memory memory;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
@@ -109,7 +109,7 @@ class _TimelineMemoryCard
 
   const _TimelineMemoryCard({
     required this.memory,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.socialRepository,
     required this.memoryRepository,
     required this.connectRepository,
@@ -133,7 +133,7 @@ class _TimelineMemoryCard
                   MemoryDetailScreen(
                 memory: memory,
                 socialRepository: socialRepository,
-                apiClient: apiClient,
+                mediaRepository: mediaRepository,
                 memoryRepository: memoryRepository,
                 connectRepository: connectRepository,
                 trustRepository: trustRepository,
