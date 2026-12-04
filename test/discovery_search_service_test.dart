@@ -1,4 +1,5 @@
 import 'package:benapp/features/intelligence/domain/discovery_search_service.dart';
+import 'package:benapp/core/paging/cursor_page.dart';
 import 'package:benapp/features/memories/domain/memory_repository_contract.dart';
 import 'package:benapp/features/social/domain/social_repository_contract.dart';
 import 'package:benapp/models/memory.dart';
@@ -78,6 +79,29 @@ final class _FakeMemoryRepository implements MemoryRepositoryContract {
     lastScope = scope;
     lastLimit = limit;
     return memories;
+  }
+
+  @override
+  Future<CursorPage<Memory>> listPage({
+    String query = '',
+    int? userId,
+    String scope = 'mine',
+    int limit = 50,
+    int? beforeId,
+  }) async {
+    final rows = await list(
+      query: query,
+      userId: userId,
+      scope: scope,
+      limit: limit,
+      beforeId: beforeId,
+    );
+    return CursorPage<Memory>.fromItems(
+      items: rows,
+      currentCursor: beforeId ?? 0,
+      limit: limit,
+      cursorOf: (memory) => int.tryParse(memory.id) ?? 0,
+    );
   }
 
   @override
