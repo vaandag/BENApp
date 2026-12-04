@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
-import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../services/memory_repository.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
 
 class EditMemoryScreen extends StatefulWidget {
   final Memory memory;
+  final MemoryRepositoryContract memoryRepository;
 
-  const EditMemoryScreen({super.key, required this.memory});
+  const EditMemoryScreen({
+    super.key,
+    required this.memory,
+    required this.memoryRepository,
+  });
 
   @override
   State<EditMemoryScreen> createState() => _EditMemoryScreenState();
@@ -20,7 +25,6 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
   final _titleController = TextEditingController();
   final _bodyController = TextEditingController();
   final _tagsController = TextEditingController();
-  final _api = ApiClient();
   final _localRepository = MemoryRepository();
 
   late String _privacy;
@@ -74,15 +78,7 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
       final id = int.tryParse(widget.memory.id);
       final isServerMemory = widget.memory.ownerId != null && id != null;
       if (isServerMemory) {
-        await _api.post(
-          'memories/$id/edit',
-          body: {
-            'title': title,
-            'body': body,
-            'privacy': _privacy,
-            'tags': tags,
-          },
-        );
+        await widget.memoryRepository.update(updated);
       } else {
         await _localRepository.replace(updated);
       }
