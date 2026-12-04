@@ -10,15 +10,23 @@ import '../models/memory.dart';
 import '../services/memory_repository.dart';
 import '../core/network/api_client.dart';
 import '../core/navigation/ben_routes.dart';
+import '../features/social/domain/social_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 
 class MemoryMapDetailScreen extends StatefulWidget {
   final Memory memory;
   final List<Memory> memories;
+  final ApiClient apiClient;
+  final SocialRepositoryContract socialRepository;
+  final TrustRepositoryContract trustRepository;
 
   const MemoryMapDetailScreen({
     super.key,
     required this.memory,
     required this.memories,
+    required this.apiClient,
+    required this.socialRepository,
+    required this.trustRepository,
   });
 
   @override
@@ -33,7 +41,7 @@ class _MemoryMapDetailScreenState
 
   final MemoryRepository _repository =
       MemoryRepository();
-  final ApiClient _api = ApiClient();
+  ApiClient get _api => widget.apiClient;
 
   late Memory _memory;
 
@@ -335,6 +343,8 @@ class _MemoryMapDetailScreenState
                     context,
                     memoryId: int.tryParse(_memory.id),
                     memoryKey: _memory.id,
+                    repository: widget.socialRepository,
+                    trustRepository: widget.trustRepository,
                   );
                 },
               ),
