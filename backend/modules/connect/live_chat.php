@@ -17,6 +17,17 @@ function ben_get_live_chat(PDO $pdo, int $liveId, int $userId): array {
     throw new DomainException('Canlı yayın sona ermiş.', 404);
   }
 
+  $hostBlock = $pdo->prepare(
+    'SELECT 1 FROM user_blocks
+     WHERE (blocker_id=? AND blocked_id=?)
+        OR (blocker_id=? AND blocked_id=?)
+     LIMIT 1'
+  );
+  $hostBlock->execute([$userId, $hostUserId, $hostUserId, $userId]);
+  if ($hostBlock->fetchColumn()) {
+    throw new DomainException('Engelleme nedeniyle canlı sohbete erişilemiyor.', 403);
+  }
+
   $peer = $pdo->prepare(
     "SELECT 1 FROM live_peers WHERE live_id=? AND user_id=?
      AND last_seen_at > datetime('now','-90 seconds') LIMIT 1"
@@ -72,7 +83,13 @@ function ben_create_live_chat_message(PDO $pdo, int $liveId, int $userId, string
   $active = $pdo->prepare(
     "SELECT 1 FROM live_peers p JOIN lives l ON l.id=p.live_id
      WHERE p.live_id=? AND p.user_id=? AND l.status='live'
-       AND p.last_seen_at > datetime('now','-90 seconds') LIMIT 1"
+       AND p.last_seen_at > datetime('now','-90 seconds')
+       AND NOT EXISTS (
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=p.user_id AND b.blocked_id=l.user_id)
+            OR (b.blocker_id=l.user_id AND b.blocked_id=p.user_id)
+       )
+     LIMIT 1"
   );
   $active->execute([$liveId, $userId]);
   if (!$active->fetchColumn()) {

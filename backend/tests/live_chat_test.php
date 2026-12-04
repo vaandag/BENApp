@@ -61,4 +61,18 @@ try { ben_create_live_chat_message($pdo, 11, 2, 'Ended'); }
 catch (DomainException $error) { $ended = (int)$error->getCode() === 403 || (int)$error->getCode() === 422; }
 if (!$ended) throw new RuntimeException('An ended room accepted a comment.');
 
+$pdo->exec('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(1,2)');
+$blockedRead = false;
+try { ben_get_live_chat($pdo, 10, 2); }
+catch (DomainException $error) { $blockedRead = (int)$error->getCode() === 403; }
+if (!$blockedRead) {
+  throw new RuntimeException('A previously joined viewer still read chat after the host blocked them.');
+}
+$blockedWrite = false;
+try { ben_create_live_chat_message($pdo, 10, 2, 'Blocked after joining'); }
+catch (DomainException $error) { $blockedWrite = (int)$error->getCode() === 403; }
+if (!$blockedWrite) {
+  throw new RuntimeException('A previously joined viewer still posted after the host blocked them.');
+}
+
 echo "Live chat reads, writes, block filtering and participant checks passed.\n";
