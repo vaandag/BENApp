@@ -24,6 +24,12 @@ function ben_detect_mime(string $path): string {
     'video/mp4',
     'video/quicktime',
     'video/webm',
+    'audio/mpeg',
+    'audio/mp4',
+    'audio/aac',
+    'audio/wav',
+    'audio/ogg',
+    'audio/flac',
   ];
 
   if (class_exists(\finfo::class)) {
@@ -68,10 +74,25 @@ function ben_detect_mime(string $path): string {
   if (substr($header, 0, 4) === "\x1A\x45\xDF\xA3") {
     return 'video/webm';
   }
+  if (substr($header, 0, 3) === 'ID3' || (strlen($header) >= 2 && ord($header[0]) === 0xFF && (ord($header[1]) & 0xE0) === 0xE0)) {
+    return 'audio/mpeg';
+  }
+  if (substr($header, 0, 4) === 'RIFF' && substr($header, 8, 4) === 'WAVE') {
+    return 'audio/wav';
+  }
+  if (substr($header, 0, 4) === 'OggS') {
+    return 'audio/ogg';
+  }
+  if (substr($header, 0, 4) === 'fLaC') {
+    return 'audio/flac';
+  }
   if (strlen($header) >= 12 && substr($header, 4, 4) === 'ftyp') {
-    return substr($header, 8, 4) === 'qt  '
-      ? 'video/quicktime'
-      : 'video/mp4';
+    $brand = substr($header, 8, 4);
+    if (in_array($brand, ['M4A ', 'M4B ', 'mp4a'], true)) return 'audio/mp4';
+    return $brand === 'qt  ' ? 'video/quicktime' : 'video/mp4';
+  }
+  if (strlen($header) >= 2 && ord($header[0]) === 0xFF && (ord($header[1]) & 0xF6) === 0xF0) {
+    return 'audio/aac';
   }
 
   return '';
