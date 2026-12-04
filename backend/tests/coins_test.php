@@ -21,6 +21,19 @@ $balances->execute([$recipient]);
 $recipientAfter = (int)$balances->fetchColumn();
 $txCount = (int)$pdo->query('SELECT COUNT(*) FROM coin_transactions')->fetchColumn();
 
+$coinRequestKey = 'coin-gift-test-request-0001';
+ben_send_coin_gift($pdo, $sender, $recipient, 10, $coinRequestKey);
+ben_send_coin_gift($pdo, $sender, $recipient, 10, $coinRequestKey);
+$balances = $pdo->prepare('SELECT coins FROM users WHERE id=?');
+$balances->execute([$sender]);
+$senderAfterIdempotentCoinGift = (int)$balances->fetchColumn();
+$balances->execute([$recipient]);
+$recipientAfterIdempotentCoinGift = (int)$balances->fetchColumn();
+$txCountAfterIdempotentCoinGift = (int)$pdo->query('SELECT COUNT(*) FROM coin_transactions')->fetchColumn();
+$coinKeyConflictRejected = false;
+try { ben_send_coin_gift($pdo, $sender, $recipient, 11, $coinRequestKey); }
+catch (DomainException $error) { $coinKeyConflictRejected = (int)$error->getCode() === 409; }
+
 $insufficientRejected = false;
 try { ben_send_coin_gift($pdo, $sender, $recipient, 999); }
 catch (DomainException $error) { $insufficientRejected = (int)$error->getCode() === 422; }
@@ -45,7 +58,15 @@ $liveId = (int)$pdo->lastInsertId();
 $peer = $pdo->prepare("INSERT INTO live_peers(peer_id,live_id,user_id,role) VALUES(?,?,?,'viewer')");
 $peer->execute(['sender-peer-test', $liveId, $sender]);
 
-$liveGift = ben_send_live_gift($pdo, $sender, $liveId, 'rose');
+$liveGiftRequestKey = 'live-gift-test-request-0001';
+$liveGift = ben_send_live_gift($pdo, $sender, $liveId, 'rose', $liveGiftRequestKey);
+$liveGiftRetry = ben_send_live_gift($pdo, $sender, $liveId, 'rose', $liveGiftRequestKey);
+$liveGiftKeyConflictRejected = false;
+try { ben_send_live_gift($pdo, $sender, $liveId, 'star', $liveGiftRequestKey); }
+catch (DomainException $error) { $liveGiftKeyConflictRejected = (int)$error->getCode() === 409; }
+$liveGiftCount = (int)$pdo->query('SELECT COUNT(*) FROM live_gifts')->fetchColumn();
+$liveGiftLedgerCount = (int)$pdo->query("SELECT COUNT(*) FROM coin_transactions WHERE type='live_gift'")->fetchColumn();
+$liveGiftNotificationCount = (int)$pdo->query("SELECT COUNT(*) FROM notifications WHERE type='live_gift'")->fetchColumn();
 $balances->execute([$sender]);
 $senderAfterLiveGift = (int)$balances->fetchColumn();
 $balances->execute([$recipient]);
@@ -61,12 +82,22 @@ $checks = [
   'insufficient balance rejected without partial transfer' => $insufficientRejected,
   'missing recipient rejected without partial transfer' => $missingRejected,
   'self transfer rejected' => $selfRejected,
-  'failed transfers do not write ledger rows' => $txCountAfterFailures === 1,
+  'same coin gift idempotency key charges exactly once' =>
+    $senderAfterIdempotentCoinGift === 140 &&
+    $recipientAfterIdempotentCoinGift === 85 &&
+    $txCountAfterIdempotentCoinGift === 2,
+  'coin gift idempotency key rejects a different payload' => $coinKeyConflictRejected,
+  'failed transfers do not write ledger rows' => $txCountAfterFailures === 2,
   'failed transfers leave balances untouched' =>
-    $senderAfterFailures === 150 && $recipientAfterFailures === 75,
-  'live gift atomically transfers catalog coins' =>
-    $senderAfterLiveGift === 140 && $recipientAfterLiveGift === 85 &&
-    ($liveGift['amount'] ?? 0) === 10 && ($liveGift['sender_balance'] ?? -1) === 140,
+    $senderAfterFailures === 140 && $recipientAfterFailures === 85,
+  'live gift atomically transfers catalog coins only once on retry' =>
+    $senderAfterLiveGift === 130 && $recipientAfterLiveGift === 95 &&
+    ($liveGift['amount'] ?? 0) === 10 && ($liveGift['sender_balance'] ?? -1) === 130 &&
+    ($liveGiftRetry['sender_balance'] ?? -1) === 130 &&
+    $liveGiftCount === 1 && $liveGiftLedgerCount === 1 &&
+    $liveGiftNotificationCount === 1,
+  'live gift idempotency key rejects a different gift payload' =>
+    $liveGiftKeyConflictRejected,
   'live gift event stores the room and participants' =>
     (int)$liveGiftRow['live_id'] === $liveId &&
     (int)$liveGiftRow['sender_id'] === $sender &&

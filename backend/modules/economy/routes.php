@@ -18,8 +18,12 @@ if ($path === 'coins/gift' && $method === 'POST') {
     ben_enforce_rate_limit($pdo, 'coin-gift-user:'.$from, 60, 3600);
     $to = (int)($input['to_user'] ?? 0);
     $amount = (int)($input['amount'] ?? 0);
+    $idempotencyKey = $input['idempotency_key'] ?? null;
+    if ($idempotencyKey !== null && !is_string($idempotencyKey)) {
+      ben_error('İşlem anahtarı geçersiz.', 422, 'INVALID_IDEMPOTENCY_KEY');
+    }
     try {
-      ben_send_coin_gift($pdo, $from, $to, $amount);
+      ben_send_coin_gift($pdo, $from, $to, $amount, $idempotencyKey);
     } catch (DomainException $error) {
       $status = (int)$error->getCode();
       ben_error(
@@ -34,8 +38,18 @@ if ($path === 'coins/gift' && $method === 'POST') {
 if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     ben_enforce_rate_limit($pdo, 'live-gift-user:'.$uid, 30, 3600);
+    $idempotencyKey = $input['idempotency_key'] ?? null;
+    if ($idempotencyKey !== null && !is_string($idempotencyKey)) {
+      ben_error('İşlem anahtarı geçersiz.', 422, 'INVALID_IDEMPOTENCY_KEY');
+    }
     try {
-      $result = ben_send_live_gift($pdo, $uid, (int)$m[1], trim((string)($input['gift_key'] ?? '')));
+      $result = ben_send_live_gift(
+        $pdo,
+        $uid,
+        (int)$m[1],
+        trim((string)($input['gift_key'] ?? '')),
+        $idempotencyKey
+      );
     } catch (DomainException $error) {
       $status = (int)$error->getCode();
       ben_error($error->getMessage(), $status >= 400 && $status <= 599 ? $status : 422, 'LIVE_GIFT_FAILED');
