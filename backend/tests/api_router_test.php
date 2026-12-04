@@ -22,7 +22,7 @@ function ben_dispatch_social_routes(PDO $pdo, string $path, string $method, arra
 function ben_dispatch_social_comment_routes(PDO $pdo, string $path, string $method, array $input): void {
   ben_router_record(__FUNCTION__, func_get_args());
 }
-function ben_dispatch_social_progress_routes(PDO $pdo, string $path, string $method): void {
+function ben_dispatch_progression_routes(PDO $pdo, string $path, string $method): void {
   ben_router_record(__FUNCTION__, func_get_args());
 }
 function ben_dispatch_connect_routes(PDO $pdo, string $path, string $method, array $input, array $query, array $post): void {
@@ -63,7 +63,7 @@ $expected = [
   'ben_dispatch_trust_routes',
   'ben_dispatch_social_routes',
   'ben_dispatch_social_comment_routes',
-  'ben_dispatch_social_progress_routes',
+  'ben_dispatch_progression_routes',
   'ben_dispatch_connect_routes',
   'ben_dispatch_connect_live_routes',
   'ben_dispatch_connect_aux_routes',
