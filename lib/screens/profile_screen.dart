@@ -14,6 +14,7 @@ import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/identity/domain/identity_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/world/domain/world_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../models/memory.dart';
@@ -52,6 +53,7 @@ class ProfileScreen extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final ApiClient apiClient;
   final ConnectRepositoryContract connectRepository;
+  final WorldRepositoryContract worldRepository;
 
   const ProfileScreen({
     super.key,
@@ -73,6 +75,7 @@ class ProfileScreen extends StatefulWidget {
     required this.mediaRepository,
     required this.apiClient,
     required this.connectRepository,
+    required this.worldRepository,
   });
 
   @override
@@ -178,6 +181,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       mediaRepository: widget.mediaRepository,
       apiClient: widget.apiClient,
       connectRepository: widget.connectRepository,
+      worldRepository: widget.worldRepository,
       followers: followers,
       followingCount: followingCount,
       themeMode: widget.themeMode,
@@ -205,6 +209,7 @@ class _ProfileExperience extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final ApiClient apiClient;
   final ConnectRepositoryContract connectRepository;
+  final WorldRepositoryContract worldRepository;
   final int followers;
   final int followingCount;
   final ThemeMode themeMode;
@@ -227,6 +232,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.mediaRepository,
     required this.apiClient,
     required this.connectRepository,
+    required this.worldRepository,
     required this.followers,
     required this.followingCount,
     required this.themeMode,
@@ -584,7 +590,13 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 onTap: () {
                   Navigator.pop(sheetContext);
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CommunityScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => CommunityScreen(
+                        worldRepository: widget.worldRepository,
+                        connectRepository: widget.connectRepository,
+                        socialRepository: widget.socialRepository,
+                      ),
+                    ),
                   );
                 },
               ),
