@@ -17,6 +17,6 @@
 ## Previously completed in this branch
 - Trust bilateral block enforcement on direct profiles and follower/following lists.
 - Trust block filtering for legacy/incremental notification feeds and unread counts.
-- Economy sender-scoped idempotency for gifts, durable pending request IDs, and cached wallet balance refresh.
+- Economy sender-scoped idempotency for gifts, in-process pending request protection, and cached wallet balance refresh. Durable persistence across app restarts was attempted in V354 but reverted in V356; it remains open.
 - Media protected URL retrieval and Connect explicit-operation boundaries.
 - MapLibre 3D remains the sole active map. APK/IPA workflows remain user-started.

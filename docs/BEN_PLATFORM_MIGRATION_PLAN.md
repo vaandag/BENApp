@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V354 at `771e04705fdc826438dac4591244d97d63fbe50a` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V354_STATUS.md`  
-**Quality gate:** V354 quality run #137 is checking durable live-gift request retry and wallet-cache consistency.
+**Current baseline:** V356 at `8b544ff677557a231301b5a354ffcb6c2cc21d76` on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V356_STATUS.md`  
+**Quality gate:** V356 run #139 validates the recovered LiveChatPanel together with the V355 Identity password change.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -76,7 +76,7 @@
 - [x] Route regional-room creation and the single 3D map through World.
 - [x] Route coin transfers/live gifts through Economy from the live UI.
 - [x] Refresh the authenticated user's cached coin balance from the live-gift receipt after a successful transfer.
-- [x] Persist unresolved live-gift idempotency keys per account and live room so a process restart cannot turn an ambiguous retry into a second charge.
+- [ ] Persist unresolved live-gift idempotency keys per account and live room so a process restart cannot turn an ambiguous retry into a second charge. (V354 attempt reverted in V356 after Flutter Analyze found malformed Dart syntax; same-process retry protection remains.)
 - [x] Make coin gifts and live-room gifts idempotent using sender-scoped request keys; duplicate retries do not debit twice and conflicting key reuse is rejected.
 - [x] Keep the 2D map deprecated and out of the primary navigation.
 - [x] Route protected media retrieval for profile, public profile, search, fullscreen/detail and timeline paths through the Media contract.

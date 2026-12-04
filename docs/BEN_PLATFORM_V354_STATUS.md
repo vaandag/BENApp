@@ -1,4 +1,4 @@
-# BEN Platform — V346 implementation status
+# BEN Platform — V354 implementation status
 
 **Branch:** `ui/ben-design-system-v1`  
 **V346 commit:** [eaf7866](https://github.com/vaandag/BENApp/commit/eaf78661386a5637b3cf6ce457539726f88a6924)
@@ -38,9 +38,6 @@
 - Authenticated user's cached `BenUser.coins` is updated and persisted after a successful gift.
 - Persistence failure does not misreport a confirmed server gift as failed; server balance remains authoritative on next session refresh.
 
-## V354 — Durable live gift retry
+## V354 attempt reverted in V356
 
-- Pending live-gift keys are saved in SharedPreferences using the authenticated account ID and live room ID.
-- On reopening a live room, the pending key is restored before another gift can be selected.
-- An unresolved request can only be retried with the same gift key; choosing a different gift is blocked until the prior outcome is resolved.
-- Definitive 4xx business rejections clear the pending marker; timeouts, rate limits and server errors keep it for safe retry.
+The initial SharedPreferences implementation for durable pending live-gift request IDs produced malformed Dart syntax and failed Flutter Analyze. V356 restored the known-good V353 LiveChatPanel implementation. Server-side idempotency and the in-process duplicate/ambiguous retry guard remain; persistence across app restarts is still open and is not claimed as complete.
