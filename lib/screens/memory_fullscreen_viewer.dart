@@ -265,7 +265,12 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
 
   Future<void> _editMemory() async {
     final updated = await Navigator.of(context).push<Memory>(
-      MaterialPageRoute(builder: (_) => EditMemoryScreen(memory: _memory)),
+      MaterialPageRoute(
+        builder: (_) => EditMemoryScreen(
+          memory: _memory,
+          memoryRepository: _memoryRepository,
+        ),
+      ),
     );
     if (!mounted || updated == null) return;
     setState(() {
