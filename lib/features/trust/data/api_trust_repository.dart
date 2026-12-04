@@ -53,4 +53,39 @@ final class ApiTrustRepository implements TrustRepositoryContract {
       'details': details,
     });
   }
+
+  @override
+  Future<List<Map<String, dynamic>>> listReports({String status = 'open'}) async {
+    const allowed = {'open', 'resolved', 'rejected'};
+    if (!allowed.contains(status)) throw ArgumentError('Şikâyet durumu geçersiz.');
+    final result = await _api.get('admin/reports', query: {'status': status});
+    final rows = result is List ? result : const <dynamic>[];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> resolveReport({
+    required int reportId,
+    required String status,
+  }) async {
+    if (reportId <= 0 || !const {'resolved', 'rejected'}.contains(status)) {
+      throw ArgumentError('Şikâyet güncelleme bilgileri geçersiz.');
+    }
+    await _api.post('admin/reports/$reportId/resolve', body: {'status': status});
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> searchAdminUsers(String query) async {
+    final normalized = query.trim();
+    if (normalized.length < 2 || normalized.length > 40) return const [];
+    final result = await _api.get('admin/users', query: {'q': normalized});
+    final rows = result is List ? result : const <dynamic>[];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
 }
