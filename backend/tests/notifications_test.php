@@ -8,13 +8,18 @@ require __DIR__ . '/../public/lib/notification_engine.php';
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 ben_migrate($pdo);
-$insert = $pdo->prepare('INSERT INTO notifications(user_id,type,text,is_read) VALUES(?,?,?,?)');
-$insert->execute([1,'like','Yeni beğeni',0]);
-$insert->execute([1,'announcement',"BEN duyurusu\nMerhaba",0]);
-$insert->execute([1,'follow','Yeni takipçi',1]);
-$insert->execute([2,'comment','Başka kullanıcı bildirimi',0]);
+$insert = $pdo->prepare(
+  'INSERT INTO notifications(
+     user_id,type,text,is_read,target_type,target_id,actor_user_id,target_comment_id
+   ) VALUES(?,?,?,?,?,?,?,?)'
+);
+$insert->execute([1,'like','Yeni beğeni',0,'memory',41,9,null]);
+$insert->execute([1,'announcement',"BEN duyurusu\nMerhaba",0,'announcement',2,9,null]);
+$insert->execute([1,'follow','Yeni takipçi',1,'user',3,3,null]);
+$insert->execute([1,'comment_reply','Yeni yanıt',0,'memory',55,4,101]);
+$insert->execute([2,'comment','Başka kullanıcı bildirimi',0,'memory',70,1,202]);
 
-if (ben_unread_notification_count($pdo, 1) !== 2 ||
+if (ben_unread_notification_count($pdo, 1) !== 3 ||
     ben_unread_notification_count($pdo, 2) !== 1 ||
     ben_unread_notification_count($pdo, 999) !== 0 ||
     ben_unread_notification_count($pdo, 0) !== 0) {
@@ -32,11 +37,21 @@ $feed = ben_notification_feed($pdo, 1, 0, 2);
 if (count($feed['items']) !== 2 ||
     (int)$feed['items'][0]['id'] !== 1 ||
     (int)$feed['next_cursor'] !== 2 ||
-    (int)$feed['unread_count'] !== 2) {
-  throw new RuntimeException('Incremental notification feed returned an invalid cursor or account scope.');
+    (int)$feed['unread_count'] !== 3 ||
+    $feed['items'][0]['target_type'] !== 'memory' ||
+    (int)$feed['items'][0]['target_id'] !== 41 ||
+    (int)$feed['items'][0]['actor_user_id'] !== 9 ||
+    $feed['items'][0]['target_comment_id'] !== null) {
+  throw new RuntimeException('Incremental notification feed lost target metadata or account cursor.');
 }
 $next = ben_notification_feed($pdo, 1, (int)$feed['next_cursor'], 20);
-if (count($next['items']) !== 1 || (int)$next['items'][0]['id'] !== 3) {
-  throw new RuntimeException('Incremental notification cursor did not continue from the previous page.');
+if (count($next['items']) !== 2 ||
+    (int)$next['items'][0]['id'] !== 3 ||
+    $next['items'][1]['type'] !== 'comment_reply' ||
+    $next['items'][1]['target_type'] !== 'memory' ||
+    (int)$next['items'][1]['target_id'] !== 55 ||
+    (int)$next['items'][1]['actor_user_id'] !== 4 ||
+    (int)$next['items'][1]['target_comment_id'] !== 101) {
+  throw new RuntimeException('Incremental notification cursor did not preserve all destination fields.');
 }
 echo "Notification counts, device registry and incremental feed are scoped and cursor-safe.\\n";

@@ -29,9 +29,16 @@ if ((int)$replyRow['memory_id'] !== 11 || (int)$replyRow['user_id'] !== 3 ||
     (int)$replyRow['parent_comment_id'] !== 101 || $replyRow['body'] !== 'A reply to the public comment') {
   throw new RuntimeException('A reply was not persisted against its parent comment.');
 }
-$replyNotice = $pdo->query("SELECT user_id,type,text FROM notifications ORDER BY id DESC LIMIT 1")->fetch();
+$replyNotice = $pdo->query(
+  "SELECT user_id,type,text,target_type,target_id,actor_user_id,target_comment_id
+   FROM notifications ORDER BY id DESC LIMIT 1"
+)->fetch();
 if ((int)$replyNotice['user_id'] !== 2 || $replyNotice['type'] !== 'comment_reply' ||
-    !str_contains($replyNotice['text'], 'yanıt verdi.')) {
+    !str_contains($replyNotice['text'], 'yanıt verdi.') ||
+    $replyNotice['target_type'] !== 'memory' ||
+    (int)$replyNotice['target_id'] !== 11 ||
+    (int)$replyNotice['actor_user_id'] !== 3 ||
+    (int)$replyNotice['target_comment_id'] !== $replyId) {
   throw new RuntimeException('A reply did not notify the parent comment author.');
 }
 $wrongParentRejected = false;
@@ -48,10 +55,17 @@ $first = ben_toggle_comment_like($pdo, 101, 3);
 if (($first['active'] ?? false) !== true || ($first['count'] ?? 0) !== 1) {
   throw new RuntimeException('A visible comment reaction was not created.');
 }
-$notice = $pdo->query("SELECT user_id,type,text FROM notifications ORDER BY id DESC LIMIT 1")->fetch();
+$notice = $pdo->query(
+  "SELECT user_id,type,text,target_type,target_id,actor_user_id,target_comment_id
+   FROM notifications ORDER BY id DESC LIMIT 1"
+)->fetch();
 if ((int)$notice['user_id'] !== 2 ||
     $notice['type'] !== 'comment_like' ||
-    !str_contains($notice['text'], 'yorumunu beğendi.')) {
+    !str_contains($notice['text'], 'yorumunu beğendi.') ||
+    $notice['target_type'] !== 'memory' ||
+    (int)$notice['target_id'] !== 11 ||
+    (int)$notice['actor_user_id'] !== 3 ||
+    (int)$notice['target_comment_id'] !== 101) {
   throw new RuntimeException('Comment author notification was not created correctly.');
 }
 

@@ -19,7 +19,10 @@ $message = $pdo->prepare('SELECT sender_id,receiver_id,body FROM messages WHERE 
 $message->execute([$messageId]);
 $saved = $message->fetch(PDO::FETCH_ASSOC);
 
-$notification = $pdo->prepare('SELECT user_id,type,text,is_read FROM notifications ORDER BY id DESC LIMIT 1');
+$notification = $pdo->prepare(
+  'SELECT user_id,type,text,is_read,target_type,target_id,actor_user_id
+   FROM notifications ORDER BY id DESC LIMIT 1'
+);
 $notification->execute();
 $notice = $notification->fetch(PDO::FETCH_ASSOC);
 
@@ -32,7 +35,10 @@ $checks = [
     (int)$notice['user_id'] === $receiverId &&
     $notice['type'] === 'message' &&
     str_starts_with($notice['text'], '@sender: Merhaba BEN!') &&
-    (int)$notice['is_read'] === 0,
+    (int)$notice['is_read'] === 0 &&
+    $notice['target_type'] === 'user' &&
+    (int)$notice['target_id'] === $senderId &&
+    (int)$notice['actor_user_id'] === $senderId,
   'message and notification committed together' => !$pdo->inTransaction(),
 ];
 
