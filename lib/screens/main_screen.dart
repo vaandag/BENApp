@@ -232,7 +232,11 @@ class _MainScreenState
     if (targetType == 'live' || type == 'live_gift') {
       if (targetId != null && targetId > 0) {
         await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => LiveViewerScreen(liveId: targetId, connect: widget.dependencies.connect)),
+          MaterialPageRoute(builder: (_) => LiveViewerScreen(
+            liveId: targetId,
+            connect: widget.dependencies.connect,
+            economy: widget.dependencies.economy,
+          )),
         );
       } else {
         await _discardUnavailableNotification(notification);
@@ -564,7 +568,10 @@ class _MainScreenState
 
   Future<void> _handleMemoryAction(MemoryAction action) async {
     if (action == MemoryAction.live) {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(connect: widget.dependencies.connect)));
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(
+          connect: widget.dependencies.connect,
+          economy: widget.dependencies.economy,
+        )));
       return;
     }
     final type = switch (action) {
