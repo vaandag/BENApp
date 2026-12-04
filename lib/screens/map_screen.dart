@@ -9,6 +9,10 @@ import 'package:latlong2/latlong.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/config/map_config.dart';
 import '../core/network/api_client.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/social/domain/social_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
 import '../core/navigation/ben_routes.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'ben_3d_map_screen.dart';
@@ -36,11 +40,26 @@ Widget _benDarkTileBuilder(BuildContext _, Widget tileWidget, TileImage __) {
 /// location-aware discovery score. The raster basemap is visually transformed
 /// at tile level so the BEN dark visual identity stays intact while the map
 /// provider remains swappable through BenMapConfig.
+@Deprecated('BEN uses Ben3DMapScreen as its primary and only map surface.')
 class MapScreen extends StatefulWidget {
   final List<Memory> memories;
   final Memory? focusMemory;
+  final ApiClient apiClient;
+  final MemoryRepositoryContract memoryRepository;
+  final SocialRepositoryContract socialRepository;
+  final ConnectRepositoryContract connectRepository;
+  final TrustRepositoryContract trustRepository;
 
-  const MapScreen({super.key, required this.memories, this.focusMemory});
+  const MapScreen({
+    super.key,
+    required this.memories,
+    this.focusMemory,
+    required this.apiClient,
+    required this.memoryRepository,
+    required this.socialRepository,
+    required this.connectRepository,
+    required this.trustRepository,
+  });
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -48,7 +67,7 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   final MapController _controller = MapController();
-  final ApiClient _api = ApiClient();
+  ApiClient get _api => widget.apiClient;
   final LocationService _locationService = LocationService();
   late final AnimationController _pulse;
 
@@ -363,7 +382,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     try {
       final id = int.tryParse(pin.memory?.id ?? '');
       if (id != null && pin.memory?.ownerId != null) {
-        await _api.post('memories/$id/like');
+        await widget.memoryRepository.toggleLike(id);
       }
       await _persistLocalState();
     } catch (_) {
@@ -393,7 +412,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     try {
       final id = int.tryParse(pin.memory?.id ?? '');
       if (id != null && pin.memory?.ownerId != null) {
-        await _api.post('memories/$id/save');
+        await widget.memoryRepository.toggleSave(id);
       }
       await _persistLocalState();
       if (!mounted) return;
@@ -424,6 +443,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       memoryKey: pin.memory?.id ?? pin.id,
       title: 'Yorumlar',
       initialCount: _commentCount(pin),
+      repository: widget.socialRepository,
+      trustRepository: widget.trustRepository,
     );
   }
 
@@ -452,7 +473,20 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
 
   void _openPin(_MapPin pin) {
     if (pin.memory != null) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => MemoryFullscreenViewer(memory: pin.memory!, memories: widget.memories)));
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MemoryFullscreenViewer(
+            memory: pin.memory!,
+            memories: widget.memories,
+            socialRepository: widget.socialRepository,
+            apiClient: widget.apiClient,
+            memoryRepository: widget.memoryRepository,
+            connectRepository: widget.connectRepository,
+            trustRepository: widget.trustRepository,
+          ),
+        ),
+      );
       return;
     }
     showModalBottomSheet<void>(
