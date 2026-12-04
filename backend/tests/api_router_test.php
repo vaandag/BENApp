@@ -22,9 +22,6 @@ function ben_dispatch_social_routes(PDO $pdo, string $path, string $method, arra
 function ben_dispatch_social_comment_routes(PDO $pdo, string $path, string $method, array $input): void {
   ben_router_record(__FUNCTION__, func_get_args());
 }
-function ben_dispatch_progression_routes(PDO $pdo, string $path, string $method): void {
-  ben_router_record(__FUNCTION__, func_get_args());
-}
 function ben_dispatch_connect_routes(PDO $pdo, string $path, string $method, array $input, array $query, array $post): void {
   ben_router_record(__FUNCTION__, func_get_args());
 }
@@ -63,7 +60,6 @@ $expected = [
   'ben_dispatch_trust_routes',
   'ben_dispatch_social_routes',
   'ben_dispatch_social_comment_routes',
-  'ben_dispatch_progression_routes',
   'ben_dispatch_connect_routes',
   'ben_dispatch_connect_live_routes',
   'ben_dispatch_connect_aux_routes',
@@ -81,7 +77,10 @@ $memoryArgs = $GLOBALS['ben_router_calls'][1][1];
 if ($memoryArgs[4] !== $query || $memoryArgs[5] !== $mediaDir) {
   throw new RuntimeException('Memory dispatcher did not receive its query and media directory.');
 }
-$connectArgs = $GLOBALS['ben_router_calls'][6][1];
+if (!function_exists('ben_dispatch_progression_routes')) {
+  throw new RuntimeException('Progression dispatcher was not loaded by the API router.');
+}
+$connectArgs = $GLOBALS['ben_router_calls'][5][1];
 if ($connectArgs[4] !== $query || $connectArgs[5] !== $post) {
   throw new RuntimeException('Connect dispatcher did not receive the query and POST payload.');
 }
