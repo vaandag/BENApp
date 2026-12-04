@@ -294,7 +294,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   Widget _typeChip(MemoryActionType type, IconData icon, String label) {
     final active = _type == type;
     return Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(label), avatar: Icon(icon, size: 18), selected: active, onSelected: (_) async {
-      setState(() => _type = type);
+      setState(() { _type = type; _file = null; });
       if (type == MemoryActionType.photo || type == MemoryActionType.video) await _pickMedia(video: type == MemoryActionType.video);
       if (type == MemoryActionType.music) await _pickAudio();
       if (type == MemoryActionType.location && _latLng == null) await _addLocation();

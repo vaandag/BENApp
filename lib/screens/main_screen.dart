@@ -529,6 +529,7 @@ class _MainScreenState
     return memory.copyWith(
       id: remoteId.toString(),
       mediaUrl: remoteMemory.mediaUrl,
+      music: memory.type == MemoryType.music ? remoteMemory.mediaUrl : memory.music,
     );
   }
 
