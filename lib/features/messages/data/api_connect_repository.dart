@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../domain/connect_repository_contract.dart';
+import '../domain/notification_feed.dart';
 
 /// BEN API adapter. Endpoint names and serialized payloads remain backward
 /// compatible; presentation code uses the named live-session operations.
@@ -30,6 +31,27 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
+  }
+
+  @override
+  Future<NotificationFeed> fetchNotificationFeed({
+    int afterId = 0,
+    int limit = 50,
+  }) async {
+    if (afterId < 0 || limit < 1 || limit > 100) {
+      throw ArgumentError('Bildirim feed cursor veya limit değeri geçersiz.');
+    }
+    final result = await _api.get(
+      'notifications/feed',
+      query: {
+        'after_id': '$afterId',
+        'limit': '$limit',
+      },
+    );
+    if (result is! Map) {
+      throw const FormatException('Bildirim feed yanıtı geçersiz.');
+    }
+    return NotificationFeed.fromJson(result);
   }
 
   @override
