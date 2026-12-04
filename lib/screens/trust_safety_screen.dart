@@ -115,9 +115,12 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: AppBar(title: const Text('Güvenlik ve gizlilik')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
           const Text(
             'Gizlilik tercihlerin',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
@@ -275,7 +278,8 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
             'Bu ekrandaki yasal belgeler taslaktır. Resmî politika olarak yayımlanmadan önce işletmeci bilgileri, gerçek hizmet sağlayıcıları ve veri saklama süreleri tamamlanmalıdır.',
             style: TextStyle(fontSize: 12, height: 1.45),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
