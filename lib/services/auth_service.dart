@@ -111,6 +111,16 @@ class AuthService implements IdentityRepositoryContract {
     }
   }
 
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    final normalized = password;
+    if (normalized.isEmpty) {
+      throw const ApiException('Hesap silme için şifre gerekli.');
+    }
+    await api.post('account/delete', body: {'password': normalized});
+    await clearSession();
+  }
+
   Future<void> updateCachedUser(BenUser user) async {
     currentUser = user;
     await _persistUser();
