@@ -1060,8 +1060,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                       ),
               ),
             ),
-          const _MapAtmosphere(),
-
           Positioned(
             left: 12,
             right: 12,
@@ -1179,7 +1177,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 ),
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(29)),
-                  child: SingleChildScrollView(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const _MapAtmosphere(),
+                      SingleChildScrollView(
                     controller: scrollController,
                     physics: const ClampingScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
@@ -1359,6 +1361,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         const SizedBox(height: 8),
                       ],
                     ),
+                      ),
+                    ],
                   ),
                 ),
               );
