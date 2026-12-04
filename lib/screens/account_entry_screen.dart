@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
+import '../features/identity/domain/identity_repository_contract.dart';
 import '../widgets/ben_logo.dart';
 
 class AccountEntryScreen extends StatefulWidget {
   final Future<void> Function(BenUser user) onAuthenticated;
-  final AuthService auth;
+  final IdentityRepositoryContract auth;
   const AccountEntryScreen({super.key, required this.onAuthenticated, required this.auth});
 
   @override

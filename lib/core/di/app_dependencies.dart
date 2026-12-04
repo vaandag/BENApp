@@ -9,6 +9,7 @@ import '../../features/social/domain/social_repository_contract.dart';
 import '../../features/trust/data/api_trust_repository.dart';
 import '../../features/trust/domain/trust_repository_contract.dart';
 import '../../features/intelligence/domain/discovery_search_service.dart';
+import '../../features/identity/domain/identity_repository_contract.dart';
 import '../../services/auth_service.dart';
 import '../../services/memory_repository.dart';
 import '../../services/memory_storage_service.dart';
@@ -51,7 +52,7 @@ final class AppDependencies {
   }
 
   final ApiClient api;
-  final AuthService auth;
+  final IdentityRepositoryContract auth;
   final MemoryRepositoryContract memories;
   final ConnectRepositoryContract connect;
   final SocialRepositoryContract social;
