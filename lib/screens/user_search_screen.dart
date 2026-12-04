@@ -455,9 +455,10 @@ class _PublicMemoryTile extends StatelessWidget {
     if (memory.type == MemoryType.photo &&
         url != null &&
         url.contains('/media/')) {
+      final request = mediaRepository.resolveProtectedMedia(url);
       return Image.network(
-        mediaRepository.resolveProtectedMedia(url).uri.toString(),
-        headers: mediaRepository.resolveProtectedMedia(url).headers,
+        request.uri.toString(),
+        headers: request.headers,
         width: 64,
         height: 64,
         fit: BoxFit.cover,
