@@ -270,6 +270,86 @@ void main() {
     }
   });
 
+  test('admin announcements list and send through Connect', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET') {
+        expect(request.url.path, '/api/admin/notifications');
+        expect(request.url.queryParameters['limit'], '50');
+        return http.Response(
+          jsonEncode([{'id': 8, 'title': 'BEN güncellemesi', 'recipient_count': 10}]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.url.path, '/api/admin/notifications');
+      expect(jsonDecode(request.body), {
+        'audience': 'user',
+        'user_id': 4,
+        'title': 'BEN güncellemesi',
+        'body': 'Yeni özellikler yayında.',
+      });
+      return http.Response(
+        jsonEncode({'ok': true, 'recipient_count': 1, 'announcement_id': 8}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiConnectRepository(api);
+      final history = await repository.listAdminAnnouncements(limit: 50);
+      expect(history.single['id'], 8);
+      final result = await repository.sendAdminAnnouncement(
+        audience: 'user',
+        targetUserId: 4,
+        title: 'BEN güncellemesi',
+        body: 'Yeni özellikler yayında.',
+      );
+      expect(result['recipient_count'], 1);
+      expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
+        'GET /api/admin/notifications',
+        'POST /api/admin/notifications',
+      ]);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('admin announcement send rejects invalid audience and content', () async {
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    final repository = ApiConnectRepository(api);
+    try {
+      await expectLater(
+        repository.sendAdminAnnouncement(
+          audience: 'user',
+          title: 'Başlık',
+          body: 'Mesaj',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.sendAdminAnnouncement(
+          audience: 'unknown',
+          title: 'Başlık',
+          body: 'Mesaj',
+        ),
+        throwsArgumentError,
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('named live methods preserve listing, ICE and session routes', () async {
     final calls = <String>[];
     final client = MockClient((request) async {
