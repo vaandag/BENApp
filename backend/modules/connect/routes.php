@@ -255,3 +255,51 @@ if ($path === 'live/ice-servers' && $method === 'GET') {
     ben_json(['ok'=>true,'ice_servers'=>$servers,'turn_available'=>count($servers)>1]);
   }
 }
+
+/**
+ * Dispatch administrator account search and announcement history/delivery.
+ * Every path still verifies server-side administrator authorization.
+ */
+function ben_dispatch_connect_admin_routes(
+  PDO $pdo,
+  string $path,
+  string $method,
+  array $input,
+  array $query
+): void {
+if ($path === 'admin/users' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    if (!ben_is_admin_user($uid)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
+    ben_enforce_rate_limit($pdo, 'admin-user-search:'.$uid, 120, 3600);
+    $query = trim((string)($query['q'] ?? ''));
+    if (strlen($query) < 2 || strlen($query) > 40) ben_json([]);
+    ben_json(ben_admin_search_users($pdo, $query));
+  }
+  if ($path === 'admin/notifications' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    if (!ben_is_admin_user($uid)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
+    ben_enforce_rate_limit($pdo, 'admin-announcement-history:'.$uid, 120, 3600);
+    $limit = max(1, min(100, (int)($query['limit'] ?? 50)));
+    ben_json(ben_admin_announcement_history($pdo, $limit));
+  }
+  if ($path === 'admin/notifications' && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    if (!ben_is_admin_user($uid)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
+    ben_enforce_rate_limit($pdo, 'admin-announcements:'.$uid, 20, 3600);
+    $audience = trim((string)($input['audience'] ?? ''));
+    $targetUserId = isset($input['user_id']) ? (int)$input['user_id'] : null;
+    $title = (string)($input['title'] ?? '');
+    $body = (string)($input['body'] ?? '');
+    try {
+      $result = ben_admin_send_announcement(
+        $pdo, $uid, $audience, $targetUserId, $title, $body
+      );
+    } catch (DomainException $error) {
+      $status = $error->getCode() >= 400 && $error->getCode() <= 599
+        ? $error->getCode() : 422;
+      $code = $status === 404 ? 'USER_NOT_FOUND' : 'INVALID_ANNOUNCEMENT';
+      ben_error($error->getMessage(), $status, $code);
+    }
+    ben_json(['sent' => true] + $result);
+  }
+}
