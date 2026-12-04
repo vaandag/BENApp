@@ -18,7 +18,7 @@ dependencies:
   shared_preferences: ^2.5.3
   flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.1
-  file_picker: ^10.3.7
+  file_picker: ^13.4.1
   just_audio: ^0.10.5
   path_provider: ^2.1.5
   video_player: ^2.10.0
