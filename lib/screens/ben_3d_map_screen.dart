@@ -14,7 +14,6 @@ import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
-import '../features/memories/data/php_memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../services/auth_service.dart';
@@ -29,9 +28,9 @@ import 'memory_fullscreen_viewer.dart';
 class Ben3DMapScreen extends StatefulWidget {
   final List<Memory> memories;
   final WorldRepositoryContract worldRepository;
-  final SocialRepositoryContract? socialRepository;
-  final ApiClient? apiClient;
-  final MemoryRepositoryContract? memoryRepository;
+  final SocialRepositoryContract socialRepository;
+  final ApiClient apiClient;
+  final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
   final bool embedded;
   final bool profilePreview;
@@ -44,9 +43,9 @@ class Ben3DMapScreen extends StatefulWidget {
     super.key,
     required this.memories,
     required this.worldRepository,
-    this.socialRepository,
-    this.apiClient,
-    this.memoryRepository,
+    required this.socialRepository,
+    required this.apiClient,
+    required this.memoryRepository,
     required this.connectRepository,
     this.embedded = false,
     this.profilePreview = false,
@@ -65,9 +64,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   static const _style = 'https://tiles.openfreemap.org/styles/dark';
   static const _buildingsLayer = 'ben-3d-buildings';
 
-  late final ApiClient _api = widget.apiClient ?? ApiClient();
-  MemoryRepositoryContract get _memoryRepository =>
-      widget.memoryRepository ?? PhpMemoryRepository(_api);
+  late final ApiClient _api = widget.apiClient;
+  late final MemoryRepositoryContract _memoryRepository = widget.memoryRepository;
   MapLibreMapController? _controller;
   bool _loading3D = false;
   bool _styleReady = false;
