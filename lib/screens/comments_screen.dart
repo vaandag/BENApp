@@ -53,6 +53,7 @@ class CommentsScreen extends StatefulWidget {
   final int initialCount;
   final int? memoryId;
   final String? memoryKey;
+  final int? initialCommentId;
 
   const CommentsScreen({
     super.key,
@@ -60,6 +61,7 @@ class CommentsScreen extends StatefulWidget {
     this.initialCount = 0,
     this.memoryId,
     this.memoryKey,
+    this.initialCommentId,
   });
 
   @override
@@ -434,6 +436,25 @@ class _CommentsScreenState extends State<CommentsScreen> {
   List<_Comment> get _orderedComments {
     final roots = _comments.where((comment) => comment.parentCommentId == null).toList()
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    // Bring the root of the notified comment (and its replies) to the top so
+    // the destination is immediately visible when a notification is opened.
+    final focusId = widget.initialCommentId;
+    if (focusId != null) {
+      _Comment? focused;
+      for (final comment in _comments) {
+        if (comment.id == focusId) {
+          focused = comment;
+          break;
+        }
+      }
+      final rootId = focused?.parentCommentId ?? focused?.id;
+      if (rootId != null) {
+        final rootIndex = roots.indexWhere((comment) => comment.id == rootId);
+        if (rootIndex > 0) roots.insert(0, roots.removeAt(rootIndex));
+      }
+    }
+
     final ordered = <_Comment>[];
     final placed = <_Comment>{};
     for (final root in roots) {
@@ -502,6 +523,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
                               onMenu: () => _menu(index),
                               onLike: () => _toggleCommentLike(index),
                               onReply: () => _replyTo(index),
+                              highlighted: comment.id != null &&
+                                  comment.id == widget.initialCommentId,
                             ),
                           );
                         },
@@ -564,7 +587,8 @@ class _CommentCard extends StatelessWidget {
   final VoidCallback onMenu;
   final VoidCallback onLike;
   final VoidCallback onReply;
-  const _CommentCard({required this.comment, required this.time, required this.dark, required this.currentUser, required this.onMenu, required this.onLike, required this.onReply});
+  final bool highlighted;
+  const _CommentCard({required this.comment, required this.time, required this.dark, required this.currentUser, required this.onMenu, required this.onLike, required this.onReply, this.highlighted = false});
 
   @override
   Widget build(BuildContext context) {
@@ -580,8 +604,21 @@ class _CommentCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: dark ? const [BenTokens.panel2, BenTokens.night2] : const [BenTokens.paper, Color(0xFFE7E7E7)],
         ),
-        border: Border.all(color: BenTokens.cyan.withValues(alpha: dark ? .24 : .13)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .24 : .07), blurRadius: 26, offset: const Offset(0, 12))],
+        border: Border.all(
+          color: BenTokens.cyan.withValues(
+            alpha: highlighted ? .95 : (dark ? .24 : .13),
+          ),
+          width: highlighted ? 2 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: BenTokens.cyan.withValues(
+              alpha: highlighted ? .25 : (dark ? .24 : .07),
+            ),
+            blurRadius: highlighted ? 32 : 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,6 +648,24 @@ class _CommentCard extends StatelessWidget {
                     Text(time, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .42))),
                   ],
                 ),
+                if (highlighted) ...[
+                  const SizedBox(height: 7),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: BenTokens.cyan.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: const Text(
+                      'Bildirimin geldiği yorum',
+                      style: TextStyle(
+                        color: BenTokens.cyanBright,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 7),
                 Text(comment.text, style: const TextStyle(fontSize: 14.5, height: 1.38, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 9),
