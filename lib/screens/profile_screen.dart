@@ -1559,7 +1559,8 @@ class _RoundAction extends StatelessWidget {
         ),
       ),
     );
-  }}
+  }
+}
 
 class _ProfileMapLegend extends StatelessWidget {
   final int pinCount;
