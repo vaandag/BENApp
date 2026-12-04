@@ -6,9 +6,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
-final class DeviceMediaCapture implements MediaCaptureContract {
+class DeviceMediaCapture implements MediaCaptureContract {
   final ImagePicker _picker = ImagePicker();
 
+  @override
   Future<File?> takePhoto() async {
     final XFile? picked = await _picker.pickImage(
       source: ImageSource.camera,
@@ -24,6 +25,7 @@ final class DeviceMediaCapture implements MediaCaptureContract {
     return _persistPickedFile(picked);
   }
 
+  @override
   Future<File?> pickPhotoFromGallery() async {
     final XFile? picked = await _picker.pickImage(
       source: ImageSource.gallery,
@@ -39,6 +41,7 @@ final class DeviceMediaCapture implements MediaCaptureContract {
     return _persistPickedFile(picked);
   }
 
+  @override
   Future<File?> recordVideo() async {
     final XFile? picked = await _picker.pickVideo(
       source: ImageSource.camera,
@@ -54,6 +57,7 @@ final class DeviceMediaCapture implements MediaCaptureContract {
     return _persistPickedFile(picked);
   }
 
+  @override
   Future<File?> pickVideoFromGallery() async {
     final XFile? picked = await _picker.pickVideo(
       source: ImageSource.gallery,
@@ -69,6 +73,7 @@ final class DeviceMediaCapture implements MediaCaptureContract {
     return _persistPickedFile(picked);
   }
 
+  @override
   Future<File?> pickAudioFromDevice() async {
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
