@@ -10,6 +10,14 @@ final class ApiMediaRepository implements MediaRepositoryContract {
   final ApiClient _api;
 
   @override
+  ProtectedMediaRequest resolveProtectedMedia(String storedUrl) {
+    return ProtectedMediaRequest(
+      uri: _api.resolveMediaUri(storedUrl),
+      headers: Map<String, String>.unmodifiable(_api.authorizationHeaders),
+    );
+  }
+
+  @override
   Future<String> uploadMemoryMedia({
     required String filePath,
     String? idempotencyKey,
