@@ -131,10 +131,7 @@ class _MainScreenState
   Future<void> _loadUnreadNotifications() async {
     if (AuthService.currentUser?.id == null) return;
     try {
-      final result = await widget.dependencies.connect.get('notifications/unread-count');
-      final count = result is Map
-          ? int.tryParse('${result['count'] ?? 0}') ?? 0
-          : 0;
+      final count = await widget.dependencies.connect.unreadNotificationCount();
       if (!mounted || count == _unreadNotifications) return;
       setState(() => _unreadNotifications = count);
     } catch (_) {
@@ -174,7 +171,7 @@ class _MainScreenState
     final notificationId = int.tryParse('${notification['id'] ?? ''}');
     if (notificationId != null && notificationId > 0) {
       try {
-        await widget.dependencies.connect.delete('notifications/$notificationId');
+        await widget.dependencies.connect.deleteNotification(notificationId);
       } catch (_) {
         // Even if cleanup cannot reach the server, never open a dead target.
       }
@@ -191,6 +188,23 @@ class _MainScreenState
 
     if (type == 'announcement' || targetType == 'announcement') {
       await _openNotificationDetails(notification);
+      return;
+    }
+
+    if (type == 'message') {
+      final conversationUserId = targetId ?? actorId;
+      if (conversationUserId != null && conversationUserId > 0) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => MessagesScreen(
+              repository: widget.dependencies.connect,
+              initialUserId: conversationUserId,
+            ),
+          ),
+        );
+      } else {
+        await _discardUnavailableNotification(notification);
+      }
       return;
     }
 
