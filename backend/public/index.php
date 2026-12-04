@@ -132,6 +132,7 @@ try {
   ben_dispatch_social_routes($pdo, $path, $method, $input, $_GET);
   ben_dispatch_connect_routes($pdo, $path, $method, $input, $_GET, $_POST);
   ben_dispatch_connect_live_routes($pdo, $path, $method, $input, $_GET);
+  ben_dispatch_economy_routes($pdo, $path, $method, $input, $_GET);
   if ($path === 'admin/users' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     if (!ben_is_admin_user($uid)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
@@ -671,23 +672,6 @@ try {
     ben_json(['ok'=>true,'ice_servers'=>$servers,'turn_available'=>count($servers)>1]);
   }
 
-  if ($path === 'coins/gift' && $method === 'POST') {
-    $from = ben_require_user_id($pdo);
-    ben_enforce_rate_limit($pdo, 'coin-gift-user:'.$from, 60, 3600);
-    $to = (int)($input['to_user'] ?? 0);
-    $amount = (int)($input['amount'] ?? 0);
-    try {
-      ben_send_coin_gift($pdo, $from, $to, $amount);
-    } catch (DomainException $error) {
-      $status = (int)$error->getCode();
-      ben_error(
-        $error->getMessage(),
-        $status >= 400 && $status <= 599 ? $status : 422,
-        $status === 404 ? 'USER_NOT_FOUND' : 'INVALID_GIFT'
-      );
-    }
-    ben_ok();
-  }
   http_response_code(404); echo json_encode(['ok'=>false,'message'=>'Endpoint bulunamadı']);
 } catch (Throwable $e) {
   error_log(sprintf(

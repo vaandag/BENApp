@@ -138,18 +138,6 @@ if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
     ben_json(['ok'=>true,'message'=>$message]);
   }
 
-  if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
-    $uid = ben_require_user_id($pdo);
-    ben_enforce_rate_limit($pdo, 'live-gift-user:'.$uid, 30, 3600);
-    try {
-      $result = ben_send_live_gift($pdo, $uid, (int)$m[1], trim((string)($input['gift_key'] ?? '')));
-    } catch (DomainException $error) {
-      $status = (int)$error->getCode();
-      ben_error($error->getMessage(), $status >= 400 && $status <= 599 ? $status : 422, 'LIVE_GIFT_FAILED');
-    }
-    ben_json(['ok'=>true] + $result);
-  }
-
   if ($path === 'live' && $method === 'GET') {
     ben_prune_stale_live_sessions($pdo);
     $sql = "SELECT l.*,u.username,u.avatar_url,(SELECT COUNT(*) FROM live_peers lp WHERE lp.live_id=l.id AND lp.role='viewer' AND lp.last_seen_at > datetime('now','-30 seconds')) viewers FROM lives l LEFT JOIN users u ON u.id=l.user_id WHERE l.status='live' ORDER BY l.id DESC";
