@@ -1,6 +1,7 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V292 on `ui/ben-design-system-v1`
+**Current baseline:** V328 on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V328_STATUS.md`
 
 ## Stage 0 — Baseline and guardrails
 
@@ -36,7 +37,7 @@
 - [x] Preserve existing notification destinations and endpoint payloads.
 - [x] Apply bilateral block filtering and rate limits to server-side user discovery.
 - [x] Move live-session, live-chat, peer/signaling, regional chat, ICE and admin announcement route groups into the Connect backend module.
-- [ ] Add focused tests for message ownership, unread counts and live cleanup at the client boundary.
+- [x] Add focused client-boundary tests for message ownership, notification unread/read behavior, live-chat routes and live cleanup.
 
 ## Stage 4 — Trust + Intelligence
 
@@ -52,6 +53,17 @@
 - [ ] Build BEN Web as another client of the same platform services.
 - [ ] Evaluate desktop only after shared identity, navigation concepts and responsive design contracts are stable.
 
+## Stage 7 — Native feature integration
+
+- [x] Route profile editing, progression, account deletion, and avatar uploads through Social, Identity and Media.
+- [x] Route notification inbox, direct messages, regional chat, live chat and admin announcements through Connect.
+- [x] Route reports, block actions and moderation through Trust.
+- [x] Route regional-room creation and the single 3D map through World.
+- [x] Route coin transfers/live gifts through Economy from the live UI.
+- [x] Keep the 2D map deprecated and out of the primary navigation.
+- [ ] Finish device-level validation for camera/pin lifecycle, upload retry, notification deep links and moderation journeys.
+- [ ] Connect APNs/FCM native delivery if remote push notifications are required for the release scope.
+
 ## Execution rules
 
 - One domain extraction per coherent change set.
@@ -64,7 +76,7 @@
 
 ## Current implementation milestone
 
-The client has live domain boundaries for Identity, Memory, World, Social, Connect, Trust, Intelligence and Media. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and legacy include bridges. The backend remains one PHP modular monolith and the database path is unchanged.
+The client has live domain boundaries and adapters for Identity, Memory, World, Social, Connect, Trust, Intelligence, Media and Economy. `AppDependencies` is the composition root. Profile, search, comments, messaging, notification, Community, admin, live chat, media upload and memory-detail flows consume their domain repositories. The PHP backend has domain-owned helpers and route dispatchers for Identity, Memory, Social, Connect, Trust, Media, Economy and World. Existing `/api` paths and payload shapes are preserved through the public adapter and compatibility includes. The backend remains one PHP modular monolith and the database path is unchanged. The V328 quality-only workflow passed PHP behavior tests, Flutter analysis and 74 Flutter tests.
 
 ## Stage 6 — Backend modular monolith
 
@@ -77,4 +89,4 @@ The client has live domain boundaries for Identity, Memory, World, Social, Conne
 - [x] Extract Economy coin transfer and live-gift transaction logic.
 - [x] Move shared HTTP, auth/session/rate limiting, schema and database bootstrap under `backend/core/`.
 - [x] Move Identity, Memory, Social, Connect, Trust, Media, Economy and World API route groups behind module dispatchers while retaining the public route adapter.
-- [ ] Run the existing PHP behavior suite through the legacy compatibility includes during the next user-started Run workflow verification.
+- [x] Run PHP syntax and backend behavior tests through the quality-only workflow; latest V328 run passed.
