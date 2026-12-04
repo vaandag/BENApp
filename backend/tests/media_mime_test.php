@@ -10,6 +10,11 @@ $cases = [
   'webm' => ["\x1A\x45\xDF\xA3BEN", 'video/webm'],
   'mp4' => [pack('N', 16) . 'ftypisom', 'video/mp4'],
   'quicktime' => [pack('N', 16) . 'ftypqt  ', 'video/quicktime'],
+  'mp3' => ['ID3' . str_repeat("\0", 12), 'audio/mpeg'],
+  'wav' => ['RIFF' . pack('V', 36) . 'WAVEfmt ', 'audio/wav'],
+  'ogg' => ['OggS' . str_repeat("\0", 12), 'audio/ogg'],
+  'flac' => ['fLaC' . str_repeat("\0", 12), 'audio/flac'],
+  'm4a' => [pack('N', 16) . 'ftypM4A ', 'audio/mp4'],
 ];
 
 foreach ($cases as $label => [$bytes, $expected]) {
