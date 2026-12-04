@@ -719,6 +719,7 @@ class _HomeScreenState extends State<HomeScreen>
           memories: widget.memories,
           worldRepository: widget.worldRepository,
           socialRepository: widget.socialRepository,
+          apiClient: widget.apiClient,
           mediaRepository: widget.mediaRepository,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
