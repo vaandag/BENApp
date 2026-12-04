@@ -10,6 +10,27 @@ final class ApiMediaRepository implements MediaRepositoryContract {
   final ApiClient _api;
 
   @override
+  Future<String> uploadMemoryMedia({required String filePath}) async {
+    final normalized = filePath.trim();
+    if (normalized.isEmpty) {
+      throw ArgumentError('Anı medya dosyasının yolu gerekli.');
+    }
+    final file = File(normalized);
+    if (!await file.exists()) {
+      throw FileSystemException('Anı medya dosyası bulunamadı.', normalized);
+    }
+    final url = await _api.uploadFile(
+      normalized,
+      field: 'media',
+      endpoint: 'uploads/media',
+    );
+    if (url.trim().isEmpty) {
+      throw const FormatException('Medya yüklemesi geçerli adres döndürmedi.');
+    }
+    return url;
+  }
+
+  @override
   Future<String> uploadAvatar({required String filePath}) async {
     final normalized = filePath.trim();
     if (normalized.isEmpty) {
