@@ -48,7 +48,7 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
         (_scroll.position.maxScrollExtent - _scroll.position.pixels) < 42;
     try {
       final result = await widget.connectRepository.getLiveChat(widget.liveId);
-      if (!mounted || result is! Map) return;
+      if (!mounted) return;
       final rawMessages = result['messages'] is List ? result['messages'] as List : const [];
       final rawGifts = result['gifts'] is List ? result['gifts'] as List : const [];
       setState(() {
