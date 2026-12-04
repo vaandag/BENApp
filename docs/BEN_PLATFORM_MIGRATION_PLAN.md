@@ -74,6 +74,7 @@
 - [x] Route reports, block actions and moderation through Trust.
 - [x] Route regional-room creation and the single 3D map through World.
 - [x] Route coin transfers/live gifts through Economy from the live UI.
+- [x] Refresh the authenticated user's cached coin balance from the live-gift receipt after a successful transfer.
 - [x] Make coin gifts and live-room gifts idempotent using sender-scoped request keys; duplicate retries do not debit twice and conflicting key reuse is rejected.
 - [x] Keep the 2D map deprecated and out of the primary navigation.
 - [x] Route protected media retrieval for profile, public profile, search, fullscreen/detail and timeline paths through the Media contract.

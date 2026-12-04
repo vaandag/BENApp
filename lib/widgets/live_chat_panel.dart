@@ -133,11 +133,24 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
       _pendingGiftKey = giftKey;
       _pendingGiftRequestId = requestId;
 
-      await widget.economyRepository.sendLiveGift(
+      final receipt = await widget.economyRepository.sendLiveGift(
         liveId: widget.liveId,
         giftKey: giftKey,
         idempotencyKey: requestId,
       );
+      final senderBalance = int.tryParse('${receipt['sender_balance'] ?? ''}');
+      final currentUser = AuthService.currentUser;
+      if (senderBalance != null && senderBalance >= 0 && currentUser != null) {
+        AuthService.currentUser = BenUser.fromJson({
+          ...currentUser.toJson(),
+          'coins': senderBalance,
+        });
+        try {
+          await AuthService.persistCurrentUser();
+        } catch (_) {
+          // The confirmed server balance remains authoritative for the session.
+        }
+      }
       _pendingGiftKey = null;
       _pendingGiftRequestId = null;
       await _load();
