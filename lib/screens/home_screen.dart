@@ -652,7 +652,12 @@ class _HomeScreenState extends State<HomeScreen>
     if (memory == null || !_canManageFeedMemory(memory)) return;
 
     final updated = await Navigator.of(context).push<Memory>(
-      MaterialPageRoute(builder: (_) => EditMemoryScreen(memory: memory)),
+      MaterialPageRoute(
+        builder: (_) => EditMemoryScreen(
+          memory: memory,
+          memoryRepository: widget.memoryRepository,
+        ),
+      ),
     );
     if (!mounted || updated == null) return;
     await widget.onRefresh?.call();
@@ -813,6 +818,11 @@ class _HomeScreenState extends State<HomeScreen>
           for (final memory in [...widget.memories, ...widget.connectionMemories])
             memory.id: memory,
         }.values.toList(),
+        socialRepository: widget.socialRepository,
+        apiClient: widget.apiClient,
+        memoryRepository: widget.memoryRepository,
+        connectRepository: widget.connectRepository,
+        trustRepository: widget.trustRepository,
       ),
     );
   }
@@ -849,7 +859,22 @@ class _StoryViewer extends StatefulWidget {
   final List<_DemoPerson> people;
   final int initialIndex;
   final List<Memory> memories;
-  const _StoryViewer({required this.people, required this.initialIndex, required this.memories});
+  final SocialRepositoryContract socialRepository;
+  final ApiClient apiClient;
+  final MemoryRepositoryContract memoryRepository;
+  final ConnectRepositoryContract connectRepository;
+  final TrustRepositoryContract trustRepository;
+
+  const _StoryViewer({
+    required this.people,
+    required this.initialIndex,
+    required this.memories,
+    required this.socialRepository,
+    required this.apiClient,
+    required this.memoryRepository,
+    required this.connectRepository,
+    required this.trustRepository,
+  });
 
   @override
   State<_StoryViewer> createState() => _StoryViewerState();
