@@ -59,6 +59,25 @@ class _MainScreenState
   late final MemoryRepository _repository;
   late final MemoryRepositoryContract _phpRepository;
   late final PendingMemorySync _pendingMemorySync;
+
+  int? get _activeUserId {
+    final id = AuthService.currentUser?.id;
+    return id != null && id > 0 ? id : null;
+  }
+
+  Future<Set<String>> _pendingIdsForCurrentUser() async {
+    final userId = _activeUserId;
+    if (userId == null) return <String>{};
+
+    // Legacy entries migrate only when the locally stored owner matches.
+    await _pendingMemorySync.migrateLegacy(
+      userId: userId,
+      isOwnedByUser: (id) async =>
+          (await _repository.getById(id))?.ownerId == userId,
+    );
+    return _pendingMemorySync.ids(userId: userId);
+  }
+
   bool _syncingPending = false;
   Timer? _notificationTimer;
   int _unreadNotifications = 0;
@@ -314,8 +333,14 @@ class _MainScreenState
       final connections = connectionsPage.items;
       if (!mounted || generation != _feedGeneration) return;
       final local = await _repository.getAll();
-      final pendingIds = await _pendingMemorySync.ids();
-      final pendingLocal = local.where((memory) => pendingIds.contains(memory.id));
+      final pendingIds = await _pendingIdsForCurrentUser();
+      final activeUserId = _activeUserId;
+      final pendingLocal = local.where(
+        (memory) =>
+            activeUserId != null &&
+            memory.ownerId == activeUserId &&
+            pendingIds.contains(memory.id),
+      );
       final remoteIds = remote.map((memory) => memory.id).toSet();
       final visible = [
         ...remote,
@@ -365,8 +390,14 @@ class _MainScreenState
       final connections = connectionsPage.items;
       if (!mounted || generation != _feedGeneration) return;
       final local = await _repository.getAll();
-      final pendingIds = await _pendingMemorySync.ids();
-      final pendingLocal = local.where((memory) => pendingIds.contains(memory.id));
+      final pendingIds = await _pendingIdsForCurrentUser();
+      final activeUserId = _activeUserId;
+      final pendingLocal = local.where(
+        (memory) =>
+            activeUserId != null &&
+            memory.ownerId == activeUserId &&
+            pendingIds.contains(memory.id),
+      );
       final remoteIds = remote.map((memory) => memory.id).toSet();
       final visible = [
         ...remote,
@@ -460,24 +491,37 @@ class _MainScreenState
   }
 
   Future<void> _syncPendingMemories({String? feedbackId}) async {
-    if (_syncingPending) return;
+    final userId = _activeUserId;
+    if (_syncingPending || userId == null) return;
     _syncingPending = true;
     try {
-      final pendingIds = await _pendingMemorySync.ids();
+      final pendingIds = await _pendingMemorySync.ids(userId: userId);
       for (final id in pendingIds) {
+        if (_activeUserId != userId) break;
         final memory = await _repository.getById(id);
         if (memory == null) {
-          await _pendingMemorySync.remove(id);
+          await _pendingMemorySync.remove(id, userId: userId);
+          continue;
+        }
+
+        // Never publish a local draft under another account's session.
+        if (memory.ownerId != userId) {
+          await _pendingMemorySync.remove(id, userId: userId);
           continue;
         }
 
         try {
-          final storedMemory = await _publishMemoryToServer(memory);
+          final storedMemory = await _publishMemoryToServer(
+            memory,
+            expectedUserId: userId,
+          );
+          if (_activeUserId != userId) break;
 
           // A user may delete a draft while its upload is in flight. If the
           // queue entry or local record disappeared, remove the server copy
           // instead of resurrecting the deleted memory.
-          final stillQueued = (await _pendingMemorySync.ids()).contains(id);
+          final stillQueued =
+              (await _pendingMemorySync.ids(userId: userId)).contains(id);
           final stillStored = await _repository.getById(id);
           if (!stillQueued || stillStored == null) {
             final remoteId = int.tryParse(storedMemory.id);
@@ -491,7 +535,7 @@ class _MainScreenState
             continue;
           }
 
-          await _pendingMemorySync.remove(id);
+          await _pendingMemorySync.remove(id, userId: userId);
           await _repository.remove(memory.id);
           await _repository.add(storedMemory);
 
@@ -510,8 +554,8 @@ class _MainScreenState
             _showMessage('Anın BEN dünyasına bırakıldı.');
           }
         } catch (error) {
-          // Keep the ID in the persistent queue and show the actual failure.
-          if (id == feedbackId && mounted) {
+          // Keep the ID in its original account queue and show the actual failure.
+          if (id == feedbackId && mounted && _activeUserId == userId) {
             _showSyncFailure(id, error);
           }
         }
@@ -521,7 +565,13 @@ class _MainScreenState
     }
   }
 
-  Future<Memory> _publishMemoryToServer(Memory memory) async {
+  Future<Memory> _publishMemoryToServer(
+    Memory memory, {
+    required int expectedUserId,
+  }) async {
+    if (memory.ownerId != expectedUserId || _activeUserId != expectedUserId) {
+      throw StateError('Anı senkronizasyonu hesap değiştiği için durduruldu.');
+    }
     var remoteMemory = memory;
     final hasRemoteMedia = memory.mediaUrl?.trim().isNotEmpty == true;
 
@@ -567,6 +617,9 @@ class _MainScreenState
       await _repository.replace(remoteMemory);
     }
 
+    if (_activeUserId != expectedUserId) {
+      throw StateError('Anı senkronizasyonu hesap değiştiği için durduruldu.');
+    }
     final remoteId = await _phpRepository.create(
       remoteMemory,
       clientId: memory.id,
@@ -607,37 +660,47 @@ class _MainScreenState
       _showMessage('Konum alınamadı. Konum hizmetini açıp tekrar dene.');
       return;
     }
-    // Save locally first so a temporary network/backend failure never makes
-    // the user's newly created memory disappear. The remote copy is attempted
-    // immediately afterwards and replaces the local draft when successful.
-    await _repository.remove(memory.id);
-    await _repository.add(memory);
+    final userId = _activeUserId;
+    if (userId == null) {
+      _showMessage('Anı kaydetmek için yeniden giriş yapmalısın.');
+      return;
+    }
+
+    // Persist the owner before queueing so account changes cannot adopt a draft.
+    final ownedMemory = memory.copyWith(
+      ownerId: userId,
+      ownerUsername: AuthService.currentUser?.username,
+    );
+    await _repository.remove(ownedMemory.id);
+    await _repository.add(ownedMemory);
     if (mounted) {
       setState(() {
-        if (!_memories.any((existing) => existing.id == memory.id)) {
-          _memories = [memory, ..._memories];
+        if (!_memories.any((existing) => existing.id == ownedMemory.id)) {
+          _memories = [ownedMemory, ..._memories];
         }
       });
     }
 
-    await _pendingMemorySync.add(memory.id);
-    if (mounted) {
+    await _pendingMemorySync.add(ownedMemory.id, userId: userId);
+    if (mounted && _activeUserId == userId) {
       setState(() {
-        if (!_memories.any((existing) => existing.id == memory.id)) {
-          _memories = [memory, ..._memories];
+        if (!_memories.any((existing) => existing.id == ownedMemory.id)) {
+          _memories = [ownedMemory, ..._memories];
         }
-        _selectedIndex = memory.type == MemoryType.location ? 1 : 0;
+        _selectedIndex = ownedMemory.type == MemoryType.location ? 1 : 0;
       });
-      BENNavigationBridge.select(memory.type == MemoryType.location ? 1 : 0);
+      BENNavigationBridge.select(ownedMemory.type == MemoryType.location ? 1 : 0);
     }
 
-    // Do not make the user wait on the network. The persistent queue owns the
-    // upload and automatically retries after a connection returns.
-    unawaited(_syncPendingMemories(feedbackId: memory.id));
+    // Do not make the user wait on the network. The account-scoped queue owns
+    // the upload and automatically retries after a connection returns.
+    unawaited(_syncPendingMemories(feedbackId: ownedMemory.id));
   }
 
   Future<bool> _deleteMemory(Memory memory) async {
-    final pendingIds = await _pendingMemorySync.ids();
+    final userId = _activeUserId;
+    if (userId == null || memory.ownerId != userId) return false;
+    final pendingIds = await _pendingMemorySync.ids(userId: userId);
     final isPendingLocal = pendingIds.contains(memory.id);
 
     try {
@@ -648,7 +711,7 @@ class _MainScreenState
         }
         await _phpRepository.deleteById(id);
       }
-      await _pendingMemorySync.remove(memory.id);
+      await _pendingMemorySync.remove(memory.id, userId: userId);
       await _repository.remove(memory.id);
       await _refreshMemories();
       if (mounted) _showMessage('Anı silindi.');
