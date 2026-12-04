@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/network/api_client.dart';
-import '../features/trust/data/api_trust_repository.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 
 class TrustSafetyActions {
@@ -21,7 +19,7 @@ class TrustSafetyActions {
     BuildContext context, {
     required String targetType,
     required int targetId,
-    TrustRepositoryContract? repository,
+    required TrustRepositoryContract repository,
   }) async {
     if (targetId <= 0) return;
     var reason = 'other';
@@ -85,8 +83,7 @@ class TrustSafetyActions {
       return;
     }
     try {
-      final trust = repository ?? ApiTrustRepository(ApiClient());
-      await trust.submitReport(
+      await repository.submitReport(
         targetType: targetType,
         targetId: targetId,
         reason: selected,
@@ -136,8 +133,7 @@ class TrustSafetyActions {
     );
     if (confirmed != true || !context.mounted) return;
     try {
-      final trust = repository ?? ApiTrustRepository(ApiClient());
-      await trust.blockUser(userId);
+      await repository.blockUser(userId);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('@$username engellendi.')),
