@@ -697,7 +697,10 @@ class _MainScreenState
           )
         : const SizedBox.shrink(key: PageStorageKey('ben-world-map-placeholder'));
 
-    final messagesPage = const MessagesScreen(key: PageStorageKey('ben-messages'));
+    final messagesPage = MessagesScreen(
+      key: const PageStorageKey('ben-messages'),
+      repository: widget.dependencies.connect,
+    );
     final profilePage = ProfileScreen(
       key: const PageStorageKey('ben-profile'),
       memories: _memories,

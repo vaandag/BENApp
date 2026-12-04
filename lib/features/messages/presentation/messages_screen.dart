@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../widgets/ben_cosmic_backdrop.dart';
 import '../../../widgets/ben_surface.dart';
-import '../../../core/network/api_client.dart';
+import '../domain/connect_repository_contract.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../models/memory.dart';
 import '../../../services/auth_service.dart';
@@ -12,10 +12,12 @@ import '../../../widgets/ben_button.dart';
 
 class MessagesScreen extends StatefulWidget {
   final Memory? memoryToShare;
+  final ConnectRepositoryContract repository;
 
   const MessagesScreen({
     super.key,
     this.memoryToShare,
+    required this.repository,
   });
 
   @override
@@ -53,7 +55,7 @@ class _Chat {
 class _MessagesScreenState extends State<MessagesScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
-  final _api = ApiClient();
+  late final ConnectRepositoryContract _repository;
 
   List<_Chat> _chats = [];
   List<_Chat> _people = [];
@@ -69,6 +71,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository;
     _load();
     _inboxPollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
       if (!mounted || _query.trim().isNotEmpty || _refreshing) return;
@@ -89,7 +92,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     _refreshing = true;
     try {
-      final raw = await _api.get(
+      final raw = await _repository.get(
         'messages/conversations',
         query: {
           'user_id': '$uid',
@@ -145,7 +148,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     _peopleSearchDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
-        final raw = await _api.get(
+        final raw = await _repository.get(
           'users',
           query: {'q': query},
         );
@@ -302,6 +305,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       MaterialPageRoute(
                         builder: (_) => _ChatScreen(
                           chat: list[i],
+                          repository: _repository,
                           sharedText: widget.memoryToShare == null
                               ? null
                               : _shareText(widget.memoryToShare!),
@@ -486,10 +490,12 @@ class _Message {
 
 class _ChatScreen extends StatefulWidget {
   final _Chat chat;
+  final ConnectRepositoryContract repository;
   final String? sharedText;
 
   const _ChatScreen({
     required this.chat,
+    required this.repository,
     this.sharedText,
   });
 
@@ -499,7 +505,7 @@ class _ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<_ChatScreen> {
   final _controller = TextEditingController();
-  final _api = ApiClient();
+  late final ConnectRepositoryContract _repository;
   final ScrollController _scrollController = ScrollController();
   Timer? _pollTimer;
 
@@ -511,6 +517,7 @@ class _ChatScreenState extends State<_ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository;
     _load();
     _pollTimer = Timer.periodic(
       const Duration(seconds: 5),
@@ -524,7 +531,7 @@ class _ChatScreenState extends State<_ChatScreen> {
     _polling = true;
 
     try {
-      final raw = await _api.get(
+      final raw = await _repository.get(
         'messages',
         query: {'with_user_id': '${widget.chat.id}'},
       );
@@ -558,7 +565,7 @@ class _ChatScreenState extends State<_ChatScreen> {
         _scrollToLatest();
       }
 
-      await _api.post(
+      await _repository.post(
         'messages/read',
         body: {'with_user_id': widget.chat.id},
       );
@@ -588,7 +595,7 @@ class _ChatScreenState extends State<_ChatScreen> {
     }
 
     try {
-      final raw = await _api.get(
+      final raw = await _repository.get(
         'messages',
         query: {
           'user_id': '$uid',
@@ -618,7 +625,7 @@ class _ChatScreenState extends State<_ChatScreen> {
         setState(() => _messages = loaded);
       }
 
-      await _api.post(
+      await _repository.post(
         'messages/read',
         body: {
           'user_id': uid,
@@ -650,7 +657,7 @@ class _ChatScreenState extends State<_ChatScreen> {
     setState(() => _sending = true);
 
     try {
-      final r = await _api.post(
+      final r = await _repository.post(
         'messages',
         body: {
           'sender_id': uid,
@@ -727,7 +734,7 @@ class _ChatScreenState extends State<_ChatScreen> {
               }
 
               try {
-                await _api.post(
+                await _repository.post(
                   'messages/${m.id}/edit',
                   body: {
                     'user_id':
@@ -757,7 +764,7 @@ class _ChatScreenState extends State<_ChatScreen> {
     final m = _messages[i];
 
     try {
-      await _api.delete('messages/${m.id}');
+      await _repository.delete('messages/${m.id}');
 
       if (mounted) {
         setState(() => _messages.removeAt(i));
