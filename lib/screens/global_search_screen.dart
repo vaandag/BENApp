@@ -6,8 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/memories/data/php_memory_repository.dart';
-import '../features/social/data/api_social_repository.dart';
-import '../features/social/domain/social_repository_contract.dart';
+import '../features/intelligence/domain/discovery_search_service.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
@@ -17,11 +16,13 @@ import 'user_search_screen.dart';
 class GlobalSearchScreen extends StatefulWidget {
   final SocialRepositoryContract? socialRepository;
   final TrustRepositoryContract? trustRepository;
+  final DiscoverySearchService? discoverySearch;
 
   const GlobalSearchScreen({
     super.key,
     this.socialRepository,
     this.trustRepository,
+    this.discoverySearch,
   });
 
   @override
@@ -30,9 +31,8 @@ class GlobalSearchScreen extends StatefulWidget {
 
 class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   final TextEditingController _controller = TextEditingController();
-  final ApiClient _api = ApiClient();
-  late final PhpMemoryRepository _memories = PhpMemoryRepository(_api);
-  late final SocialRepositoryContract _socialRepository;
+  late final DiscoverySearchService _searchService;
+
   Timer? _debounce;
   int _generation = 0;
   int _tab = 0;
@@ -44,7 +44,11 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   @override
   void initState() {
     super.initState();
-    _socialRepository = widget.socialRepository ?? ApiSocialRepository(_api);
+    final api = ApiClient();
+    _searchService = widget.discoverySearch ?? DiscoverySearchService(
+      socialRepository: widget.socialRepository ?? ApiSocialRepository(api),
+      memoryRepository: PhpMemoryRepository(api),
+    );
   }
 
   @override
@@ -73,18 +77,14 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
 
   Future<void> _search(String query, int generation) async {
     try {
-      final results = await Future.wait<dynamic>([
-        _socialRepository.searchUsers(query),
-        _memories.list(query: query, scope: 'discover', limit: 50),
-      ]);
+      final results = await _searchService.search(
+        query,
+        excludeUserId: AuthService.currentUser?.id,
+      );
       if (!mounted || generation != _generation) return;
-      final userRows = results[0] as List<Map<String, dynamic>>;
-      final currentId = AuthService.currentUser?.id;
       setState(() {
-        _users = userRows
-            .where((row) => int.tryParse('${row['id']}') != currentId)
-            .toList(growable: false);
-        _posts = results[1] is List ? results[1] as List<Memory> : <Memory>[];
+        _users = results.users;
+        _posts = results.memories;
         _loading = false;
       });
     } catch (_) {
@@ -176,7 +176,6 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: id <= 0 ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(
               userId: id,
-              repository: _socialRepository,
               trustRepository: widget.trustRepository,
             ))),
           );

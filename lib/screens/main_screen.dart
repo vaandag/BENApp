@@ -950,6 +950,7 @@ class _MainScreenState
         builder: (_) => GlobalSearchScreen(
           socialRepository: widget.dependencies.social,
           trustRepository: widget.dependencies.trust,
+          discoverySearch: widget.dependencies.discoverySearch,
         ),
       ),
     );
