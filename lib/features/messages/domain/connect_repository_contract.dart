@@ -1,3 +1,5 @@
+import 'notification_feed.dart';
+
 /// Domain-facing operations for BEN Connect.
 ///
 /// Generic requests remain available for existing messaging/notification
@@ -9,6 +11,11 @@ abstract interface class ConnectRepositoryContract {
   Future<dynamic> delete(String endpoint);
 
   Future<List<Map<String, dynamic>>> listNotifications({int? userId});
+
+  Future<NotificationFeed> fetchNotificationFeed({
+    int afterId = 0,
+    int limit = 50,
+  });
 
   Future<int> unreadNotificationCount();
 
