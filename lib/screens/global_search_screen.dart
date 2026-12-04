@@ -3,7 +3,7 @@ import 'dart:async';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 
-import '../core/network/api_client.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/intelligence/domain/discovery_search_service.dart';
@@ -20,7 +20,7 @@ class GlobalSearchScreen extends StatefulWidget {
   final TrustRepositoryContract trustRepository;
   final MemoryRepositoryContract memoryRepository;
   final DiscoverySearchService discoverySearch;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
 
   const GlobalSearchScreen({
@@ -29,7 +29,7 @@ class GlobalSearchScreen extends StatefulWidget {
     required this.trustRepository,
     required this.memoryRepository,
     required this.discoverySearch,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.connectRepository,
   });
 
@@ -204,7 +204,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               repository: widget.socialRepository,
               trustRepository: widget.trustRepository,
               memoryRepository: _memoryRepository,
-              apiClient: widget.apiClient,
+              mediaRepository: widget.mediaRepository,
               connectRepository: widget.connectRepository,
             ))),
           );
@@ -222,7 +222,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               : memory.text?.trim().isNotEmpty == true ? memory.text! : 'Konum anısı';
           final tags = memory.tags.map((tag) => '#$tag').join('  ');
           return ListTile(
-            leading: _MemorySearchThumb(memory: memory, apiClient: widget.apiClient),
+            leading: _MemorySearchThumb(memory: memory, mediaRepository: widget.mediaRepository),
             title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
             subtitle: Text([
               if (memory.ownerUsername?.isNotEmpty == true) '@${memory.ownerUsername}',
@@ -233,7 +233,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               memory: memory,
               memories: _posts,
               socialRepository: widget.socialRepository,
-              apiClient: widget.apiClient,
+              mediaRepository: widget.mediaRepository,
               memoryRepository: _memoryRepository,
               connectRepository: widget.connectRepository,
               trustRepository: widget.trustRepository,
@@ -244,9 +244,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
 }
 
 class _MemorySearchThumb extends StatelessWidget {
-  const _MemorySearchThumb({required this.memory, required this.apiClient});
+  const _MemorySearchThumb({required this.memory, required this.mediaRepository});
   final Memory memory;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -262,8 +262,8 @@ class _MemorySearchThumb extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Image.network(
-        apiClient.resolveMediaUri(url).toString(),
-        headers: apiClient.authorizationHeaders,
+        mediaRepository.resolveProtectedMedia(url).uri.toString(),
+        headers: mediaRepository.resolveProtectedMedia(url).headers,
         width: 52,
         height: 52,
         fit: BoxFit.cover,
