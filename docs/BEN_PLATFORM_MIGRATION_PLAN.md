@@ -22,7 +22,7 @@
 - [x] Scope pending offline Memory sync queues by authenticated account.
 - [x] Persist the local draft owner before queueing and stop sync on account change.
 - [x] Migrate legacy unscoped queue entries only after local owner verification.
-- [ ] Continue removing remaining direct transport construction from feature screens; Home feed/story previews and some 3D World/map cards still retain ApiClient for presentation media.
+- [x] Move protected media URL resolution in Home feed/story previews and 3D World/map cards behind the Media repository contract; remove the remaining screen-level ApiClient media dependency from the legacy Explore/map-detail flow.
 - [x] Introduce a shared immutable cursor-page envelope for Memory and Connect notification feeds.
 - [x] Preserve backend error codes and request-correlation IDs in typed client exceptions.
 - [x] Carry request IDs through JSON and multipart transport failures.
@@ -45,6 +45,7 @@
 - [x] Isolate direct messaging and notification operations behind Connect.
 - [x] Preserve existing notification destinations and endpoint payloads.
 - [x] Keep destination metadata in incremental Connect feed responses.
+- [x] Remove generic `get/post/delete` passthroughs from the Connect contract; presentation layers use explicit domain operations only.
 - [x] Save sender/conversation targets on new message notifications.
 - [x] Save exact comment IDs on comment/reply/comment-like notifications and route them to the highlighted comment.
 - [x] Apply bilateral block filtering and rate limits to server-side user discovery.

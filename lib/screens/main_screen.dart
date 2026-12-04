@@ -5,7 +5,6 @@ import 'dart:ui';
 
 import '../core/theme/app_tokens.dart';
 import '../core/di/app_dependencies.dart';
-import '../core/network/api_client.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/presentation/messages_screen.dart';
 

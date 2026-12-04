@@ -32,15 +32,11 @@ Widget _benDarkTileBuilder(BuildContext _, Widget tileWidget, TileImage __) {
   );
 }
 
-/// BEN WORLD / Harita — stable spatial memory explorer.
+/// Legacy 2D map implementation retained only for compatibility.
 ///
-/// The main navigation uses this pure-Flutter map. Native MapLibre remains a
-/// separate experimental 3D surface, but it is no longer part of the primary
-/// iOS navigation path. Memory points are shown as scale-aware clusters rather
-/// than a wall of identical pins, and selection is driven by a deterministic
-/// location-aware discovery score. The raster basemap is visually transformed
-/// at tile level so the BEN dark visual identity stays intact while the map
-/// provider remains swappable through BenMapConfig.
+/// BEN's main navigation uses the single MapLibre 3D surface in
+/// [Ben3DMapScreen]. This deprecated FlutterMap implementation is not part of
+/// the active five-tab navigation and must not be introduced into new flows.
 @Deprecated('BEN uses Ben3DMapScreen as its primary and only map surface.')
 class MapScreen extends StatefulWidget {
   final List<Memory> memories;
