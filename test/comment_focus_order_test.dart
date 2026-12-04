@@ -57,6 +57,20 @@ void main() {
     expect(ordered.map((comment) => comment.id), [3, 1, 2]);
   });
 
+  test('nested notification reply keeps every parent before the target', () {
+    final comments = <_Comment>[
+      (id: 1, parentId: null, createdAt: _time(0)),
+      (id: 2, parentId: 1, createdAt: _time(1)),
+      (id: 3, parentId: 1, createdAt: _time(2)),
+      (id: 4, parentId: 2, createdAt: _time(3)),
+      (id: 5, parentId: null, createdAt: _time(0)),
+    ];
+
+    final ordered = _order(comments, focusId: 4);
+
+    expect(ordered.map((comment) => comment.id), [1, 2, 4, 3, 5]);
+  });
+
   test('orphaned target comment is still surfaced before other orphans', () {
     final comments = <_Comment>[
       (id: 1, parentId: 90, createdAt: _time(0)),
