@@ -39,6 +39,37 @@ void main() {
     }
   });
 
+  test('memory media upload uses the shared protected media route', () async {
+    final directory = await Directory.systemTemp.createTemp('ben-memory-media-');
+    final file = File('${directory.path}/memory-photo.jpg');
+    await file.writeAsBytes([8, 7, 6, 5]);
+
+    final api = ApiClient(
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/uploads/media');
+        expect(request.headers['content-type'], startsWith('multipart/form-data'));
+        expect(request.body, contains('name="media"'));
+        expect(request.body, contains('filename="memory-photo.jpg"'));
+        return http.Response(
+          '{"ok":true,"url":"/api/media/memory-photo.jpg"}',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      final url = await ApiMediaRepository(api).uploadMemoryMedia(
+        filePath: file.path,
+      );
+      expect(url, '/api/media/memory-photo.jpg');
+    } finally {
+      await api.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('avatar upload rejects an empty or missing file before network', () async {
     var calls = 0;
     final api = ApiClient(
