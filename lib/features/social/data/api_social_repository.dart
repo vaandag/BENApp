@@ -24,7 +24,7 @@ final class ApiSocialRepository implements SocialRepositoryContract {
   }) async {
     final result = await _api.get(
       'users/$userId',
-      query: if (viewerId == null) null else {'viewer_id': '$viewerId'},
+      query: viewerId == null ? null : {'viewer_id': '$viewerId'},
     );
     if (result is! Map) {
       throw const FormatException('Kullanıcı profili geçersiz biçimde döndü.');
