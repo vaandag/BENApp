@@ -49,6 +49,7 @@ void main() {
         expect(request.method, 'POST');
         expect(request.url.path, '/api/uploads/media');
         expect(request.headers['content-type'], startsWith('multipart/form-data'));
+        expect(request.headers['x-upload-id'], 'memory-local-123');
         expect(request.body, contains('name="media"'));
         expect(request.body, contains('filename="memory-photo.jpg"'));
         return http.Response(
@@ -62,6 +63,7 @@ void main() {
     try {
       final url = await ApiMediaRepository(api).uploadMemoryMedia(
         filePath: file.path,
+        idempotencyKey: 'memory-local-123',
       );
       expect(url, '/api/media/memory-photo.jpg');
     } finally {

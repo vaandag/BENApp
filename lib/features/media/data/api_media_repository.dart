@@ -10,7 +10,10 @@ final class ApiMediaRepository implements MediaRepositoryContract {
   final ApiClient _api;
 
   @override
-  Future<String> uploadMemoryMedia({required String filePath}) async {
+  Future<String> uploadMemoryMedia({
+    required String filePath,
+    String? idempotencyKey,
+  }) async {
     final normalized = filePath.trim();
     if (normalized.isEmpty) {
       throw ArgumentError('Anı medya dosyasının yolu gerekli.');
@@ -23,6 +26,7 @@ final class ApiMediaRepository implements MediaRepositoryContract {
       normalized,
       field: 'media',
       endpoint: 'uploads/media',
+      idempotencyKey: idempotencyKey,
     );
     if (url.trim().isEmpty) {
       throw const FormatException('Medya yüklemesi geçerli adres döndürmedi.');

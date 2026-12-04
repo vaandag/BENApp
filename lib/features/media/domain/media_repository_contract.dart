@@ -2,5 +2,8 @@
 abstract interface class MediaRepositoryContract {
   Future<String> uploadAvatar({required String filePath});
 
-  Future<String> uploadMemoryMedia({required String filePath});
+  Future<String> uploadMemoryMedia({
+    required String filePath,
+    String? idempotencyKey,
+  });
 }

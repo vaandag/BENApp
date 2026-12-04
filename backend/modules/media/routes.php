@@ -44,10 +44,40 @@ if ($path === 'uploads/avatar' && $method === 'POST') {
     if(!isset($allowed[$mime])){http_response_code(415);echo json_encode(['ok'=>false,'message'=>'Desteklenmeyen medya türü.']);exit;}
     if(str_starts_with($mime,'image/')&&$size>15*1024*1024){http_response_code(413);echo json_encode(['ok'=>false,'message'=>'Fotoğraf dosyası en fazla 15 MB olabilir.']);exit;}
     if(str_starts_with($mime,'audio/')&&$size>25*1024*1024){http_response_code(413);echo json_encode(['ok'=>false,'message'=>'Ses dosyası en fazla 25 MB olabilir.']);exit;}
+    $uploadId=trim((string)($_SERVER['HTTP_X_UPLOAD_ID']??''));
+    if($uploadId!=='' && (strlen($uploadId)>128 || !preg_match('/^[A-Za-z0-9._:-]+$/',$uploadId))){
+      http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Medya yükleme anahtarı geçersiz.','code'=>'INVALID_UPLOAD_ID']);exit;
+    }
     $dir=dirname(__DIR__, 2).'/storage/media';
     if(!is_dir($dir)&&!mkdir($dir,0775,true)&&!is_dir($dir)){http_response_code(500);echo json_encode(['ok'=>false,'message'=>'Güvenli medya klasörü oluşturulamadı.']);exit;}
-    $name='u_'.$uid.'_'.bin2hex(random_bytes(10)).'.'.$allowed[$mime];
+    try {
+      $name=$uploadId!==''
+        ? ben_media_upload_filename($uid,$uploadId,$allowed[$mime])
+        : 'u_'.$uid.'_'.bin2hex(random_bytes(10)).'.'.$allowed[$mime];
+    } catch (InvalidArgumentException $error) {
+      http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Medya yükleme anahtarı geçersiz.','code'=>'INVALID_UPLOAD_ID']);exit;
+    }
     $target=$dir.'/'.$name;
+    if($uploadId!=='' && is_file($target)){
+      $existingSize=filesize($target);
+      $existingHash=hash_file('sha256',$target);
+      $incomingHash=hash_file('sha256',$tmp);
+      $existingMime=ben_detect_mime($target);
+      if(
+        $existingSize===$size &&
+        is_string($existingHash) &&
+        is_string($incomingHash) &&
+        hash_equals($existingHash,$incomingHash) &&
+        $existingMime===$mime
+      ){
+        // The first request already stored these exact bytes; return its URL.
+        $requestPath=parse_url($_SERVER['REQUEST_URI']??'/api/uploads/media',PHP_URL_PATH)?:'/api/uploads/media';
+        $apiPrefix=preg_replace('#/uploads/media/?$#','',$requestPath)?:'/api';
+        $url=rtrim($apiPrefix,'/').'/media/'.rawurlencode($name);
+        echo json_encode(['ok'=>true,'url'=>$url]);exit;
+      }
+      http_response_code(409);echo json_encode(['ok'=>false,'message'=>'Bu anı için farklı içerikte medya yüklenmiş.','code'=>'UPLOAD_ID_CONFLICT']);exit;
+    }
     if(!move_uploaded_file($tmp,$target)){http_response_code(500);echo json_encode(['ok'=>false,'message'=>'Medya kaydedilemedi.']);exit;}
     $requestPath=parse_url($_SERVER['REQUEST_URI']??'/api/uploads/media',PHP_URL_PATH)?:'/api/uploads/media';
     $apiPrefix=preg_replace('#/uploads/media/?$#','',$requestPath)?:'/api';

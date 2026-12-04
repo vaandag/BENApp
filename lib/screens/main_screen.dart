@@ -586,6 +586,7 @@ class _MainScreenState
       }
       final url = await widget.dependencies.media.uploadMemoryMedia(
         filePath: photo.path,
+        idempotencyKey: memory.id,
       );
       remoteMemory = memory.copyWith(mediaUrl: url);
       await _repository.replace(remoteMemory);
@@ -594,6 +595,7 @@ class _MainScreenState
       if (audioPath == null || audioPath.trim().isEmpty || !await File(audioPath).exists()) throw const ApiException('Ses dosyası bulunamadı. Yerel anı korunuyor.');
       final url = await widget.dependencies.media.uploadMemoryMedia(
         filePath: audioPath,
+        idempotencyKey: memory.id,
       );
       remoteMemory = memory.copyWith(mediaUrl: url);
       await _repository.replace(remoteMemory);
@@ -612,6 +614,7 @@ class _MainScreenState
       }
       final url = await widget.dependencies.media.uploadMemoryMedia(
         filePath: file.path,
+        idempotencyKey: memory.id,
       );
       remoteMemory = memory.copyWith(mediaUrl: url);
       await _repository.replace(remoteMemory);

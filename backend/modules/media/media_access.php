@@ -2,6 +2,33 @@
 declare(strict_types=1);
 
 /**
+ * Build a deterministic private filename for a retry-safe media upload.
+ * The local upload key is hashed and never appears in the media URL.
+ */
+function ben_media_upload_filename(
+  int $userId,
+  string $uploadId,
+  string $extension
+): string {
+  $uploadId = trim($uploadId);
+  $allowedExtensions = [
+    'jpg', 'png', 'webp', 'mp4', 'mov', 'webm',
+    'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac',
+  ];
+  if (
+    $userId <= 0 ||
+    $uploadId === '' ||
+    strlen($uploadId) > 128 ||
+    !preg_match('/^[A-Za-z0-9._:-]+$/', $uploadId) ||
+    !in_array($extension, $allowedExtensions, true)
+  ) {
+    throw new InvalidArgumentException('Invalid media upload idempotency data.');
+  }
+
+  return 'u_' . $userId . '_' . hash('sha256', $uploadId) . '.' . $extension;
+}
+
+/**
  * Check media visibility using the same ownership/privacy/block rules as the
  * memory feed. Match the exact API path or its suffix for legacy absolute URLs;
  * do not use a substring match that can authorize a similarly named file.
