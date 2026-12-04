@@ -991,6 +991,8 @@ class _MainScreenState
           trustRepository: widget.dependencies.trust,
           memoryRepository: widget.dependencies.memories,
           discoverySearch: widget.dependencies.discoverySearch,
+          apiClient: widget.dependencies.api,
+          connectRepository: widget.dependencies.connect,
         ),
       ),
     );
