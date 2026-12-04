@@ -10,7 +10,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme/app_tokens.dart';
-import '../core/network/api_client.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
@@ -26,7 +25,6 @@ import '../features/messages/presentation/messages_screen.dart';
 /// BEN ana akışı. Gerçek backend anıları kaynak veridir; demo/bot içerik eklenmez.
 class HomeScreen extends StatefulWidget {
   final List<Memory> memories;
-  final ApiClient apiClient;
   final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
@@ -45,7 +43,6 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.memories,
-    required this.apiClient,
     required this.mediaRepository,
     required this.memoryRepository,
     required this.socialRepository,
@@ -359,7 +356,7 @@ class _HomeScreenState extends State<HomeScreen>
                                       onOpen: () => _openMemory(context, item),
                                       onOpenMap: item.memory?.hasLocation == true ? () => _openMemoryMap(context, item) : null,
                                       onShare: () => _shareMemory(context, item),
-                                      apiClient: widget.apiClient,
+                                      mediaRepository: widget.mediaRepository,
                                       socialRepository: widget.socialRepository,
                                       canManage: item.memory != null &&
                                           _canManageFeedMemory(item.memory!),
@@ -719,7 +716,6 @@ class _HomeScreenState extends State<HomeScreen>
           memories: widget.memories,
           worldRepository: widget.worldRepository,
           socialRepository: widget.socialRepository,
-          apiClient: widget.apiClient,
           mediaRepository: widget.mediaRepository,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
@@ -823,7 +819,6 @@ class _HomeScreenState extends State<HomeScreen>
             memory.id: memory,
         }.values.toList(),
         socialRepository: widget.socialRepository,
-        apiClient: widget.apiClient,
         mediaRepository: widget.mediaRepository,
         memoryRepository: widget.memoryRepository,
         connectRepository: widget.connectRepository,
@@ -865,7 +860,6 @@ class _StoryViewer extends StatefulWidget {
   final int initialIndex;
   final List<Memory> memories;
   final SocialRepositoryContract socialRepository;
-  final ApiClient apiClient;
   final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final ConnectRepositoryContract connectRepository;
@@ -876,7 +870,6 @@ class _StoryViewer extends StatefulWidget {
     required this.initialIndex,
     required this.memories,
     required this.socialRepository,
-    required this.apiClient,
     required this.mediaRepository,
     required this.memoryRepository,
     required this.connectRepository,
@@ -1111,8 +1104,8 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                               )
                             : story.memory?.type == MemoryType.photo && story.memory?.mediaUrl?.contains('/media/') == true
                                 ? Image.network(
-                                    widget.apiClient.resolveMediaUri(story.memory!.mediaUrl!).toString(),
-                                    headers: widget.apiClient.authorizationHeaders,
+                                    widget.mediaRepository.resolveProtectedMedia(story.memory!.mediaUrl!).uri.toString(),
+                                    headers: widget.mediaRepository.resolveProtectedMedia(story.memory!.mediaUrl!).headers,
                                     fit: BoxFit.cover,
                                     frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                                       if (frame != null || wasSynchronouslyLoaded) {
@@ -1132,7 +1125,7 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                                 : story.memory?.type == MemoryType.video &&
                                         (story.memory!.video != null || story.memory!.mediaUrl?.contains('/media/') == true)
                                     ? _LocalVideoPreview(
-                                        apiClient: widget.apiClient,
+                                        mediaRepository: widget.mediaRepository,
                                         path: story.memory!.video ?? story.memory!.mediaUrl!,
                                         fallbackColor: BenTokens.panel,
                                         icon: story.icon,
@@ -1285,7 +1278,7 @@ class _FeedMemory {
 
 class _LiveMemoryCard extends StatefulWidget {
   final _FeedMemory item;
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final bool liked;
   final bool saved;
@@ -1301,7 +1294,7 @@ class _LiveMemoryCard extends StatefulWidget {
   const _LiveMemoryCard({
     super.key,
     required this.item,
-    required this.apiClient,
+    required this.mediaRepository,
     required this.socialRepository,
     required this.liked,
     required this.saved,
@@ -1512,10 +1505,8 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                     )
                   else if (widget.item.memory?.mediaUrl?.contains('/media/') == true && widget.item.memory!.type == MemoryType.photo)
                     Image.network(
-                      widget.apiClient
-                          .resolveMediaUri(widget.item.memory!.mediaUrl!)
-                          .toString(),
-                      headers: widget.apiClient.authorizationHeaders,
+                      widget.mediaRepository.resolveProtectedMedia(widget.item.memory!.mediaUrl!).uri.toString(),
+                      headers: widget.mediaRepository.resolveProtectedMedia(widget.item.memory!.mediaUrl!).headers,
                       fit: BoxFit.cover,
                       loadingBuilder: (context, child, progress) {
                         if (progress == null) return child;
@@ -1533,7 +1524,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                       ),
                     )
                   else if (widget.item.memory?.hasVideo == true && widget.item.memory!.video != null)
-                    _LocalVideoPreview(apiClient: widget.apiClient, path: widget.item.memory!.video!, fallbackColor: widget.item.visualColor, icon: widget.item.visualIcon)
+                    _LocalVideoPreview(mediaRepository: widget.mediaRepository, path: widget.item.memory!.video!, fallbackColor: widget.item.visualColor, icon: widget.item.visualIcon)
                   else
                     CustomPaint(painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon)),
                   DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
@@ -1744,14 +1735,14 @@ class _InlineComment {
 }
 
 class _LocalVideoPreview extends StatefulWidget {
-  final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final String path;
   final Color fallbackColor;
   final IconData icon;
   final VoidCallback? onSettled;
 
   const _LocalVideoPreview({
-    required this.apiClient,
+    required this.mediaRepository,
     required this.path,
     required this.fallbackColor,
     required this.icon,
@@ -1783,11 +1774,14 @@ class _LocalVideoPreviewState extends State<_LocalVideoPreview> {
 
     VideoPlayerController? controller;
     try {
+      final protectedMedia = isLocalFile
+          ? null
+          : widget.mediaRepository.resolveProtectedMedia(widget.path);
       final nextController = isLocalFile
           ? VideoPlayerController.file(file)
           : VideoPlayerController.networkUrl(
-              widget.apiClient.resolveMediaUri(widget.path),
-              httpHeaders: widget.apiClient.authorizationHeaders,
+              protectedMedia!.uri,
+              httpHeaders: protectedMedia.headers,
             );
       controller = nextController;
       await nextController.initialize();
