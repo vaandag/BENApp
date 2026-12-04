@@ -218,6 +218,8 @@ class _MainScreenState
               repository: widget.dependencies.social,
               trustRepository: widget.dependencies.trust,
               memoryRepository: widget.dependencies.memories,
+              apiClient: widget.dependencies.api,
+              connectRepository: widget.dependencies.connect,
             ),
           ),
         );
