@@ -67,6 +67,77 @@ void main() {
     }
   });
 
+  test('admin moderation lists, resolves and searches reports through Trust', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.url.path == '/api/admin/reports') {
+        expect(request.method, 'GET');
+        expect(request.url.queryParameters['status'], 'open');
+        return http.Response(
+          jsonEncode([{'id': 19, 'target_type': 'memory', 'status': 'open'}]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.path == '/api/admin/users') {
+        expect(request.method, 'GET');
+        expect(request.url.queryParameters['q'], 'ada');
+        return http.Response(
+          jsonEncode([{'id': 4, 'username': 'ada'}]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/admin/reports/19/resolve');
+      expect(jsonDecode(request.body), {'status': 'resolved'});
+      return http.Response(
+        jsonEncode({'ok': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiTrustRepository(api);
+      final reports = await repository.listReports();
+      expect(reports.single['id'], 19);
+      await repository.resolveReport(reportId: 19, status: 'resolved');
+      final users = await repository.searchAdminUsers('ada');
+      expect(users.single['username'], 'ada');
+      expect(requests, hasLength(3));
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('Trust admin methods reject invalid moderation inputs before network', () async {
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      final repository = ApiTrustRepository(api);
+      await expectLater(
+        repository.listReports(status: 'unknown'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.resolveReport(reportId: 0, status: 'resolved'),
+        throwsArgumentError,
+      );
+      expect(await repository.searchAdminUsers('a'), isEmpty);
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('admin status fails closed', () async {
     final client = MockClient((request) async {
       expect(request.url.path, '/api/admin/status');
