@@ -18,6 +18,28 @@ abstract interface class ConnectRepositoryContract {
 
   Future<void> deleteNotification(int notificationId);
 
+  Future<List<Map<String, dynamic>>> listConversations({int? userId});
+
+  Future<Map<String, dynamic>> getUser(int userId);
+
+  Future<List<Map<String, dynamic>>> searchUsers(String query);
+
+  Future<List<Map<String, dynamic>>> listMessages(int otherUserId);
+
+  Future<void> markConversationRead(int otherUserId);
+
+  Future<int> sendMessage({
+    required int receiverId,
+    required String body,
+  });
+
+  Future<void> editMessage({
+    required int messageId,
+    required String body,
+  });
+
+  Future<void> deleteMessage(int messageId);
+
   Future<List<Map<String, dynamic>>> listLiveSessions();
   Future<Map<String, dynamic>> getLiveIceServers();
   Future<Map<String, dynamic>> startLiveSession({
