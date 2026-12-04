@@ -1,0 +1,45 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Dispatch BEN Economy endpoints.
+ * Coin gifts and live-room gifts keep the existing paths, rate limits,
+ * wallet rules and success/error payloads.
+ */
+function ben_dispatch_economy_routes(
+  PDO $pdo,
+  string $path,
+  string $method,
+  array $input,
+  array $query
+): void {
+if ($path === 'coins/gift' && $method === 'POST') {
+    $from = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'coin-gift-user:'.$from, 60, 3600);
+    $to = (int)($input['to_user'] ?? 0);
+    $amount = (int)($input['amount'] ?? 0);
+    try {
+      ben_send_coin_gift($pdo, $from, $to, $amount);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        $status === 404 ? 'USER_NOT_FOUND' : 'INVALID_GIFT'
+      );
+    }
+    ben_ok();
+  }
+
+if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'live-gift-user:'.$uid, 30, 3600);
+    try {
+      $result = ben_send_live_gift($pdo, $uid, (int)$m[1], trim((string)($input['gift_key'] ?? '')));
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error($error->getMessage(), $status >= 400 && $status <= 599 ? $status : 422, 'LIVE_GIFT_FAILED');
+    }
+    ben_json(['ok'=>true] + $result);
+  }
+}

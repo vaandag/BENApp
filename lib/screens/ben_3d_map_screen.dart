@@ -1,0 +1,2222 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
+
+import '../core/theme/app_tokens.dart';
+import '../core/network/api_client.dart';
+import '../models/memory.dart';
+import '../features/world/domain/world_memory_projection.dart';
+import '../services/auth_service.dart';
+import '../services/location_service.dart';
+import 'memory_fullscreen_viewer.dart';
+
+/// BEN WORLD V191 — Premium spatial memory explorer.
+///
+/// Bu ekran mevcut 2D haritayı değiştirmez. MapLibre'ın gerçek vector-tile
+/// bina/yol verisini yüksek pitch + street camera ile kullanır. Android/iOS
+/// native MapLibre'da gerçek DEM terrain/street-photography desteği olmadığı
+/// için burada sahte bir 3D dünya yerine dürüstçe "3D şehir + sokak kamerası"
+/// deneyimi verilir.
+class Ben3DMapScreen extends StatefulWidget {
+  final List<Memory> memories;
+  final bool embedded;
+  final bool profilePreview;
+  final Memory? focusMemory;
+  final ValueChanged<Uint8List>? onPreviewImage;
+  final Future<bool> Function(Memory memory)? onDelete;
+  final Future<void> Function()? onRefresh;
+
+  const Ben3DMapScreen({
+    super.key,
+    required this.memories,
+    this.embedded = false,
+    this.profilePreview = false,
+    this.focusMemory,
+    this.onPreviewImage,
+    this.onDelete,
+    this.onRefresh,
+  });
+
+  @override
+  State<Ben3DMapScreen> createState() => _Ben3DMapScreenState();
+}
+
+class _Ben3DMapScreenState extends State<Ben3DMapScreen>
+    with SingleTickerProviderStateMixin {
+  static const _style = 'https://tiles.openfreemap.org/styles/dark';
+  static const _buildingsLayer = 'ben-3d-buildings';
+
+  MapLibreMapController? _controller;
+  bool _loading3D = false;
+  bool _styleReady = false;
+  bool _styleLoading = false;
+  Future<void> _annotationQueue = Future<void>.value();
+  Timer? _previewSnapshotTimer;
+  bool _previewSnapshotRunning = false;
+  Timer? _worldTileTimer;
+  bool _worldTileProjectionRunning = false;
+  bool _worldTileProjectionPending = false;
+  int _worldTileProjectionRequest = 0;
+  List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
+  bool _worldGalleryOpen = false;
+  List<Memory> _worldGalleryMemories = const <Memory>[];
+  bool _showMemoryLayer = true;
+  final bool _cinematic = true;
+  bool _streetMode = false;
+  Memory? _selectedMemory;
+  LatLng? _userLocation;
+  LatLng? _initialCenter;
+  bool _initialCenterReady = false;
+  final LocationService _locationService = LocationService();
+
+  double _zoom = 15.2;
+  List<Memory> _visibleDiscoveryMemories = const <Memory>[];
+  int _visibleDiscoveryCount = 0;
+  String _visibleDiscoverySignature = '';
+  int _discoveryRequestId = 0;
+  double _bearing = 22;
+  double _tilt = 58;
+  LatLng _target = const LatLng(41.0082, 28.9784);
+
+  late final AnimationController _pulseController;
+
+  List<Memory> get _locatedMemories =>
+      WorldMemoryProjection.locatedMemories(widget.memories);
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat(reverse: true);
+    _prepareInitialCamera();
+  }
+
+  Future<void> _prepareInitialCamera() async {
+    final focused = widget.focusMemory;
+    if (focused?.hasLocation == true) {
+      _initialCenter = LatLng(focused!.latitude!, focused.longitude!);
+      _initialCenterReady = true;
+      if (mounted) setState(() {});
+      return;
+    }
+
+    // Do not create the native map over an arbitrary/sea coordinate.
+    // Resolve the best available location first, then create MapLibre once.
+    try {
+      final result = await _locationService.getCurrent(context, showFeedback: false);
+      if (result.snapshot != null) {
+        final point = LatLng(
+          result.snapshot!.latLng.latitude,
+          result.snapshot!.latLng.longitude,
+        );
+        _userLocation = point;
+        _initialCenter = point;
+      }
+    } catch (_) {}
+
+    if (_initialCenter == null) {
+      final first = _locatedMemories.firstOrNull;
+      _initialCenter = first == null
+          ? const LatLng(41.0082, 28.9784)
+          : LatLng(first.latitude!, first.longitude!);
+    }
+
+    _initialCenterReady = true;
+    if (mounted) setState(() {});
+  }
+
+  bool _isUsableController(MapLibreMapController controller) =>
+      mounted && identical(_controller, controller) && !controller.isDisposed;
+
+  Future<void> _enqueueAnnotationUpdate(
+    MapLibreMapController controller,
+    Future<void> Function() update,
+  ) {
+    final scheduled = _annotationQueue.then((_) async {
+      if (!_isUsableController(controller) || !_styleReady) return;
+      await update();
+    });
+    _annotationQueue = scheduled.catchError((Object _) {});
+    return scheduled;
+  }
+
+  String _markerSignature(List<Memory> memories) =>
+      WorldMemoryProjection.locatedMemories(memories)
+          .map((memory) =>
+              '${memory.id}:${memory.latitude}:${memory.longitude}')
+          .join('|');
+
+  @override
+  void didUpdateWidget(covariant Ben3DMapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final selectedId = _selectedMemory?.id;
+    if (selectedId != null) {
+      Memory? refreshedSelection;
+      for (final memory in widget.memories) {
+        if (memory.id == selectedId && !memory.isExpired) {
+          refreshedSelection = memory;
+          break;
+        }
+      }
+      // Keep the selected info card in sync after editing, or close it when
+      // the selected memory was deleted from the server.
+      _selectedMemory = refreshedSelection;
+    }
+
+    final next = widget.focusMemory;
+    if (next != null && next.id != oldWidget.focusMemory?.id && next.hasLocation) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _selectMemory(next.id);
+      });
+    }
+
+    // MainScreen refreshes memories while this native map can remain mounted.
+    // Reconcile annotations when the server adds, removes or relocates a pin.
+    if (_markerSignature(oldWidget.memories) != _markerSignature(widget.memories) &&
+        _styleReady && _showMemoryLayer) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final controller = _controller;
+        if (controller == null) return;
+        unawaited(
+          _enqueueAnnotationUpdate(
+            controller,
+            () => _addBenMemoryLayer(controller),
+          ).then((_) {
+            _scheduleWorldTileProjection(idle: true);
+            _schedulePreviewSnapshot(controller);
+          }).catchError((Object _) {}),
+        );
+        unawaited(_refreshVisibleDiscoveries());
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _previewSnapshotTimer?.cancel();
+    _worldTileTimer?.cancel();
+    _worldTileProjectionRequest++;
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final center = _initialCenter ?? const LatLng(41.0082, 28.9784);
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          if (!_initialCenterReady)
+            const Center(
+              child: CircularProgressIndicator(color: BenTokens.cyan),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // iOS MapLibre can abort during camera interaction if its
+                // native view is initialized before the first non-zero layout.
+                final width = constraints.maxWidth;
+                final height = constraints.maxHeight;
+                if (!width.isFinite ||
+                    !height.isFinite ||
+                    width < 2 ||
+                    height < 2) {
+                  return const SizedBox.shrink();
+                }
+                return MapLibreMap(
+                  key: const ValueKey('ben-world-maplibre-native'),
+                  initialCameraPosition: CameraPosition(
+                    target: center,
+                    zoom: _zoom,
+                    tilt: _tilt,
+                    bearing: _bearing,
+                  ),
+                  styleString: _style,
+                  compassEnabled: false,
+                  trackCameraPosition: true,
+                  annotationOrder: const [
+                    AnnotationType.line,
+                    AnnotationType.circle,
+                    AnnotationType.symbol,
+                    AnnotationType.fill,
+                  ],
+                  rotateGesturesEnabled: true,
+                  tiltGesturesEnabled: true,
+                  scrollGesturesEnabled: true,
+                  zoomGesturesEnabled: true,
+                  myLocationEnabled: _userLocation != null,
+                  myLocationTrackingMode: MyLocationTrackingMode.none,
+                  onMapCreated: (controller) {
+                    _controller = controller;
+                    _styleReady = false;
+                    _styleLoading = false;
+                  },
+                  onStyleLoadedCallback: _onStyleLoaded,
+                  onCameraMove: (position) {
+                    _zoom = position.zoom;
+                    _bearing = position.bearing;
+                    _tilt = position.tilt;
+                    _target = position.target;
+                    _scheduleWorldTileProjection();
+                  },
+                  onCameraIdle: _onCameraIdle,
+                );
+              },
+            ),
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _cinematic ? 1 : 0,
+              duration: const Duration(milliseconds: 280),
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xC6000000),
+                      Color(0x00000000),
+                      Color(0x16000000),
+                      Color(0xE3000000),
+                    ],
+                    stops: [0, .18, .62, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (_showMemoryLayer)
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final height = constraints.maxHeight;
+                  final safeTop = widget.embedded ? 82.0 : 126.0;
+                  final safeBottom = 154.0;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final tile in _worldTilePositions)
+                        if (tile.center.dx > 42 &&
+                            tile.center.dx < width - 42 &&
+                            tile.center.dy > safeTop &&
+                            tile.center.dy < height - safeBottom)
+                          Positioned(
+                            left: (tile.center.dx -
+                                    (tile.isCluster ? 35.0 : 46.0))
+                                .clamp(4.0, math.max(4.0, width - (tile.isCluster ? 74.0 : 96.0)))
+                                .toDouble(),
+                            top: (tile.center.dy -
+                                    (tile.isCluster ? 35.0 : 54.0))
+                                .clamp(safeTop, math.max(safeTop, height - safeBottom - (tile.isCluster ? 70.0 : 108.0)))
+                                .toDouble(),
+                            child: tile.isCluster
+                                ? _WorldMemoryClusterTile(
+                                    count: tile.memories.length,
+                                    onTap: () => _openWorldGallery(tile.memories),
+                                  )
+                                : _WorldMemoryTile(
+                                    memory: tile.memories.first,
+                                    personal: tile.isPersonal,
+                                    onTap: () => _openWorldGallery(tile.memories),
+                                  ),
+                          ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          if (_worldGalleryOpen)
+            Positioned.fill(
+              child: PopScope<Object?>(
+                canPop: false,
+                onPopInvokedWithResult: (didPop, result) {
+                  if (!didPop && mounted) {
+                    setState(() => _worldGalleryOpen = false);
+                  }
+                },
+                child: _WorldMemoryGalleryOverlay(
+                  memories: _worldGalleryMemories,
+                  onClose: () => setState(() => _worldGalleryOpen = false),
+                  onOpen: _openFullMemory,
+                ),
+              ),
+            ),
+          if (!widget.embedded)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                  child: Row(
+                    children: [
+                      _GlassButton(
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () => Navigator.pop(context),
+                      ),
+                      const Spacer(),
+                      _GlassButton(
+                        icon: _streetMode
+                            ? Icons.explore_rounded
+                            : Icons.directions_walk_rounded,
+                        onTap: _toggleStreetMode,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (widget.profilePreview)
+            Positioned(
+              top: 140,
+              right: 14,
+              child: SafeArea(
+                top: false,
+                child: _GlassButton(
+                  icon: Icons.my_location_rounded,
+                  onTap: _locateUser,
+                ),
+              ),
+            )
+          else
+            Positioned(
+              top: widget.embedded ? 14 : 76,
+              right: 14,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    _GlassButton(
+                      icon: _showMemoryLayer
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                      onTap: _toggleMemoryLayer,
+                    ),
+                    const SizedBox(height: 8),
+                    _GlassButton(
+                      icon: Icons.threed_rotation_rounded,
+                      onTap: _resetPerspective,
+                    ),
+                    const SizedBox(height: 8),
+                    _GlassButton(
+                      icon: Icons.my_location_rounded,
+                      onTap: _locateUser,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (!widget.profilePreview)
+            Positioned(
+              left: 14,
+              top: widget.embedded ? 10 : 74,
+              child: const _MapPinLegend(),
+            ),
+          if (_streetMode)
+            Positioned(
+              left: 16,
+              bottom: 168,
+              child: SafeArea(
+                top: false,
+                child: _WalkPad(
+                  onForward: () => _walk(1),
+                  onBack: () => _walk(-1),
+                  onLeft: () => _turn(-22),
+                  onRight: () => _turn(22),
+                ),
+              ),
+            ),
+          Positioned(
+            left: 14,
+            right: 14,
+            bottom: 14,
+            child: SafeArea(
+              top: false,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: _selectedMemory == null
+                    ? (_visibleDiscoveryMemories.isEmpty
+                        ? _WorldHint(
+                            key: const ValueKey('world-hint'),
+                            onTap: _flyToNearestMemory,
+                            count: _locatedMemories.length,
+                          )
+                        : _NearbyMemoriesShelf(
+                            key: const ValueKey('nearby-memory-shelf'),
+                            memories: _visibleDiscoveryMemories,
+                            count: _visibleDiscoveryCount,
+                            onSelect: (memory) => _selectMemory(memory.id),
+                          ))
+                    : _Memory3DCard(
+                        key: ValueKey(_selectedMemory!.id),
+                        memory: _selectedMemory!,
+                        onOpen: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => MemoryFullscreenViewer(
+                              memory: _selectedMemory!,
+                              memories: widget.memories,
+                              onDelete: widget.onDelete,
+                              onRefresh: widget.onRefresh,
+                            ),
+                          ),
+                        ),
+                        onClose: _clearSelectedMemory,
+                      ),
+              ),
+            ),
+          ),
+          if (_loading3D)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onStyleLoaded() async {
+    final controller = _controller;
+    if (controller == null ||
+        !_isUsableController(controller) ||
+        _styleLoading) {
+      return;
+    }
+
+    _styleLoading = true;
+    _styleReady = false;
+    if (mounted) setState(() => _loading3D = true);
+    var buildingsReady = false;
+    try {
+      try {
+        await controller.addSource(
+          'ben-openfreemap-buildings',
+          const VectorSourceProperties(
+            url: 'https://tiles.openfreemap.org/planet',
+            attribution: '© OpenStreetMap contributors • OpenFreeMap',
+          ),
+        );
+      } catch (_) {
+        // The source may already be part of a provider style.
+      }
+
+      try {
+        await controller.addFillExtrusionLayer(
+          'ben-openfreemap-buildings',
+          _buildingsLayer,
+          const FillExtrusionLayerProperties(
+            fillExtrusionColor: [
+              'interpolate', ['linear'],
+              ['coalesce', ['get', 'render_height'], 0],
+              0, '#0A1B20',
+              12, '#102A31',
+              28, '#17414A',
+              60, '#205761',
+            ],
+            fillExtrusionOpacity: .98,
+            fillExtrusionHeight: ['coalesce', ['get', 'render_height'], 10],
+            fillExtrusionBase: ['coalesce', ['get', 'render_min_height'], 0],
+            fillExtrusionVerticalGradient: true,
+          ),
+          sourceLayer: 'building',
+          minzoom: 13.2,
+          enableInteraction: false,
+        );
+        buildingsReady = true;
+      } catch (_) {
+        // Keep the failure visible instead of pretending the extrusion layer
+        // was installed successfully.
+        buildingsReady = false;
+      }
+
+      try {
+        await controller.addLineLayer(
+          'ben-openfreemap-buildings',
+          'ben-3d-roads',
+          const LineLayerProperties(
+            lineColor: '#2ED9D0',
+            lineOpacity: .42,
+            lineWidth: 2.2,
+            lineBlur: .12,
+          ),
+          sourceLayer: 'transportation',
+          minzoom: 12.5,
+          enableInteraction: false,
+        );
+      } catch (_) {}
+
+      try {
+        await controller.addLineLayer(
+          'ben-openfreemap-buildings',
+          'ben-building-edges',
+          const LineLayerProperties(
+            lineColor: '#48EAE2',
+            lineOpacity: .24,
+            lineWidth: 1.1,
+            lineBlur: .18,
+          ),
+          sourceLayer: 'building',
+          minzoom: 14.2,
+          enableInteraction: false,
+        );
+      } catch (_) {}
+
+      if (!_isUsableController(controller)) return;
+      _styleReady = true;
+      if (_showMemoryLayer) {
+        await _enqueueAnnotationUpdate(
+          controller,
+          () => _addBenMemoryLayer(controller),
+        );
+        unawaited(_refreshWorldTilePositions());
+      }
+
+      unawaited(_refreshVisibleDiscoveries());
+
+      if (!buildingsReady && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('3D bina katmanı yüklenemedi; harita kullanılabilir durumda.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted || !_isUsableController(controller)) return;
+      _styleReady = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('3D şehir hazırlanamadı: $error')),
+      );
+    } finally {
+      _styleLoading = false;
+      if (mounted) setState(() => _loading3D = false);
+      _schedulePreviewSnapshot(controller);
+    }
+  }
+
+  void _schedulePreviewSnapshot(MapLibreMapController controller) {
+    if (!widget.embedded || widget.onPreviewImage == null) return;
+    _previewSnapshotTimer?.cancel();
+    _previewSnapshotTimer = Timer(const Duration(milliseconds: 1400), () {
+      unawaited(_capturePreviewSnapshot(controller));
+    });
+  }
+
+  Future<void> _capturePreviewSnapshot(MapLibreMapController controller) async {
+    if (_previewSnapshotRunning ||
+        !_isUsableController(controller) ||
+        !_styleReady) {
+      return;
+    }
+    _previewSnapshotRunning = true;
+    try {
+      final bytes = await controller.takeSnapshot();
+      if (!mounted || bytes.isEmpty || !_isUsableController(controller)) return;
+      widget.onPreviewImage?.call(bytes);
+    } catch (_) {
+      // The profile preview is optional; the primary 3D map remains usable.
+    } finally {
+      _previewSnapshotRunning = false;
+    }
+  }
+
+  void _onCameraIdle() {
+    _scheduleWorldTileProjection(idle: true);
+    if (!_styleReady || !mounted) return;
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    if (_showMemoryLayer) {
+      unawaited(_refreshVisibleDiscoveries());
+    } else {
+      _clearVisibleDiscoveries();
+    }
+    _schedulePreviewSnapshot(controller);
+  }
+
+  void _scheduleWorldTileProjection({bool idle = false}) {
+    if (!_showMemoryLayer || !_styleReady || !mounted) {
+      _worldTileTimer?.cancel();
+      _worldTileTimer = null;
+      if (_worldTilePositions.isNotEmpty && mounted) {
+        setState(() => _worldTilePositions = const <_WorldTilePosition>[]);
+      }
+      return;
+    }
+    if (idle) {
+      _worldTileTimer?.cancel();
+      _worldTileTimer = null;
+      unawaited(_refreshWorldTilePositions());
+      return;
+    }
+    // Keep one throttle alive during a gesture; restarting it on every camera
+    // callback would postpone projection until the user stops moving.
+    _worldTileTimer ??= Timer.periodic(
+      const Duration(milliseconds: 120),
+      (_) => unawaited(_refreshWorldTilePositions()),
+    );
+  }
+
+  Future<void> _refreshWorldTilePositions() async {
+    final controller = _controller;
+    if (!_showMemoryLayer ||
+        !_styleReady ||
+        !mounted ||
+        controller == null ||
+        !_isUsableController(controller)) {
+      return;
+    }
+    if (_worldTileProjectionRunning) {
+      _worldTileProjectionPending = true;
+      return;
+    }
+
+    _worldTileProjectionRunning = true;
+    final requestId = ++_worldTileProjectionRequest;
+    try {
+      final bounds = await controller.getVisibleRegion();
+      if (!_isUsableController(controller) ||
+          requestId != _worldTileProjectionRequest) {
+        return;
+      }
+
+      final candidates = _locatedMemories
+          .where((memory) => _isInsideVisibleRegion(memory, bounds))
+          .toList(growable: true)
+        ..sort((a, b) => _distanceFromCamera(a).compareTo(_distanceFromCamera(b)));
+      final selected = candidates.take(36).toList(growable: false);
+
+      final projected = await Future.wait(selected.map((memory) async {
+        try {
+          final point = await controller.toScreenLocation(
+            LatLng(memory.latitude!, memory.longitude!),
+          );
+          return _ProjectedWorldMemory(
+            memory: memory,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
+        } catch (_) {
+          return null;
+        }
+      }));
+
+      if (!mounted ||
+          !_isUsableController(controller) ||
+          requestId != _worldTileProjectionRequest) {
+        return;
+      }
+
+      final usable = projected
+          .whereType<_ProjectedWorldMemory>()
+          .where((item) =>
+              item.center.dx.isFinite &&
+              item.center.dy.isFinite &&
+              item.center.dx >= -70 &&
+              item.center.dy >= -90)
+          .toList(growable: false);
+      final remaining = List<_ProjectedWorldMemory>.of(usable);
+      final tiles = <_WorldTilePosition>[];
+
+      // Screen-space collision grouping keeps cards legible while the camera
+      // is moving. Grouping affects only the visual layer; saved coordinates
+      // and memory records are never changed.
+      while (remaining.isNotEmpty) {
+        final anchor = remaining.removeAt(0);
+        final group = <_ProjectedWorldMemory>[anchor];
+        for (var index = remaining.length - 1; index >= 0; index--) {
+          final candidate = remaining[index];
+          if ((candidate.center - anchor.center).distance <= 94) {
+            group.add(remaining.removeAt(index));
+          }
+        }
+        final center = Offset(
+          group.fold<double>(0, (sum, item) => sum + item.center.dx) /
+              group.length,
+          group.fold<double>(0, (sum, item) => sum + item.center.dy) /
+              group.length,
+        );
+        tiles.add(_WorldTilePosition(
+          memories: group.map((item) => item.memory).toList(growable: false),
+          center: center,
+          isPersonal: group.every((item) =>
+              AuthService.currentUser?.id != null &&
+              item.memory.ownerId == AuthService.currentUser!.id),
+        ));
+      }
+
+      setState(() => _worldTilePositions = tiles);
+    } catch (_) {
+      // A failed projection must not interfere with native map gestures.
+    } finally {
+      _worldTileProjectionRunning = false;
+      if (_worldTileProjectionPending && mounted) {
+        _worldTileProjectionPending = false;
+        _scheduleWorldTileProjection(idle: true);
+      }
+    }
+  }
+
+  void _openWorldGallery(List<Memory> memories) {
+    if (!mounted || memories.isEmpty) return;
+    final sorted = List<Memory>.of(memories)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    setState(() {
+      _worldGalleryMemories = sorted;
+      _worldGalleryOpen = true;
+    });
+  }
+
+  void _openFullMemory(Memory memory) {
+    if (!mounted) return;
+    setState(() => _worldGalleryOpen = false);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MemoryFullscreenViewer(
+          memory: memory,
+          memories: widget.memories,
+          onDelete: widget.onDelete,
+          onRefresh: widget.onRefresh,
+        ),
+      ),
+    );
+  }
+
+  void _clearVisibleDiscoveries() {
+    _discoveryRequestId++;
+    if (!mounted ||
+        (_visibleDiscoveryMemories.isEmpty &&
+            _visibleDiscoveryCount == 0 &&
+            _visibleDiscoverySignature.isEmpty)) {
+      return;
+    }
+    setState(() {
+      _visibleDiscoveryMemories = const <Memory>[];
+      _visibleDiscoveryCount = 0;
+      _visibleDiscoverySignature = '';
+    });
+  }
+
+  Future<void> _refreshVisibleDiscoveries() async {
+    if (!_styleReady || !_showMemoryLayer || !mounted) return;
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    final requestId = ++_discoveryRequestId;
+    try {
+      final bounds = await controller.getVisibleRegion();
+      if (!_isUsableController(controller) ||
+          requestId != _discoveryRequestId) {
+        return;
+      }
+
+      final visible = _locatedMemories
+          .where((memory) => _isInsideVisibleRegion(memory, bounds))
+          .toList(growable: true)
+        ..sort((a, b) {
+          final distance = _distanceFromCamera(a).compareTo(
+            _distanceFromCamera(b),
+          );
+          if (distance != 0) return distance;
+          return b.createdAt.compareTo(a.createdAt);
+        });
+
+      final cards = visible.take(8).toList(growable: false);
+      final signature =
+          '${visible.length}:${cards.map((memory) => memory.id).join('|')}';
+      if (!mounted || signature == _visibleDiscoverySignature) return;
+
+      setState(() {
+        _visibleDiscoveryMemories = cards;
+        _visibleDiscoveryCount = visible.length;
+        _visibleDiscoverySignature = signature;
+      });
+    } catch (_) {
+      // The map remains fully usable if the native viewport query fails.
+    }
+  }
+
+  bool _isInsideVisibleRegion(Memory memory, LatLngBounds bounds) {
+    final latitude = memory.latitude;
+    final longitude = memory.longitude;
+    if (latitude == null ||
+        longitude == null ||
+        !latitude.isFinite ||
+        !longitude.isFinite) {
+      return false;
+    }
+
+    final south = math.min(
+      bounds.southwest.latitude,
+      bounds.northeast.latitude,
+    );
+    final north = math.max(
+      bounds.southwest.latitude,
+      bounds.northeast.latitude,
+    );
+    final latitudePadding = (north - south).abs() * .08;
+    if (latitude < south - latitudePadding ||
+        latitude > north + latitudePadding) {
+      return false;
+    }
+
+    final west = bounds.southwest.longitude;
+    final east = bounds.northeast.longitude;
+    final rawSpan = east - west;
+    final longitudeSpan = rawSpan >= 359.5
+        ? 360.0
+        : ((rawSpan % 360.0) + 360.0) % 360.0;
+    if (longitudeSpan >= 359.5 || longitudeSpan < .0001) return true;
+
+    final longitudePadding = math.min(
+      (360.0 - longitudeSpan) / 2,
+      longitudeSpan * .08,
+    );
+    final start = ((west - longitudePadding + 540.0) % 360.0) - 180.0;
+    final offset = ((longitude - start + 360.0) % 360.0);
+    return offset <= longitudeSpan + longitudePadding * 2;
+  }
+
+  double _distanceFromCamera(Memory memory) {
+    final latitudeA = _target.latitude * math.pi / 180.0;
+    final latitudeB = memory.latitude! * math.pi / 180.0;
+    final deltaLatitude = latitudeB - latitudeA;
+    final deltaLongitude =
+        (memory.longitude! - _target.longitude) * math.pi / 180.0;
+    final haversine = math.pow(math.sin(deltaLatitude / 2), 2) +
+        math.cos(latitudeA) *
+            math.cos(latitudeB) *
+            math.pow(math.sin(deltaLongitude / 2), 2);
+    return 6371000 *
+        2 *
+        math.asin(math.sqrt(haversine.clamp(0.0, 1.0)));
+  }
+
+  Future<void> _clearMemoryAnnotations(
+    MapLibreMapController controller,
+  ) async {
+    if (!_isUsableController(controller)) return;
+    try {
+      await controller.clearSymbols();
+    } catch (_) {}
+    if (!_isUsableController(controller)) return;
+    try {
+      await controller.clearCircles();
+    } catch (_) {}
+    if (!_isUsableController(controller)) return;
+    try {
+      await controller.clearLines();
+    } catch (_) {}
+  }
+
+  Future<void> _addBenMemoryLayer(MapLibreMapController controller) async {
+    if (!_isUsableController(controller) || !_styleReady) return;
+    await _clearMemoryAnnotations(controller);
+    if (!_isUsableController(controller)) return;
+    if (_showMemoryLayer) {
+      await _refreshWorldTilePositions();
+    } else if (mounted) {
+      setState(() => _worldTilePositions = const <_WorldTilePosition>[]);
+    }
+  }
+
+  void _selectMemory(String memoryId) {
+    final memory = _locatedMemories.firstOrNullWhere((item) => item.id == memoryId);
+    final controller = _controller;
+    if (memory == null ||
+        controller == null ||
+        !_isUsableController(controller)) {
+      return;
+    }
+    setState(() => _selectedMemory = memory);
+    unawaited(
+      controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: LatLng(memory.latitude!, memory.longitude!),
+            zoom: _streetMode ? 18.7 : 17.3,
+            tilt: _streetMode ? 74 : 62,
+            bearing: _bearing,
+          ),
+        ),
+        duration: const Duration(milliseconds: 1050),
+      ).catchError((Object _) => false),
+    );
+  }
+
+  Future<void> _toggleStreetMode() async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    final next = !_streetMode;
+    setState(() => _streetMode = next);
+    final target = _selectedMemory == null
+        ? _target
+        : LatLng(_selectedMemory!.latitude!, _selectedMemory!.longitude!);
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: target,
+            zoom: next ? math.max(_zoom, 18.4) : math.min(_zoom, 16.0),
+            tilt: next ? 74 : 58,
+            bearing: _bearing,
+          ),
+        ),
+        duration: const Duration(milliseconds: 900),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _walk(int direction) async {
+    final controller = _controller;
+    if (controller == null) return;
+
+    final current = await controller.queryCameraPosition() ??
+        CameraPosition(target: _target, zoom: _zoom, tilt: _tilt, bearing: _bearing);
+    final distanceMeters = direction * 12.0;
+    final bearingRadians = current.bearing * math.pi / 180.0;
+    final latRadians = current.target.latitude * math.pi / 180.0;
+    final dLat = distanceMeters * math.cos(bearingRadians) / 111320.0;
+    final dLon = distanceMeters * math.sin(bearingRadians) /
+        (111320.0 * math.max(.2, math.cos(latRadians)));
+
+    final target = LatLng(
+      current.target.latitude + dLat,
+      current.target.longitude + dLon,
+    );
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: target,
+          zoom: math.max(current.zoom, 18.4),
+          tilt: math.max(current.tilt, 72),
+          bearing: current.bearing,
+        ),
+      ),
+      duration: const Duration(milliseconds: 420),
+    );
+  }
+
+  Future<void> _turn(double degrees) async {
+    final controller = _controller;
+    if (controller == null) return;
+    final current = await controller.queryCameraPosition() ??
+        CameraPosition(target: _target, zoom: _zoom, tilt: _tilt, bearing: _bearing);
+    final bearing = (current.bearing + degrees) % 360;
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: current.target,
+          zoom: math.max(current.zoom, 18.4),
+          tilt: math.max(current.tilt, 72),
+          bearing: bearing < 0 ? bearing + 360 : bearing,
+        ),
+      ),
+      duration: const Duration(milliseconds: 300),
+    );
+  }
+
+  Future<void> _toggleMemoryLayer() async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    final show = !_showMemoryLayer;
+    setState(() {
+      _showMemoryLayer = show;
+      if (!show) _worldTilePositions = const <_WorldTilePosition>[];
+    });
+    if (show) {
+      await _refreshWorldTilePositions();
+      unawaited(_refreshVisibleDiscoveries());
+    } else {
+      _worldTileTimer?.cancel();
+      _worldTileTimer = null;
+      _worldTileProjectionRequest++;
+      _clearVisibleDiscoveries();
+    }
+  }
+
+  Future<void> _resetPerspective() async {
+    final controller = _controller;
+    if (controller == null) return;
+    setState(() => _streetMode = false);
+    final first = _selectedMemory ?? _locatedMemories.firstOrNull;
+    final target = _userLocation ?? (first == null
+        ? const LatLng(41.0082, 28.9784)
+        : LatLng(first.latitude!, first.longitude!));
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(target: target, zoom: 15.2, tilt: 58, bearing: 22),
+      ),
+      duration: const Duration(milliseconds: 800),
+    );
+  }
+
+  void _clearSelectedMemory() {
+    if (!mounted || _selectedMemory == null) return;
+    setState(() => _selectedMemory = null);
+    unawaited(_refreshVisibleDiscoveries());
+  }
+
+  Future<void> _flyToNearestMemory() async {
+    final memories = _locatedMemories;
+    if (memories.isEmpty) return;
+    final nearest = memories.reduce(
+      (a, b) => _distanceFromCamera(a) <= _distanceFromCamera(b) ? a : b,
+    );
+    _selectMemory(nearest.id);
+  }
+
+  Future<void> _locateUser() async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    final result = await _locationService.getCurrent(context);
+    if (!mounted || !result.ok || result.snapshot == null) return;
+
+    final location = result.snapshot!.latLng;
+    // LocationService uses latlong2.LatLng; MapLibre needs its own LatLng type.
+    final point = LatLng(location.latitude, location.longitude);
+    _userLocation = point;
+    setState(() {});
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: point,
+            zoom: 16.2,
+            tilt: 60,
+            bearing: _bearing,
+          ),
+        ),
+        duration: const Duration(milliseconds: 850),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Konum alındı ancak harita bu noktaya taşınamadı.')),
+      );
+    }
+  }
+}
+
+class _ProjectedWorldMemory {
+  final Memory memory;
+  final Offset center;
+  const _ProjectedWorldMemory({required this.memory, required this.center});
+}
+
+class _WorldTilePosition {
+  final List<Memory> memories;
+  final Offset center;
+  final bool isPersonal;
+  const _WorldTilePosition({
+    required this.memories,
+    required this.center,
+    required this.isPersonal,
+  });
+  bool get isCluster => memories.length > 1;
+}
+
+class _WorldMemoryTile extends StatelessWidget {
+  final Memory memory;
+  final bool personal;
+  final VoidCallback onTap;
+
+  const _WorldMemoryTile({
+    required this.memory,
+    required this.personal,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = personal ? const Color(0xFFF2C66D) : BenTokens.cyan;
+    final title = memory.title?.trim().isNotEmpty == true
+        ? memory.title!.trim()
+        : 'BEN anısı';
+    return GestureDetector(
+      onTap: onTap,
+      child: Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, .001)
+          ..rotateX(-.045)
+          ..rotateY(.035),
+        child: Container(
+          width: 92,
+          height: 106,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [accent.withValues(alpha: .95), const Color(0xFF17343A), accent.withValues(alpha: .55)],
+            ),
+            boxShadow: [
+              BoxShadow(color: accent.withValues(alpha: .28), blurRadius: 18, spreadRadius: 1, offset: const Offset(0, 8)),
+              const BoxShadow(color: Colors.black87, blurRadius: 12, offset: Offset(0, 7)),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (memory.hasPhoto)
+                  Image.file(
+                    memory.photo!,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, __, ___) => _fallback(accent),
+                  )
+                else if (memory.type == MemoryType.photo &&
+                    memory.mediaUrl?.trim().isNotEmpty == true)
+                  Image.network(
+                    ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
+                    headers: ApiClient().authorizationHeaders,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, __, ___) => _fallback(accent),
+                  )
+                else
+                  _fallback(accent),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x08000000), Color(0xE800080D)],
+                      stops: [.24, 1],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: accent.withValues(alpha: .8), blurRadius: 8)],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 7,
+                  right: 7,
+                  bottom: 7,
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      height: 1.1,
+                      fontWeight: FontWeight.w900,
+                      shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fallback(Color accent) => Container(
+        color: const Color(0xFF10272C),
+        alignment: Alignment.center,
+        child: Icon(
+          memory.type == MemoryType.video
+              ? Icons.play_circle_fill_rounded
+              : memory.type == MemoryType.location
+                  ? Icons.place_rounded
+                  : Icons.auto_awesome_rounded,
+          color: accent,
+          size: 32,
+        ),
+      );
+}
+
+class _WorldMemoryClusterTile extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+  const _WorldMemoryClusterTile({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 70,
+          height: 70,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.translate(
+                offset: const Offset(4, 5),
+                child: ClipPath(
+                  clipper: _HexagonClipper(),
+                  child: Container(
+                    width: 62,
+                    height: 62,
+                    color: const Color(0xAA34D8CD),
+                  ),
+                ),
+              ),
+              ClipPath(
+                clipper: _HexagonClipper(),
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF1B4147), Color(0xFF07151B)],
+                    ),
+                    border: Border.all(color: BenTokens.cyan, width: 2),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0xAA34D8CD), blurRadius: 16),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        count > 999 ? '${(count / 1000).toStringAsFixed(1)}K' : '$count',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const Text(
+                        'ANI',
+                        style: TextStyle(
+                          color: BenTokens.cyan,
+                          fontSize: 7,
+                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _HexagonClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path()
+      ..moveTo(size.width * .25, 0)
+      ..lineTo(size.width * .75, 0)
+      ..lineTo(size.width, size.height * .5)
+      ..lineTo(size.width * .75, size.height)
+      ..lineTo(size.width * .25, size.height)
+      ..lineTo(0, size.height * .5)
+      ..close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _WorldMemoryGalleryOverlay extends StatefulWidget {
+  final List<Memory> memories;
+  final VoidCallback onClose;
+  final ValueChanged<Memory> onOpen;
+
+  const _WorldMemoryGalleryOverlay({
+    required this.memories,
+    required this.onClose,
+    required this.onOpen,
+  });
+
+  @override
+  State<_WorldMemoryGalleryOverlay> createState() => _WorldMemoryGalleryOverlayState();
+}
+
+class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> {
+  late final PageController _pageController;
+  int _index = 0;
+  double _dragOffset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _handleVerticalDragEnd(DragEndDetails details) {
+    if (_dragOffset > 72 || (details.primaryVelocity ?? 0) > 520) {
+      widget.onClose();
+    }
+    setState(() => _dragOffset = 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = MediaQuery.of(context).size.height;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: widget.onClose,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.center,
+                  colors: [Color(0x8A061016), Color(0x00061016)],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: GestureDetector(
+            onVerticalDragUpdate: (details) {
+              if (details.delta.dy > 0) {
+                setState(() => _dragOffset = (_dragOffset + details.delta.dy).clamp(0, 180));
+              }
+            },
+            onVerticalDragEnd: _handleVerticalDragEnd,
+            child: Transform.translate(
+              offset: Offset(0, _dragOffset),
+              child: Container(
+                height: height * .78,
+                decoration: BoxDecoration(
+                  color: const Color(0xF20A171D),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  border: Border.all(color: BenTokens.cyan.withValues(alpha: .28), width: 1),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x88000000), blurRadius: 28, offset: Offset(0, -8)),
+                    BoxShadow(color: Color(0x2234D8CD), blurRadius: 22),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(27)),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 42,
+                              height: 4,
+                              decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          Row(
+                            children: [
+                              const Icon(Icons.public_rounded, color: BenTokens.cyan, size: 19),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'BEN WORLD  /  ANI KEŞFİ',
+                                  style: TextStyle(color: Colors.white, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                              Text(
+                                '${_index + 1} / ${widget.memories.length}',
+                                style: const TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(width: 6),
+                              Material(
+                                color: BenTokens.cyan.withValues(alpha: .16),
+                                shape: const CircleBorder(),
+                                child: IconButton(
+                                  tooltip: 'Haritaya dön',
+                                  onPressed: widget.onClose,
+                                  icon: const Icon(Icons.close_rounded, color: BenTokens.cyan, size: 21),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Expanded(
+                            child: PageView.builder(
+                              controller: _pageController,
+                              itemCount: widget.memories.length,
+                              onPageChanged: (value) => setState(() => _index = value),
+                              itemBuilder: (context, index) {
+                                final memory = widget.memories[index];
+                                final title = memory.title?.trim().isNotEmpty == true ? memory.title!.trim() : 'İsimsiz anı';
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.all(2),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(24),
+                                            gradient: const LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [BenTokens.cyan, Color(0xFF18353C), Color(0xFFF2C66D)],
+                                            ),
+                                            boxShadow: const [BoxShadow(color: Color(0x5534D8CD), blurRadius: 22, offset: Offset(0, 10))],
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(22),
+                                            child: Stack(
+                                              fit: StackFit.expand,
+                                              children: [
+                                                if (memory.hasPhoto)
+                                                  Image.file(
+                                                    memory.photo!,
+                                                    fit: BoxFit.cover,
+                                                    filterQuality: FilterQuality.high,
+                                                    errorBuilder: (_, __, ___) => _memoryFallback(memory),
+                                                  )
+                                                else if (memory.type == MemoryType.photo &&
+                                                    memory.mediaUrl?.trim().isNotEmpty == true)
+                                                  Image.network(
+                                                    ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
+                                                    headers: ApiClient().authorizationHeaders,
+                                                    fit: BoxFit.cover,
+                                                    filterQuality: FilterQuality.high,
+                                                    errorBuilder: (_, __, ___) => _memoryFallback(memory),
+                                                  )
+                                                else
+                                                  _memoryFallback(memory),
+                                                const DecoratedBox(
+                                                  decoration: BoxDecoration(
+                                                    gradient: LinearGradient(
+                                                      begin: Alignment.topCenter,
+                                                      end: Alignment.bottomCenter,
+                                                      colors: [Color(0x12000000), Color(0xB900080D)],
+                                                    ),
+                                                  ),
+                                                ),
+                                                Positioned(
+                                                  left: 14,
+                                                  right: 14,
+                                                  bottom: 14,
+                                                  child: Text(
+                                                    title,
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 8)]),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      Text(
+                                        memory.ownerUsername?.trim().isNotEmpty == true ? '@${memory.ownerUsername!.trim()}' : 'BEN World',
+                                        style: const TextStyle(color: BenTokens.cyan, fontSize: 12, fontWeight: FontWeight.w800),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        memory.hasText ? memory.text! : 'Bu konumda bırakılmış bir BEN anısı.',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.35),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton.icon(
+                                          onPressed: () => widget.onOpen(memory),
+                                          icon: const Icon(Icons.open_in_full_rounded, size: 17),
+                                          label: const Text('ANININ TAMAMINI AÇ'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: BenTokens.cyan.withValues(alpha: .16),
+                                            foregroundColor: BenTokens.cyan,
+                                            padding: const EdgeInsets.symmetric(vertical: 13),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          if (widget.memories.length > 1)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 4),
+                              child: Center(
+                                child: Text(
+                                  'KAYDIRARAK DİĞER ANILARA BAK  •  AŞAĞI SÜRÜKLEYEREK HARİTAYA DÖN',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.white54, fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _memoryFallback(Memory memory) => Container(
+        color: const Color(0xFF10272C),
+        alignment: Alignment.center,
+        child: Icon(
+          memory.type == MemoryType.video
+              ? Icons.play_circle_fill_rounded
+              : memory.type == MemoryType.location
+                  ? Icons.place_rounded
+                  : Icons.auto_awesome_rounded,
+          color: BenTokens.cyan,
+          size: 68,
+        ),
+      );
+}
+
+class _MapPinLegend extends StatelessWidget {
+  const _MapPinLegend();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xE90A1718),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: .10)),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _LegendDot(color: Color(0xFFF2C66D)),
+            SizedBox(width: 5),
+            Text('Kişisel', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+            SizedBox(width: 11),
+            _LegendDot(color: Color(0xFF34D8CD)),
+            SizedBox(width: 5),
+            Text('Keşif', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+          ],
+        ),
+      );
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  const _LegendDot({required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
+}
+
+class _GlassButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _GlassButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xEE081117),
+        shape: const CircleBorder(),
+        elevation: 8,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 46,
+            height: 46,
+            child: Icon(icon, color: BenTokens.cyan, size: 22),
+          ),
+        ),
+      );
+}
+
+class _WalkPad extends StatelessWidget {
+  final VoidCallback onForward;
+  final VoidCallback onBack;
+  final VoidCallback onLeft;
+  final VoidCallback onRight;
+
+  const _WalkPad({required this.onForward, required this.onBack, required this.onLeft, required this.onRight});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 132,
+        height: 132,
+        decoration: BoxDecoration(
+          color: const Color(0xCC0E211E),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: .12)),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 20, offset: Offset(0, 8))],
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            _WalkButton(icon: Icons.keyboard_arrow_up_rounded, onTap: onForward, top: 5, left: 42),
+            _WalkButton(icon: Icons.keyboard_arrow_down_rounded, onTap: onBack, bottom: 5, left: 42),
+            _WalkButton(icon: Icons.keyboard_arrow_left_rounded, onTap: onLeft, left: 5, top: 42),
+            _WalkButton(icon: Icons.keyboard_arrow_right_rounded, onTap: onRight, right: 5, top: 42),
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: BenTokens.cyan.withValues(alpha: .14), border: Border.all(color: BenTokens.cyan.withValues(alpha: .30))),
+              child: const Icon(Icons.person_pin_circle_rounded, color: BenTokens.cyan, size: 20),
+            ),
+          ],
+        ),
+      );
+}
+
+class _WalkButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final double? top, left, right, bottom;
+  const _WalkButton({required this.icon, required this.onTap, this.top, this.left, this.right, this.bottom});
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+        top: top,
+        left: left,
+        right: right,
+        bottom: bottom,
+        child: Material(
+          color: const Color(0xEE12232A),
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(width: 42, height: 42, child: Icon(icon, color: Colors.white, size: 25)),
+          ),
+        ),
+      );
+}
+
+class _NearbyMemoriesShelf extends StatelessWidget {
+  final List<Memory> memories;
+  final int count;
+  final ValueChanged<Memory> onSelect;
+
+  const _NearbyMemoriesShelf({
+    super.key,
+    required this.memories,
+    required this.count,
+    required this.onSelect,
+  });
+
+  Widget _thumbnail(Memory memory) {
+    if (memory.photo != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.file(
+          memory.photo!,
+          width: 48,
+          height: 58,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _placeholder(memory),
+        ),
+      );
+    }
+    return _placeholder(memory);
+  }
+
+  Widget _placeholder(Memory memory) {
+    final icon = switch (memory.type) {
+      MemoryType.photo => Icons.photo_rounded,
+      MemoryType.video => Icons.play_circle_fill_rounded,
+      MemoryType.text => Icons.article_rounded,
+      MemoryType.music => Icons.music_note_rounded,
+      MemoryType.location => Icons.place_rounded,
+    };
+    return Container(
+      width: 48,
+      height: 58,
+      decoration: BoxDecoration(
+        color: BenTokens.cyan.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
+      ),
+      child: Icon(icon, color: BenTokens.cyan, size: 23),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xF20A1218),
+        borderRadius: BorderRadius.circular(22),
+        elevation: 16,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.explore_rounded,
+                    color: BenTokens.cyan,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 7),
+                  const Text(
+                    'BU BÖLGEDE KEŞFET',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .65,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '$count anı',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .62),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.swipe_rounded,
+                    color: Colors.white.withValues(alpha: .48),
+                    size: 15,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              SizedBox(
+                height: 78,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: memories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final memory = memories[index];
+                    final title = memory.title?.trim().isNotEmpty == true
+                        ? memory.title!.trim()
+                        : memory.hasText
+                            ? memory.text!.trim()
+                            : 'BEN Anısı';
+                    final owner =
+                        memory.ownerUsername?.trim().isNotEmpty == true
+                            ? '@${memory.ownerUsername!.trim()}'
+                            : 'Yakınlarda paylaşıldı';
+
+                    return Material(
+                      color: const Color(0xFF14242B),
+                      borderRadius: BorderRadius.circular(15),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(15),
+                        onTap: () => onSelect(memory),
+                        child: Container(
+                          width: 198,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: BenTokens.cyan.withValues(alpha: .16),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              _thumbnail(memory),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      owner,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: .58,
+                                        ),
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Row(
+                                      children: [
+                                        Text(
+                                          'Anıyı keşfet',
+                                          style: TextStyle(
+                                            color: BenTokens.cyan,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        SizedBox(width: 3),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          color: BenTokens.cyan,
+                                          size: 11,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _WorldHint extends StatelessWidget {
+  final VoidCallback onTap;
+  final int count;
+  const _WorldHint({super.key, required this.onTap, required this.count});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xE6091117),
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: BenTokens.cyan.withValues(alpha: .12), border: Border.all(color: BenTokens.cyan.withValues(alpha: .32))),
+                  child: const Icon(Icons.explore_rounded, color: BenTokens.cyan),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Bu bölgede henüz anı yok', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                      const SizedBox(height: 3),
+                      Text('$count konumlu anı • en yakın anıyı keşfet', style: TextStyle(color: Colors.white.withValues(alpha: .60), fontSize: 10.5, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_rounded, color: BenTokens.cyan),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _Memory3DCard extends StatelessWidget {
+  final Memory memory;
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+  const _Memory3DCard({
+    super.key,
+    required this.memory,
+    required this.onOpen,
+    required this.onClose,
+  });
+
+  String get _kindLabel {
+    switch (memory.type) {
+      case MemoryType.photo:
+        return 'FOTOĞRAF';
+      case MemoryType.video:
+        return 'VİDEO';
+      case MemoryType.text:
+        return 'YAZI';
+      case MemoryType.music:
+        return 'MÜZİK';
+      case MemoryType.location:
+        return 'KONUM';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xF20A1218),
+        borderRadius: BorderRadius.circular(25),
+        elevation: 18,
+        child: Stack(
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(25),
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 42, 12),
+                child: Row(
+                  children: [
+                    _MemoryThumb(memory: memory),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(color: BenTokens.cyan.withValues(alpha: .13), borderRadius: BorderRadius.circular(7), border: Border.all(color: BenTokens.cyan.withValues(alpha: .16))),
+                                child: Text(_kindLabel, style: const TextStyle(color: BenTokens.cyan, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
+                              ),
+                              const SizedBox(width: 6),
+                              const Spacer(),
+                              const Icon(Icons.open_in_full_rounded, color: BenTokens.cyan, size: 17),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(memory.title ?? 'BEN Anısı', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                          const SizedBox(height: 3),
+                          Text(memory.hasText ? memory.text! : 'Bu konumda bırakılmış bir BEN anısı.', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .62), fontSize: 11, fontWeight: FontWeight.w600, height: 1.25)),
+                          const SizedBox(height: 9),
+                          Row(
+                            children: [
+                              Icon(Icons.favorite_rounded, color: Colors.white70, size: 13),
+                              SizedBox(width: 4),
+                              Text('${memory.likesCount} beğeni', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                              SizedBox(width: 10),
+                              Icon(Icons.chat_bubble_rounded, color: Colors.white70, size: 13),
+                              SizedBox(width: 4),
+                              Text('${memory.commentsCount} yorum', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                              SizedBox(width: 10),
+                              Icon(Icons.bookmark_rounded, color: Colors.white70, size: 13),
+                              SizedBox(width: 4),
+                              Text('${memory.savesCount} kayıt', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 2,
+              right: 2,
+              child: IconButton(
+                tooltip: 'Keşfe dön',
+                onPressed: onClose,
+                icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 18),
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                padding: EdgeInsets.zero,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _MemoryThumb extends StatefulWidget {
+  final Memory memory;
+  const _MemoryThumb({required this.memory});
+
+  @override
+  State<_MemoryThumb> createState() => _MemoryThumbState();
+}
+
+class _MemoryThumbState extends State<_MemoryThumb> {
+  VideoPlayerController? _video;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepareVideo();
+  }
+
+  Future<void> _prepareVideo() async {
+    final memory = widget.memory;
+    if (memory.type != MemoryType.video) return;
+    final localPath = memory.video;
+    final remotePath = memory.mediaUrl;
+    if ((localPath == null || localPath.isEmpty) &&
+        (remotePath == null || remotePath.isEmpty)) return;
+    VideoPlayerController? controller;
+    try {
+      controller = localPath != null && localPath.isNotEmpty &&
+              File(localPath).existsSync()
+          ? VideoPlayerController.file(File(localPath))
+          : VideoPlayerController.networkUrl(
+              ApiClient().resolveMediaUri(remotePath!),
+              httpHeaders: ApiClient().authorizationHeaders,
+            );
+      await controller.initialize();
+      await controller.setVolume(0);
+      await controller.setLooping(true);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _video = controller);
+      await controller.play();
+    } catch (_) {
+      await controller?.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _video?.dispose();
+    super.dispose();
+  }
+
+  Widget _placeholder() => Container(
+    width: 78,
+    height: 92,
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [BenTokens.cyan.withValues(alpha: .24), const Color(0xFF142D28)],
+      ),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+    ),
+    child: Icon(
+      widget.memory.type == MemoryType.video
+          ? Icons.play_circle_fill_rounded
+          : Icons.auto_awesome_rounded,
+      color: BenTokens.cyan,
+      size: 30,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final memory = widget.memory;
+    Widget media;
+    if (memory.hasPhoto) {
+      media = Image.file(
+        memory.photo!,
+        width: 78,
+        height: 92,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => _placeholder(),
+      );
+    } else if (memory.type == MemoryType.photo &&
+        memory.mediaUrl?.isNotEmpty == true) {
+      media = Image.network(
+        ApiClient().resolveMediaUri(memory.mediaUrl!).toString(),
+        headers: ApiClient().authorizationHeaders,
+        width: 78,
+        height: 92,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _placeholder(),
+      );
+    } else if (memory.type == MemoryType.video &&
+        _video?.value.isInitialized == true) {
+      media = SizedBox(
+        width: 78,
+        height: 92,
+        child: FittedBox(
+          fit: BoxFit.cover,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox(
+            width: _video!.value.size.width,
+            height: _video!.value.size.height,
+            child: VideoPlayer(_video!),
+          ),
+        ),
+      );
+    } else {
+      media = _placeholder();
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          media,
+          if (memory.type == MemoryType.video)
+            const Align(
+              alignment: Alignment.center,
+              child: Icon(Icons.play_circle_fill_rounded,
+                  color: Colors.white, size: 25),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+extension _FirstOrNull<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+
+  T? firstOrNullWhere(bool Function(T item) test) {
+    for (final item in this) {
+      if (test(item)) return item;
+    }
+    return null;
+  }
+}

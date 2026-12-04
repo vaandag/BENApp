@@ -1,0 +1,71 @@
+# BENApp
+
+BENApp; insanları, yerleri, zamanları ve anıları bir araya getiren Flutter tabanlı sosyal anı uygulamasıdır.
+
+## Ürün omurgası
+
+- Ana navigasyon: **BEN | Harita | + | Mesajlar | Profil**
+- BEN akışı: herkese açık anıların keşfi.
+- Bağlar: takip edilen hesapların paylaşımları.
+- Story ve kalıcı anı birbirinden ayrı içerik türleridir.
+- BEN World: MapLibre tabanlı 3D şehir/harita deneyimi ve konumlu anı keşfi.
+- Anı Ağacı, profil, rozetler, yorumlar, beğeniler, kaydetme ve bildirimler.
+- Mesajlaşma ve WebRTC tabanlı canlı yayın/izleyici akışı.
+
+## Teknoloji
+
+- Flutter / Dart istemcisi.
+- PHP REST API, PDO ve SQLite şema/migrasyon katmanı.
+- Merkezi ağ istemcisi: `lib/core/network/api_client.dart`.
+- Kimlik doğrulama token'ı Bearer başlığıyla API isteklerine eklenir.
+- Özel medya erişimi `/api/media/{filename}` üzerinden yetkilendirilir.
+- 3D harita ekranı `maplibre_gl` ve OpenFreeMap stilini kullanır.
+
+## Yerel geliştirme
+
+Flutter bağımlılıklarını yükle:
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```
+
+PHP kontrollerini çalıştır (PHP 8.3 ve PDO SQLite gerekir):
+
+```bash
+find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+php backend/tests/schema_migration_test.php
+php backend/tests/messaging_test.php
+php backend/tests/live_chat_test.php
+php backend/tests/live_sessions_test.php
+```
+
+Android emülatöründe yerel API kullanımı:
+
+```bash
+flutter run --dart-define=BEN_API_URL=http://10.0.2.2:8080/api
+```
+
+Fiziksel cihazda bilgisayarın yerel ağ IP adresini kullan. Üretim derlemesinde API kökü HTTPS olmalı ve `/api` ile bitmelidir.
+
+## Sesli anı medya desteği
+
+PHP medya katmanı MP3, M4A, AAC, WAV, OGG ve FLAC dosyalarının MIME imzasını doğrular ve ses yüklemelerini 25 MB ile sınırlar. Bu backend hazırlığıdır; Flutter tarafındaki ses dosyası seçimi, yayınlama ve oynatma deneyimi ayrı geliştirme/test gerektirir.
+
+## CI ve iOS testi
+
+`.github/workflows/ios.yml` iş akışı PHP testleri, Flutter analiz/test, Android debug APK ve iOS imzasız IPA üretimini kapsar. iOS IPA, SideStore gibi yan yükleme akışlarıyla cihaz testi içindir; App Store dağıtım paketi değildir.
+
+Workflow PHP kaynaklarını üretim hosting hesabına dağıtmaz. Backend güncellemesi için hosting sağlayıcısına uygun ayrı ve güvenli bir dağıtım süreci gerekir. `BEN_API_URL` ve `BEN_MAPTILER_KEY` gibi değerler GitHub Actions secrets veya workflow girdileri üzerinden sağlanır; gizli anahtarlar kaynak koda yazılmamalıdır.
+
+## Denetim
+
+Kaynak kodu denetim bulguları ve öncelikli iyileştirme planı için [BENAPP_AUDIT_V214.md](BENAPP_AUDIT_V214.md) dosyasına bakın.
+
+## Ürün koruma kuralları
+
+- `main` dalı için açık onay olmadan değişiklik yapma.
+- 3D MapLibre deneyimini 2D haritayla değiştirme.
+- Ana navigasyonu, harita pinlerini, turkuaz/koyu temayı ve mevcut anı akışlarını koru.
+- Üretim sunucusunda doğrulanmamış bir özelliği çalışıyor olarak işaretleme.

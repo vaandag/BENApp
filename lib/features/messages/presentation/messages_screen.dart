@@ -1,0 +1,959 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../widgets/ben_cosmic_backdrop.dart';
+import '../../../widgets/ben_surface.dart';
+import '../domain/connect_repository_contract.dart';
+import '../data/api_connect_repository.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../models/memory.dart';
+import '../../../services/auth_service.dart';
+import '../../../widgets/ben_button.dart';
+
+class MessagesScreen extends StatefulWidget {
+  final Memory? memoryToShare;
+  final ConnectRepositoryContract? repository;
+
+  const MessagesScreen({
+    super.key,
+    this.memoryToShare,
+    this.repository,
+  });
+
+  @override
+  State<MessagesScreen> createState() => _MessagesScreenState();
+}
+
+bool _messageIsRead(dynamic value) =>
+    value == true || value == 1 || value == '1' || value == 'true';
+
+class _Chat {
+  final int id;
+  final String name, avatarUrl, preview, time;
+  final int unread;
+
+  const _Chat(
+    this.id,
+    this.name,
+    this.avatarUrl,
+    this.preview,
+    this.time,
+    this.unread,
+  );
+
+  String get initials => name.trim().isEmpty
+      ? 'B'
+      : name
+          .trim()
+          .split(RegExp(r'\s+'))
+          .map((e) => e[0])
+          .take(2)
+          .join()
+          .toUpperCase();
+}
+
+class _MessagesScreenState extends State<MessagesScreen> {
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  late final ConnectRepositoryContract _repository;
+
+  List<_Chat> _chats = [];
+  List<_Chat> _people = [];
+
+  String _query = '';
+  bool _loading = true;
+  bool _refreshing = false;
+  bool _searchingPeople = false;
+  Timer? _inboxPollTimer;
+  Timer? _peopleSearchDebounce;
+  int _peopleSearchGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ?? ApiConnectRepository(ApiClient());
+    _load();
+    _inboxPollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (!mounted || _query.trim().isNotEmpty || _refreshing) return;
+      _load();
+    });
+  }
+
+  Future<void> _load() async {
+    if (_refreshing) return;
+    final uid = AuthService.currentUser?.id;
+
+    if (uid == null) {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+      return;
+    }
+
+    _refreshing = true;
+    try {
+      final raw = await _repository.get(
+        'messages/conversations',
+        query: {
+          'user_id': '$uid',
+        },
+      );
+
+      final list = raw is List ? raw : const <dynamic>[];
+
+      final chats = list
+          .whereType<Map>()
+          .map(
+            (m) => _Chat(
+              int.tryParse('${m['id']}') ?? 0,
+              '${m['username'] ?? 'BEN kullanıcısı'}',
+              '${m['avatar_url'] ?? ''}',
+              '${m['preview'] ?? ''}',
+              _time('${m['created_at'] ?? ''}'),
+              !_messageIsRead(m['is_read']) &&
+                      int.tryParse('${m['sender_id'] ?? 0}') != uid
+                  ? 1
+                  : 0,
+            ),
+          )
+          .where((c) => c.id > 0)
+          .toList();
+
+      if (mounted) {
+        setState(() => _chats = chats);
+      }
+    } catch (_) {
+      // Preserve the previously loaded conversation list during brief outages.
+    } finally {
+      _refreshing = false;
+      if (mounted && _loading) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _searchPeople(String value) async {
+    final query = value.trim();
+    _peopleSearchDebounce?.cancel();
+    final generation = ++_peopleSearchGeneration;
+
+    if (!mounted) return;
+    setState(() {
+      _query = query;
+      _searchingPeople = query.isNotEmpty;
+      if (query.isEmpty) _people = [];
+    });
+
+    if (query.isEmpty) return;
+
+    _peopleSearchDebounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final raw = await _repository.get(
+          'users',
+          query: {'q': query},
+        );
+
+        final uid = AuthService.currentUser?.id;
+        final list = raw is List ? raw : const <dynamic>[];
+
+        final people = list
+            .whereType<Map>()
+            .map(
+              (m) => _Chat(
+                int.tryParse('${m['id']}') ?? 0,
+                '${m['username'] ?? ''}',
+                '${m['avatar_url'] ?? ''}',
+                '',
+                '',
+                0,
+              ),
+            )
+            .where((chat) => chat.id > 0 && chat.id != uid)
+            .toList();
+
+        if (!mounted || generation != _peopleSearchGeneration) return;
+        setState(() {
+          _people = people;
+          _searchingPeople = false;
+        });
+      } catch (_) {
+        if (!mounted || generation != _peopleSearchGeneration) return;
+        setState(() {
+          _people = [];
+          _searchingPeople = false;
+        });
+      }
+    });
+  }
+
+  String _time(String raw) {
+    final d = DateTime.tryParse(raw)?.toLocal();
+
+    if (d == null) {
+      return '';
+    }
+
+    final n = DateTime.now();
+
+    return d.year == n.year &&
+            d.month == n.month &&
+            d.day == n.day
+        ? '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'
+        : '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  void dispose() {
+    _inboxPollTimer?.cancel();
+    _peopleSearchDebounce?.cancel();
+    _peopleSearchGeneration++;
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _query.isEmpty ? _chats : _people;
+
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      children: [
+        Positioned.fill(child: BenCosmicBackdrop(dark: dark)),
+        RefreshIndicator(
+          onRefresh: _load,
+          child: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Yeni konuşma',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  _RoundAction(
+                    onTap: () => _searchFocus.requestFocus(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+              child: TextField(
+                controller: _search,
+                focusNode: _searchFocus,
+                onChanged: _searchPeople,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: 'Kişi ara...',
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            _search.clear();
+                            setState(() {
+                              _query = '';
+                              _people = [];
+                            });
+                          },
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+            ),
+          ),
+          if (_loading || (_query.isNotEmpty && _searchingPeople))
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (list.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Text(
+                  _query.isEmpty
+                      ? 'Henüz bir konuşman yok.'
+                      : 'Kişi bulunamadı.',
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 110),
+              sliver: SliverList.builder(
+                itemCount: list.length,
+                itemBuilder: (_, i) => _ChatTile(
+                  chat: list[i],
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _ChatScreen(
+                          chat: list[i],
+                          repository: _repository,
+                          sharedText: widget.memoryToShare == null
+                              ? null
+                              : _shareText(widget.memoryToShare!),
+                        ),
+                      ),
+                    );
+
+                    _load();
+                  },
+                ),
+              ),
+            ),
+          ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _shareText(Memory m) {
+    return 'BEN anısı: ${m.title ?? m.text ?? 'Bir anı'}';
+  }
+}
+
+class _RoundAction extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _RoundAction({
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    return Material(
+      color: Theme.of(c).colorScheme.surface,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: const SizedBox(
+          width: 46,
+          height: 46,
+          child: Icon(
+            Icons.edit_rounded,
+            size: 21,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatTile extends StatelessWidget {
+  final _Chat chat;
+  final VoidCallback onTap;
+
+  const _ChatTile({
+    required this.chat,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: BenSurface(
+        glass: true,
+        padding: EdgeInsets.zero,
+        radius: BorderRadius.circular(18),
+        child: ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 7,
+      ),
+      leading: _Avatar(chat: chat),
+      title: Text(
+        chat.name,
+        style: const TextStyle(
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      subtitle: Text(
+        chat.preview.isEmpty ? 'Yeni konuşma' : chat.preview,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (chat.time.isNotEmpty)
+            Text(
+              chat.time,
+              style: TextStyle(
+                fontSize: 11,
+                color: Theme.of(c)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: .45),
+              ),
+            ),
+          if (chat.unread > 0)
+            const Text(
+              '●',
+              style: TextStyle(
+                color: BenTokens.cyan,
+              ),
+            ),
+        ],
+      ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  final _Chat chat;
+  final double size;
+
+  const _Avatar({
+    required this.chat,
+    this.size = 52,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            BenTokens.cyanBright,
+            BenTokens.cyan,
+          ],
+        ),
+      ),
+      child: chat.avatarUrl.startsWith('http')
+          ? Image.network(
+              chat.avatarUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _i(),
+            )
+          : _i(),
+    );
+  }
+
+  Widget _i() {
+    return Container(
+      color: BenTokens.panel2,
+      alignment: Alignment.center,
+      child: Text(
+        chat.initials,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+class _Message {
+  final int id;
+  String text;
+  final bool mine;
+  bool read;
+
+  _Message(
+    this.id,
+    this.text, {
+    required this.mine,
+    this.read = false,
+  });
+}
+
+class _ChatScreen extends StatefulWidget {
+  final _Chat chat;
+  final ConnectRepositoryContract repository;
+  final String? sharedText;
+
+  const _ChatScreen({
+    required this.chat,
+    required this.repository,
+    this.sharedText,
+  });
+
+  @override
+  State<_ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<_ChatScreen> {
+  final _controller = TextEditingController();
+  late final ConnectRepositoryContract _repository;
+  final ScrollController _scrollController = ScrollController();
+  Timer? _pollTimer;
+
+  List<_Message> _messages = [];
+  bool _loading = true;
+  bool _sending = false;
+  bool _polling = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository;
+    _load();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _pollMessages(),
+    );
+  }
+
+  Future<void> _pollMessages() async {
+    final uid = AuthService.currentUser?.id;
+    if (!mounted || _loading || _sending || _polling || uid == null) return;
+    _polling = true;
+
+    try {
+      final raw = await _repository.get(
+        'messages',
+        query: {'with_user_id': '${widget.chat.id}'},
+      );
+      final rows = raw is List ? raw : const <dynamic>[];
+      final loaded = rows.whereType<Map>().map((row) {
+        final sender = int.tryParse('${row['sender_id']}') ?? 0;
+        return _Message(
+          int.tryParse('${row['id']}') ?? 0,
+          '${row['body'] ?? ''}',
+          mine: sender == uid,
+          read: _messageIsRead(row['is_read']),
+        );
+      }).where((message) => message.id > 0 && message.text.isNotEmpty).toList();
+
+      if (!mounted) return;
+      var changed = loaded.length != _messages.length;
+      if (!changed) {
+        for (var i = 0; i < loaded.length; i++) {
+          final incoming = loaded[i];
+          final current = _messages[i];
+          if (incoming.id != current.id ||
+              incoming.text != current.text ||
+              incoming.read != current.read) {
+            changed = true;
+            break;
+          }
+        }
+      }
+      if (changed) {
+        setState(() => _messages = loaded);
+        _scrollToLatest();
+      }
+
+      await _repository.post(
+        'messages/read',
+        body: {'with_user_id': widget.chat.id},
+      );
+    } catch (_) {
+      // A temporary network failure must not interrupt the open conversation.
+    } finally {
+      _polling = false;
+    }
+  }
+
+  void _scrollToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  Future<void> _load() async {
+    final uid = AuthService.currentUser?.id;
+
+    if (uid == null) {
+      return;
+    }
+
+    try {
+      final raw = await _repository.get(
+        'messages',
+        query: {
+          'user_id': '$uid',
+          'with_user_id': '${widget.chat.id}',
+        },
+      );
+
+      final list = raw is List ? raw : const <dynamic>[];
+
+      final loaded = list
+          .whereType<Map>()
+          .map((m) {
+            final sender =
+                int.tryParse('${m['sender_id']}') ?? 0;
+
+            return _Message(
+              int.tryParse('${m['id']}') ?? 0,
+              '${m['body'] ?? ''}',
+              mine: sender == uid,
+              read: _messageIsRead(m['is_read']),
+            );
+          })
+          .where((m) => m.text.isNotEmpty)
+          .toList();
+
+      if (mounted) {
+        setState(() => _messages = loaded);
+      }
+
+      await _repository.post(
+        'messages/read',
+        body: {
+          'user_id': uid,
+          'with_user_id': widget.chat.id,
+        },
+      );
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() => _loading = false);
+      _scrollToLatest();
+    }
+
+    if (widget.sharedText != null &&
+        widget.sharedText!.isNotEmpty &&
+        mounted) {
+      _controller.text = widget.sharedText!;
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    final uid = AuthService.currentUser?.id;
+
+    if (text.isEmpty || uid == null || _sending) {
+      return;
+    }
+
+    setState(() => _sending = true);
+
+    try {
+      final r = await _repository.post(
+        'messages',
+        body: {
+          'sender_id': uid,
+          'receiver_id': widget.chat.id,
+          'body': text,
+        },
+      );
+
+      final id = r is Map
+          ? int.tryParse('${r['id']}') ?? 0
+          : 0;
+
+      if (mounted) {
+        setState(() {
+          _messages.add(
+            _Message(
+              id,
+              text,
+              mine: true,
+            ),
+          );
+        });
+
+        _controller.clear();
+        _scrollToLatest();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.toString().replaceFirst(
+                    'ApiException: ',
+                    '',
+                  ),
+            ),
+          ),
+        );
+      }
+    }
+
+    if (mounted) {
+      setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _edit(int i) async {
+    final m = _messages[i];
+    final c = TextEditingController(text: m.text);
+
+    await showDialog(
+      context: context,
+      builder: (x) => AlertDialog(
+        title: const Text('Mesajı düzenle'),
+        content: TextField(
+          controller: c,
+          maxLines: 4,
+          autofocus: true,
+        ),
+               actions: [
+          BenButton(
+            label: 'Vazgeç',
+            variant: BenButtonVariant.ghost,
+            onPressed: () => Navigator.pop(x),
+          ),
+          BenButton(
+            label: 'Kaydet',
+            icon: Icons.check_rounded,
+            onPressed: () async {
+              final t = c.text.trim();
+
+              if (t.isEmpty) {
+                return;
+              }
+
+              try {
+                await _repository.post(
+                  'messages/${m.id}/edit',
+                  body: {
+                    'user_id':
+                        AuthService.currentUser?.id ?? 0,
+                    'body': t,
+                  },
+                );
+
+                if (mounted) {
+                  setState(() => m.text = t);
+                }
+
+                if (x.mounted) {
+                  Navigator.pop(x);
+                }
+              } catch (_) {}
+            },
+          ),
+        ],
+      ),
+    );
+
+    c.dispose();
+  }
+
+  Future<void> _delete(int i) async {
+    final m = _messages[i];
+
+    try {
+      await _repository.delete('messages/${m.id}');
+
+      if (mounted) {
+        setState(() => _messages.removeAt(i));
+      }
+    } catch (_) {}
+  }
+
+  void _menu(int i) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Düzenle'),
+              onTap: () {
+                Navigator.pop(c);
+                _edit(i);
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline,
+                color: Colors.red,
+              ),
+              title: const Text('Sil'),
+              onTap: () {
+                Navigator.pop(c);
+                _delete(i);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _scrollController.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final dark = Theme.of(c).brightness == Brightness.dark;
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: (dark ? BenTokens.night : Colors.white).withValues(alpha: .82),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: Row(
+          children: [
+            _Avatar(chat: widget.chat, size: 38),
+            const SizedBox(width: 10),
+            Text(widget.chat.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          ],
+        ),
+      ),
+      body: Stack(
+        children: [
+          Positioned.fill(child: BenCosmicBackdrop(dark: dark)),
+          SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Expanded(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.fromLTRB(18, 88, 18, 18),
+                          itemCount: _messages.length,
+                          itemBuilder: (_, i) {
+                            final m = _messages[i];
+                            return GestureDetector(
+                              onLongPress: m.mine ? () => _menu(i) : null,
+                              child: Align(
+                                alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+                                child: Container(
+                                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(c).width * .78),
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                                  decoration: BoxDecoration(
+                                    gradient: m.mine
+                                        ? const LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: [BenTokens.cyanBright, BenTokens.cyan],
+                                          )
+                                        : null,
+                                    color: m.mine
+                                        ? null
+                                        : (dark ? const Color(0xCC18332F) : Colors.white.withValues(alpha: .94)),
+                                    borderRadius: BorderRadius.only(
+                                      topLeft: const Radius.circular(18),
+                                      topRight: const Radius.circular(18),
+                                      bottomLeft: Radius.circular(m.mine ? 18 : 5),
+                                      bottomRight: Radius.circular(m.mine ? 5 : 18),
+                                    ),
+                                    border: Border.all(
+                                      color: m.mine ? Colors.white.withValues(alpha: .18) : BenTokens.cyan.withValues(alpha: .12),
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: dark ? .12 : .045),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.text,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: m.mine ? BenTokens.ink : null,
+                                        ),
+                                      ),
+                                      if (m.mine)
+                                        Text(
+                                          m.read ? 'Okundu ✓✓' : 'Gönderildi ✓',
+                                          style: TextStyle(fontSize: 10, color: BenTokens.ink.withValues(alpha: .65)),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: BenSurface(
+                            glass: true,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                            radius: BorderRadius.circular(24),
+                            child: TextField(
+                              controller: _controller,
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) => _send(),
+                              minLines: 1,
+                              maxLines: 5,
+                              decoration: const InputDecoration(
+                                hintText: 'Mesaj yaz...',
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(vertical: 12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        FloatingActionButton.small(
+                          heroTag: 'ben-chat-send',
+                          onPressed: _sending ? null : _send,
+                          backgroundColor: BenTokens.cyan,
+                          foregroundColor: BenTokens.ink,
+                          child: _sending
+                              ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.send_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

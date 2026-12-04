@@ -1,0 +1,207 @@
+name: BENApp CI and iOS IPA Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Production HTTPS BEN API root for the BENApp server."
+        required: false
+        type: string
+        default: "https://api.bicanem.store/api"
+
+concurrency:
+  group: benapp-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3
+
+      - name: PHP syntax
+        run: find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: PHP API router dispatch order
+        run: php backend/tests/api_router_test.php
+      - name: PHP media MIME detection
+        run: php backend/tests/media_mime_test.php
+      - name: PHP media privacy and cleanup
+        run: php backend/tests/media_access_test.php
+      - name: PHP schema migration safety
+        run: php backend/tests/schema_migration_test.php
+      - name: PHP memory edit ownership
+        run: php backend/tests/memory_update_test.php
+      - name: PHP account deletion cleanup
+        run: php backend/tests/account_deletion_test.php
+      - name: PHP admin access configuration
+        run: php backend/tests/admin_access_test.php
+      - name: PHP admin report context
+        run: php backend/tests/admin_report_context_test.php
+      - name: PHP direct messaging behavior
+        run: php backend/tests/messaging_test.php
+      - name: PHP comment reaction behavior
+        run: php backend/tests/comments_test.php
+      - name: PHP admin announcement behavior
+        run: php backend/tests/admin_notifications_test.php
+      - name: PHP live session cleanup
+        run: php backend/tests/live_sessions_test.php
+      - name: PHP live chat behavior
+        run: php backend/tests/live_chat_test.php
+      - name: PHP unread notification count
+        run: php backend/tests/notifications_test.php
+      - name: PHP coin gift transaction safety
+        run: php backend/tests/coins_test.php
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Tests
+        run: flutter test
+
+      - name: Resolve Android production API URL
+        id: android-api
+        shell: bash
+        env:
+          BEN_API_URL_SECRET: ${{ secrets.BEN_API_URL }}
+        run: |
+          set -euo pipefail
+          API_URL="${BEN_API_URL_SECRET:-https://api.bicanem.store/api}"
+          python3 - "$API_URL" <<'PY'
+          import ipaddress
+          import sys
+          from urllib.parse import urlparse
+
+          value = sys.argv[1].strip()
+          parsed = urlparse(value)
+          host = (parsed.hostname or "").lower()
+          if parsed.scheme != "https" or not host or parsed.username or parsed.password or parsed.query or parsed.fragment:
+              raise SystemExit("BEN_API_URL must be a clean HTTPS URL without credentials, query or fragment.")
+          if host == "localhost" or host.endswith(".local"):
+              raise SystemExit("BEN_API_URL must point to a public production host, not a local network.")
+          try:
+              address = ipaddress.ip_address(host)
+          except ValueError:
+              address = None
+          if address is not None and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved):
+              raise SystemExit("BEN_API_URL cannot use a private, loopback, link-local or reserved IP address.")
+          if not parsed.path.rstrip("/").endswith("/api"):
+              raise SystemExit("BEN_API_URL path must end in /api.")
+          PY
+          API_URL="${API_URL%/}"
+          echo "api_url=$API_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Build Android debug APK
+        env:
+          BEN_API_URL: ${{ steps.android-api.outputs.api_url }}
+          BEN_MAPTILER_KEY: ${{ secrets.BEN_MAPTILER_KEY }}
+        run: |
+          flutter build apk --debug --no-pub \
+            --dart-define=BEN_API_URL="$BEN_API_URL" \
+            --dart-define=BEN_MAPTILER_KEY="$BEN_MAPTILER_KEY"
+
+      - name: Upload Android compatibility APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BENApp-Android-debug-compatibility
+          path: build/app/outputs/flutter-apk/app-debug.apk
+
+  build-ios:
+    name: Build unsigned iOS IPA for SideStore
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/ui/ben-design-system-v1'
+    needs: test
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Validate production HTTPS API URL
+        id: api
+        shell: bash
+        env:
+          BEN_API_URL_INPUT: ${{ inputs.api_url }}
+          BEN_API_URL_SECRET: ${{ secrets.BEN_API_URL }}
+        run: |
+          set -euo pipefail
+          API_URL="${BEN_API_URL_INPUT:-${BEN_API_URL_SECRET:-https://api.bicanem.store/api}}"
+          if [ -z "$API_URL" ]; then
+            echo "::error::Set the BEN_API_URL repository secret or enter api_url for this run."
+            exit 1
+          fi
+          python3 - "$API_URL" <<'PY'
+          import ipaddress
+          import sys
+          from urllib.parse import urlparse
+
+          value = sys.argv[1].strip()
+          parsed = urlparse(value)
+          host = (parsed.hostname or "").lower()
+          if parsed.scheme != "https" or not host or parsed.username or parsed.password or parsed.query or parsed.fragment:
+              raise SystemExit("BEN_API_URL must be a clean HTTPS URL without credentials, query or fragment.")
+          if host == "localhost" or host.endswith(".local"):
+              raise SystemExit("BEN_API_URL must point to a public production host, not a local network.")
+          try:
+              address = ipaddress.ip_address(host)
+          except ValueError:
+              address = None
+          if address is not None and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved):
+              raise SystemExit("BEN_API_URL cannot use a private, loopback, link-local or reserved IP address.")
+          if not parsed.path.rstrip("/").endswith("/api"):
+              raise SystemExit("BEN_API_URL path must end in /api.")
+          PY
+          API_URL="${API_URL%/}"
+          echo "api_url=$API_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Build iOS
+        shell: bash
+        env:
+          BEN_API_URL: ${{ steps.api.outputs.api_url }}
+          BEN_MAPTILER_KEY: ${{ secrets.BEN_MAPTILER_KEY }}
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=BEN_API_URL="$BEN_API_URL" \
+            --dart-define=BEN_MAPTILER_KEY="$BEN_MAPTILER_KEY"
+
+      - name: Create unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -r BENApp-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: BENApp-iOS-unsigned
+          path: BENApp-unsigned.ipa

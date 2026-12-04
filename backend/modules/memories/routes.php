@@ -1,0 +1,245 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Dispatch BEN Memory feed, detail, create, edit, delete and reactions.
+ * Visibility, expiry, idempotency, owner checks and API payloads stay intact.
+ */
+function ben_dispatch_memory_routes(
+  PDO $pdo,
+  string $path,
+  string $method,
+  array $input,
+  array $query,
+  string $privateMediaDir
+): void {
+if ($path === 'memories' && $method === 'GET') {
+    $uid=ben_optional_user_id($pdo);
+    $scope=trim((string)($query['scope']??'discover'));
+    $limit=max(1,min(100,(int)($query['limit']??50)));
+    $beforeId=max(0,(int)($query['before_id']??0));
+    $where="(m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)";
+    if($beforeId>0){$where.=" AND m.id < $beforeId";}
+    $where .= " AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$uid AND b.blocked_id=m.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=$uid))";
+    if($scope==='following') {
+      // The following feed may show public and follower-only posts from followed
+      // accounts, but must never expose their private memories.
+      $where.=" AND (m.user_id=$uid OR (m.privacy IN ('public','followers') AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)))";
+    } else {
+      $where.=" AND (m.privacy='public' OR m.user_id=$uid OR (m.privacy='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)))";
+    }
+    $requestedUserId=(int)($query['user_id']??0);
+    if($requestedUserId>0){$where.=" AND m.user_id=$requestedUserId";}
+    $searchQuery=trim((string)($query['q']??''));
+    if(strlen($searchQuery)>80){$searchQuery=substr($searchQuery,0,80);}
+    $tagSearchQuery=ltrim($searchQuery,'#');
+    if($tagSearchQuery===''){$tagSearchQuery=$searchQuery;}
+    if($searchQuery!==''){
+      $where.=" AND (
+        instr(lower(COALESCE(m.title,'')),lower(?))>0
+        OR instr(lower(COALESCE(m.body,'')),lower(?))>0
+        OR instr(lower(COALESCE(m.tags,'')),lower(?))>0
+        OR instr(lower(COALESCE(u.username,'')),lower(?))>0
+      )";
+    }
+    $sql="SELECT m.*,u.username AS username,u.avatar_url AS avatar_url,(SELECT COUNT(*) FROM memory_likes l WHERE l.memory_id=m.id) AS likes_count,(SELECT COUNT(*) FROM memory_saves s WHERE s.memory_id=m.id) AS saves_count,(SELECT COUNT(*) FROM comments c WHERE c.memory_id=m.id) AS comments_count FROM memories m LEFT JOIN users u ON u.id=m.user_id WHERE $where ORDER BY m.id DESC LIMIT $limit";
+    $statement=$pdo->prepare($sql);
+    $statement->execute($searchQuery!==''?[$searchQuery,$searchQuery,$tagSearchQuery,$searchQuery]:[]);
+    $rows=$statement->fetchAll();
+    $likeStmt=$pdo->prepare('SELECT 1 FROM memory_likes WHERE memory_id=? AND user_id=?');
+    $saveStmt=$pdo->prepare('SELECT 1 FROM memory_saves WHERE memory_id=? AND user_id=?');
+    foreach ($rows as &$r) {
+      $likeStmt->execute([(int)$r['id'],$uid]); $r['liked']=(bool)$likeStmt->fetchColumn();
+      $saveStmt->execute([(int)$r['id'],$uid]); $r['saved']=(bool)$saveStmt->fetchColumn();
+    }
+    echo json_encode($rows); exit;
+  }
+  if (preg_match('#^memories/(\\d+)$#',$path,$m) && $method==='GET') {
+    $memoryId = (int)$m[1];
+    $uid = (int)ben_optional_user_id($pdo);
+    $statement = $pdo->prepare(
+      "SELECT m.*,u.username AS username,u.avatar_url AS avatar_url,
+              (SELECT COUNT(*) FROM memory_likes l WHERE l.memory_id=m.id) AS likes_count,
+              (SELECT COUNT(*) FROM memory_saves s WHERE s.memory_id=m.id) AS saves_count,
+              (SELECT COUNT(*) FROM comments c WHERE c.memory_id=m.id) AS comments_count
+       FROM memories m
+       LEFT JOIN users u ON u.id=m.user_id
+       WHERE m.id=?
+         AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP)
+         AND (m.privacy='public' OR m.user_id=? OR
+           (m.privacy='followers' AND EXISTS(
+             SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=m.user_id
+           )))
+         AND NOT EXISTS(
+           SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=? AND b.blocked_id=m.user_id)
+              OR (b.blocker_id=m.user_id AND b.blocked_id=?)
+         )"
+    );
+    $statement->execute([$memoryId,$uid,$uid,$uid,$uid]);
+    $memory = $statement->fetch(PDO::FETCH_ASSOC);
+    if (!$memory) ben_error('Anı bulunamadı veya görüntüleme yetkin yok.',404,'MEMORY_NOT_FOUND');
+
+    $like = $pdo->prepare('SELECT 1 FROM memory_likes WHERE memory_id=? AND user_id=?');
+    $like->execute([$memoryId,$uid]);
+    $memory['liked'] = (bool)$like->fetchColumn();
+    $save = $pdo->prepare('SELECT 1 FROM memory_saves WHERE memory_id=? AND user_id=?');
+    $save->execute([$memoryId,$uid]);
+    $memory['saved'] = (bool)$save->fetchColumn();
+    ben_json($memory);
+  }
+  if ($path === 'memories' && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $clientId = trim((string)($input['client_id'] ?? ''));
+    if ($clientId !== '' && strlen($clientId) > 160) {
+      ben_error('Anı kimliği çok uzun.', 422, 'INVALID_CLIENT_ID');
+    }
+
+    // The client may retry the same memory after a timeout or app resume.
+    // A per-user client_id makes the create endpoint idempotent, preventing
+    // duplicate memories when a previously accepted request is retried.
+    if ($clientId !== '') {
+      $existing = $pdo->prepare('SELECT id FROM memories WHERE user_id=? AND client_id=? LIMIT 1');
+      $existing->execute([$uid, $clientId]);
+      $existingId = $existing->fetchColumn();
+      if ($existingId !== false) {
+        echo json_encode(['ok' => true, 'id' => (int)$existingId, 'deduplicated' => true]);
+        exit;
+      }
+    }
+
+    $title=trim((string)($input['title']??'Yeni BEN Anısı'));
+    $body=(string)($input['body']??'');
+    $type=(string)($input['type']??$input['media_type']??'text');
+    $privacy=(string)($input['privacy']??'public');
+    $postType=(string)($input['post_type']??'memory');
+    $mediaUrl=trim((string)($input['media_url']??''));
+    $rawTags=$input['tags']??[];
+    if(!is_array($rawTags)||count($rawTags)>12){ben_error('Bir anıya en fazla 12 etiket ekleyebilirsin.',422,'INVALID_MEMORY_TAGS');}
+    $tags=[];$seenTags=[];
+    foreach($rawTags as $rawTag){
+      if(!is_string($rawTag)){ben_error('Etiket biçimi geçersiz.',422,'INVALID_MEMORY_TAGS');}
+      $tag=trim(preg_replace('/^#+/u','',$rawTag)??'');
+      if($tag==='')continue;
+      if(!preg_match('/^[\p{L}\p{N}_-]{1,32}$/u',$tag)){ben_error('Etiketler 1-32 karakter olmalı.',422,'INVALID_MEMORY_TAGS');}
+      $normalized=function_exists('mb_strtolower')?mb_strtolower($tag,'UTF-8'):strtolower($tag);
+      if(isset($seenTags[$normalized]))continue;
+      $seenTags[$normalized]=true;$tags[]=$normalized;
+    }
+    $lat=$input['lat']??null;
+    $lng=$input['lng']??null;
+    if($title===''||strlen($title)>160||strlen($body)>10000){ben_error('Anı başlığı veya metni geçersiz.',422,'INVALID_MEMORY');}
+    if(!in_array($type,['photo','text','video','music','location'],true)){ben_error('Anı türü geçersiz.',422,'INVALID_MEMORY_TYPE');}
+    if(!in_array($privacy,['public','followers','private'],true)){ben_error('Gizlilik seçimi geçersiz.',422,'INVALID_PRIVACY');}
+    if(!in_array($postType,['memory','story'],true)){ben_error('Paylaşım türü geçersiz.',422,'INVALID_POST_TYPE');}
+    if(($lat===null)!==($lng===null) || ($lat!==null && (!is_numeric($lat)||!is_numeric($lng)||!is_finite((float)$lat)||!is_finite((float)$lng)||abs((float)$lat)>90||abs((float)$lng)>180))){
+      ben_error('Anı konumu geçersiz.',422,'INVALID_COORDINATES');
+    }
+    if($mediaUrl!==''){
+      $mediaPath=parse_url($mediaUrl,PHP_URL_PATH);
+      if(!is_string($mediaPath)||!preg_match('#/api/media/[A-Za-z0-9._-]{1,200}$#',$mediaPath)){
+        ben_error('Medya adresi BEN güvenli medya yoluna ait değil.',422,'INVALID_MEDIA_URL');
+      }
+    }
+    $expiresAt=$input['expires_at']??null;
+    if($expiresAt!==null && $expiresAt!=='' && strtotime((string)$expiresAt)===false){ben_error('Anı bitiş tarihi geçersiz.',422,'INVALID_EXPIRY');}
+    if($postType==='story'){
+      // Stories have a server-enforced 24-hour lifetime. Normalize every
+      // timestamp to SQLite's sortable datetime format to avoid ISO "T" issues.
+      $expiresAt=date('Y-m-d H:i:s',time()+86400);
+    } elseif($expiresAt!==null && $expiresAt!=='') {
+      $expiresAt=date('Y-m-d H:i:s',strtotime((string)$expiresAt));
+    }
+
+    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,media_type,privacy,post_type,expires_at,media_url,tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)';
+    try {
+      $s = $pdo->prepare($sql);
+      $s->execute([
+        $uid,
+        $clientId !== '' ? $clientId : null,
+        $title,
+        $body,
+        $lat,
+        $lng,
+        $input['location_accuracy'] ?? null,
+        $type,
+        $privacy,
+        $postType,
+        $expiresAt,
+        $mediaUrl,
+        json_encode($tags, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+      ]);
+    } catch (PDOException $e) {
+      // If two retries race, the unique index can reject the second insert.
+      // Resolve that race by returning the already-created memory.
+      if ($clientId !== '') {
+        $existing = $pdo->prepare('SELECT id FROM memories WHERE user_id=? AND client_id=? LIMIT 1');
+        $existing->execute([$uid, $clientId]);
+        $existingId = $existing->fetchColumn();
+        if ($existingId !== false) {
+          echo json_encode(['ok' => true, 'id' => (int)$existingId, 'deduplicated' => true]);
+          exit;
+        }
+      }
+      throw $e;
+    }
+
+    echo json_encode(['ok' => true, 'id' => $pdo->lastInsertId(), 'deduplicated' => false]);
+    exit;
+  }
+  
+  if (preg_match('#^memories/(\\d+)/edit$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $memoryId = (int)$m[1];
+    try {
+      ben_update_memory($pdo, $memoryId, $uid, $input);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error(
+        $error->getMessage(),
+        $status,
+        $status === 404 ? 'MEMORY_NOT_FOUND' : 'INVALID_MEMORY_UPDATE'
+      );
+    }
+    ben_ok(['updated' => true, 'id' => $memoryId]);
+  }
+
+  if (preg_match('#^memories/(\d+)$#',$path,$m) && $method==='DELETE') {
+    $uid=ben_require_user_id($pdo);
+    $memoryId=(int)$m[1];
+    $exists=$pdo->prepare('SELECT id,media_url FROM memories WHERE id=? AND user_id=?');
+    $exists->execute([$memoryId,$uid]);
+    $memoryToDelete=$exists->fetch(PDO::FETCH_ASSOC);
+    if(!$memoryToDelete){ben_error('Anı bulunamadı veya silme yetkin yok.',404,'MEMORY_NOT_FOUND');}
+    $pdo->beginTransaction();
+    try {
+      $pdo->prepare('DELETE FROM memory_likes WHERE memory_id=?')->execute([$memoryId]);
+      $pdo->prepare('DELETE FROM memory_saves WHERE memory_id=?')->execute([$memoryId]);
+      $pdo->prepare('DELETE FROM comment_likes WHERE comment_id IN (SELECT id FROM comments WHERE memory_id=?)')->execute([$memoryId]);
+      $pdo->prepare('DELETE FROM comments WHERE memory_id=?')->execute([$memoryId]);
+      $pdo->prepare('DELETE FROM memories WHERE id=? AND user_id=?')->execute([$memoryId,$uid]);
+      $pdo->commit();
+      ben_cleanup_unreferenced_media(
+        $pdo,
+        (string)($memoryToDelete['media_url'] ?? ''),
+        $privateMediaDir
+      );
+      ben_ok();
+    } catch(Throwable $e) {
+      if($pdo->inTransaction())$pdo->rollBack();
+      ben_error('Anı silinemedi.',500,'MEMORY_DELETE_FAILED');
+    }
+  }
+  if (preg_match('#^memories/(\d+)/(like|save)$#',$path,$m) && $method==='POST') {
+    $memoryId=(int)$m[1]; $userId=ben_require_user_id($pdo); $table=$m[2]==='like'?'memory_likes':'memory_saves';
+    $visible=$pdo->prepare("SELECT 1 FROM memories m WHERE m.id=? AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP) AND (m.privacy='public' OR m.user_id=? OR (m.privacy='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=m.user_id))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=m.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=?))");
+    $visible->execute([$memoryId,$userId,$userId,$userId,$userId]);
+    if(!$visible->fetchColumn()){ben_error('Anı bulunamadı veya etkileşim yetkin yok.',404,'MEMORY_NOT_FOUND');}
+    $exists=$pdo->prepare("SELECT 1 FROM $table WHERE memory_id=? AND user_id=?"); $exists->execute([$memoryId,$userId]);
+    if ($exists->fetchColumn()) { $s=$pdo->prepare("DELETE FROM $table WHERE memory_id=? AND user_id=?"); $s->execute([$memoryId,$userId]); $active=false; }
+    else { $s=$pdo->prepare("INSERT INTO $table(memory_id,user_id) VALUES(?,?)"); $s->execute([$memoryId,$userId]); $active=true; if ($m[2]==='like') { $owner=$pdo->prepare('SELECT user_id FROM memories WHERE id=?'); $owner->execute([$memoryId]); $to=(int)$owner->fetchColumn(); if ($to && $to!==$userId) { $who=$pdo->prepare('SELECT username FROM users WHERE id=?'); $who->execute([$userId]); $name=(string)$who->fetchColumn(); $pdo->prepare("INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)")->execute([$to,'like',$name.' anını beğendi.','memory',$memoryId,$userId]); } } }
+    $count=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE memory_id=?"); $count->execute([$memoryId]);
+    echo json_encode(['ok'=>true,'active'=>$active,'count'=>(int)$count->fetchColumn()]); exit;
+  }
+}
