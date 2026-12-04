@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/search.php';
+require_once __DIR__ . '/../trust/moderation.php';
 
 /**
  * Dispatch BEN Social endpoints.
@@ -22,8 +23,56 @@ if ($path === 'users/profile' && $method === 'POST') {
     try { $st=$pdo->prepare('UPDATE users SET username=?, bio=?, avatar_url=?, bio_font=?, bio_color=? WHERE id=?'); $st->execute([$username,$bio,$avatar,$bioFont,$bioColor,$uid]); } catch (Throwable $e) { http_response_code(409); echo json_encode(['ok'=>false,'message'=>'Kullanıcı adı kullanılıyor.']); exit; }
     $st=$pdo->prepare('SELECT id,username,email,xp,coins,bio,avatar_url,bio_font,bio_color,created_at FROM users WHERE id=?'); $st->execute([$uid]); echo json_encode(['ok'=>true,'user'=>$st->fetch()]); exit;
   }
-  if ($path === 'users/followers' && $method === 'GET') { $uid=(int)($query['user_id']??0); $st=$pdo->prepare('SELECT u.id,u.username,u.bio,u.avatar_url FROM users u JOIN follows f ON f.follower_id=u.id WHERE f.following_id=? ORDER BY f.created_at DESC'); $st->execute([$uid]); echo json_encode($st->fetchAll()); exit; }
-  if ($path === 'users/following' && $method === 'GET') { $uid=(int)($query['user_id']??0); $st=$pdo->prepare('SELECT u.id,u.username,u.bio,u.avatar_url FROM users u JOIN follows f ON f.following_id=u.id WHERE f.follower_id=? ORDER BY f.created_at DESC'); $st->execute([$uid]); echo json_encode($st->fetchAll()); exit; }
+  if ($path === 'users/followers' && $method === 'GET') {
+    $targetId = (int)($query['user_id'] ?? 0);
+    $viewerId = ben_optional_user_id($pdo);
+    if ($targetId <= 0) ben_error('Geçerli kullanıcı bulunamadı.', 404, 'USER_NOT_FOUND');
+    if ($viewerId > 0 && ben_trust_users_blocked($pdo, $viewerId, $targetId)) {
+      ben_error('Bu kullanıcıya erişilemiyor.', 404, 'USER_NOT_FOUND');
+    }
+    $sql = 'SELECT u.id,u.username,u.bio,u.avatar_url
+            FROM users u JOIN follows f ON f.follower_id=u.id
+            WHERE f.following_id=?';
+    $params = [$targetId];
+    if ($viewerId > 0) {
+      $sql .= ' AND NOT EXISTS (
+        SELECT 1 FROM user_blocks b
+        WHERE (b.blocker_id=? AND b.blocked_id=u.id)
+           OR (b.blocker_id=u.id AND b.blocked_id=?)
+      )';
+      $params[] = $viewerId;
+      $params[] = $viewerId;
+    }
+    $sql .= ' ORDER BY f.created_at DESC';
+    $statement = $pdo->prepare($sql);
+    $statement->execute($params);
+    ben_json($statement->fetchAll(PDO::FETCH_ASSOC));
+  }
+  if ($path === 'users/following' && $method === 'GET') {
+    $targetId = (int)($query['user_id'] ?? 0);
+    $viewerId = ben_optional_user_id($pdo);
+    if ($targetId <= 0) ben_error('Geçerli kullanıcı bulunamadı.', 404, 'USER_NOT_FOUND');
+    if ($viewerId > 0 && ben_trust_users_blocked($pdo, $viewerId, $targetId)) {
+      ben_error('Bu kullanıcıya erişilemiyor.', 404, 'USER_NOT_FOUND');
+    }
+    $sql = 'SELECT u.id,u.username,u.bio,u.avatar_url
+            FROM users u JOIN follows f ON f.following_id=u.id
+            WHERE f.follower_id=?';
+    $params = [$targetId];
+    if ($viewerId > 0) {
+      $sql .= ' AND NOT EXISTS (
+        SELECT 1 FROM user_blocks b
+        WHERE (b.blocker_id=? AND b.blocked_id=u.id)
+           OR (b.blocker_id=u.id AND b.blocked_id=?)
+      )';
+      $params[] = $viewerId;
+      $params[] = $viewerId;
+    }
+    $sql .= ' ORDER BY f.created_at DESC';
+    $statement = $pdo->prepare($sql);
+    $statement->execute($params);
+    ben_json($statement->fetchAll(PDO::FETCH_ASSOC));
+  }
 
 if ($path === 'users' && $method === 'GET') {
     $viewerId = ben_optional_user_id($pdo);
@@ -37,6 +86,10 @@ if ($path === 'users' && $method === 'GET') {
   }
   if (preg_match('#^users/(\d+)$#',$path,$m) && $method==='GET') {
     $targetId=(int)$m[1];
+    $viewer=ben_optional_user_id($pdo);
+    if ($viewer > 0 && ben_trust_users_blocked($pdo, $viewer, $targetId)) {
+      ben_error('Kullanıcı bulunamadı.',404,'USER_NOT_FOUND');
+    }
     $s=$pdo->prepare('SELECT id,username,xp,coins,bio,avatar_url,bio_font,bio_color,created_at FROM users WHERE id=?');
     $s->execute([$targetId]); $u=$s->fetch();
     if (!$u) { http_response_code(404); echo json_encode(['ok'=>false,'message'=>'Kullanıcı bulunamadı']); exit; }

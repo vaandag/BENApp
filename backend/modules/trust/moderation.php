@@ -2,6 +2,24 @@
 declare(strict_types=1);
 
 /**
+ * Check the bilateral Trust block rule for two authenticated user IDs.
+ * The same relationship is blocked regardless of which account initiated it.
+ */
+function ben_trust_users_blocked(PDO $pdo, int $firstUserId, int $secondUserId): bool {
+  if ($firstUserId <= 0 || $secondUserId <= 0 || $firstUserId === $secondUserId) {
+    return false;
+  }
+  $statement = $pdo->prepare(
+    'SELECT 1 FROM user_blocks
+     WHERE (blocker_id=? AND blocked_id=?)
+        OR (blocker_id=? AND blocked_id=?)
+     LIMIT 1'
+  );
+  $statement->execute([$firstUserId, $secondUserId, $secondUserId, $firstUserId]);
+  return (bool)$statement->fetchColumn();
+}
+
+/**
  * Return a bounded report queue enriched with the current target content.
  * This function is called only after the HTTP route has verified admin access.
  *
