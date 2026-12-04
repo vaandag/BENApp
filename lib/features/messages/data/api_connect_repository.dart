@@ -227,6 +227,27 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   }
 
   @override
+  Future<Map<String, dynamic>> getLiveChat(int liveId) async {
+    if (liveId <= 0) throw ArgumentError('Geçerli canlı yayın kimliği gerekli.');
+    return _asMap(
+      await _api.get('live/$liveId/chat'),
+      'Canlı sohbet yanıtı geçersiz.',
+    );
+  }
+
+  @override
+  Future<void> sendLiveChatMessage({
+    required int liveId,
+    required String body,
+  }) async {
+    final normalized = body.trim();
+    if (liveId <= 0 || normalized.isEmpty || normalized.length > 1000) {
+      throw ArgumentError('Geçerli canlı yayın ve 1-1000 karakterlik mesaj gerekli.');
+    }
+    await _api.post('live/$liveId/chat', body: {'body': normalized});
+  }
+
+  @override
   Future<Map<String, dynamic>> getLiveIceServers() async =>
       _asMap(await _api.get('live/ice-servers'), 'ICE sunucusu yanıtı geçersiz.');
 
