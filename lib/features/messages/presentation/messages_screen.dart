@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../widgets/ben_cosmic_backdrop.dart';
 import '../../../widgets/ben_surface.dart';
 import '../domain/connect_repository_contract.dart';
+import '../data/api_connect_repository.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../models/memory.dart';
 import '../../../services/auth_service.dart';
@@ -12,12 +14,12 @@ import '../../../widgets/ben_button.dart';
 
 class MessagesScreen extends StatefulWidget {
   final Memory? memoryToShare;
-  final ConnectRepositoryContract repository;
+  final ConnectRepositoryContract? repository;
 
   const MessagesScreen({
     super.key,
     this.memoryToShare,
-    required this.repository,
+    this.repository,
   });
 
   @override
@@ -71,7 +73,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository;
+    _repository = widget.repository ?? ApiConnectRepository(ApiClient());
     _load();
     _inboxPollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
       if (!mounted || _query.trim().isNotEmpty || _refreshing) return;
