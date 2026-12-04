@@ -733,6 +733,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                     MaterialPageRoute(
                       builder: (_) => TrustSafetyScreen(
                         repository: widget.trustRepository,
+                        connectRepository: widget.connectRepository,
                       ),
                     ),
                   );
