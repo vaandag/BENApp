@@ -16,6 +16,7 @@ import '../features/social/domain/social_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../models/memory.dart';
 import 'ben_3d_map_screen.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -26,6 +27,7 @@ import '../features/messages/presentation/messages_screen.dart';
 class HomeScreen extends StatefulWidget {
   final List<Memory> memories;
   final ApiClient apiClient;
+  final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
   final WorldRepositoryContract worldRepository;
@@ -44,6 +46,7 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.memories,
     required this.apiClient,
+    required this.mediaRepository,
     required this.memoryRepository,
     required this.socialRepository,
     required this.worldRepository,
@@ -356,7 +359,7 @@ class _HomeScreenState extends State<HomeScreen>
                                       onOpen: () => _openMemory(context, item),
                                       onOpenMap: item.memory?.hasLocation == true ? () => _openMemoryMap(context, item) : null,
                                       onShare: () => _shareMemory(context, item),
-                                      apiClient: widget.apiClient,
+                                      mediaRepository: widget.mediaRepository,
                                       socialRepository: widget.socialRepository,
                                       canManage: item.memory != null &&
                                           _canManageFeedMemory(item.memory!),
@@ -631,7 +634,7 @@ class _HomeScreenState extends State<HomeScreen>
           onDelete: widget.onDelete,
           onRefresh: widget.onRefresh,
           socialRepository: widget.socialRepository,
-          apiClient: widget.apiClient,
+          mediaRepository: widget.mediaRepository,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
           trustRepository: widget.trustRepository,
@@ -716,7 +719,7 @@ class _HomeScreenState extends State<HomeScreen>
           memories: widget.memories,
           worldRepository: widget.worldRepository,
           socialRepository: widget.socialRepository,
-          apiClient: widget.apiClient,
+          mediaRepository: widget.mediaRepository,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
           trustRepository: widget.trustRepository,
@@ -819,7 +822,7 @@ class _HomeScreenState extends State<HomeScreen>
             memory.id: memory,
         }.values.toList(),
         socialRepository: widget.socialRepository,
-        apiClient: widget.apiClient,
+        mediaRepository: widget.mediaRepository,
         memoryRepository: widget.memoryRepository,
         connectRepository: widget.connectRepository,
         trustRepository: widget.trustRepository,
@@ -991,7 +994,7 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
           memory: memory,
           memories: widget.memories,
           socialRepository: widget.socialRepository,
-          apiClient: widget.apiClient,
+          mediaRepository: widget.mediaRepository,
           memoryRepository: widget.memoryRepository,
           connectRepository: widget.connectRepository,
           trustRepository: widget.trustRepository,
@@ -1125,7 +1128,7 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                                 : story.memory?.type == MemoryType.video &&
                                         (story.memory!.video != null || story.memory!.mediaUrl?.contains('/media/') == true)
                                     ? _LocalVideoPreview(
-                                        apiClient: widget.apiClient,
+                                        mediaRepository: widget.mediaRepository,
                                         path: story.memory!.video ?? story.memory!.mediaUrl!,
                                         fallbackColor: BenTokens.panel,
                                         icon: story.icon,
@@ -1526,7 +1529,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                       ),
                     )
                   else if (widget.item.memory?.hasVideo == true && widget.item.memory!.video != null)
-                    _LocalVideoPreview(apiClient: widget.apiClient, path: widget.item.memory!.video!, fallbackColor: widget.item.visualColor, icon: widget.item.visualIcon)
+                    _LocalVideoPreview(mediaRepository: widget.mediaRepository, path: widget.item.memory!.video!, fallbackColor: widget.item.visualColor, icon: widget.item.visualIcon)
                   else
                     CustomPaint(painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon)),
                   DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
