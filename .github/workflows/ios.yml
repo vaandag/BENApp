@@ -73,6 +73,8 @@ jobs:
         run: php backend/tests/coins_test.php
       - name: PHP World region cache and room behavior
         run: php backend/tests/world_region_test.php
+      - name: PHP Social search privacy
+        run: php backend/tests/social_search_test.php
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos

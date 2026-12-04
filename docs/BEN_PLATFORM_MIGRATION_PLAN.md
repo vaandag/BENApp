@@ -34,6 +34,7 @@
 - [x] Isolate profile lookup, user search, follow and relationship-count access behind Social.
 - [x] Isolate direct messaging and notification operations behind Connect.
 - [x] Preserve existing notification destinations and endpoint payloads.
+- [x] Apply bilateral block filtering and rate limits to server-side user discovery.
 - [x] Move live-session, live-chat, peer/signaling, regional chat, ICE and admin announcement route groups into the Connect backend module.
 - [ ] Add focused tests for message ownership, unread counts and live cleanup at the client boundary.
 

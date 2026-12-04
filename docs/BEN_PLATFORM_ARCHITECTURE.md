@@ -31,7 +31,7 @@ These are product boundaries. They do not imply separate servers or databases to
 - **Identity:** contract and domain user model are in place; account entry and the composition root depend on the contract.
 - **Memory:** remote repository contract is in place; local offline drafts/cache remain separate.
 - **World:** `WorldRepositoryContract` and `ApiWorldRepository` resolve geographic labels and regional rooms; the single MapLibre 3D surface requests the visible region after camera idle, while `WorldMemoryProjection` filters expired and invalid/unlocated memories.
-- **Social:** user search, public profile fetch, follow action and profile relationship counts use the Social contract.
+- **Social:** user search, public profile fetch, follow action and profile relationship counts use the Social contract; server search filters bilateral block relationships and is rate-limited.
 - **Connect:** direct messages and notification operations use the Connect contract; the current implementation folder remains `features/messages/` for compatibility.
 - **Trust:** report, block/unblock, blocked-user list and fail-closed admin checks use the Trust contract.
 - **Intelligence:** the discovery service combines Social users and Memory results, filters the current user and avoids requests for short queries.

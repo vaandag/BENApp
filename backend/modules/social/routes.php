@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/search.php';
+
 /**
  * Dispatch BEN Social endpoints.
  *
@@ -24,10 +26,14 @@ if ($path === 'users/profile' && $method === 'POST') {
   if ($path === 'users/following' && $method === 'GET') { $uid=(int)($query['user_id']??0); $st=$pdo->prepare('SELECT u.id,u.username,u.bio,u.avatar_url FROM users u JOIN follows f ON f.following_id=u.id WHERE f.follower_id=? ORDER BY f.created_at DESC'); $st->execute([$uid]); echo json_encode($st->fetchAll()); exit; }
 
 if ($path === 'users' && $method === 'GET') {
-    $q=trim((string)($query['q']??''));
-    $s=$pdo->prepare('SELECT id,username,avatar_url,xp,coins,created_at FROM users WHERE username LIKE ? ORDER BY username LIMIT 30');
-    $s->execute(['%'.$q.'%']);
-    echo json_encode($s->fetchAll()); exit;
+    $viewerId = ben_optional_user_id($pdo);
+    $searchIdentity = $viewerId > 0
+      ? 'user:' . $viewerId
+      : 'ip:' . hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    ben_enforce_rate_limit($pdo, 'user-search:' . $searchIdentity, 120, 60);
+    $q = trim((string)($query['q'] ?? ''));
+    echo json_encode(ben_social_search_users($pdo, $q, $viewerId));
+    exit;
   }
   if (preg_match('#^users/(\d+)$#',$path,$m) && $method==='GET') {
     $targetId=(int)$m[1];
