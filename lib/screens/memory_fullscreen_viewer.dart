@@ -17,6 +17,7 @@ import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/data/php_memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/messages/domain/connect_repository_contract.dart';
 import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
@@ -32,6 +33,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
   final SocialRepositoryContract? socialRepository;
   final ApiClient? apiClient;
   final MemoryRepositoryContract? memoryRepository;
+  final ConnectRepositoryContract connectRepository;
 
   const MemoryFullscreenViewer({
     super.key,
@@ -43,6 +45,7 @@ class MemoryFullscreenViewer extends StatefulWidget {
     this.socialRepository,
     this.apiClient,
     this.memoryRepository,
+    required this.connectRepository,
   });
 
   @override
@@ -346,7 +349,10 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
               subtitle: const Text('Bağlarından birini seç', style: TextStyle(color: Colors.white54)),
               onTap: () {
                 Navigator.pop(sheetContext);
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => MessagesScreen(memoryToShare: memory)));
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => MessagesScreen(
+                  repository: widget.connectRepository,
+                  memoryToShare: memory,
+                )));
               },
             ),
             ListTile(
