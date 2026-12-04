@@ -20,6 +20,53 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   Future<dynamic> delete(String endpoint) => _api.delete(endpoint);
 
   @override
+  Future<List<Map<String, dynamic>>> listNotifications({int? userId}) async {
+    final result = await _api.get(
+      'notifications',
+      query: userId == null ? null : {'user_id': '$userId'},
+    );
+    final rows = result is List ? result : const <dynamic>[];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<int> unreadNotificationCount() async {
+    final result = await _api.get('notifications/unread-count');
+    if (result is! Map) {
+      throw const FormatException('Okunmamış bildirim sayısı yanıtı geçersiz.');
+    }
+    final count = int.tryParse('${result['count'] ?? 0}');
+    if (count == null || count < 0) {
+      throw const FormatException('Okunmamış bildirim sayısı geçersiz.');
+    }
+    return count;
+  }
+
+  @override
+  Future<void> markNotificationRead(int notificationId) async {
+    if (notificationId <= 0) {
+      throw ArgumentError('Geçerli bildirim kimliği gerekli.');
+    }
+    await _api.post('notifications/$notificationId/read');
+  }
+
+  @override
+  Future<void> markAllNotificationsRead() async {
+    await _api.post('notifications/read');
+  }
+
+  @override
+  Future<void> deleteNotification(int notificationId) async {
+    if (notificationId <= 0) {
+      throw ArgumentError('Geçerli bildirim kimliği gerekli.');
+    }
+    await _api.delete('notifications/$notificationId');
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listLiveSessions() async {
     final result = await _api.get('live');
     final rows = result is List
