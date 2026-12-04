@@ -19,6 +19,7 @@ $expectedVersions = [
   '013_live_chat_and_notification_targets',
   '014_world_region_cache',
   '015_notification_comment_targets',
+  '016_privacy_settings',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -58,6 +59,7 @@ $checks = [
   'notification target column' => ben_schema_column_exists($pdo, 'notifications', 'target_type'),
   'notification actor column' => ben_schema_column_exists($pdo, 'notifications', 'actor_user_id'),
   'notification comment target column' => ben_schema_column_exists($pdo, 'notifications', 'target_comment_id'),
+  'Trust privacy settings table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_privacy_settings'")->fetchColumn(),
 ];
 foreach ($checks as $name => $exists) {
   if (!$exists) {

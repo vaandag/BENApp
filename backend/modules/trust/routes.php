@@ -29,6 +29,32 @@ if (preg_match('#^users/(\\d+)/block$#', $path, $m) && in_array($method, ['POST'
     $pdo->prepare('DELETE FROM user_blocks WHERE blocker_id=? AND blocked_id=?')->execute([$uid,$target]);
     ben_ok(['blocked'=>false]);
   }
+  if ($path === 'privacy/settings' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    $statement = $pdo->prepare(
+      'SELECT searchable FROM user_privacy_settings WHERE user_id=?'
+    );
+    $statement->execute([$uid]);
+    $value = $statement->fetchColumn();
+    ben_json(['searchable' => $value === false ? true : (int)$value === 1]);
+  }
+  if ($path === 'privacy/settings' && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $raw = $input['searchable'] ?? null;
+    if (!is_bool($raw) && !in_array($raw, [0, 1, '0', '1'], true)) {
+      ben_error('Arama görünürlüğü tercihi geçersiz.', 422, 'INVALID_PRIVACY_SETTING');
+    }
+    $searchable = ($raw === true || $raw === 1 || $raw === '1') ? 1 : 0;
+    $statement = $pdo->prepare(
+      'INSERT INTO user_privacy_settings(user_id,searchable,updated_at)
+       VALUES(?,?,CURRENT_TIMESTAMP)
+       ON CONFLICT(user_id) DO UPDATE SET
+         searchable=excluded.searchable,
+         updated_at=CURRENT_TIMESTAMP'
+    );
+    $statement->execute([$uid, $searchable]);
+    ben_ok(['searchable' => $searchable === 1]);
+  }
   if ($path === 'blocks' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     $q = $pdo->prepare('SELECT u.id,u.username,u.avatar_url,b.created_at FROM user_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC');

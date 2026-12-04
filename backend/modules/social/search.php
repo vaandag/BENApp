@@ -18,6 +18,10 @@ function ben_social_search_users(PDO $pdo, string $query, int $viewerId = 0): ar
        WHERE u.username LIKE ?
          AND u.id<>?
          AND NOT EXISTS (
+           SELECT 1 FROM user_privacy_settings p
+           WHERE p.user_id=u.id AND p.searchable=0
+         )
+         AND NOT EXISTS (
            SELECT 1 FROM user_blocks b
            WHERE (b.blocker_id=? AND b.blocked_id=u.id)
               OR (b.blocker_id=u.id AND b.blocked_id=?)
@@ -28,10 +32,14 @@ function ben_social_search_users(PDO $pdo, string $query, int $viewerId = 0): ar
     $statement->execute(['%' . $normalized . '%', $viewerId, $viewerId, $viewerId]);
   } else {
     $statement = $pdo->prepare(
-      'SELECT id,username,avatar_url,xp,coins,created_at
-       FROM users
-       WHERE username LIKE ?
-       ORDER BY username
+      'SELECT u.id,u.username,u.avatar_url,u.xp,u.coins,u.created_at
+       FROM users u
+       WHERE u.username LIKE ?
+         AND NOT EXISTS (
+           SELECT 1 FROM user_privacy_settings p
+           WHERE p.user_id=u.id AND p.searchable=0
+         )
+       ORDER BY u.username
        LIMIT 30'
     );
     $statement->execute(['%' . $normalized . '%']);

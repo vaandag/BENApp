@@ -26,9 +26,18 @@ if ($visibleNames !== ['ada', 'adams']) {
   throw new RuntimeException('Social search exposed the current user or a blocked relationship.');
 }
 
+$pdo->prepare(
+  'INSERT INTO user_privacy_settings(user_id,searchable) VALUES(?,0)'
+)->execute([$users['adams']]);
+
+$privacyFiltered = ben_social_search_users($pdo, 'ad', $users['searcher']);
+if (array_column($privacyFiltered, 'username') !== ['ada']) {
+  throw new RuntimeException('Social search ignored the target account search-visibility preference.');
+}
+
 $anonymous = ben_social_search_users($pdo, 'ad', 0);
-if (count($anonymous) !== 4) {
-  throw new RuntimeException('Anonymous legacy search behavior unexpectedly changed.');
+if (count($anonymous) !== 3) {
+  throw new RuntimeException('Anonymous search exposed an account marked as not searchable.');
 }
 
 $shortQuery = ben_social_search_users($pdo, 'a', $users['searcher']);

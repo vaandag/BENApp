@@ -13,5 +13,8 @@ function ben_trust_schema_migrations(): array {
       4 => 'CREATE INDEX IF NOT EXISTS idx_content_reports_status_created ON content_reports(status, created_at DESC)',
       5 => 'CREATE INDEX IF NOT EXISTS idx_content_reports_target ON content_reports(target_type, target_id)',
     ],
+    '016_privacy_settings' => [
+      1 => "CREATE TABLE IF NOT EXISTS user_privacy_settings (user_id INTEGER PRIMARY KEY, searchable INTEGER NOT NULL DEFAULT 1 CHECK(searchable IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+    ],
   ];
 }
