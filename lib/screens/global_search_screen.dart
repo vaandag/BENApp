@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
 import '../core/theme/app_tokens.dart';
-import '../features/memories/data/php_memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/intelligence/domain/discovery_search_service.dart';
-import '../features/social/data/api_social_repository.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -260,11 +258,10 @@ class _MemorySearchThumb extends StatelessWidget {
         child: const Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan),
       );
     }
-    final api = ApiClient();
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Image.network(
-        api.resolveMediaUri(url).toString(),
+        apiClient.resolveMediaUri(url).toString(),
         headers: apiClient.authorizationHeaders,
         width: 52,
         height: 52,
