@@ -76,4 +76,34 @@ if (count($visibleAfterBlock['items']) !== 2 ||
     array_key_exists('actor_visible', $visibleAfterBlock['items'][0])) {
   throw new RuntimeException('Notification feed leaked blocked actors or exposed an internal filter field.');
 }
+
+if (ben_mark_notification_read($pdo, 1, 1)) {
+  throw new RuntimeException('A notification from a blocked actor was marked read by ID.');
+}
+$blockedReadStates = $pdo->query(
+  'SELECT id,is_read FROM notifications WHERE id IN (1,2) ORDER BY id'
+)->fetchAll(PDO::FETCH_KEY_PAIR);
+if ((int)($blockedReadStates[1] ?? -1) !== 0 ||
+    (int)($blockedReadStates[2] ?? -1) !== 0) {
+  throw new RuntimeException('A hidden notification changed read state through the ID action.');
+}
+if (!ben_mark_notification_read($pdo, 1, 4) ||
+    ben_unread_notification_count($pdo, 1) !== 0) {
+  throw new RuntimeException('A visible notification could not be marked read.');
+}
+
+$pdo->prepare('UPDATE notifications SET is_read=0 WHERE id=4')->execute();
+$markedVisible = ben_mark_all_notifications_read($pdo, 1);
+$readStates = $pdo->query(
+  'SELECT id,is_read FROM notifications WHERE user_id=1 ORDER BY id'
+)->fetchAll(PDO::FETCH_KEY_PAIR);
+if ($markedVisible !== 1 ||
+    (int)($readStates[1] ?? -1) !== 0 ||
+    (int)($readStates[2] ?? -1) !== 0 ||
+    (int)($readStates[3] ?? -1) !== 1 ||
+    (int)($readStates[4] ?? -1) !== 1 ||
+    ben_unread_notification_count($pdo, 1) !== 0) {
+  throw new RuntimeException('Bulk read did not preserve hidden notifications and update visible unread items only.');
+}
+
 echo "Notification counts, device registry and incremental feed are scoped and cursor-safe.\\n";
