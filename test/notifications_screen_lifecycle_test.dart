@@ -5,7 +5,20 @@ import 'package:benapp/features/messages/domain/notification_feed.dart';
 import 'package:benapp/screens/notifications_screen.dart';
 import 'package:benapp/services/auth_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+Future<void> _sendLifecycleState(
+  WidgetTester tester,
+  AppLifecycleState state,
+) async {
+  final message = const StringCodec().encodeMessage(state.toString());
+  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+    'flutter/lifecycle',
+    message,
+    (_) {},
+  );
+}
 
 final class _NotificationsRepositoryFake extends Fake
     implements ConnectRepositoryContract {
@@ -47,7 +60,7 @@ void main() {
 
   testWidgets('notification feed pauses in background and refreshes on resume',
       (tester) async {
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _sendLifecycleState(tester, AppLifecycleState.resumed);
     AuthService.currentUser = const BenUser(
       id: 71,
       username: 'lifecycle_test',
@@ -66,13 +79,13 @@ void main() {
     expect(repository.unreadCalls, 1);
     expect(repository.feedCalls, 0);
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await _sendLifecycleState(tester, AppLifecycleState.paused);
     await tester.pump(const Duration(seconds: 21));
     await tester.pump();
 
     expect(repository.feedCalls, 0);
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _sendLifecycleState(tester, AppLifecycleState.resumed);
     await tester.pump();
     await tester.pumpAndSettle();
 
