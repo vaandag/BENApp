@@ -65,6 +65,29 @@ try {
 }
 $checks['explicit blocked conversation read returns forbidden'] = $explicitBlockedReadRejected;
 
+$explicitBlockedMarkRejected = false;
+try {
+  ben_mark_messages_read($pdo, $receiverId, $senderId);
+} catch (DomainException $error) {
+  $explicitBlockedMarkRejected = (int)$error->getCode() === 403;
+}
+$blockedMessageState = $pdo->prepare('SELECT is_read FROM messages WHERE id=?');
+$blockedMessageState->execute([$messageId]);
+$checks['blocked conversation cannot be marked read directly'] =
+  $explicitBlockedMarkRejected && (int)$blockedMessageState->fetchColumn() === 0;
+
+$visibleIncomingMessageId = ben_send_message(
+  $pdo, $thirdId, $receiverId, 'Visible unblocked incoming message'
+);
+$bulkReadCount = ben_mark_messages_read($pdo, $receiverId);
+$blockedMessageState->execute([$messageId]);
+$visibleMessageState = $pdo->prepare('SELECT is_read FROM messages WHERE id=?');
+$visibleMessageState->execute([$visibleIncomingMessageId]);
+$checks['bulk read skips blocked senders but marks visible conversations'] =
+  $bulkReadCount === 1 &&
+  (int)$blockedMessageState->fetchColumn() === 0 &&
+  (int)$visibleMessageState->fetchColumn() === 1;
+
 $blockedRejected = false;
 try {
   ben_send_message($pdo, $senderId, $receiverId, 'Engeli aşmaya çalışma');
