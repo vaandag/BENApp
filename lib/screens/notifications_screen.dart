@@ -28,6 +28,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
   bool get isForegroundForTesting => _isForeground;
   bool get isRefreshingForTesting => _refreshing;
+  bool get hasLoadedForTesting => _hasLoaded;
   late final ConnectRepositoryContract _repository;
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
