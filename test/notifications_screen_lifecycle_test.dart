@@ -47,6 +47,7 @@ void main() {
 
   testWidgets('notification feed pauses in background and refreshes on resume',
       (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     AuthService.currentUser = const BenUser(
       id: 71,
       username: 'lifecycle_test',
