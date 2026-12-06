@@ -110,9 +110,7 @@ class _MainScreenState
     WidgetsBinding.instance.addObserver(this);
     _loadMemories();
     _loadUnreadNotifications();
-    _notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      _loadUnreadNotifications();
-    });
+    _startNotificationPolling();
   }
 
   @override
@@ -122,6 +120,16 @@ class _MainScreenState
     if (BENNavigationBridge.openCreate == _openMemoryMenu) BENNavigationBridge.openCreate = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _startNotificationPolling() {
+    _notificationTimer?.cancel();
+    _notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_loadUnreadNotifications());
+      }
+    });
   }
 
   void _onBridgeTabChanged() {
@@ -136,8 +144,12 @@ class _MainScreenState
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _startNotificationPolling();
       unawaited(_syncPendingMemories());
       unawaited(_loadUnreadNotifications());
+    } else {
+      _notificationTimer?.cancel();
+      _notificationTimer = null;
     }
   }
 
