@@ -129,15 +129,18 @@ if ($path === 'messages/conversations' && $method === 'GET') {
 
   if (preg_match('#^notifications/(\\d+)/read$#', $path, $m) && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
-    $statement = $pdo->prepare('UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?');
-    $statement->execute([(int)$m[1], $uid]);
-    ben_ok(['read' => $statement->rowCount() > 0]);
+    $read = ben_mark_notification_read($pdo, $uid, (int)$m[1]);
+    ben_ok(['read' => $read]);
   }
   if ($path === 'notifications/unread-count' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     ben_json(['count' => ben_unread_notification_count($pdo, $uid)]);
   }
-  if ($path === 'notifications/read' && $method === 'POST') { $uid=ben_require_user_id($pdo); $pdo->prepare('UPDATE notifications SET is_read=1 WHERE user_id=?')->execute([$uid]); echo json_encode(['ok'=>true]); exit; }
+  if ($path === 'notifications/read' && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_mark_all_notifications_read($pdo, $uid);
+    ben_ok();
+  }
   if ($path === 'notifications' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     $statement = $pdo->prepare(
