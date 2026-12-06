@@ -25,6 +25,9 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen>
     with WidgetsBindingObserver {
+
+  bool get isForegroundForTesting => _isForeground;
+  bool get isRefreshingForTesting => _refreshing;
   late final ConnectRepositoryContract _repository;
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
