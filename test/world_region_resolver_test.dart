@@ -147,4 +147,38 @@ void main() {
       expect(repository.requests, hasLength(2));
     });
   });
-}
+
+    test('same pending bucket keeps the latest exact camera coordinate', () async {
+      final repository = _FakeWorldRepository();
+      final resolver = WorldRegionResolver(
+        repository: repository,
+        debounce: const Duration(milliseconds: 2),
+        onResolved: (_) {},
+      );
+      addTearDown(resolver.dispose);
+
+      resolver.onCameraIdle(latitude: 41.0111, longitude: 29.0111);
+      resolver.onCameraIdle(latitude: 41.0122, longitude: 29.0122);
+      await _settleTimers();
+
+      expect(repository.requests, hasLength(1));
+      expect(repository.requests.single.latitude, 41.0122);
+      expect(repository.requests.single.longitude, 29.0122);
+    });
+
+    test('out-of-range longitude invalidates a pending lookup', () async {
+      final repository = _FakeWorldRepository();
+      final resolver = WorldRegionResolver(
+        repository: repository,
+        debounce: const Duration(milliseconds: 3),
+        onResolved: (_) {},
+      );
+      addTearDown(resolver.dispose);
+
+      resolver.onCameraIdle(latitude: 41.01, longitude: 29.01);
+      resolver.onCameraIdle(latitude: 41.01, longitude: 181);
+      await _settleTimers();
+
+      expect(repository.requests, isEmpty);
+    });
+  });
