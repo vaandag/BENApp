@@ -315,13 +315,11 @@ class _HomeScreenState extends State<HomeScreen>
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 slivers: [
-                  SliverToBoxAdapter(child: _homeIntro(context, feed.length)),
                   SliverToBoxAdapter(child: _stories(context)),
                   SliverToBoxAdapter(child: _filterBar(context)),
-                  SliverToBoxAdapter(child: _liveHeader(context, feed.length)),
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: 414,
+                      height: 520,
                       child: feed.isEmpty
                           ? _emptyState(context)
                           : PageView.builder(
@@ -431,41 +429,6 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _homeIntro(BuildContext context, int count) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Bugün', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .48), letterSpacing: .4)),
-                const SizedBox(height: 2),
-                const Text('Şehirden anlar.', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: -.8)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: dark ? Colors.white.withValues(alpha: .045) : Colors.white.withValues(alpha: .75),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: BenTokens.cyan.withValues(alpha: .12)),
-            ),
-            child: Row(children: [
-              Container(width: 6, height: 6, decoration: const BoxDecoration(color: BenTokens.success, shape: BoxShape.circle)),
-              const SizedBox(width: 6),
-              Text('$count iz', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
-            ]),
-          ),
-        ],
       ),
     );
   }
@@ -584,32 +547,6 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _liveHeader(BuildContext context, int count) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 7),
-      child: Row(
-        children: [
-          Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF39E58C), shape: BoxShape.circle)),
-          const SizedBox(width: 8),
-          const Text('CANLI AKIŞ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-          const Spacer(),
-          if (_loadingMore) ...[
-            const SizedBox(
-              width: 13,
-              height: 13,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: BenTokens.cyanBright,
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Text('$count an', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .45))),
         ],
       ),
     );
