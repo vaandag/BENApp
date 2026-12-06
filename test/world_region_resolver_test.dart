@@ -146,7 +146,6 @@ void main() {
       await _settleTimers();
       expect(repository.requests, hasLength(2));
     });
-  });
 
     test('same pending bucket keeps the latest exact camera coordinate', () async {
       final repository = _FakeWorldRepository();
