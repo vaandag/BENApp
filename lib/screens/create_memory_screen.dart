@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -46,7 +47,37 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
     super.initState();
     _media = widget.mediaCapture ?? DeviceMediaCapture();
     _type = widget.initialType;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _autoAttachLocation());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_recoverLostMedia());
+      unawaited(_autoAttachLocation());
+    });
+  }
+
+  Future<void> _recoverLostMedia() async {
+    try {
+      final recovered = await _media.retrieveLostMedia();
+      if (!mounted || recovered == null) return;
+      setState(() {
+        _file = recovered.file;
+        _type = recovered.isVideo
+            ? MemoryActionType.video
+            : MemoryActionType.photo;
+      });
+      _snack('Önceki medya seçimin kurtarıldı.');
+    } catch (error) {
+      if (mounted) _snack(_mediaFailureMessage(error));
+    }
+  }
+
+  String _mediaFailureMessage(Object error) {
+    final detail = error.toString().toLowerCase();
+    if (detail.contains('permission') || detail.contains('denied')) {
+      return 'Kamera veya galeri izni verilmedi. Telefon ayarlarından BEN için izin ver.';
+    }
+    if (detail.contains('camera')) {
+      return 'Kamera açılamadı. Tekrar dene veya galeriden seçim yap.';
+    }
+    return 'Medya seçilemedi. Tekrar deneyebilirsin.';
   }
 
   Future<void> _autoAttachLocation() async {
@@ -66,36 +97,49 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   }
 
   Future<void> _pickMedia({required bool video}) async {
-    final source = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheet) => SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    try {
+      final source = await showModalBottomSheet<bool>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (sheet) => SafeArea(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 42, height: 5, decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(99))),
+              const SizedBox(height: 18),
+              Text(video ? 'Video ekle' : 'Fotoğraf ekle', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 12),
+              ListTile(leading: const Icon(Icons.camera_alt_rounded), title: const Text('Kamera'), onTap: () => Navigator.pop(sheet, false)),
+              ListTile(leading: const Icon(Icons.photo_library_rounded), title: const Text('Galeriden seç'), onTap: () => Navigator.pop(sheet, true)),
+            ]),
           ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 42, height: 5, decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(99))),
-            const SizedBox(height: 18),
-            Text(video ? 'Video ekle' : 'Fotoğraf ekle', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            ListTile(leading: const Icon(Icons.camera_alt_rounded), title: const Text('Kamera'), onTap: () => Navigator.pop(sheet, false)),
-            ListTile(leading: const Icon(Icons.photo_library_rounded), title: const Text('Galeriden seç'), onTap: () => Navigator.pop(sheet, true)),
-          ]),
         ),
-      ),
-    );
-    if (source == null) return;
-    final file = video
-        ? (source ? await _media.pickVideoFromGallery() : await _media.recordVideo())
-        : (source ? await _media.pickPhotoFromGallery() : await _media.takePhoto());
-    if (!mounted || file == null) return;
-    setState(() => _file = file);
+      );
+      if (!mounted || source == null) return;
+
+      final file = video
+          ? (source ? await _media.pickVideoFromGallery() : await _media.recordVideo())
+          : (source ? await _media.pickPhotoFromGallery() : await _media.takePhoto());
+      if (!mounted || file == null) return;
+      setState(() => _file = file);
+    } catch (error) {
+      if (mounted) _snack(_mediaFailureMessage(error));
+    }
   }
 
-  Future<void> _pickAudio() async { try { final file = await _media.pickAudioFromDevice(); if (!mounted || file == null) return; setState(() => _file = file); } catch (error) { if (mounted) _snack('Ses dosyası seçilemedi: $error'); } }
+  Future<void> _pickAudio() async {
+    try {
+      final file = await _media.pickAudioFromDevice();
+      if (!mounted || file == null) return;
+      setState(() => _file = file);
+    } catch (error) {
+      if (mounted) _snack(_mediaFailureMessage(error));
+    }
+  }
 
   Future<void> _addLocation() async {
     setState(() => _locationLoading = true);
