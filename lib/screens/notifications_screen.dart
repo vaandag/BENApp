@@ -33,6 +33,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   int _unreadCount = 0;
   int _notificationCursor = 0;
   bool _hasLoaded = false;
+  bool _refreshAfterCurrentLoad = false;
 
   @override
   void initState() {
@@ -59,7 +60,11 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     if (!mounted) return;
     if (state == AppLifecycleState.resumed) {
       _startPolling();
-      if (!_refreshing) unawaited(_load());
+      if (_refreshing) {
+        _refreshAfterCurrentLoad = true;
+      } else {
+        unawaited(_load());
+      }
     } else {
       _pollTimer?.cancel();
       _pollTimer = null;
@@ -140,6 +145,19 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       if (mounted) setState(() => _loading = false);
     } finally {
       _refreshing = false;
+      if (_refreshAfterCurrentLoad) {
+        _refreshAfterCurrentLoad = false;
+        if (mounted &&
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          scheduleMicrotask(() {
+            if (mounted &&
+                !_refreshing &&
+                WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+              unawaited(_load());
+            }
+          });
+        }
+      }
     }
   }
 
