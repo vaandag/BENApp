@@ -94,7 +94,6 @@ void main() {
       await api.close();
     }
   });
-}
 
   test('coin gift forwards a validated idempotency key', () async {
     final client = MockClient((request) async {
