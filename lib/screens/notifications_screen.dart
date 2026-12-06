@@ -40,19 +40,29 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     WidgetsBinding.instance.addObserver(this);
     _repository = widget.repository;
     _load();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      _pollTimer = null;
+      return;
+    }
     _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (mounted &&
-          !_refreshing &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-        unawaited(_load());
-      }
+      if (mounted && !_refreshing) unawaited(_load());
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted && !_refreshing) {
-      unawaited(_load());
+    if (!mounted) return;
+    if (state == AppLifecycleState.resumed) {
+      _startPolling();
+      if (!_refreshing) unawaited(_load());
+    } else {
+      _pollTimer?.cancel();
+      _pollTimer = null;
     }
   }
 
