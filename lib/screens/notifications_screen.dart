@@ -23,7 +23,8 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen>
+    with WidgetsBindingObserver {
   late final ConnectRepositoryContract _repository;
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
@@ -36,11 +37,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _repository = widget.repository;
     _load();
     _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (mounted && !_refreshing) _load();
+      if (mounted &&
+          !_refreshing &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_load());
+      }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted && !_refreshing) {
+      unawaited(_load());
+    }
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
@@ -192,6 +205,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     super.dispose();
   }
