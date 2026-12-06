@@ -95,3 +95,84 @@ void main() {
     }
   });
 }
+
+  test('coin gift forwards a validated idempotency key', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/coins/gift');
+      expect(
+        jsonDecode(request.body),
+        {
+          'to_user': 9,
+          'amount': 5,
+          'idempotency_key': 'coin-gift-request-00001',
+        },
+      );
+      return http.Response(
+        '{"ok":true}',
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      await ApiEconomyRepository(api).sendCoinGift(
+        recipientUserId: 9,
+        amount: 5,
+        idempotencyKey: ' coin-gift-request-00001 ',
+      );
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('unsafe or oversized idempotency keys are rejected before requests', () async {
+    var requestCount = 0;
+    final client = MockClient((request) async {
+      requestCount++;
+      return http.Response('{"ok":true}', 200);
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiEconomyRepository(api);
+      await expectLater(
+        repository.sendCoinGift(
+          recipientUserId: 9,
+          amount: 5,
+          idempotencyKey: 'coin gift request 0001',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.sendLiveGift(
+          liveId: 17,
+          giftKey: 'rose',
+          idempotencyKey: 'x' * 129,
+        ),
+        throwsArgumentError,
+      );
+      expect(requestCount, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('live gift rejects a non-object response', () async {
+    final client = MockClient((request) async => http.Response(
+          '[]',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ));
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      await expectLater(
+        ApiEconomyRepository(api).sendLiveGift(
+          liveId: 17,
+          giftKey: 'rose',
+        ),
+        throwsFormatException,
+      );
+    } finally {
+      await api.close();
+    }
+  });
+}
