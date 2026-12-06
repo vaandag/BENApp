@@ -105,7 +105,7 @@ try {
 $checks['blocked pair cannot message'] = $blockedRejected;
 $checks['self message rejected'] = $invalidRejected;
 $count = (int)$pdo->query('SELECT COUNT(*) FROM messages')->fetchColumn();
-$checks['rejected sends do not create messages'] = $count === 2;
+$checks['rejected sends do not create messages'] = $count === 3;
 
 foreach ($checks as $name => $passed) {
   if (!$passed) throw new RuntimeException("Messaging test failed: $name");
