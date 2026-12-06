@@ -76,10 +76,22 @@ if ($path === 'messages/conversations' && $method === 'GET') {
     ben_ok();
   }
   if ($path === 'messages/read' && $method === 'POST') {
-    $uid=ben_require_user_id($pdo);
-    $other=(int)($post['with_user_id']??$input['with_user_id']??0);
-    if($other>0){$s=$pdo->prepare('UPDATE messages SET is_read=1 WHERE receiver_id=? AND sender_id=?');$s->execute([$uid,$other]);}
-    else{$s=$pdo->prepare('UPDATE messages SET is_read=1 WHERE receiver_id=?');$s->execute([$uid]);}
+    $uid = ben_require_user_id($pdo);
+    $rawOther = trim((string)($post['with_user_id'] ?? $input['with_user_id'] ?? ''));
+    $other = $rawOther === '' ? null : (int)$rawOther;
+    if ($other !== null && $other <= 0) {
+      ben_error('Geçerli bir konuşma gerekli.', 422, 'INVALID_MESSAGE_QUERY');
+    }
+    try {
+      ben_mark_messages_read($pdo, $uid, $other);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        $status === 403 ? 'USER_BLOCKED' : 'INVALID_MESSAGE_QUERY'
+      );
+    }
     ben_ok();
   }
   if ($path === 'notifications/devices/register' && $method === 'POST') {
