@@ -27,7 +27,8 @@ class LiveChatPanel extends StatefulWidget {
   State<LiveChatPanel> createState() => _LiveChatPanelState();
 }
 
-class _LiveChatPanelState extends State<LiveChatPanel> {
+class _LiveChatPanelState extends State<LiveChatPanel>
+    with WidgetsBindingObserver {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   Timer? _pollTimer;
@@ -47,9 +48,33 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pendingGiftRestore = _restorePendingGift();
     _load();
-    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) => _load());
+    _startChatPolling();
+  }
+
+  void _startChatPolling() {
+    _pollTimer?.cancel();
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      _pollTimer = null;
+      return;
+    }
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_load()),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_load());
+      _startChatPolling();
+    } else {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    }
   }
 
   Future<void> _load() async {
@@ -275,6 +300,7 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     _input.dispose();
     _scroll.dispose();
