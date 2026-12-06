@@ -56,7 +56,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   Future<void> _recoverLostMedia() async {
     try {
       final recovered = await _media.retrieveLostMedia();
-      if (!mounted || recovered == null) return;
+      if (!mounted || recovered == null || _file != null) return;
       setState(() {
         _file = recovered.file;
         _type = recovered.isVideo
