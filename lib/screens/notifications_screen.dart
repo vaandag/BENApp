@@ -34,10 +34,12 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   int _notificationCursor = 0;
   bool _hasLoaded = false;
   bool _refreshAfterCurrentLoad = false;
+  bool _isForeground = false;
 
   @override
   void initState() {
     super.initState();
+    _isForeground = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     _repository = widget.repository;
     _load();
@@ -46,19 +48,20 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
   void _startPolling() {
     _pollTimer?.cancel();
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+    if (!_isForeground) {
       _pollTimer = null;
       return;
     }
     _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (mounted && !_refreshing) unawaited(_load());
+      if (mounted && _isForeground && !_refreshing) unawaited(_load());
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!mounted) return;
-    if (state == AppLifecycleState.resumed) {
+    _isForeground = state == AppLifecycleState.resumed;
+    if (_isForeground) {
       _startPolling();
       if (_refreshing) {
         _refreshAfterCurrentLoad = true;
@@ -148,11 +151,11 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       if (_refreshAfterCurrentLoad) {
         _refreshAfterCurrentLoad = false;
         if (mounted &&
-            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+            _isForeground) {
           scheduleMicrotask(() {
             if (mounted &&
                 !_refreshing &&
-                WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+                _isForeground) {
               unawaited(_load());
             }
           });
