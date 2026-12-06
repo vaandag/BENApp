@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:benapp/core/errors/app_exception.dart';
 import 'package:benapp/core/network/api_client.dart';
 import 'package:benapp/features/media/data/api_media_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
