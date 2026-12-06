@@ -74,6 +74,30 @@ class DeviceMediaCapture implements MediaCaptureContract {
   }
 
   @override
+  Future<({File file, bool isVideo})?> retrieveLostMedia() async {
+    // image_picker exposes lost-activity recovery only on Android.
+    if (!Platform.isAndroid) return null;
+
+    final response = await _picker.retrieveLostData();
+    if (response.isEmpty) return null;
+    if (response.exception != null) throw response.exception!;
+
+    final files = response.files;
+    final picked = files != null && files.isNotEmpty
+        ? files.first
+        : response.file;
+    if (picked == null) return null;
+
+    final file = await _persistPickedFile(picked);
+    final name = picked.name.toLowerCase();
+    final isVideo = <String>{
+      'mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm', '3gp',
+    }.any((extension) => name.endsWith('.$extension'));
+
+    return (file: file, isVideo: isVideo);
+  }
+
+  @override
   Future<File?> pickAudioFromDevice() async {
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
