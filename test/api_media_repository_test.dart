@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:benapp/core/errors/app_exception.dart';
 import 'package:benapp/core/network/api_client.dart';
 import 'package:benapp/features/media/data/api_media_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,6 +121,81 @@ void main() {
       expect(calls, 0);
     } finally {
       await api.close();
+    }
+  });
+
+  test('memory media upload rejects missing files and invalid retry keys before network', () async {
+    final directory = await Directory.systemTemp.createTemp('ben-media-validation-');
+    final file = File('${directory.path}/memory.jpg');
+    await file.writeAsBytes([1, 2, 3]);
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{"ok":true,"url":"/api/media/file.jpg"}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    final repository = ApiMediaRepository(api);
+    try {
+      await expectLater(
+        repository.uploadMemoryMedia(
+          filePath: file.path,
+          idempotencyKey: 'invalid retry key',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.uploadMemoryMedia(
+          filePath: '${directory.path}/missing.jpg',
+          idempotencyKey: 'memory-retry-key-00001',
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test('memory upload surfaces server idempotency conflicts without retrying as a new upload', () async {
+    final directory = await Directory.systemTemp.createTemp('ben-media-conflict-');
+    final file = File('${directory.path}/memory.jpg');
+    await file.writeAsBytes([4, 5, 6]);
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        calls++;
+        expect(request.headers['x-upload-id'], 'memory-retry-key-00002');
+        return http.Response(
+          jsonEncode({
+            'ok': false,
+            'message': 'Bu anı için farklı içerikte medya yüklenmiş.',
+            'code': 'UPLOAD_ID_CONFLICT',
+          }),
+          409,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      await expectLater(
+        ApiMediaRepository(api).uploadMemoryMedia(
+          filePath: file.path,
+          idempotencyKey: 'memory-retry-key-00002',
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((error) => error.statusCode, 'statusCode', 409)
+              .having((error) => error.code, 'code', 'UPLOAD_ID_CONFLICT'),
+        ),
+      );
+      expect(calls, 1);
+    } finally {
+      await api.close();
+      await directory.delete(recursive: true);
     }
   });
 }
