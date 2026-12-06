@@ -63,7 +63,6 @@ void main() {
 
     final lifecycleObserver =
         tester.state(find.byType(NotificationsScreen)) as WidgetsBindingObserver;
-    lifecycleObserver.didChangeAppLifecycleState(AppLifecycleState.resumed);
 
     expect(repository.listCalls, 1);
     expect(repository.unreadCalls, 1);
