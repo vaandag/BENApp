@@ -121,3 +121,52 @@ function ben_list_messages(PDO $pdo, int $userId, ?int $otherUserId = null): arr
   return $statement->fetchAll(PDO::FETCH_ASSOC);
 }
 
+/**
+ * Mark messages read without mutating a conversation hidden by Trust blocks.
+ * Bulk read operations skip messages from either side of a blocked pair.
+ */
+function ben_mark_messages_read(
+  PDO $pdo,
+  int $userId,
+  ?int $otherUserId = null
+): int {
+  if ($userId <= 0) {
+    throw new DomainException('Oturum gerekli.', 401);
+  }
+
+  if ($otherUserId !== null) {
+    if ($otherUserId <= 0 || $otherUserId === $userId) {
+      throw new DomainException('Geçerli bir konuşma gerekli.', 422);
+    }
+
+    $blocked = $pdo->prepare(
+      'SELECT 1 FROM user_blocks
+       WHERE (blocker_id=? AND blocked_id=?)
+          OR (blocker_id=? AND blocked_id=?)
+       LIMIT 1'
+    );
+    $blocked->execute([$userId, $otherUserId, $otherUserId, $userId]);
+    if ($blocked->fetchColumn()) {
+      throw new DomainException('Bu kullanıcıyla mesajlaşma engellendi.', 403);
+    }
+
+    $statement = $pdo->prepare(
+      'UPDATE messages SET is_read=1
+       WHERE receiver_id=? AND sender_id=?'
+    );
+    $statement->execute([$userId, $otherUserId]);
+    return $statement->rowCount();
+  }
+
+  $statement = $pdo->prepare(
+    'UPDATE messages SET is_read=1
+     WHERE receiver_id=?
+       AND NOT EXISTS (
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=? AND b.blocked_id=messages.sender_id)
+            OR (b.blocker_id=messages.sender_id AND b.blocked_id=?)
+       )'
+  );
+  $statement->execute([$userId, $userId, $userId]);
+  return $statement->rowCount();
+}
