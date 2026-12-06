@@ -124,6 +124,10 @@ class _MainScreenState
 
   void _startNotificationPolling() {
     _notificationTimer?.cancel();
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      _notificationTimer = null;
+      return;
+    }
     _notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
