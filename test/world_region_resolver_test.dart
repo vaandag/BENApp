@@ -181,3 +181,4 @@ void main() {
       expect(repository.requests, isEmpty);
     });
   });
+}
