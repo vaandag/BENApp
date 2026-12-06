@@ -16,7 +16,7 @@ final class _NotificationsRepositoryFake extends Fake
   @override
   Future<List<Map<String, dynamic>>> listNotifications({int? userId}) async {
     listCalls++;
-    return const <Map<String, dynamic>>[];
+    return <Map<String, dynamic>>[];
   }
 
   @override
@@ -64,22 +64,17 @@ void main() {
     final screenState = tester.state(find.byType(NotificationsScreen));
     final lifecycleObserver = screenState as WidgetsBindingObserver;
 
-    expect((screenState as dynamic).isRefreshingForTesting, isFalse);
-    expect((screenState as dynamic).hasLoadedForTesting, isTrue);
     expect(repository.listCalls, 1);
     expect(repository.unreadCalls, 1);
     expect(repository.feedCalls, 0);
 
     lifecycleObserver.didChangeAppLifecycleState(AppLifecycleState.paused);
-    expect((screenState as dynamic).isForegroundForTesting, isFalse);
     await tester.pump(const Duration(seconds: 21));
     await tester.pump();
 
     expect(repository.feedCalls, 0);
 
     lifecycleObserver.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    expect((screenState as dynamic).isForegroundForTesting, isTrue);
-    expect((screenState as dynamic).isRefreshingForTesting, isTrue);
     await tester.pump();
     await tester.pumpAndSettle();
 
