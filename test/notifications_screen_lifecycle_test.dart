@@ -61,20 +61,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final lifecycleObserver =
-        tester.state(find.byType(NotificationsScreen)) as WidgetsBindingObserver;
+    final screenState = tester.state(find.byType(NotificationsScreen));
+    final lifecycleObserver = screenState as WidgetsBindingObserver;
 
+    expect((screenState as dynamic).isRefreshingForTesting, isFalse);
     expect(repository.listCalls, 1);
     expect(repository.unreadCalls, 1);
     expect(repository.feedCalls, 0);
 
     lifecycleObserver.didChangeAppLifecycleState(AppLifecycleState.paused);
+    expect((screenState as dynamic).isForegroundForTesting, isFalse);
     await tester.pump(const Duration(seconds: 21));
     await tester.pump();
 
     expect(repository.feedCalls, 0);
 
     lifecycleObserver.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    expect((screenState as dynamic).isForegroundForTesting, isTrue);
     await tester.pump();
     await tester.pumpAndSettle();
 
