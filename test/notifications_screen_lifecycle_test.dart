@@ -65,6 +65,7 @@ void main() {
     final lifecycleObserver = screenState as WidgetsBindingObserver;
 
     expect((screenState as dynamic).isRefreshingForTesting, isFalse);
+    expect((screenState as dynamic).hasLoadedForTesting, isTrue);
     expect(repository.listCalls, 1);
     expect(repository.unreadCalls, 1);
     expect(repository.feedCalls, 0);
@@ -78,6 +79,7 @@ void main() {
 
     lifecycleObserver.didChangeAppLifecycleState(AppLifecycleState.resumed);
     expect((screenState as dynamic).isForegroundForTesting, isTrue);
+    expect((screenState as dynamic).isRefreshingForTesting, isTrue);
     await tester.pump();
     await tester.pumpAndSettle();
 
