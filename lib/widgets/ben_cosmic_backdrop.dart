@@ -37,7 +37,7 @@ class _BenCosmicPainter extends CustomPainter {
       (Offset(size.width * .18, size.height * .22), size.width * .48,
           BenTokens.cyan.withValues(alpha: dark ? .075 : .035)),
       (Offset(size.width * .86, size.height * .46), size.width * .42,
-          const Color(0xFF4166A8).withValues(alpha: dark ? .055 : .025)),
+          BenTokens.cyanDeep.withValues(alpha: dark ? .055 : .025)),
       (Offset(size.width * .55, size.height * .86), size.width * .35,
           BenTokens.gold.withValues(alpha: dark ? .035 : .018)),
     ];
