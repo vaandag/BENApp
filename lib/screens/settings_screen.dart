@@ -211,7 +211,7 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: dark
-                  ? const Color(0xFF0E211E)
+                  ? BenTokens.panel
                   : const Color(0xFFFFF6C9),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
@@ -230,7 +230,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   child: const Icon(
                     Icons.auto_awesome_rounded,
-                    color: Color(0xFF07110F),
+                    color: BenTokens.ink,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -338,7 +338,7 @@ class _ThemeChoice extends StatelessWidget {
                   ),
                   child: Icon(
                     icon,
-                    color: const Color(0xFF07110F),
+                    color: const BenTokens.ink,
                   ),
                 ),
                 const SizedBox(width: 12),

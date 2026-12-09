@@ -344,7 +344,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: const Color(0xFF091A17),
+      backgroundColor: BenTokens.night,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
@@ -512,7 +512,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                   if (_canManageMemory || int.tryParse(memory.id) != null)
                     PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
-                      color: const Color(0xFF142D28),
+                      color: BenTokens.panel,
                       onSelected: (value) {
                         switch (value) {
                           case 'edit':

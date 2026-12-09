@@ -198,7 +198,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
             decoration: BoxDecoration(
-              color: dark ? const Color(0xFF142D28) : Colors.white,
+              color: dark ? BenTokens.panel : Colors.white,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
               border: Border.all(color: BenTokens.cyan.withValues(alpha: .16)),
             ),
