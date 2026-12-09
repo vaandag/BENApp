@@ -4,25 +4,26 @@ import 'package:flutter/material.dart';
 class BenTokens {
   BenTokens._();
 
-  static const cyan = Color(0xFF35D6C0);
-  static const cyanBright = Color(0xFF68E7D5);
-  static const cyanSoft = Color(0xFFA6F0E6);
-  static const cyanDeep = Color(0xFF238F82);
-  static const gold = Color(0xFFE4C879);
-  static const goldBright = Color(0xFFF4DEA3);
+  // BEN Neon Circuit palette — sampled from the supplied red/cyan hardware reference.
+  static const cyan = Color(0xFF28D7E5);
+  static const cyanBright = Color(0xFF62F0F2);
+  static const cyanSoft = Color(0xFF9AF7F5);
+  static const cyanDeep = Color(0xFF167D91);
+  static const gold = Color(0xFFFF315F);
+  static const goldBright = Color(0xFFFF7895);
 
-  static const ink = Color(0xFF07110F);
-  static const night = Color(0xFF07110F);
-  static const night2 = Color(0xFF0D1D18);
-  static const navy = Color(0xFF10251F);
-  static const panel = Color(0xFF142D28);
-  static const panel2 = Color(0xFF1B3932);
-  static const line = Color(0xFF2B4D44);
-  static const paper = Color(0xFFF2F7F5);
-  static const white = Color(0xFFF3F8F6);
-  static const muted = Color(0xFF9DB8AE);
-  static const danger = Color(0xFFFF6B70);
-  static const success = Color(0xFF35D6C0);
+  static const ink = Color(0xFF08050B);
+  static const night = Color(0xFF0A040E);
+  static const night2 = Color(0xFF0E0717);
+  static const navy = Color(0xFF100B1C);
+  static const panel = Color(0xFF17101F);
+  static const panel2 = Color(0xFF211323);
+  static const line = Color(0xFF492333);
+  static const paper = Color(0xFFF5EFF4);
+  static const white = Color(0xFFF8F3F7);
+  static const muted = Color(0xFFB7A5B5);
+  static const danger = Color(0xFFFF365F);
+  static const success = Color(0xFF28D7E5);
 
   static const radiusSm = 12.0;
   static const radiusMd = 18.0;
