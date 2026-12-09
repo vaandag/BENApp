@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_tokens.dart';
+
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -338,7 +340,7 @@ class _ThemeChoice extends StatelessWidget {
                   ),
                   child: Icon(
                     icon,
-                    color: const BenTokens.ink,
+                    color: BenTokens.ink,
                   ),
                 ),
                 const SizedBox(width: 12),

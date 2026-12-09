@@ -1202,7 +1202,7 @@ class _FeedMemory {
 
   const _FeedMemory({required this.id, required this.user, required this.avatarUrl, required this.place, required this.text, required this.kind, required this.visualIcon, required this.visualColor, required this.likes, required this.comments, required this.saves, required this.time, this.memory});
 
-  factory _FeedMemory.fromReal(Memory memory) => _FeedMemory(id: memory.id, user: memory.ownerUsername ?? AuthService.currentUser?.username ?? 'BEN', avatarUrl: memory.ownerAvatarUrl ?? AuthService.currentUser?.avatarUrl ?? '', place: memory.hasLocation ? 'Konumlu anı' : 'BEN', text: memory.hasText ? memory.text! : 'Yeni bir an bıraktım.', kind: memory.type, visualIcon: switch (memory.type) { MemoryType.photo => Icons.photo_rounded, MemoryType.video => Icons.play_circle_fill_rounded, MemoryType.music => Icons.music_note_rounded, MemoryType.location => Icons.location_on_rounded, MemoryType.text => Icons.notes_rounded }, visualColor: const BenTokens.panel, likes: memory.likesCount, comments: memory.commentsCount, saves: memory.savesCount, time: _relative(memory.createdAt), memory: memory);
+  factory _FeedMemory.fromReal(Memory memory) => _FeedMemory(id: memory.id, user: memory.ownerUsername ?? AuthService.currentUser?.username ?? 'BEN', avatarUrl: memory.ownerAvatarUrl ?? AuthService.currentUser?.avatarUrl ?? '', place: memory.hasLocation ? 'Konumlu anı' : 'BEN', text: memory.hasText ? memory.text! : 'Yeni bir an bıraktım.', kind: memory.type, visualIcon: switch (memory.type) { MemoryType.photo => Icons.photo_rounded, MemoryType.video => Icons.play_circle_fill_rounded, MemoryType.music => Icons.music_note_rounded, MemoryType.location => Icons.location_on_rounded, MemoryType.text => Icons.notes_rounded }, visualColor: BenTokens.panel, likes: memory.likesCount, comments: memory.commentsCount, saves: memory.savesCount, time: _relative(memory.createdAt), memory: memory);
 
   static String _relative(DateTime value) {
     final d = DateTime.now().difference(value);
@@ -1824,7 +1824,7 @@ class _LiveBackdropPainter extends CustomPainter {
       (Offset(size.width * .18, size.height * .22), size.width * .48,
           BenTokens.cyan.withValues(alpha: dark ? .075 : .045)),
       (Offset(size.width * .86, size.height * .46), size.width * .42,
-          const BenTokens.cyanDeep.withValues(alpha: dark ? .055 : .03)),
+          BenTokens.cyanDeep.withValues(alpha: dark ? .055 : .03)),
       (Offset(size.width * .55, size.height * .86), size.width * .35,
           BenTokens.gold.withValues(alpha: dark ? .035 : .02)),
     ];
@@ -1952,7 +1952,7 @@ class _BENDartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final color = active ? BenTokens.danger : const BenTokens.muted;
+    final color = active ? BenTokens.danger : BenTokens.muted;
     final paint = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.7;
     final center = Offset(size.width / 2, size.height / 2);
     canvas.drawCircle(center, size.width * .34, paint);
