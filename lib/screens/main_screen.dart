@@ -953,12 +953,10 @@ class _MainScreenState
                 vertical: 5,
               ),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
+                gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: dark
-                      ? [BenTokens.panel.withValues(alpha: .96), BenTokens.ink.withValues(alpha: .96)]
-                      : [BenTokens.panel, BenTokens.night2],
+                  colors: [Color(0xFF24111D), Color(0xFF120C18), Color(0xFF08050B)],
                 ),
                 borderRadius: BorderRadius.circular(
                   BenTokens.radiusXl,
@@ -1027,9 +1025,13 @@ class _MainScreenState
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: BenTokens.ink.withValues(alpha: .90),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF21101C), Color(0xFF100B17), Color(0xFF08050B)],
+              ),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: BenTokens.cyan.withValues(alpha: .14)),
+              border: Border.all(color: BenTokens.cyan.withValues(alpha: .24)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: dark ? .18 : .06),

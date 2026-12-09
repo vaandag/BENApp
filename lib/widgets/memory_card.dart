@@ -28,19 +28,16 @@ class MemoryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         child: Container(
           decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: theme.dividerColor.withValues(alpha: .25),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF24111D), Color(0xFF17101F), Color(0xFF0B0710)],
             ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
             boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: 0.035,
-                ),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
+              BoxShadow(color: BenTokens.red.withValues(alpha: .10), blurRadius: 20, offset: const Offset(-4, 6)),
+              BoxShadow(color: BenTokens.cyan.withValues(alpha: .08), blurRadius: 18, offset: const Offset(4, -3)),
             ],
           ),
           clipBehavior: Clip.antiAlias,

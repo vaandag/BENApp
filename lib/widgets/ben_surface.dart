@@ -27,28 +27,33 @@ class BenSurface extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
 
-    final surfaceColor = glass
-        ? (dark
-            ? BenTokens.panel.withValues(alpha: .72)
-            : const Color(0xE6FFFFFF))
-        : (dark ? BenTokens.panel : Colors.white);
-
     final borderColor = highlighted
-        ? BenTokens.cyan.withValues(alpha: .55)
-        : (dark
-            ? BenTokens.glassBorderDark
-            : BenTokens.glassBorderLight);
-
+        ? BenTokens.cyan.withValues(alpha: .62)
+        : (dark ? BenTokens.cyan.withValues(alpha: .18) : BenTokens.glassBorderLight);
     final decoration = BoxDecoration(
-      color: surfaceColor,
+      gradient: dark
+          ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                BenTokens.panel2.withValues(alpha: glass ? .82 : 1),
+                BenTokens.panel.withValues(alpha: glass ? .90 : 1),
+                BenTokens.night2,
+              ],
+              stops: const [0, .48, 1],
+            )
+          : null,
+      color: dark ? null : Colors.white,
       borderRadius: radius,
       border: Border.all(
         color: borderColor,
-        width: highlighted
-            ? BenTokens.borderFocus
-            : BenTokens.borderThin,
+        width: highlighted ? BenTokens.borderFocus : BenTokens.borderThin,
       ),
-      boxShadow: BenTokens.softShadow(dark),
+      boxShadow: [
+        BoxShadow(color: BenTokens.red.withValues(alpha: dark ? .075 : .025), blurRadius: 24, offset: const Offset(-5, 8)),
+        BoxShadow(color: BenTokens.cyan.withValues(alpha: dark ? .07 : .025), blurRadius: 22, offset: const Offset(6, -4)),
+        ...BenTokens.softShadow(dark),
+      ],
     );
 
     Widget content = DecoratedBox(

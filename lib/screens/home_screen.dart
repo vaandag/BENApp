@@ -1822,11 +1822,11 @@ class _LiveBackdropPainter extends CustomPainter {
     final t = phase * math.pi * 2;
     final glow = [
       (Offset(size.width * .18, size.height * .22), size.width * .48,
-          BenTokens.cyan.withValues(alpha: dark ? .075 : .045)),
+          BenTokens.red.withValues(alpha: dark ? .085 : .045)),
       (Offset(size.width * .86, size.height * .46), size.width * .42,
-          BenTokens.cyanDeep.withValues(alpha: dark ? .055 : .03)),
+          BenTokens.cyan.withValues(alpha: dark ? .075 : .035)),
       (Offset(size.width * .55, size.height * .86), size.width * .35,
-          BenTokens.gold.withValues(alpha: dark ? .035 : .02)),
+          BenTokens.redBright.withValues(alpha: dark ? .035 : .018)),
     ];
     for (final g in glow) {
       final paint = Paint()

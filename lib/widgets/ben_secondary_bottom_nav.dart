@@ -60,8 +60,16 @@ class BENSecondaryBottomNav extends StatelessWidget {
                 width: selected ? 46 : 40,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: selected ? BenTokens.cyan.withValues(alpha: .15) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(11),
+                  decoration: selected
+                      ? BoxDecoration(
+                          gradient: LinearGradient(colors: [
+                            BenTokens.red.withValues(alpha: .16),
+                            BenTokens.cyan.withValues(alpha: .12),
+                          ]),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: BenTokens.cyan.withValues(alpha: .28)),
+                        )
+                      : null,
                 ),
                 child: Center(child: BENNavIcon(type: type, selected: selected, size: 23)),
               ),
@@ -71,7 +79,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                  color: selected ? BenTokens.cyan : Colors.white.withValues(alpha: .56),
+                  color: selected ? BenTokens.cyanBright : BenTokens.muted.withValues(alpha: .72),
                 ),
               ),
             ],
@@ -96,11 +104,17 @@ class BENSecondaryBottomNav extends StatelessWidget {
               height: 76,
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
               decoration: BoxDecoration(
-                color: BenTokens.ink.withValues(alpha: .95),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF21101C), Color(0xFF100B17), Color(0xFF08050B)],
+                ),
                 borderRadius: BorderRadius.circular(BenTokens.radiusXl),
-                border: Border.all(color: BenTokens.cyan.withValues(alpha: .16)),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black38, blurRadius: 26, offset: Offset(0, 8)),
+                border: Border.all(color: BenTokens.cyan.withValues(alpha: .24)),
+                boxShadow: [
+                  BoxShadow(color: BenTokens.red.withValues(alpha: .12), blurRadius: 22, offset: const Offset(-5, 4)),
+                  BoxShadow(color: BenTokens.cyan.withValues(alpha: .10), blurRadius: 22, offset: const Offset(5, -3)),
+                  const BoxShadow(color: Colors.black38, blurRadius: 26, offset: Offset(0, 8)),
                 ],
               ),
               child: Row(

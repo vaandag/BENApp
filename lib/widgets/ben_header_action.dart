@@ -26,8 +26,8 @@ class BenHeaderAction extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final lineColor = dark ? const Color(0xFFE8F3F0) : BenTokens.ink;
     final surfaceColors = dark
-        ? const [Color(0xFF29443E), Color(0xFF142722), Color(0xFF091512)]
-        : const [Color(0xFFFFFFFF), Color(0xFFE2F0EB), Color(0xFFC6DAD2)];
+        ? const [Color(0xFF28101D), Color(0xFF17101F), Color(0xFF09060D)]
+        : const [Color(0xFFF8F3F7), Color(0xFFE5EAF0), Color(0xFFD6DDE6)];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Tooltip(
@@ -55,7 +55,7 @@ class BenHeaderAction extends StatelessWidget {
             child: InkWell(
               customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               onTap: onTap,
-              splashColor: BenTokens.gold.withValues(alpha: .14),
+              splashColor: BenTokens.red.withValues(alpha: .16),
               child: SizedBox(
                 width: 42,
                 height: 42,
