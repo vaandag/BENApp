@@ -1193,7 +1193,7 @@ class _WorldMemoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = personal ? const Color(0xFFF2C66D) : BenTokens.cyan;
+    final accent = personal ? BenTokens.gold : BenTokens.cyan;
     final title = memory.title?.trim().isNotEmpty == true
         ? memory.title!.trim()
         : 'BEN anısı';
@@ -1214,7 +1214,7 @@ class _WorldMemoryTile extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [accent.withValues(alpha: .95), const Color(0xFF17343A), accent.withValues(alpha: .55)],
+              colors: [accent.withValues(alpha: .95), BenTokens.panel, accent.withValues(alpha: .55)],
             ),
             boxShadow: [
               BoxShadow(color: accent.withValues(alpha: .28), blurRadius: 18, spreadRadius: 1, offset: const Offset(0, 8)),
@@ -1293,7 +1293,7 @@ class _WorldMemoryTile extends StatelessWidget {
   }
 
   Widget _fallback(Color accent) => Container(
-        color: const Color(0xFF10272C),
+        color: BenTokens.panel,
         alignment: Alignment.center,
         child: Icon(
           memory.type == MemoryType.video
@@ -1328,7 +1328,7 @@ class _WorldMemoryClusterTile extends StatelessWidget {
                   child: Container(
                     width: 62,
                     height: 62,
-                    color: const Color(0xAA34D8CD),
+                    color: BenTokens.cyanGlow,
                   ),
                 ),
               ),
@@ -1341,11 +1341,11 @@ class _WorldMemoryClusterTile extends StatelessWidget {
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(0xFF1B4147), Color(0xFF07151B)],
+                      colors: [BenTokens.panel2, BenTokens.night2],
                     ),
                     border: Border.all(color: BenTokens.cyan, width: 2),
                     boxShadow: const [
-                      BoxShadow(color: Color(0xAA34D8CD), blurRadius: 16),
+                      BoxShadow(color: BenTokens.cyanGlow, blurRadius: 16),
                     ],
                   ),
                   child: Column(
@@ -1546,9 +1546,9 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                                             gradient: const LinearGradient(
                                               begin: Alignment.topLeft,
                                               end: Alignment.bottomRight,
-                                              colors: [BenTokens.cyan, Color(0xFF18353C), Color(0xFFF2C66D)],
+                                              colors: [BenTokens.cyan, BenTokens.panel, BenTokens.gold],
                                             ),
-                                            boxShadow: const [BoxShadow(color: Color(0x5534D8CD), blurRadius: 22, offset: Offset(0, 10))],
+                                            boxShadow: const [BoxShadow(color: BenTokens.cyanShadow, blurRadius: 22, offset: Offset(0, 10))],
                                           ),
                                           child: ClipRRect(
                                             borderRadius: BorderRadius.circular(22),
@@ -1656,7 +1656,7 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
   }
 
   Widget _memoryFallback(Memory memory) => Container(
-        color: const Color(0xFF10272C),
+        color: BenTokens.panel,
         alignment: Alignment.center,
         child: Icon(
           memory.type == MemoryType.video
@@ -1699,11 +1699,11 @@ class _MapPinLegend extends StatelessWidget {
               ),
               const SizedBox(width: 10),
             ],
-            const _LegendDot(color: Color(0xFFF2C66D)),
+            const _LegendDot(color: BenTokens.gold),
             SizedBox(width: 5),
             Text('Kişisel', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
             SizedBox(width: 11),
-            _LegendDot(color: Color(0xFF34D8CD)),
+            _LegendDot(color: BenTokens.cyan),
             SizedBox(width: 5),
             Text('Keşif', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
           ],
@@ -1918,7 +1918,7 @@ class _NearbyMemoriesShelf extends StatelessWidget {
                             : 'Yakınlarda paylaşıldı';
 
                     return Material(
-                      color: const Color(0xFF14242B),
+                      color: BenTokens.panel2,
                       borderRadius: BorderRadius.circular(15),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(15),
@@ -2209,7 +2209,7 @@ class _MemoryThumbState extends State<_MemoryThumb> {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [BenTokens.cyan.withValues(alpha: .24), const Color(0xFF142D28)],
+        colors: [BenTokens.cyan.withValues(alpha: .24), BenTokens.panel],
       ),
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),

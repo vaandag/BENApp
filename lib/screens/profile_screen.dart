@@ -27,8 +27,8 @@ const _night = BenTokens.night;
 const _panel = BenTokens.panel;
 const _panelRaised = BenTokens.panel2;
 const _line = BenTokens.line;
-const _teal = Color(0xFF2ED9D0);
-const _tealSoft = Color(0xFFA5F0EC);
+const _teal = BenTokens.cyan;
+const _tealSoft = BenTokens.cyanSoft;
 const _gold = BenTokens.gold;
 const _white = BenTokens.white;
 const _muted = BenTokens.muted;
@@ -916,7 +916,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF242424), Color(0xFF000000)],
+          colors: [BenTokens.panel2, BenTokens.ink],
         ),
         image: provider == null
             ? null
@@ -1088,9 +1088,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [
-                              Color(0xFF102A2A),
-                              Color(0xFF07110F),
-                              Color(0xFF132522),
+                              BenTokens.panel2,
+                              BenTokens.night,
+                              BenTokens.panel,
                             ],
                           ),
                         ),
@@ -1261,9 +1261,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             vertical: 15,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF14272A),
+                            color: BenTokens.panel,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: const Color(0xFF294246)),
+                            border: Border.all(color: BenTokens.line),
                           ),
                           child: Stack(
                             alignment: Alignment.center,
@@ -1485,9 +1485,9 @@ class _CosmicAtmospherePainter extends CustomPainter {
       (Offset(size.width * .18, size.height * .24), size.width * .43,
           const Color(0xFF168F91).withValues(alpha: .075)),
       (Offset(size.width * .86, size.height * .47), size.width * .38,
-          const Color(0xFF315B9A).withValues(alpha: .055)),
+          BenTokens.cyanDeep.withValues(alpha: .055)),
       (Offset(size.width * .58, size.height * .82), size.width * .32,
-          const Color(0xFFC69B54).withValues(alpha: .035)),
+          BenTokens.gold.withValues(alpha: .035)),
     ];
 
     for (final nebula in nebulae) {
@@ -1499,7 +1499,7 @@ class _CosmicAtmospherePainter extends CustomPainter {
     }
 
     final orbitPaint = Paint()
-      ..color = const Color(0xFF63D9D0).withValues(alpha: .075)
+      ..color = BenTokens.cyanBright.withValues(alpha: .075)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
     final orbitGold = Paint()
@@ -1597,7 +1597,7 @@ class _RoundAction extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF315A52), Color(0xFF142C28), Color(0xFF081614)],
+              colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night],
             ),
             border: Border.all(color: _teal.withValues(alpha: .62)),
             boxShadow: [
@@ -1610,7 +1610,7 @@ class _RoundAction extends StatelessWidget {
             children: [
               Positioned(top: 4, left: 9, right: 9, child: Container(height: 1.2, color: Colors.white24)),
               Icon(icon, color: _tealSoft, size: 19, semanticLabel: tooltip,
-                shadows: const [Shadow(color: Color(0xAA2ED9D0), blurRadius: 7)]),
+                shadows: const [Shadow(color: BenTokens.cyanGlow, blurRadius: 7)]),
             ],
           ),
         ),
@@ -1629,7 +1629,7 @@ class _ProfileMapLegend extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xE90A1718),
+        color: BenTokens.ink,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _teal.withValues(alpha: .28)),
       ),
@@ -1650,7 +1650,7 @@ class _ProfileMapLegend extends StatelessWidget {
           Container(
             width: 7,
             height: 7,
-            decoration: const BoxDecoration(color: Color(0xFF34D8CD), shape: BoxShape.circle),
+            decoration: const BoxDecoration(color: BenTokens.cyan, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           const Text(
@@ -1678,9 +1678,9 @@ class _StatsPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 13),
       decoration: BoxDecoration(
-        color: const Color(0xFF14272A),
+        color: BenTokens.panel,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF294246)),
+        border: Border.all(color: BenTokens.line),
       ),
       child: Row(
         children: [
@@ -1946,7 +1946,7 @@ class _PinCard extends StatelessWidget {
     return SizedBox(
       width: 165,
       child: Material(
-        color: const Color(0xFF202020),
+        color: BenTokens.panel,
         borderRadius: BorderRadius.circular(17),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -2018,7 +2018,7 @@ class _ScenicFallback extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF222222), Color(0xFF000000), Color(0xFF292929)],
+          colors: [BenTokens.panel2, BenTokens.ink, BenTokens.night2],
         ),
       ),
       child: Center(
@@ -2066,7 +2066,7 @@ class _EmptyFeature extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 21),
       decoration: BoxDecoration(
-        color: const Color(0xFF171717),
+        color: BenTokens.panel,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _line),
       ),
@@ -2104,7 +2104,7 @@ class _BadgePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF171717),
+      color: BenTokens.panel,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -2178,7 +2178,7 @@ class _ProfileEditPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: const Color(0xFF171717),
+        color: BenTokens.panel,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _line),
       ),
@@ -2265,7 +2265,7 @@ class _ThemeChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onTap(),
       selectedColor: _teal.withValues(alpha: .17),
-      backgroundColor: const Color(0xFF202020),
+      backgroundColor: BenTokens.panel,
       labelStyle: TextStyle(
         color: selected ? _teal : _white,
         fontWeight: FontWeight.w800,
@@ -2545,7 +2545,7 @@ class _BadgesTabState extends State<_BadgesTab> {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF183D38), Color(0xFF10231F)],
+                colors: [BenTokens.panel2, BenTokens.night2],
               ),
               border: Border.all(color: _teal.withValues(alpha: .28)),
             ),
@@ -2677,7 +2677,7 @@ class _BadgesTabState extends State<_BadgesTab> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                color: const Color(0xFF172A26),
+                color: BenTokens.panel,
                 border: Border.all(color: _line),
               ),
               child: const Text(
@@ -2711,7 +2711,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                   padding: const EdgeInsets.fromLTRB(8, 11, 8, 9),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    color: earned ? const Color(0xFF183A32) : const Color(0xFF141F1D),
+                    color: earned ? BenTokens.panel2 : BenTokens.night2,
                     border: Border.all(
                       color: earned ? _gold.withValues(alpha: .48) : _line.withValues(alpha: .85),
                     ),
@@ -2779,7 +2779,7 @@ class _RankCount extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF172A26),
+          color: BenTokens.panel,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: BenTokens.line),
         ),

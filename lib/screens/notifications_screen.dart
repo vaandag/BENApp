@@ -406,10 +406,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: unread
-                                      ? const [Color(0xFF28615A), Color(0xFF153A35), Color(0xFF0A211E)]
-                                      : dark
-                                          ? const [Color(0xFF263B37), Color(0xFF172824), Color(0xFF0D1917)]
-                                          : const [Color(0xFFFFFFFF), Color(0xFFE4F1EC), Color(0xFFC8DDD5)],
+                                      ? const [BenTokens.gold, BenTokens.panel2, BenTokens.night]
+                                      : const [BenTokens.panel2, BenTokens.panel, BenTokens.night],
                                 ),
                                 border: Border.all(
                                   color: (unread ? BenTokens.cyan : theme.colorScheme.onSurface)
@@ -424,7 +422,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                                 children: [
                                   Positioned(top: 5, left: 11, right: 11, child: Container(height: 1, color: Colors.white24)),
                                   Icon(_icon('${notification['type']}'), color: unread ? BenTokens.cyanBright : muted, size: 20,
-                                    shadows: const [Shadow(color: Color(0x5532E0D4), blurRadius: 5)]),
+                                    shadows: const [Shadow(color: BenTokens.cyanShadow, blurRadius: 5)]),
                                 ],
                               ),
                             ),
