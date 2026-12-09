@@ -1415,10 +1415,18 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
     return Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: BenTokens.panel,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF24111D), Color(0xFF17101F), Color(0xFF0A0710)],
+          ),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: BenTokens.cyan.withValues(alpha: dark ? .09 : .10)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .34 : .10), blurRadius: 28, offset: const Offset(0, 14))],
+          border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
+          boxShadow: [
+            BoxShadow(color: BenTokens.red.withValues(alpha: .11), blurRadius: 25, offset: const Offset(-5, 9)),
+            BoxShadow(color: BenTokens.cyan.withValues(alpha: .08), blurRadius: 22, offset: const Offset(5, -4)),
+            BoxShadow(color: Colors.black.withValues(alpha: dark ? .34 : .10), blurRadius: 28, offset: const Offset(0, 14)),
+          ],
         ),
         child: Column(
           children: [
@@ -1903,10 +1911,30 @@ class _MemoryVisualPainter extends CustomPainter {
       canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, size.height * .15, size.width * .42, size.height * .9), const Radius.circular(40)), p);
       canvas.restore();
     }
-    p.color = BenTokens.gold.withValues(alpha: .17);
+    p.color = BenTokens.red.withValues(alpha: .18);
     canvas.drawCircle(Offset(size.width * .72, size.height * .34), size.width * .24, p);
-    p.color = Colors.white.withValues(alpha: .10);
+    p.color = BenTokens.cyan.withValues(alpha: .12);
+    canvas.drawCircle(Offset(size.width * .27, size.height * .72), size.width * .17, p);
+    p.color = Colors.white.withValues(alpha: .07);
     canvas.drawCircle(Offset(size.width * .72, size.height * .34), size.width * .13, p);
+
+    final tracePaint = Paint()
+      ..color = BenTokens.cyan.withValues(alpha: .18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final trace = Path()
+      ..moveTo(size.width * .02, size.height * .24)
+      ..lineTo(size.width * .20, size.height * .24)
+      ..lineTo(size.width * .28, size.height * .31)
+      ..lineTo(size.width * .28, size.height * .43)
+      ..lineTo(size.width * .43, size.height * .43)
+      ..moveTo(size.width * .98, size.height * .68)
+      ..lineTo(size.width * .82, size.height * .68)
+      ..lineTo(size.width * .74, size.height * .76)
+      ..lineTo(size.width * .61, size.height * .76);
+    canvas.drawPath(trace, tracePaint);
     final tp = TextPainter(text: TextSpan(text: String.fromCharCode(icon.codePoint), style: TextStyle(fontFamily: icon.fontFamily, package: icon.fontPackage, fontSize: 70, color: Colors.white.withValues(alpha: .13))), textDirection: TextDirection.ltr)..layout();
     tp.paint(canvas, Offset(size.width * .12, size.height * .34));
   }
