@@ -87,6 +87,47 @@ class _BenCosmicPainter extends CustomPainter {
         Paint()..color = Colors.white.withValues(alpha: dark ? .24 : .12),
       );
     }
+
+    // Printed-circuit traces with small terminal nodes.
+    final traces = <(Color, List<Offset>)>[
+      (BenTokens.red.withValues(alpha: dark ? .18 : .07), [
+        const Offset(-.04, .27), const Offset(.16, .27), const Offset(.23, .34),
+        const Offset(.23, .43), const Offset(.37, .43),
+      ]),
+      (BenTokens.red.withValues(alpha: dark ? .14 : .05), [
+        const Offset(.79, -.03), const Offset(.79, .12), const Offset(.71, .20),
+        const Offset(.71, .31), const Offset(.60, .40),
+      ]),
+      (BenTokens.cyan.withValues(alpha: dark ? .15 : .06), [
+        const Offset(-.03, .68), const Offset(.12, .68), const Offset(.19, .61),
+        const Offset(.32, .61), const Offset(.39, .55),
+      ]),
+      (BenTokens.cyan.withValues(alpha: dark ? .12 : .05), [
+        const Offset(1.04, .58), const Offset(.87, .58), const Offset(.80, .66),
+        const Offset(.80, .76), const Offset(.68, .86),
+      ]),
+    ];
+    for (final trace in traces) {
+      final paint = Paint()
+        ..color = trace.$1
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      final path = Path();
+      final points = trace.$2;
+      path.moveTo(points.first.dx * size.width, points.first.dy * size.height);
+      for (final point in points.skip(1)) {
+        path.lineTo(point.dx * size.width, point.dy * size.height);
+      }
+      canvas.drawPath(path, paint);
+      final end = points.last;
+      canvas.drawCircle(
+        Offset(end.dx * size.width, end.dy * size.height),
+        2,
+        Paint()..color = trace.$1.withValues(alpha: .8),
+      );
+    }
   }
 
   @override

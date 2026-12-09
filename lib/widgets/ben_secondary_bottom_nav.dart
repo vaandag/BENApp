@@ -59,18 +59,16 @@ class BENSecondaryBottomNav extends StatelessWidget {
                 duration: const Duration(milliseconds: 170),
                 width: selected ? 46 : 40,
                 height: 30,
-                decoration: BoxDecoration(
-                  decoration: selected
-                      ? BoxDecoration(
-                          gradient: LinearGradient(colors: [
-                            BenTokens.red.withValues(alpha: .16),
-                            BenTokens.cyan.withValues(alpha: .12),
-                          ]),
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(color: BenTokens.cyan.withValues(alpha: .28)),
-                        )
-                      : null,
-                ),
+                decoration: selected
+                    ? BoxDecoration(
+                        gradient: LinearGradient(colors: [
+                          BenTokens.red.withValues(alpha: .16),
+                          BenTokens.cyan.withValues(alpha: .12),
+                        ]),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: BenTokens.cyan.withValues(alpha: .28)),
+                      )
+                    : null,
                 child: Center(child: BENNavIcon(type: type, selected: selected, size: 23)),
               ),
               const SizedBox(height: 3),

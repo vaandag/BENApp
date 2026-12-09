@@ -1220,12 +1220,16 @@ class _MainScreenState
                 duration: const Duration(milliseconds: 180),
                 width: selected ? 48 : 42,
                 height: 31,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? BenTokens.cyan.withValues(alpha: dark ? .16 : .14)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                decoration: selected
+                    ? BoxDecoration(
+                        gradient: LinearGradient(colors: [
+                          BenTokens.red.withValues(alpha: .18),
+                          BenTokens.cyan.withValues(alpha: .13),
+                        ]),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: BenTokens.cyan.withValues(alpha: .26)),
+                      )
+                    : null,
                 child: Center(
                   child: BENNavIcon(type: type, selected: selected, size: 24),
                 ),
