@@ -957,14 +957,8 @@ class _MainScreenState
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: dark
-                      ? const [
-                          Color(0xEE101010),
-                          Color(0xE6000000),
-                        ]
-                      : const [
-                          Color(0xF7FFFFFF),
-                          Color(0xFFEEEEEE),
-                        ],
+                      ? [BenTokens.panel.withValues(alpha: .96), BenTokens.ink.withValues(alpha: .96)]
+                      : [BenTokens.panel, BenTokens.night2],
                 ),
                 borderRadius: BorderRadius.circular(
                   BenTokens.radiusXl,
@@ -1033,7 +1027,7 @@ class _MainScreenState
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: dark ? const Color(0xAA161616) : const Color(0xEFFFFFFF),
+              color: BenTokens.ink.withValues(alpha: .90),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: BenTokens.cyan.withValues(alpha: .14)),
               boxShadow: [
@@ -1194,7 +1188,7 @@ class _MainScreenState
   Widget _navigationItem(BENNavIconType type, String label, int index) {
     final selected = _selectedIndex == index;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final selectedColor = dark ? BenTokens.cyan : const Color(0xFF000000);
+    final selectedColor = BenTokens.cyan;
     final mutedColor = dark
         ? Colors.white.withValues(alpha: .48)
         : Colors.black.withValues(alpha: .42);

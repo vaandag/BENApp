@@ -96,7 +96,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
               height: 76,
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xF20D1D18),
+                color: BenTokens.ink.withValues(alpha: .95),
                 borderRadius: BorderRadius.circular(BenTokens.radiusXl),
                 border: Border.all(color: BenTokens.cyan.withValues(alpha: .16)),
                 boxShadow: const [
@@ -122,7 +122,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
                               colors: [BenTokens.cyanBright, BenTokens.cyan],
                             ),
                             boxShadow: [
-                              BoxShadow(color: Color(0x5533D9C6), blurRadius: 18, spreadRadius: 1),
+                              BoxShadow(color: BenTokens.cyanShadow, blurRadius: 18, spreadRadius: 1),
                             ],
                           ),
                           child: const Icon(Icons.add_rounded, color: BenTokens.ink, size: 29),
