@@ -10,7 +10,8 @@ class AppTheme {
 
   AppTheme._();
 
-  static ThemeData light() => _build(Brightness.light);
+  // BEN now uses one consistent neon-dark visual language across the app.
+  static ThemeData light() => _build(Brightness.dark);
   static ThemeData dark() => _build(Brightness.dark);
 
   static ThemeData _build(Brightness brightness) {
@@ -26,10 +27,18 @@ class AppTheme {
       brightness: brightness,
     ).copyWith(
       primary: BenTokens.cyan,
+      primaryContainer: const Color(0xFF15303A),
+      onPrimaryContainer: BenTokens.cyanSoft,
       onPrimary: BenTokens.ink,
       secondary: BenTokens.gold,
+      secondaryContainer: const Color(0xFF3B1727),
+      onSecondaryContainer: BenTokens.goldBright,
       onSecondary: BenTokens.ink,
       surface: surface,
+      surfaceContainerLowest: BenTokens.night,
+      surfaceContainerLow: BenTokens.night2,
+      surfaceContainer: BenTokens.panel,
+      surfaceContainerHigh: BenTokens.panel2,
       onSurface: foreground,
       outline: outline,
       error: BenTokens.danger,
@@ -81,7 +90,7 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: dark ? const Color(0xF20D1D18) : Colors.white,
+        backgroundColor: dark ? const Color(0xF20A040E) : Colors.white,
         surfaceTintColor: Colors.transparent,
         indicatorColor: BenTokens.cyan.withValues(alpha: dark ? .16 : .12),
         height: 66,
