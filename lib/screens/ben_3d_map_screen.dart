@@ -86,6 +86,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _showMemoryLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
+  _MapContentFilter _contentFilter = _MapContentFilter.all;
   Memory? _selectedMemory;
   LatLng? _userLocation;
   LatLng? _initialCenter;
@@ -107,6 +108,26 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   List<Memory> get _locatedMemories =>
       WorldMemoryProjection.locatedMemories(widget.memories);
+
+  List<Memory> get _mapMemories => switch (_contentFilter) {
+        _MapContentFilter.all => _locatedMemories,
+        _MapContentFilter.stories =>
+          _locatedMemories.where((memory) => memory.isStory).toList(growable: false),
+        _MapContentFilter.memories =>
+          _locatedMemories.where((memory) => !memory.isStory).toList(growable: false),
+      };
+
+  void _setContentFilter(_MapContentFilter filter) {
+    if (_contentFilter == filter || !mounted) return;
+    setState(() {
+      _contentFilter = filter;
+      _selectedMemory = null;
+      _worldTilePositions = const <_WorldTilePosition>[];
+    });
+    _worldTileProjectionRequest++;
+    unawaited(_refreshWorldTilePositions());
+    unawaited(_refreshVisibleDiscoveries());
+  }
 
   @override
   void initState() {
@@ -736,7 +757,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
 
-      final candidates = _locatedMemories
+      final candidates = _mapMemories
           .where((memory) => _isInsideVisibleRegion(memory, bounds))
           .toList(growable: true)
         ..sort((a, b) => _distanceFromCamera(a).compareTo(_distanceFromCamera(b)));
@@ -871,7 +892,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
 
-      final visible = _locatedMemories
+      final visible = _mapMemories
           .where((memory) => _isInsideVisibleRegion(memory, bounds))
           .toList(growable: true)
         ..sort((a, b) {
@@ -1178,6 +1199,84 @@ class _WorldTilePosition {
   bool get isCluster => memories.length > 1;
 }
 
+
+enum _MapContentFilter { all, stories, memories }
+
+class _MapContentFilterBar extends StatelessWidget {
+  final _MapContentFilter selected;
+  final ValueChanged<_MapContentFilter> onSelected;
+
+  const _MapContentFilterBar({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const options = <(_MapContentFilter, String, IconData)>[
+      (_MapContentFilter.all, 'Tümü', Icons.public_rounded),
+      (_MapContentFilter.stories, 'Story', Icons.bolt_rounded),
+      (_MapContentFilter.memories, 'Kalıcı anılar', Icons.bookmark_rounded),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final option in options) ...[
+            if (option != options.first) const SizedBox(width: 7),
+            Material(
+              color: selected == option.$1
+                  ? BenTokens.cyan
+                  : const Color(0xE609171D),
+              borderRadius: BorderRadius.circular(99),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: () => onSelected(option.$1),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: selected == option.$1
+                          ? BenTokens.cyan
+                          : BenTokens.cyan.withValues(alpha: .22),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        option.$3,
+                        size: 14,
+                        color: selected == option.$1
+                            ? BenTokens.ink
+                            : BenTokens.cyan,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        option.$2,
+                        style: TextStyle(
+                          color: selected == option.$1
+                              ? BenTokens.ink
+                              : BenTokens.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _WorldMemoryTile extends StatelessWidget {
   final MediaRepositoryContract mediaRepository;
   final Memory memory;
@@ -1256,10 +1355,31 @@ class _WorldMemoryTile extends StatelessWidget {
                 ),
                 Positioned(
                   top: 6,
-                  right: 6,
+                  left: 6,
                   child: Container(
-                    width: 8,
-                    height: 8,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xD9071117),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: accent.withValues(alpha: .65)),
+                    ),
+                    child: Text(
+                      memory.isStory ? 'STORY' : 'ANI',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 7,
+                        letterSpacing: .35,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 7,
+                  right: 7,
+                  child: Container(
+                    width: 7,
+                    height: 7,
                     decoration: BoxDecoration(
                       color: accent,
                       shape: BoxShape.circle,
