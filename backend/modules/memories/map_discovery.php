@@ -173,3 +173,111 @@ function ben_memory_map_discover(
     'has_more' => $hasMore,
   ];
 }
+
+/**
+ * Aggregate authorized memories into geographic density cells for low-zoom
+ * BEN World exploration. The response contains memory counts only: no user
+ * or live-presence coordinates are exposed.
+ *
+ * @return array{cells: array, total_count: int}
+ */
+function ben_memory_map_density(PDO $pdo, int $viewerId, array $query): array {
+  if ($viewerId < 0) {
+    throw new InvalidArgumentException('Harita görüntüleyici kimliği geçersiz.');
+  }
+
+  $bounds = ben_memory_map_bounds_from_query($query);
+  $cellValue = $query['cell_size'] ?? 0.05;
+  if (!is_numeric($cellValue) || !is_finite((float)$cellValue)) {
+    throw new DomainException('Yoğunluk hücresi geçersiz.', 422);
+  }
+  $cellSize = (float)$cellValue;
+  if ($cellSize < 0.001 || $cellSize > 1.0) {
+    throw new DomainException('Yoğunluk hücresi 0.001-1.0 derece arasında olmalı.', 422);
+  }
+
+  $limitValue = $query['limit'] ?? 240;
+  if (!is_numeric($limitValue)) {
+    throw new DomainException('Yoğunluk sonucu sayısı geçersiz.', 422);
+  }
+  $limit = max(1, min(300, (int)$limitValue));
+
+  $postType = trim((string)($query['post_type'] ?? 'all'));
+  if (!in_array($postType, ['all', 'story', 'memory'], true)) {
+    throw new DomainException('Harita anı filtresi geçersiz.', 422);
+  }
+
+  $conditions = [
+    '(m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)',
+    'm.lat IS NOT NULL',
+    'm.lng IS NOT NULL',
+    'm.lat BETWEEN -90 AND 90',
+    'm.lng BETWEEN -180 AND 180',
+    'NOT EXISTS (
+      SELECT 1 FROM user_blocks b
+      WHERE (b.blocker_id = ? AND b.blocked_id = m.user_id)
+         OR (b.blocker_id = m.user_id AND b.blocked_id = ?)
+    )',
+    "(m.privacy = 'public' OR m.user_id = ? OR
+      (m.privacy = 'followers' AND EXISTS (
+        SELECT 1 FROM follows f
+        WHERE f.follower_id = ? AND f.following_id = m.user_id
+      )))",
+    'm.lat BETWEEN ? AND ?',
+  ];
+  $params = [
+    $viewerId,
+    $viewerId,
+    $viewerId,
+    $viewerId,
+    $bounds['south'],
+    $bounds['north'],
+  ];
+
+  if ($bounds['west'] <= $bounds['east']) {
+    $conditions[] = 'm.lng BETWEEN ? AND ?';
+    $params[] = $bounds['west'];
+    $params[] = $bounds['east'];
+  } else {
+    $conditions[] = '(m.lng >= ? OR m.lng <= ?)';
+    $params[] = $bounds['west'];
+    $params[] = $bounds['east'];
+  }
+
+  if ($postType !== 'all') {
+    $conditions[] = 'm.post_type = ?';
+    $params[] = $postType;
+  }
+
+  $whereSql = implode(' AND ', $conditions);
+  $countStatement = $pdo->prepare(
+    "SELECT COUNT(*) FROM memories m WHERE $whereSql"
+  );
+  $countStatement->execute($params);
+  $totalCount = (int)$countStatement->fetchColumn();
+
+  // cellSize is a validated finite number; it is safe to interpolate as a
+  // fixed decimal after validation and avoids repeating bound placeholders.
+  $grid = number_format($cellSize, 6, '.', '');
+  $statement = $pdo->prepare(
+    "SELECT AVG(m.lat) AS lat, AVG(m.lng) AS lng, COUNT(*) AS memory_count
+     FROM memories m
+     WHERE $whereSql
+     GROUP BY
+       CAST(ROUND(m.lat / $grid, 0) AS INTEGER),
+       CAST(ROUND(m.lng / $grid, 0) AS INTEGER)
+     ORDER BY memory_count DESC
+     LIMIT $limit"
+  );
+  $statement->execute($params);
+  $cells = [];
+  foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    $cells[] = [
+      'lat' => (float)$row['lat'],
+      'lng' => (float)$row['lng'],
+      'count' => (int)$row['memory_count'],
+    ];
+  }
+
+  return ['cells' => $cells, 'total_count' => $totalCount];
+}
