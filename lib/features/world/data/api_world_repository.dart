@@ -1,9 +1,11 @@
 import '../../../core/network/api_client.dart';
 import '../domain/world_location.dart';
+import '../domain/world_place.dart';
+import '../domain/world_place_search_repository_contract.dart';
 import '../domain/world_repository_contract.dart';
 
 /// BEN API adapter for World region and regional-room operations.
-final class ApiWorldRepository implements WorldRepositoryContract {
+final class ApiWorldRepository implements WorldRepositoryContract, WorldPlaceSearchRepositoryContract {
   const ApiWorldRepository(this._api);
 
   final ApiClient _api;
@@ -21,6 +23,29 @@ final class ApiWorldRepository implements WorldRepositoryContract {
       ),
     );
     return WorldRegion.fromJson(result);
+  }
+
+  @override
+  Future<List<WorldPlace>> searchPlaces(String query, {int limit = 8}) async {
+    final cleanQuery = query.trim();
+    if (cleanQuery.length < 3 || cleanQuery.length > 100 ||
+        limit < 1 || limit > 8) {
+      throw ArgumentError('Yer araması 3-100 karakter ve en fazla 8 sonuç olmalı.');
+    }
+    final result = _asMap(
+      await _api.get('places/search', query: {
+        'q': cleanQuery,
+        'limit': '$limit',
+      }),
+    );
+    final rows = result['places'];
+    if (rows is! List) {
+      throw const FormatException('BEN yer arama yanıtı geçersiz.');
+    }
+    return rows
+        .whereType<Map>()
+        .map((row) => WorldPlace.fromJson(Map<String, dynamic>.from(row)))
+        .toList(growable: false);
   }
 
   @override
