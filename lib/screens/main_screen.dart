@@ -1166,13 +1166,22 @@ class _MainScreenState
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [BenTokens.cyanBright, BenTokens.cyan],
+                colors: [BenTokens.cyanSoft, BenTokens.cyanBright, BenTokens.cyanDeep],
+              ),
+              border: Border.all(
+                color: BenTokens.cyanSoft.withValues(alpha: .72),
+                width: 1.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: BenTokens.cyan.withValues(alpha: dark ? .34 : .22),
+                  color: BenTokens.cyan.withValues(alpha: dark ? .32 : .22),
                   blurRadius: 22,
-                  spreadRadius: 2,
+                  spreadRadius: 1.5,
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .34),
+                  blurRadius: 10,
+                  offset: const Offset(0, 5),
                 ),
               ],
             ),
@@ -1223,7 +1232,7 @@ class _MainScreenState
                 decoration: selected
                     ? BoxDecoration(
                         gradient: LinearGradient(colors: [
-                          BenTokens.red.withValues(alpha: .18),
+                          BenTokens.cyanDeep.withValues(alpha: .20),
                           BenTokens.cyan.withValues(alpha: .13),
                         ]),
                         borderRadius: BorderRadius.circular(12),
