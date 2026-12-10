@@ -18,8 +18,15 @@ void main() {
       final grouped = clusters
           .map((cluster) => cluster.values.toSet())
           .toList(growable: false);
-      expect(grouped, contains({'A', 'B', 'C'}));
-      expect(grouped, contains({'D'}));
+      expect(
+        grouped.any((values) =>
+            values.length == 3 && values.containsAll(['A', 'B', 'C'])),
+        isTrue,
+      );
+      expect(
+        grouped.any((values) => values.length == 1 && values.contains('D')),
+        isTrue,
+      );
       final mainCluster = clusters.singleWhere((cluster) => cluster.isCluster);
       expect(mainCluster.centerX, 60);
       expect(mainCluster.centerY, 10);
