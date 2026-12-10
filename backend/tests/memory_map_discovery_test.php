@@ -46,7 +46,7 @@ $add = static function (
     $postType,
     $expiresAt,
   ]);
-  return (int)$insertMemory->lastInsertId();
+  return (int)$pdo->lastInsertId();
 };
 
 $publicId = $add('stranger', 'Public viewport', 41.01, 29.01);
