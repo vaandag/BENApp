@@ -225,7 +225,7 @@ class SettingsScreen extends StatelessWidget {
                   width: 42,
                   height: 42,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFFFD200),
+                    color: BenTokens.cyan,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
@@ -365,7 +365,7 @@ class _ThemeChoice extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: selected
-                          ? const Color(0xFFFFD200)
+                          ? BenTokens.cyan
                           : (dark ? Colors.white38 : Colors.black26),
                       width: 2,
                     ),
@@ -376,7 +376,7 @@ class _ThemeChoice extends StatelessWidget {
                             width: 11,
                             height: 11,
                             decoration: const BoxDecoration(
-                              color: Color(0xFFFFD200),
+                              color: BenTokens.cyan,
                               shape: BoxShape.circle,
                             ),
                           ),
