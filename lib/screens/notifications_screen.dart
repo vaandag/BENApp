@@ -35,6 +35,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   bool _hasLoaded = false;
   bool _refreshAfterCurrentLoad = false;
   bool _isForeground = false;
+  bool _openingNotification = false;
 
   @override
   void initState() {
@@ -226,12 +227,19 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   }
 
   Future<void> _openNotification(Map<String, dynamic> notification) async {
-    await _markRead(notification);
-    if (!mounted) return;
-    final callback = widget.onOpenNotification;
-    if (callback == null) return;
-    Navigator.of(context).pop();
-    await callback(notification);
+    // Prevent rapid taps from stacking duplicate destination routes.
+    if (_openingNotification) return;
+    setState(() => _openingNotification = true);
+    try {
+      await _markRead(notification);
+      if (!mounted) return;
+      final callback = widget.onOpenNotification;
+      if (callback == null) return;
+      Navigator.of(context).pop();
+      await callback(notification);
+    } finally {
+      if (mounted) setState(() => _openingNotification = false);
+    }
   }
 
   @override
@@ -394,7 +402,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           padding: EdgeInsets.zero,
                           radius: BorderRadius.circular(19),
                           child: ListTile(
-                            onTap: () => _openNotification(notification),
+                            onTap: _openingNotification
+                                ? null
+                                : () => _openNotification(notification),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                             minLeadingWidth: 44,
                             leading: Container(
