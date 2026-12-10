@@ -12,37 +12,46 @@ function ben_send_message(PDO $pdo, int $senderId, int $receiverId, string $body
     throw new DomainException('Geçerli bir alıcı ve 1-5000 karakterlik mesaj gerekli.', 422);
   }
 
-  $recipient = $pdo->prepare('SELECT username FROM users WHERE id=?');
-  $recipient->execute([$receiverId]);
-  if ($recipient->fetchColumn() === false) {
-    throw new DomainException('Alıcı bulunamadı.', 404);
-  }
+  // Keep account, block and persistence checks in the same transaction so a
+  // stale pre-transaction block check cannot authorize a message after a block.
+  $ownsTransaction = !$pdo->inTransaction();
+  if ($ownsTransaction) $pdo->beginTransaction();
 
-  $blocked = $pdo->prepare(
-    'SELECT 1 FROM user_blocks
-     WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)'
-  );
-  $blocked->execute([$senderId, $receiverId, $receiverId, $senderId]);
-  if ($blocked->fetchColumn()) {
-    throw new DomainException('Bu kullanıcıyla mesajlaşma engellendi.', 403);
-  }
-
-  $sender = $pdo->prepare('SELECT username FROM users WHERE id=?');
-  $sender->execute([$senderId]);
-  $senderName = $sender->fetchColumn();
-  if ($senderName === false) {
-    throw new DomainException('Gönderen kullanıcı bulunamadı.', 404);
-  }
-
-  $pdo->beginTransaction();
   try {
+    $recipient = $pdo->prepare('SELECT username FROM users WHERE id=?');
+    $recipient->execute([$receiverId]);
+    if ($recipient->fetchColumn() === false) {
+      throw new DomainException('Alıcı bulunamadı.', 404);
+    }
+
+    $sender = $pdo->prepare('SELECT username FROM users WHERE id=?');
+    $sender->execute([$senderId]);
+    $senderName = $sender->fetchColumn();
+    if ($senderName === false) {
+      throw new DomainException('Gönderen kullanıcı bulunamadı.', 404);
+    }
+
+    $blocked = $pdo->prepare(
+      'SELECT 1 FROM user_blocks
+       WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)
+       LIMIT 1'
+    );
+    $blocked->execute([$senderId, $receiverId, $receiverId, $senderId]);
+    if ($blocked->fetchColumn()) {
+      throw new DomainException('Bu kullanıcıyla mesajlaşma engellendi.', 403);
+    }
+
     $insert = $pdo->prepare(
       'INSERT INTO messages(sender_id,receiver_id,body) VALUES(?,?,?)'
     );
     $insert->execute([$senderId, $receiverId, $body]);
     $messageId = (int)$pdo->lastInsertId();
 
-    $preview = substr($body, 0, 120);
+    // Truncate by Unicode characters when possible; substr can split a UTF-8
+    // sequence and make the notification response impossible to JSON-encode.
+    $preview = preg_match('/^.{0,120}/us', $body, $previewMatch) === 1
+      ? $previewMatch[0]
+      : substr($body, 0, 120);
     $notification = $pdo->prepare(
       'INSERT INTO notifications(
          user_id,type,text,target_type,target_id,actor_user_id
@@ -57,10 +66,10 @@ function ben_send_message(PDO $pdo, int $senderId, int $receiverId, string $body
       $senderId,
     ]);
 
-    $pdo->commit();
+    if ($ownsTransaction) $pdo->commit();
     return $messageId;
   } catch (Throwable $error) {
-    if ($pdo->inTransaction()) $pdo->rollBack();
+    if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
     throw $error;
   }
 }
@@ -134,39 +143,85 @@ function ben_mark_messages_read(
     throw new DomainException('Oturum gerekli.', 401);
   }
 
-  if ($otherUserId !== null) {
-    if ($otherUserId <= 0 || $otherUserId === $userId) {
-      throw new DomainException('Geçerli bir konuşma gerekli.', 422);
-    }
+  $ownsTransaction = !$pdo->inTransaction();
+  if ($ownsTransaction) $pdo->beginTransaction();
 
-    $blocked = $pdo->prepare(
-      'SELECT 1 FROM user_blocks
-       WHERE (blocker_id=? AND blocked_id=?)
-          OR (blocker_id=? AND blocked_id=?)
-       LIMIT 1'
-    );
-    $blocked->execute([$userId, $otherUserId, $otherUserId, $userId]);
-    if ($blocked->fetchColumn()) {
-      throw new DomainException('Bu kullanıcıyla mesajlaşma engellendi.', 403);
+  try {
+    if ($otherUserId !== null) {
+      if ($otherUserId <= 0 || $otherUserId === $userId) {
+        throw new DomainException('Geçerli bir konuşma gerekli.', 422);
+      }
+
+      $blocked = $pdo->prepare(
+        'SELECT 1 FROM user_blocks
+         WHERE (blocker_id=? AND blocked_id=?)
+            OR (blocker_id=? AND blocked_id=?)
+         LIMIT 1'
+      );
+      $blocked->execute([$userId, $otherUserId, $otherUserId, $userId]);
+      if ($blocked->fetchColumn()) {
+        throw new DomainException('Bu kullanıcıyla mesajlaşma engellendi.', 403);
+      }
+
+      $statement = $pdo->prepare(
+        'UPDATE messages SET is_read=1
+         WHERE receiver_id=? AND sender_id=?
+           AND is_read=0 AND deleted_at IS NULL'
+      );
+      $statement->execute([$userId, $otherUserId]);
+      $markedMessages = $statement->rowCount();
+
+      // Opening the conversation also clears its message alerts. Otherwise
+      // the inbox says "read" while the global notification badge stays raised.
+      $notifications = $pdo->prepare(
+        "UPDATE notifications SET is_read=1
+         WHERE user_id=? AND type='message' AND is_read=0
+           AND actor_user_id=? AND target_type='user' AND target_id=?
+           AND NOT EXISTS (
+             SELECT 1 FROM user_blocks b
+             WHERE (b.blocker_id=notifications.user_id
+                    AND b.blocked_id=notifications.actor_user_id)
+                OR (b.blocker_id=notifications.actor_user_id
+                    AND b.blocked_id=notifications.user_id)
+           )"
+      );
+      $notifications->execute([$userId, $otherUserId, $otherUserId]);
+
+      if ($ownsTransaction) $pdo->commit();
+      return $markedMessages;
     }
 
     $statement = $pdo->prepare(
       'UPDATE messages SET is_read=1
-       WHERE receiver_id=? AND sender_id=?'
+       WHERE receiver_id=? AND is_read=0 AND deleted_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=? AND b.blocked_id=messages.sender_id)
+              OR (b.blocker_id=messages.sender_id AND b.blocked_id=?)
+         )'
     );
-    $statement->execute([$userId, $otherUserId]);
-    return $statement->rowCount();
-  }
+    $statement->execute([$userId, $userId, $userId]);
+    $markedMessages = $statement->rowCount();
 
-  $statement = $pdo->prepare(
-    'UPDATE messages SET is_read=1
-     WHERE receiver_id=?
-       AND NOT EXISTS (
-         SELECT 1 FROM user_blocks b
-         WHERE (b.blocker_id=? AND b.blocked_id=messages.sender_id)
-            OR (b.blocker_id=messages.sender_id AND b.blocked_id=?)
-       )'
-  );
-  $statement->execute([$userId, $userId, $userId]);
-  return $statement->rowCount();
+    $notifications = $pdo->prepare(
+      "UPDATE notifications SET is_read=1
+       WHERE user_id=? AND type='message' AND is_read=0
+         AND actor_user_id IS NOT NULL
+         AND target_type='user' AND target_id=actor_user_id
+         AND NOT EXISTS (
+           SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=notifications.user_id
+                  AND b.blocked_id=notifications.actor_user_id)
+              OR (b.blocker_id=notifications.actor_user_id
+                  AND b.blocked_id=notifications.user_id)
+         )"
+    );
+    $notifications->execute([$userId]);
+
+    if ($ownsTransaction) $pdo->commit();
+    return $markedMessages;
+  } catch (Throwable $error) {
+    if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
+    throw $error;
+  }
 }
