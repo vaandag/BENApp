@@ -14,11 +14,13 @@ import '../features/media/domain/media_capture_contract.dart';
 
 class CreateMemoryScreen extends StatefulWidget {
   final MemoryActionType initialType;
+  final String? initialPostType;
   final MediaCaptureContract? mediaCapture;
 
   const CreateMemoryScreen({
     super.key,
     this.initialType = MemoryActionType.text,
+    this.initialPostType,
     this.mediaCapture,
   });
 
@@ -168,7 +170,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       _snack('En fazla 12 etiket ekleyebilirsin. Etiketler 32 karakteri geçmemeli.');
       return;
     }
-    final choice = await _showPublishTypeChooser();
+    final choice = widget.initialPostType ?? await _showPublishTypeChooser();
     if (!mounted || choice == null) return;
     setState(() => _busy = true);
     final title = _title.text.trim().isEmpty ? null : _title.text.trim();
