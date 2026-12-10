@@ -67,6 +67,62 @@ void main() {
     }
   });
 
+  test('place search sends a bounded query and parses named places', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/places/search');
+      expect(request.url.queryParameters, {'q': 'Galata Kulesi', 'limit': '6'});
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'attribution': '© OpenStreetMap contributors',
+          'places': [
+            {
+              'name': 'Galata Kulesi',
+              'display_name': 'Galata Kulesi, Beyoğlu, İstanbul, Türkiye',
+              'lat': '41.0256',
+              'lng': '28.9741',
+              'category': 'attraction',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final places = await ApiWorldRepository(api).searchPlaces(
+        '  Galata Kulesi  ',
+        limit: 6,
+      );
+      expect(places, hasLength(1));
+      expect(places.single.name, 'Galata Kulesi');
+      expect(places.single.latitude, 41.0256);
+      expect(places.single.longitude, 28.9741);
+      expect(places.single.category, 'attraction');
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('place search validates query and result limit before network access', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      await expectLater(repository.searchPlaces('ab'), throwsArgumentError);
+      await expectLater(repository.searchPlaces('Istanbul', limit: 9), throwsArgumentError);
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('invalid coordinates are rejected before reaching the network', () async {
     var calls = 0;
     final client = MockClient((request) async {
