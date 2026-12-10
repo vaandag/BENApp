@@ -86,6 +86,11 @@ class _MessagesScreenState extends State<MessagesScreen>
 
   bool _isForeground = false;
 
+  void _pauseInboxPolling() {
+    _inboxPollTimer?.cancel();
+    _inboxPollTimer = null;
+  }
+
   void _startInboxPolling() {
     _inboxPollTimer?.cancel();
     if (!_isForeground) {
@@ -192,6 +197,7 @@ class _MessagesScreenState extends State<MessagesScreen>
 
     if (!mounted || chat == null) return;
     _initialConversationOpened = true;
+    _pauseInboxPolling();
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => _ChatScreen(
@@ -200,7 +206,10 @@ class _MessagesScreenState extends State<MessagesScreen>
         ),
       ),
     );
-    if (mounted) _load();
+    if (mounted) {
+      _startInboxPolling();
+      unawaited(_load());
+    }
   }
 
   Future<void> _searchPeople(String value) async {
@@ -388,6 +397,7 @@ class _MessagesScreenState extends State<MessagesScreen>
                 itemBuilder: (_, i) => _ChatTile(
                   chat: list[i],
                   onTap: () async {
+                    _pauseInboxPolling();
                     await Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -401,7 +411,10 @@ class _MessagesScreenState extends State<MessagesScreen>
                       ),
                     );
 
-                    _load();
+                    if (mounted) {
+                      _startInboxPolling();
+                      unawaited(_load());
+                    }
                   },
                 ),
               ),
