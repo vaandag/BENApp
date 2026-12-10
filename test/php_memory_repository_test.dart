@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:benapp/core/network/api_client.dart';
 import 'package:benapp/features/memories/data/php_memory_repository.dart';
+import 'package:benapp/features/memories/domain/memory_map_query.dart';
 import 'package:benapp/models/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -254,4 +255,63 @@ void main() {
       await api.close();
     }
   });
+  test('viewport map query sends bounds and parses the exact total count', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/memories/map');
+      expect(request.url.queryParameters, {
+        'south': '40.900000',
+        'west': '28.800000',
+        'north': '41.200000',
+        'east': '29.200000',
+        'post_type': 'story',
+        'limit': '100',
+        'before_id': '50',
+      });
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'items': [
+            {
+              'id': 42,
+              'user_id': 3,
+              'title': 'Sahil Story',
+              'media_type': 'text',
+              'post_type': 'story',
+              'lat': 41.01,
+              'lng': 29.01,
+              'created_at': '2026-12-01 10:00:00',
+            },
+          ],
+          'total_count': 23,
+          'next_cursor': 42,
+          'has_more': true,
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final page = await PhpMemoryRepository(api).listMapPage(
+        bounds: MemoryMapBounds(
+          south: 40.9,
+          west: 28.8,
+          north: 41.2,
+          east: 29.2,
+        ),
+        postType: 'story',
+        limit: 100,
+        beforeId: 50,
+      );
+      expect(page.items.single.id, '42');
+      expect(page.items.single.isStory, isTrue);
+      expect(page.totalCount, 23);
+      expect(page.nextCursor, 42);
+      expect(page.hasMore, isTrue);
+    } finally {
+      await api.close();
+    }
+  });
+
 }
