@@ -17,7 +17,25 @@ function ben_dispatch_connect_routes(
 ): void {
 if ($path === 'messages/conversations' && $method === 'GET') {
     $uid=ben_require_user_id($pdo);
-    $sql="SELECT u.id,u.username,u.avatar_url,m.body AS preview,m.created_at,m.sender_id,m.is_read FROM users u JOIN (SELECT CASE WHEN sender_id=$uid THEN receiver_id ELSE sender_id END AS other_id,MAX(id) AS last_id FROM messages WHERE sender_id=$uid OR receiver_id=$uid GROUP BY other_id) x ON x.other_id=u.id JOIN messages m ON m.id=x.last_id AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$uid AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$uid)) ORDER BY m.id DESC";
+    $sql="SELECT u.id,u.username,u.avatar_url,m.body AS preview,m.created_at,m.sender_id,m.is_read,
+      (SELECT COUNT(*) FROM messages unread
+        WHERE unread.sender_id=u.id AND unread.receiver_id=$uid
+          AND unread.is_read=0 AND unread.deleted_at IS NULL) AS unread_count
+      FROM users u
+      JOIN (
+        SELECT CASE WHEN sender_id=$uid THEN receiver_id ELSE sender_id END AS other_id,
+               MAX(id) AS last_id
+        FROM messages
+        WHERE sender_id=$uid OR receiver_id=$uid
+        GROUP BY other_id
+      ) x ON x.other_id=u.id
+      JOIN messages m ON m.id=x.last_id
+      WHERE NOT EXISTS (
+        SELECT 1 FROM user_blocks b
+        WHERE (b.blocker_id=$uid AND b.blocked_id=u.id)
+           OR (b.blocker_id=u.id AND b.blocked_id=$uid)
+      )
+      ORDER BY m.id DESC";
     echo json_encode($pdo->query($sql)->fetchAll());exit;
   }
   if ($path === 'messages' && $method === 'GET') {
