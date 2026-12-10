@@ -3,9 +3,12 @@ import '../../../core/network/api_client.dart';
 import '../../../core/paging/cursor_page.dart';
 import '../../../models/memory.dart';
 import '../domain/memory_repository_contract.dart';
+import '../domain/memory_map_query.dart';
+import '../domain/memory_map_repository_contract.dart';
 
 /// PHP API'den gelen anıları uygulamanın domain modeline dönüştürür.
-class PhpMemoryRepository implements MemoryRepositoryContract {
+class PhpMemoryRepository
+    implements MemoryRepositoryContract, MemoryMapRepositoryContract {
   PhpMemoryRepository(this._api);
   final ApiClient _api;
 
@@ -51,6 +54,51 @@ class PhpMemoryRepository implements MemoryRepositoryContract {
       currentCursor: beforeId ?? 0,
       limit: limit,
       cursorOf: (memory) => int.tryParse(memory.id) ?? 0,
+    );
+  }
+
+  @override
+  Future<MemoryMapPage> listMapPage({
+    required MemoryMapBounds bounds,
+    String postType = 'all',
+    int limit = 100,
+    int? beforeId,
+  }) async {
+    if (limit < 1 ||
+        limit > 100 ||
+        (beforeId != null && beforeId < 1) ||
+        !const {'all', 'story', 'memory'}.contains(postType)) {
+      throw ArgumentError('Harita anı sorgusu parametreleri geçersiz.');
+    }
+
+    final result = await _api.get(
+      'memories/map',
+      query: {
+        ...bounds.toQueryParameters(),
+        'post_type': postType,
+        'limit': '$limit',
+        if (beforeId != null) 'before_id': '$beforeId',
+      },
+    );
+    if (result is! Map || result['items'] is! List) {
+      throw const FormatException('BEN harita anı yanıtı geçersiz.');
+    }
+
+    final items = (result['items'] as List)
+        .whereType<Map>()
+        .map(_memoryFromJson)
+        .toList(growable: false);
+    final totalCount = _integer(result['total_count']);
+    final cursor = _integer(result['next_cursor']);
+    final hasMore = result['has_more'] == true || result['has_more'] == 1;
+
+    return MemoryMapPage(
+      items: items,
+      totalCount: totalCount,
+      nextCursor: cursor > 0
+          ? cursor
+          : (items.isEmpty ? beforeId ?? 0 : int.tryParse(items.last.id) ?? 0),
+      hasMore: hasMore,
     );
   }
 
