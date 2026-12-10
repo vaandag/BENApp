@@ -31,7 +31,7 @@ $geocoder = static function (string $query, int $limit) use (&$calls): array {
       'lon' => '29',
     ],
     [
-      'display_name' => 'Missing display',
+      'display_name' => '',
       'lat' => '41',
       'lon' => '29',
     ],
@@ -61,11 +61,7 @@ if (count($places) !== 2 ||
     $places[1]['category'] !== 'leisure' ||
     $calls !== [['Galata Kulesi', 8]] ||
     $rateCalls !== [['world-nominatim-global', 1, 1]]) {
-  throw new RuntimeException('World place search mismatch: ' . var_export([
-    'places' => $places,
-    'calls' => $calls,
-    'rate_calls' => $rateCalls,
-  ], true));
+  throw new RuntimeException('World place search did not normalize provider results or apply its global provider limit.');
 }
 
 $invalidRejected = false;
