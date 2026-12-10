@@ -1219,7 +1219,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
             builder: (context, scrollController) {
               return Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0E2023),
+                  color: BenTokens.panel,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
                   border: Border.all(color: _line, width: 1.4),
                   boxShadow: const [
@@ -1859,7 +1859,7 @@ class _RouteCard extends StatelessWidget {
     return SizedBox(
       width: 208,
       child: Material(
-        color: const Color(0xFF191919),
+        color: BenTokens.panel,
         borderRadius: BorderRadius.circular(19),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
