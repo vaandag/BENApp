@@ -253,6 +253,17 @@ void main() {
         repository.editMessage(messageId: 1, body: ''),
         throwsArgumentError,
       );
+      // PHP measures the 5000-character contract in UTF-8 bytes. Emoji use
+      // multiple bytes, so Flutter must reject the same payload consistently.
+      final tooManyBytes = List.filled(1251, '😀').join();
+      await expectLater(
+        repository.sendMessage(receiverId: 7, body: tooManyBytes),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.editMessage(messageId: 1, body: tooManyBytes),
+        throwsArgumentError,
+      );
       await expectLater(repository.deleteMessage(0), throwsArgumentError);
     } finally {
       await api.close();
