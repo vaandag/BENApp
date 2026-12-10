@@ -287,13 +287,22 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       appBar: AppBar(
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: dark ? BenTokens.night : BenTokens.paper,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 8,
         title: Text(
           widget.initialPostType == 'story'
               ? 'An paylaş'
               : widget.initialPostType == 'memory'
                   ? 'Anı oluştur'
                   : 'Yeni Paylaşım',
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.35,
+          ),
         ),
         actions: [
           Padding(
@@ -309,8 +318,63 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 36),
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 8, 2, 18),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: BenTokens.cyan.withValues(alpha: .12),
+                    border: Border.all(
+                      color: BenTokens.cyan.withValues(alpha: .22),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: BenTokens.cyanBright,
+                    size: 25,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.initialPostType == 'story'
+                            ? 'Yeni bir an paylaş'
+                            : 'Anını oluştur',
+                        style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -.55,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        widget.initialPostType == 'story'
+                            ? '24 saat boyunca BEN dünyasında.'
+                            : 'BEN dünyasına saklamak istediğin izi bırak.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: .62),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           _locationCard(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           _typeSelector(),
           const SizedBox(height: 16),
           if (_type == MemoryActionType.photo || _type == MemoryActionType.video || _type == MemoryActionType.music) _mediaPreview(),
@@ -355,22 +419,79 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
     );
   }
 
-  Widget _typeSelector() => SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-    _typeChip(MemoryActionType.text, Icons.edit_rounded, 'Yazı'),
-    _typeChip(MemoryActionType.photo, Icons.photo_camera_rounded, 'Fotoğraf'),
-    _typeChip(MemoryActionType.video, Icons.videocam_rounded, 'Video'),
-    _typeChip(MemoryActionType.music, Icons.music_note_rounded, 'Müzik'),
-    _typeChip(MemoryActionType.location, Icons.place_rounded, 'Konum'),
-  ]));
+  Widget _typeSelector() => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _typeChip(MemoryActionType.text, Icons.edit_rounded, 'Yazı'),
+            _typeChip(MemoryActionType.photo, Icons.photo_camera_rounded, 'Fotoğraf'),
+            _typeChip(MemoryActionType.video, Icons.videocam_rounded, 'Video'),
+            _typeChip(MemoryActionType.music, Icons.music_note_rounded, 'Müzik'),
+            _typeChip(MemoryActionType.location, Icons.place_rounded, 'Konum'),
+          ],
+        ),
+      );
 
   Widget _typeChip(MemoryActionType type, IconData icon, String label) {
     final active = _type == type;
-    return Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(label), avatar: Icon(icon, size: 18), selected: active, onSelected: (_) async {
-      setState(() { _type = type; _file = null; });
-      if (type == MemoryActionType.photo || type == MemoryActionType.video) await _pickMedia(video: type == MemoryActionType.video);
-      if (type == MemoryActionType.music) await _pickAudio();
-      if (type == MemoryActionType.location && _latLng == null) await _addLocation();
-    }));
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: active
+            ? BenTokens.cyan.withValues(alpha: .13)
+            : BenTokens.panel2.withValues(alpha: .48),
+        borderRadius: BorderRadius.circular(15),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: () async {
+            setState(() {
+              _type = type;
+              _file = null;
+            });
+            if (type == MemoryActionType.photo ||
+                type == MemoryActionType.video) {
+              await _pickMedia(video: type == MemoryActionType.video);
+            }
+            if (type == MemoryActionType.music) await _pickAudio();
+            if (type == MemoryActionType.location && _latLng == null) {
+              await _addLocation();
+            }
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: active
+                    ? BenTokens.cyan.withValues(alpha: .48)
+                    : BenTokens.line.withValues(alpha: .56),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 17,
+                  color: active ? BenTokens.cyanBright : BenTokens.muted,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: active
+                        ? BenTokens.cyanSoft
+                        : Theme.of(context).colorScheme.onSurface.withValues(alpha: .78),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _mediaPreview() {
