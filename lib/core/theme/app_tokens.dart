@@ -1,35 +1,36 @@
 import 'package:flutter/material.dart';
 
-/// BEN Neon Circuit: near-black surfaces, laser red and electric cyan.
+/// BEN design system: deep space surfaces, electric turquoise and warm memory gold.
 class BenTokens {
   BenTokens._();
 
-  // BEN Neon Circuit palette — sampled from the supplied red/cyan hardware reference.
-  static const cyan = Color(0xFF28D7E5);
-  static const cyanBright = Color(0xFF62F0F2);
-  static const cyanSoft = Color(0xFF9AF7F5);
-  static const cyanDeep = Color(0xFF167D91);
-  static const gold = Color(0xFFFF315F);
-  static const goldBright = Color(0xFFFF7895);
-  static const red = Color(0xFFFF315F);
-  static const redBright = Color(0xFFFF7895);
-  static const redGlow = Color(0xAAFF315F);
-  static const cyanGlow = Color(0xAA28D7E5);
-  static const cyanShadow = Color(0x5528D7E5);
-  static const violet = Color(0xFF9B26FF);
+  // Primary BEN accent.
+  static const cyan = Color(0xFF25D6C8);
+  static const cyanBright = Color(0xFF63F3E5);
+  static const cyanSoft = Color(0xFFA5FFF4);
+  static const cyanDeep = Color(0xFF138F89);
+  static const gold = Color(0xFFFFC857);
+  static const goldBright = Color(0xFFFFDE91);
+  static const red = Color(0xFFFF526B);
+  static const redBright = Color(0xFFFF8192);
+  static const redGlow = Color(0xAAFF526B);
+  static const cyanGlow = Color(0xAA25D6C8);
+  static const cyanShadow = Color(0x5525D6C8);
+  static const violet = Color(0xFF8B7CFF);
 
-  static const ink = Color(0xFF08050B);
-  static const night = Color(0xFF0A040E);
-  static const night2 = Color(0xFF0E0717);
-  static const navy = Color(0xFF100B1C);
-  static const panel = Color(0xFF17101F);
-  static const panel2 = Color(0xFF211323);
-  static const line = Color(0xFF492333);
-  static const paper = Color(0xFFF5EFF4);
-  static const white = Color(0xFFF8F3F7);
-  static const muted = Color(0xFFB7A5B5);
-  static const danger = Color(0xFFFF365F);
-  static const success = Color(0xFF28D7E5);
+  // Space-inspired neutral surfaces. Avoid purple/red casts in shared UI.
+  static const ink = Color(0xFF050B10);
+  static const night = Color(0xFF071117);
+  static const night2 = Color(0xFF0A171E);
+  static const navy = Color(0xFF0D1D24);
+  static const panel = Color(0xFF10242B);
+  static const panel2 = Color(0xFF15313A);
+  static const line = Color(0xFF214650);
+  static const paper = Color(0xFFF2F8F7);
+  static const white = Color(0xFFF4FBFA);
+  static const muted = Color(0xFF91AEB2);
+  static const danger = Color(0xFFFF526B);
+  static const success = Color(0xFF25D6C8);
 
   static const radiusSm = 12.0;
   static const radiusMd = 18.0;
@@ -52,7 +53,7 @@ class BenTokens {
   static const borderThin = 1.0;
   static const borderFocus = 1.5;
   static const glassBorderDark = Color(0x1AFFFFFF);
-  static const glassBorderLight = Color(0x1628D7E5);
+  static const glassBorderLight = Color(0x1625D6C8);
 
   static const contentMaxWidth = 680.0;
   static const screenHorizontal = 16.0;
