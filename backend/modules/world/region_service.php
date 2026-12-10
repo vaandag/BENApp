@@ -193,6 +193,7 @@ function ben_world_search_places(
   ?callable $rateLimiter = null
 ): array {
   $cleanQuery = trim((string)preg_replace('/[\\x00-\\x1F\\x7F]+/u', ' ', $query));
+  $cleanQuery = trim((string)preg_replace('/\\s+/u', ' ', $cleanQuery));
   $length = function_exists('mb_strlen')
     ? mb_strlen($cleanQuery, 'UTF-8')
     : strlen($cleanQuery);
