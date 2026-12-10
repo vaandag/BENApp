@@ -1121,9 +1121,10 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (controller == null) return;
     setState(() => _streetMode = false);
     final first = _selectedMemory ?? _locatedMemories.firstOrNull;
-    final target = _userLocation ?? (first == null
-        ? const LatLng(41.0082, 28.9784)
-        : LatLng(first.latitude!, first.longitude!));
+    final target = _initialCenter ??
+        (first == null
+            ? const LatLng(41.0082, 28.9784)
+            : LatLng(first.latitude!, first.longitude!));
     await controller.animateCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(target: target, zoom: 15.2, tilt: 58, bearing: 22),
