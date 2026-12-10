@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../public/lib/schema.php';
-require __DIR__ . '/../modules/memories/map_discovery.php';
+require __DIR__ . '/../modules/memories/routes.php';
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -53,13 +53,13 @@ $publicId = $add('stranger', 'Public viewport', 41.01, 29.01);
 $followedId = $add('followed', 'Follower viewport', 41.02, 29.02, 'followers');
 $ownPrivateId = $add('viewer', 'Own private viewport', 41.03, 29.03, 'private');
 $activeStoryId = $add('stranger', 'Active story', 41.04, 29.04, 'public', 'story',
-  date('Y-m-d H:i:s', time() + 3600));
+  gmdate('Y-m-d H:i:s', time() + 3600));
 $add('stranger', 'Outside viewport', 43.0, 29.0);
 $add('blocked', 'Blocked author', 41.05, 29.05);
 $add('stranger', 'Follower-only stranger', 41.06, 29.06, 'followers');
 $add('stranger', 'Private stranger', 41.07, 29.07, 'private');
 $add('stranger', 'Expired story', 41.08, 29.08, 'public', 'story',
-  date('Y-m-d H:i:s', time() - 3600));
+  gmdate('Y-m-d H:i:s', time() - 3600));
 $add('stranger', 'Unlocated', null, null);
 
 $bounds = [
