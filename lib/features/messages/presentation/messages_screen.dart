@@ -690,6 +690,9 @@ class _ChatScreenState extends State<_ChatScreen>
       }).where((message) => message.id > 0 && message.text.isNotEmpty).toList();
 
       if (!mounted || !_isForeground) return;
+      final hasUnreadIncoming = loaded.any(
+        (message) => !message.mine && !message.read,
+      );
       var changed = loaded.length != _messages.length;
       if (!changed) {
         for (var i = 0; i < loaded.length; i++) {
@@ -708,7 +711,7 @@ class _ChatScreenState extends State<_ChatScreen>
         _scrollToLatest();
       }
 
-      if (mounted && _isForeground) {
+      if (hasUnreadIncoming && mounted && _isForeground) {
         await _repository.markConversationRead(widget.chat.id);
       }
     } catch (_) {
