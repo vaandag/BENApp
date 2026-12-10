@@ -212,9 +212,7 @@ class SettingsScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: dark
-                  ? BenTokens.panel
-                  : const Color(0xFFFFF6C9),
+              color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
                 color: dark ? Colors.white10 : Colors.black12,
@@ -252,7 +250,7 @@ class SettingsScreen extends StatelessWidget {
           _SettingTile(
             icon: Icons.palette_outlined,
             title: 'BEN renkleri',
-            subtitle: 'Sarı • Lacivert • Beyaz',
+            subtitle: 'Turkuaz • Gece laciverti • Anı altını',
           ),
           _SettingTile(
             icon: Icons.verified_outlined,
@@ -322,7 +320,7 @@ class _ThemeChoice extends StatelessWidget {
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
                 color: selected
-                    ? const Color(0xFFFFD200)
+                    ? BenTokens.cyan
                     : Theme.of(context).dividerColor.withValues(alpha: .28),
                 width: selected ? 1.6 : 1,
               ),
@@ -334,7 +332,7 @@ class _ThemeChoice extends StatelessWidget {
                   height: 45,
                   decoration: BoxDecoration(
                     color: selected
-                        ? const Color(0xFFFFD200)
+                        ? BenTokens.cyan
                         : Theme.of(context).colorScheme.surfaceContainerHighest,
                     shape: BoxShape.circle,
                   ),
