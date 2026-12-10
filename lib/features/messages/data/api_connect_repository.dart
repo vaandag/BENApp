@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../core/network/api_client.dart';
 import '../domain/connect_repository_contract.dart';
 import '../domain/notification_feed.dart';
@@ -163,7 +165,7 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
     required String body,
   }) async {
     final normalized = body.trim();
-    if (receiverId <= 0 || normalized.isEmpty || normalized.length > 5000) {
+    if (receiverId <= 0 || normalized.isEmpty || utf8.encode(normalized).length > 5000) {
       throw ArgumentError('Geçerli alıcı ve 1-5000 karakterlik mesaj gerekli.');
     }
     final result = _asMap(
@@ -186,7 +188,7 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
     required String body,
   }) async {
     final normalized = body.trim();
-    if (messageId <= 0 || normalized.isEmpty || normalized.length > 5000) {
+    if (messageId <= 0 || normalized.isEmpty || utf8.encode(normalized).length > 5000) {
       throw ArgumentError('Geçerli mesaj ve 1-5000 karakterlik içerik gerekli.');
     }
     await _api.post('messages/$messageId/edit', body: {'body': normalized});
