@@ -542,13 +542,13 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     final latitudes = tile.memories.map((memory) => memory.latitude!).toList();
     final longitudes = tile.memories.map((memory) => memory.longitude!).toList();
     final latitudeMin =
-        latitudes.fold<double>(latitudes.first, math.min);
+        latitudes.fold<double>(latitudes.first, (min, value) => math.min(min, value).toDouble());
     final latitudeMax =
-        latitudes.fold<double>(latitudes.first, math.max);
+        latitudes.fold<double>(latitudes.first, (max, value) => math.max(max, value).toDouble());
     final longitudeMin =
-        longitudes.fold<double>(longitudes.first, math.min);
+        longitudes.fold<double>(longitudes.first, (min, value) => math.min(min, value).toDouble());
     final longitudeMax =
-        longitudes.fold<double>(longitudes.first, math.max);
+        longitudes.fold<double>(longitudes.first, (max, value) => math.max(max, value).toDouble());
     final latitudeSpan = latitudeMax - latitudeMin;
     final longitudeSpan = longitudeMax - longitudeMin;
     if (_zoom >= 18.2 ||
@@ -1252,6 +1252,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
     // At low zoom, show density instead of hundreds of overlapping memory cards.
     if (_zoom <= 13.5) {
+      _worldTileProjectionRequest++;
+      _worldTileProjectionPending = false;
       if (_worldTilePositions.isNotEmpty) {
         setState(() => _worldTilePositions = const <_WorldTilePosition>[]);
       }
@@ -1630,7 +1632,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       _densityQuerySucceeded = false;
       _densityCells = const <MemoryMapDensityCell>[];
       _densityPositions = const <_MemoryDensityPosition>[];
-      _densityMemoryCount = 0;
       _worldTileTimer?.cancel();
       _worldTileTimer = null;
       _worldTileProjectionRequest++;
