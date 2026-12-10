@@ -347,10 +347,13 @@ class _MessagesScreenState extends State<MessagesScreen>
                       ? null
                       : IconButton(
                           onPressed: () {
+                            _peopleSearchDebounce?.cancel();
+                            _peopleSearchGeneration++;
                             _search.clear();
                             setState(() {
                               _query = '';
                               _people = [];
+                              _searchingPeople = false;
                             });
                           },
                           icon: const Icon(Icons.close_rounded),
@@ -588,7 +591,8 @@ class _ChatScreen extends StatefulWidget {
   State<_ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<_ChatScreen> {
+class _ChatScreenState extends State<_ChatScreen>
+    with WidgetsBindingObserver {
   final _controller = TextEditingController();
   late final ConnectRepositoryContract _repository;
   final ScrollController _scrollController = ScrollController();
@@ -598,21 +602,54 @@ class _ChatScreenState extends State<_ChatScreen> {
   bool _loading = true;
   bool _sending = false;
   bool _polling = false;
+  bool _isForeground = false;
 
   @override
   void initState() {
     super.initState();
     _repository = widget.repository;
+    _isForeground =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
     _load();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    if (!_isForeground) {
+      _pollTimer = null;
+      return;
+    }
     _pollTimer = Timer.periodic(
       const Duration(seconds: 5),
       (_) => _pollMessages(),
     );
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    _isForeground = state == AppLifecycleState.resumed;
+    if (_isForeground) {
+      _startPolling();
+      unawaited(_pollMessages());
+    } else {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    }
+  }
+
   Future<void> _pollMessages() async {
     final uid = AuthService.currentUser?.id;
-    if (!mounted || _loading || _sending || _polling || uid == null) return;
+    if (!mounted ||
+        !_isForeground ||
+        _loading ||
+        _sending ||
+        _polling ||
+        uid == null) {
+      return;
+    }
     _polling = true;
 
     try {
@@ -627,7 +664,7 @@ class _ChatScreenState extends State<_ChatScreen> {
         );
       }).where((message) => message.id > 0 && message.text.isNotEmpty).toList();
 
-      if (!mounted) return;
+      if (!mounted || !_isForeground) return;
       var changed = loaded.length != _messages.length;
       if (!changed) {
         for (var i = 0; i < loaded.length; i++) {
@@ -646,7 +683,9 @@ class _ChatScreenState extends State<_ChatScreen> {
         _scrollToLatest();
       }
 
-      await _repository.markConversationRead(widget.chat.id);
+      if (mounted && _isForeground) {
+        await _repository.markConversationRead(widget.chat.id);
+      }
     } catch (_) {
       // A temporary network failure must not interrupt the open conversation.
     } finally {
@@ -693,7 +732,9 @@ class _ChatScreenState extends State<_ChatScreen> {
         setState(() => _messages = loaded);
       }
 
-      await _repository.markConversationRead(widget.chat.id);
+      if (mounted && _isForeground) {
+        await _repository.markConversationRead(widget.chat.id);
+      }
     } catch (_) {}
 
     if (mounted) {
@@ -857,6 +898,7 @@ class _ChatScreenState extends State<_ChatScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     _scrollController.dispose();
     _controller.dispose();
