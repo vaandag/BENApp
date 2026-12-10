@@ -653,7 +653,8 @@ class _MainScreenState
     );
   }
 
-  Future<void> _handleMemoryAction(MemoryAction action) async {
+  Future<void> _handleMemoryAction(MemoryMenuSelection selection) async {
+    final action = selection.action;
     if (action == MemoryAction.live) {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(
           connect: widget.dependencies.connect,
@@ -671,6 +672,7 @@ class _MainScreenState
     };
     final memory = await Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => CreateMemoryScreen(
         initialType: type,
+        initialPostType: selection.postType,
         mediaCapture: widget.dependencies.mediaCapture,
       )));
     if (memory == null || !mounted) return;
