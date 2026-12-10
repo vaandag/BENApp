@@ -177,3 +177,89 @@ function ben_world_get_or_create_regional_room(
     'country' => (string)$room['country'],
   ];
 }
+
+/**
+ * Search named places with the public Nominatim service.
+ * External provider calls are globally rate-limited; callers should debounce
+ * user input and request only after an explicit submit.
+ *
+ * @return array<int, array{name: string, display_name: string, lat: float, lng: float, category: string}>
+ */
+function ben_world_search_places(
+  PDO $pdo,
+  string $query,
+  int $limit = 8,
+  ?callable $geocoder = null,
+  ?callable $rateLimiter = null
+): array {
+  $cleanQuery = trim((string)preg_replace('/[\\x00-\\x1F\\x7F]+/u', ' ', $query));
+  $length = function_exists('mb_strlen')
+    ? mb_strlen($cleanQuery, 'UTF-8')
+    : strlen($cleanQuery);
+  if ($length < 3 || $length > 100) {
+    throw new DomainException('Yer araması 3-100 karakter arasında olmalı.', 422);
+  }
+  if ($limit < 1 || $limit > 8) {
+    throw new DomainException('Yer araması sonuç sayısı geçersiz.', 422);
+  }
+
+  if ($rateLimiter !== null) {
+    $rateLimiter($pdo, 'world-nominatim-global', 1, 1);
+  } elseif ($geocoder === null && function_exists('ben_enforce_rate_limit')) {
+    ben_enforce_rate_limit($pdo, 'world-nominatim-global', 1, 1);
+  }
+
+  if ($geocoder !== null) {
+    $results = $geocoder($cleanQuery, $limit);
+  } else {
+    $url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=' .
+      $limit . '&q=' . rawurlencode($cleanQuery);
+    $context = stream_context_create([
+      'http' => [
+        'timeout' => 5,
+        'header' => "User-Agent: BENApp/1.0 (map place search)\\r\\nAccept: application/json\\r\\n",
+      ],
+    ]);
+    $raw = @file_get_contents($url, false, $context);
+    if (!is_string($raw) || $raw === '') {
+      throw new RuntimeException('Yer arama sağlayıcısına şu anda ulaşılamıyor.');
+    }
+    $results = json_decode($raw, true);
+  }
+
+  if (!is_array($results)) {
+    throw new RuntimeException('Yer arama sağlayıcısından geçersiz yanıt alındı.');
+  }
+
+  $places = [];
+  foreach ($results as $item) {
+    if (!is_array($item)) continue;
+    $latitude = is_numeric($item['lat'] ?? null) ? (float)$item['lat'] : null;
+    $longitude = is_numeric($item['lon'] ?? null) ? (float)$item['lon'] : null;
+    $displayName = trim((string)($item['display_name'] ?? ''));
+    if ($latitude === null || $longitude === null ||
+        !is_finite($latitude) || !is_finite($longitude) ||
+        $latitude < -90 || $latitude > 90 ||
+        $longitude < -180 || $longitude > 180 ||
+        $displayName === '') {
+      continue;
+    }
+
+    $name = trim((string)($item['name'] ?? ''));
+    if ($name === '') {
+      $name = trim(explode(',', $displayName, 2)[0]);
+    }
+    if ($name === '') continue;
+    $category = trim((string)($item['type'] ?? $item['class'] ?? 'place'));
+    $places[] = [
+      'name' => $name,
+      'display_name' => $displayName,
+      'lat' => $latitude,
+      'lng' => $longitude,
+      'category' => $category !== '' ? $category : 'place',
+    ];
+    if (count($places) >= $limit) break;
+  }
+
+  return $places;
+}
