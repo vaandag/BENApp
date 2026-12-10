@@ -1220,8 +1220,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               return Container(
                 decoration: BoxDecoration(
                   color: BenTokens.panel,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-                  border: Border.all(color: _line.withValues(alpha: .72), width: 1.0),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                  border: Border.all(color: _teal.withValues(alpha: .18), width: .8),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x66000000),
@@ -1231,7 +1231,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   ],
                 ),
                 child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(29)),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -1262,8 +1262,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           ),
                           decoration: BoxDecoration(
                             color: BenTokens.panel,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: BenTokens.line),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
                           ),
                           child: Stack(
                             alignment: Alignment.center,
@@ -1679,8 +1679,8 @@ class _StatsPanel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 13),
       decoration: BoxDecoration(
         color: BenTokens.panel,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: BenTokens.line),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .17)),
       ),
       child: Row(
         children: [
@@ -1860,14 +1860,14 @@ class _RouteCard extends StatelessWidget {
       width: 208,
       child: Material(
         color: BenTokens.panel,
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(23),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
-              border: Border.all(color: _line.withValues(alpha: .9)),
-              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: _teal.withValues(alpha: .20)),
+              borderRadius: BorderRadius.circular(23),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1947,14 +1947,14 @@ class _PinCard extends StatelessWidget {
       width: 165,
       child: Material(
         color: BenTokens.panel,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(21),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
-              border: Border.all(color: _line),
-              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: _teal.withValues(alpha: .18)),
+              borderRadius: BorderRadius.circular(21),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2067,8 +2067,8 @@ class _EmptyFeature extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 21),
       decoration: BoxDecoration(
         color: BenTokens.panel,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _line),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _teal.withValues(alpha: .17)),
       ),
       child: Row(
         children: [
