@@ -199,12 +199,12 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         south: math.min(
           visible.southwest.latitude,
           visible.northeast.latitude,
-        ),
+        ).toDouble(),
         west: visible.southwest.longitude,
         north: math.max(
           visible.southwest.latitude,
           visible.northeast.latitude,
-        ),
+        ).toDouble(),
         east: visible.northeast.longitude,
       );
       final postType = _currentMapPostType;
