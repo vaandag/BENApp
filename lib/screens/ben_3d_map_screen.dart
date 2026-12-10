@@ -954,6 +954,19 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
             Positioned(
               left: 14,
               right: 68,
+              top: widget.embedded ? 104 : 166,
+              child: SafeArea(
+                bottom: false,
+                child: _MapContentFilterBar(
+                  selected: _contentFilter,
+                  onSelected: _setContentFilter,
+                ),
+              ),
+            ),
+          if (!widget.profilePreview)
+            Positioned(
+              left: 14,
+              right: 68,
               top: widget.embedded ? 52 : 118,
               child: SafeArea(
                 bottom: false,
@@ -965,19 +978,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   results: _placeSearchResults,
                   onSearch: _searchPlaces,
                   onSelect: _selectPlace,
-                ),
-              ),
-            ),
-          if (!widget.profilePreview)
-            Positioned(
-              left: 14,
-              right: 68,
-              top: widget.embedded ? 104 : 166,
-              child: SafeArea(
-                bottom: false,
-                child: _MapContentFilterBar(
-                  selected: _contentFilter,
-                  onSelected: _setContentFilter,
                 ),
               ),
             ),
