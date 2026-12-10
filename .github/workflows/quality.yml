@@ -67,6 +67,8 @@ jobs:
         run: php backend/tests/memory_update_test.php
       - name: PHP memory map discovery
         run: php backend/tests/memory_map_discovery_test.php
+      - name: PHP memory map density
+        run: php backend/tests/memory_map_density_test.php
       - name: PHP messaging
         run: php backend/tests/messaging_test.php
       - name: PHP notifications
@@ -79,6 +81,8 @@ jobs:
         run: php backend/tests/social_search_test.php
       - name: PHP World regions
         run: php backend/tests/world_region_test.php
+      - name: PHP World place search
+        run: php backend/tests/world_place_search_test.php
 
       - name: Flutter analyze
         run: flutter analyze --no-fatal-infos
