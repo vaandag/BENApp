@@ -70,8 +70,8 @@ class MemoryMenu {
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [BenTokens.navy, BenTokens.ink],
@@ -222,12 +222,23 @@ class _MemoryOption extends StatelessWidget {
         borderRadius: BorderRadius.circular(19),
         side: BorderSide(color: accent.withValues(alpha: .24)),
       ),
+      elevation: 5,
+      shadowColor: accent.withValues(alpha: .18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(19),
         splashColor: accent.withValues(alpha: .16),
-        child: SizedBox(
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
+            ),
+            borderRadius: BorderRadius.circular(19),
+          ),
+          child: SizedBox(
           width: width,
           height: 116,
           child: Padding(
