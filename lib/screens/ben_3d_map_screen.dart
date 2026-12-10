@@ -503,8 +503,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         CameraUpdate.newCameraPosition(
           CameraPosition(
             target: point,
-            zoom: math.max(_zoom, 16.4),
-            tilt: math.max(_tilt, 52),
+            zoom: math.max(_zoom, 16.4).toDouble(),
+            tilt: math.max(_tilt, 52).toDouble(),
             bearing: _bearing,
           ),
         ),
@@ -525,7 +525,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       CameraUpdate.newCameraPosition(
         CameraPosition(
           target: LatLng(density.cell.latitude, density.cell.longitude),
-          zoom: math.min(16.5, _zoom + 2.6),
+          zoom: math.min(16.5, _zoom + 2.6).toDouble(),
           tilt: math.max(_tilt, 52),
           bearing: _bearing,
         ),
@@ -569,8 +569,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       CameraUpdate.newCameraPosition(
         CameraPosition(
           target: LatLng(latitude, longitude),
-          zoom: math.min(20, _zoom + 2.4),
-          tilt: math.max(_tilt, 58),
+          zoom: math.min(20, _zoom + 2.4).toDouble(),
+          tilt: math.max(_tilt, 58).toDouble(),
           bearing: _bearing,
         ),
       ),
