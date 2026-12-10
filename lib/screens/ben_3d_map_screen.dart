@@ -175,12 +175,15 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   Future<void> _refreshViewportMemories() async {
     if (!_showMemoryLayer || !_styleReady || !mounted) return;
     final controller = _controller;
-    final repository = _memoryRepository;
     if (controller == null ||
         !_isUsableController(controller) ||
-        repository is! MemoryMapRepositoryContract) {
+        _memoryRepository is! MemoryMapRepositoryContract) {
       return;
     }
+    // Keep the optional map capability explicitly typed after the guard so
+    // Dart's analyzer does not lose the interface promotion across awaits.
+    final mapRepository =
+        _memoryRepository as MemoryMapRepositoryContract;
 
     if (_viewportQueryRunning) {
       // Discard the in-flight viewport response; after it settles, immediately
@@ -226,7 +229,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       var totalCount = 0;
 
       while (hasMore && byId.length < maxViewportMemories) {
-        final page = await repository.listMapPage(
+        final page = await mapRepository.listMapPage(
           bounds: bounds,
           postType: postType,
           limit: 100,
@@ -637,6 +640,19 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
               left: 14,
               top: widget.embedded ? 10 : 74,
               child: _MapPinLegend(regionName: _currentRegionLabel),
+            ),
+          if (!widget.profilePreview)
+            Positioned(
+              left: 14,
+              right: 68,
+              top: widget.embedded ? 52 : 118,
+              child: SafeArea(
+                bottom: false,
+                child: _MapContentFilterBar(
+                  selected: _contentFilter,
+                  onSelected: _setContentFilter,
+                ),
+              ),
             ),
           if (_streetMode)
             Positioned(
