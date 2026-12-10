@@ -61,7 +61,11 @@ if (count($places) !== 2 ||
     $places[1]['category'] !== 'leisure' ||
     $calls !== [['Galata Kulesi', 8]] ||
     $rateCalls !== [['world-nominatim-global', 1, 1]]) {
-  throw new RuntimeException('World place search did not normalize provider results or apply its global provider limit.');
+  throw new RuntimeException('World place search mismatch: ' . var_export([
+    'places' => $places,
+    'calls' => $calls,
+    'rate_calls' => $rateCalls,
+  ], true));
 }
 
 $invalidRejected = false;
