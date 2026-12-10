@@ -30,7 +30,7 @@ class BENMark extends StatelessWidget {
       decoration: BoxDecoration(
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFFFD200).withValues(alpha: .18),
+            color: BenTokens.cyan.withValues(alpha: .20),
             blurRadius: size * .28,
             spreadRadius: size * .015,
           ),
