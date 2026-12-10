@@ -102,15 +102,35 @@ class MemoryMenu {
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
-                          color: BenTokens.cyan.withValues(alpha: .12),
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: BenTokens.cyan.withValues(alpha: .42),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              BenTokens.cyanSoft,
+                              BenTokens.cyanBright,
+                              BenTokens.cyanDeep,
+                            ],
                           ),
+                          border: Border.all(
+                            color: BenTokens.cyanSoft.withValues(alpha: .70),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: BenTokens.cyan.withValues(alpha: .26),
+                              blurRadius: 13,
+                              offset: const Offset(0, 4),
+                            ),
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: .28),
+                              blurRadius: 7,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: const Icon(
                           Icons.add_rounded,
-                          color: BenTokens.cyan,
+                          color: BenTokens.ink,
                           size: 23,
                         ),
                       ),
@@ -249,17 +269,37 @@ class _MemoryOption extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: 42,
+                      height: 42,
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: .105),
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(12),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            BenTokens.panel2,
+                            BenTokens.navy,
+                            BenTokens.ink,
+                          ],
+                        ),
                         border: Border.all(
                           color: accent.withValues(alpha: .48),
                           width: 1,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: .16),
+                            blurRadius: 12,
+                            offset: const Offset(0, 3),
+                          ),
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .32),
+                            blurRadius: 7,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                      child: Icon(data.icon, color: accent, size: 21),
+                      child: Icon(data.icon, color: BenTokens.cyanBright, size: 22),
                     ),
                     const Spacer(),
                     Icon(
