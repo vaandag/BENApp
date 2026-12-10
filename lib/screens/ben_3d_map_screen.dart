@@ -11,11 +11,15 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
+import '../features/world/domain/map_cluster_projection.dart';
+import '../features/world/domain/world_place.dart';
+import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_region_resolver.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/memories/domain/memory_map_query.dart';
+import '../features/memories/domain/memory_map_density.dart';
 import '../features/memories/domain/memory_map_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -90,6 +94,14 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<Memory> _viewportMemories = const <Memory>[];
   int _viewportMemoryCount = 0;
   bool _viewportQuerySucceeded = false;
+  int _densityRequestId = 0;
+  bool _densityQueryRunning = false;
+  bool _densityQueryPending = false;
+  bool _densityQuerySucceeded = false;
+  String _densityQuerySignature = '';
+  List<MemoryMapDensityCell> _densityCells = const <MemoryMapDensityCell>[];
+  List<_MemoryDensityPosition> _densityPositions = const <_MemoryDensityPosition>[];
+  int _densityMemoryCount = 0;
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
   bool _worldGalleryOpen = false;
   List<Memory> _worldGalleryMemories = const <Memory>[];
@@ -103,6 +115,12 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   final LocationService _locationService = LocationService();
   late final WorldRegionResolver _regionResolver;
   String? _currentRegionLabel;
+  final TextEditingController _placeSearchController = TextEditingController();
+  List<WorldPlace> _placeSearchResults = const <WorldPlace>[];
+  bool _placeSearchRunning = false;
+  bool _placeSearchPerformed = false;
+  String? _placeSearchNotice;
+  int _placeSearchRequestId = 0;
 
   double _zoom = 15.2;
   List<Memory> _visibleDiscoveryMemories = const <Memory>[];
@@ -168,6 +186,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     _worldTileProjectionRequest++;
     unawaited(_refreshViewportMemories());
+    unawaited(_refreshMemoryDensity());
     unawaited(_refreshWorldTilePositions());
     unawaited(_refreshVisibleDiscoveries());
   }
@@ -287,6 +306,271 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         _viewportQueryPending = false;
       }
     }
+  }
+
+
+  Future<void> _refreshMemoryDensity() async {
+    if (!_showMemoryLayer || !_styleReady || !mounted || _zoom > 13.5) {
+      _densityRequestId++;
+      _densityQueryPending = false;
+      if (_densityPositions.isNotEmpty || _densityCells.isNotEmpty) {
+        setState(() {
+          _densityPositions = const <_MemoryDensityPosition>[];
+          _densityCells = const <MemoryMapDensityCell>[];
+          _densityMemoryCount = 0;
+          _densityQuerySucceeded = false;
+          _densityQuerySignature = '';
+        });
+      }
+      return;
+    }
+
+    final controller = _controller;
+    if (controller == null ||
+        !_isUsableController(controller) ||
+        _memoryRepository is! MemoryMapRepositoryContract) {
+      return;
+    }
+    if (_densityQueryRunning) {
+      _densityRequestId++;
+      _densityQueryPending = true;
+      return;
+    }
+
+    _densityQueryRunning = true;
+    final requestId = ++_densityRequestId;
+    try {
+      final visible = await controller.getVisibleRegion();
+      if (!mounted ||
+          !_isUsableController(controller) ||
+          requestId != _densityRequestId ||
+          !_showMemoryLayer ||
+          _zoom > 13.5) {
+        return;
+      }
+
+      final bounds = MemoryMapBounds(
+        south: math.min(
+          visible.southwest.latitude,
+          visible.northeast.latitude,
+        ).toDouble(),
+        west: visible.southwest.longitude,
+        north: math.max(
+          visible.southwest.latitude,
+          visible.northeast.latitude,
+        ).toDouble(),
+        east: visible.northeast.longitude,
+      );
+      final postType = _currentMapPostType;
+      final cellSize = (0.025 * math.pow(2, (12 - _zoom) / 2))
+          .clamp(0.006, 1.0)
+          .toDouble();
+      final signature =
+          '${bounds.signature}:$postType:${cellSize.toStringAsFixed(4)}';
+      if (_densityQuerySucceeded && signature == _densityQuerySignature) {
+        await _projectMemoryDensity(controller, requestId);
+        return;
+      }
+
+      final mapRepository =
+          _memoryRepository as MemoryMapRepositoryContract;
+      final density = await mapRepository.listDensity(
+        bounds: bounds,
+        postType: postType,
+        cellSize: cellSize,
+        limit: 240,
+      );
+      if (!mounted ||
+          !_isUsableController(controller) ||
+          requestId != _densityRequestId ||
+          !_showMemoryLayer ||
+          _zoom > 13.5) {
+        return;
+      }
+
+      setState(() {
+        _densityCells = density.cells;
+        _densityMemoryCount = density.totalCount;
+        _densityQuerySignature = signature;
+        _densityQuerySucceeded = true;
+      });
+      await _projectMemoryDensity(controller, requestId);
+    } catch (_) {
+      // Density is supplemental and never blocks the 3D map.
+    } finally {
+      _densityQueryRunning = false;
+      if (_densityQueryPending && mounted && _showMemoryLayer && _zoom <= 13.5) {
+        _densityQueryPending = false;
+        unawaited(_refreshMemoryDensity());
+      } else {
+        _densityQueryPending = false;
+      }
+    }
+  }
+
+  Future<void> _projectMemoryDensity(
+    MapLibreMapController controller,
+    int requestId,
+  ) async {
+    final points = await Future.wait(
+      _densityCells.take(240).map((cell) async {
+        try {
+          final point = await controller.toScreenLocation(
+            LatLng(cell.latitude, cell.longitude),
+          );
+          return _MemoryDensityPosition(
+            cell: cell,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+    if (!mounted ||
+        !_isUsableController(controller) ||
+        requestId != _densityRequestId) {
+      return;
+    }
+    setState(() {
+      _densityPositions = points
+          .whereType<_MemoryDensityPosition>()
+          .where((point) =>
+              point.center.dx.isFinite &&
+              point.center.dy.isFinite &&
+              point.center.dx >= -120 &&
+              point.center.dy >= -120)
+          .toList(growable: false);
+    });
+  }
+
+  Future<void> _searchPlaces() async {
+    final query = _placeSearchController.text.trim();
+    if (query.length < 3) {
+      setState(() {
+        _placeSearchNotice = 'Arama için en az 3 karakter yaz.';
+        _placeSearchResults = const <WorldPlace>[];
+        _placeSearchPerformed = false;
+      });
+      return;
+    }
+    if (widget.worldRepository is! WorldPlaceSearchRepositoryContract) {
+      setState(() => _placeSearchNotice = 'Yer arama bu sunucuda etkin değil.');
+      return;
+    }
+
+    final repository =
+        widget.worldRepository as WorldPlaceSearchRepositoryContract;
+    final requestId = ++_placeSearchRequestId;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _placeSearchRunning = true;
+      _placeSearchPerformed = true;
+      _placeSearchNotice = null;
+      _placeSearchResults = const <WorldPlace>[];
+    });
+    try {
+      final places = await repository.searchPlaces(query, limit: 6);
+      if (!mounted || requestId != _placeSearchRequestId) return;
+      setState(() {
+        _placeSearchResults = places;
+        _placeSearchNotice =
+            places.isEmpty ? 'Bu aramayla eşleşen yer bulunamadı.' : null;
+      });
+    } catch (_) {
+      if (!mounted || requestId != _placeSearchRequestId) return;
+      setState(() {
+        _placeSearchResults = const <WorldPlace>[];
+        _placeSearchNotice =
+            'Yer arama şu anda kullanılamıyor. Biraz sonra tekrar dene.';
+      });
+    } finally {
+      if (mounted && requestId == _placeSearchRequestId) {
+        setState(() => _placeSearchRunning = false);
+      }
+    }
+  }
+
+  Future<void> _selectPlace(WorldPlace place) async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    final point = LatLng(place.latitude, place.longitude);
+    setState(() {
+      _placeSearchResults = const <WorldPlace>[];
+      _placeSearchNotice = null;
+      _placeSearchPerformed = false;
+    });
+    FocusManager.instance.primaryFocus?.unfocus();
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: point,
+            zoom: math.max(_zoom, 16.4),
+            tilt: math.max(_tilt, 52),
+            bearing: _bearing,
+          ),
+        ),
+        duration: const Duration(milliseconds: 850),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Seçilen konuma gidilemedi.')),
+      );
+    }
+  }
+
+  Future<void> _zoomToDensity(_MemoryDensityPosition density) async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: LatLng(density.cell.latitude, density.cell.longitude),
+          zoom: math.min(16.5, _zoom + 2.6),
+          tilt: math.max(_tilt, 52),
+          bearing: _bearing,
+        ),
+      ),
+      duration: const Duration(milliseconds: 650),
+    );
+  }
+
+  Future<void> _handleWorldTileTap(_WorldTilePosition tile) async {
+    if (!tile.isCluster) {
+      _openWorldGallery(tile.memories);
+      return;
+    }
+    final latitudes = tile.memories.map((memory) => memory.latitude!).toList();
+    final longitudes = tile.memories.map((memory) => memory.longitude!).toList();
+    final latitudeSpan = latitudes.reduce(math.max) - latitudes.reduce(math.min);
+    final longitudeSpan = longitudes.reduce(math.max) - longitudes.reduce(math.min);
+    if (_zoom >= 18.2 ||
+        (latitudeSpan < 0.00002 && longitudeSpan < 0.00002)) {
+      _openWorldGallery(tile.memories);
+      return;
+    }
+
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    final latitude =
+        latitudes.fold<double>(0, (sum, value) => sum + value) /
+            latitudes.length;
+    final longitude =
+        longitudes.fold<double>(0, (sum, value) => sum + value) /
+            longitudes.length;
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: LatLng(latitude, longitude),
+          zoom: math.min(20, _zoom + 2.4),
+          tilt: math.max(_tilt, 58),
+          bearing: _bearing,
+        ),
+      ),
+      duration: const Duration(milliseconds: 700),
+    );
   }
 
   @override
@@ -419,6 +703,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     _worldTileProjectionRequest++;
     _viewportQueryRequest++;
     _pulseController.dispose();
+    _placeSearchRequestId++;
+    _densityRequestId++;
+    _placeSearchController.dispose();
     super.dispose();
   }
 
@@ -821,6 +1108,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           () => _addBenMemoryLayer(controller),
         );
         unawaited(_refreshViewportMemories());
+        unawaited(_refreshMemoryDensity());
         unawaited(_refreshWorldTilePositions());
       }
 
@@ -882,6 +1170,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     if (_showMemoryLayer) {
       unawaited(_refreshViewportMemories());
+      unawaited(_refreshMemoryDensity());
       unawaited(_refreshVisibleDiscoveries());
     } else {
       _clearVisibleDiscoveries();
@@ -1290,11 +1579,18 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     if (show) {
       unawaited(_refreshViewportMemories());
+      unawaited(_refreshMemoryDensity());
       await _refreshWorldTilePositions();
       unawaited(_refreshVisibleDiscoveries());
     } else {
       _viewportQueryRequest++;
       _viewportQuerySignature = '';
+      _densityRequestId++;
+      _densityQueryPending = false;
+      _densityQuerySucceeded = false;
+      _densityCells = const <MemoryMapDensityCell>[];
+      _densityPositions = const <_MemoryDensityPosition>[];
+      _densityMemoryCount = 0;
       _worldTileTimer?.cancel();
       _worldTileTimer = null;
       _worldTileProjectionRequest++;
