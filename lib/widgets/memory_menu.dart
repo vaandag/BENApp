@@ -59,7 +59,7 @@ class MemoryMenu {
             title: 'Canlı yayın',
             subtitle: 'Şimdi canlıya geç',
             action: MemoryAction.live,
-            accent: BenTokens.danger,
+            accent: BenTokens.cyan,
           ),
         ];
 
@@ -74,11 +74,11 @@ class MemoryMenu {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xFF1B1B1B), Color(0xFF090909)],
+                  colors: [BenTokens.navy, BenTokens.ink],
                 ),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
                 border: Border(
-                  top: BorderSide(color: Color(0xFF45402A), width: 1),
+                  top: BorderSide(color: BenTokens.cyan.withValues(alpha: .24), width: 1),
                 ),
               ),
               child: Column(
@@ -102,15 +102,15 @@ class MemoryMenu {
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
-                          color: BenTokens.gold.withValues(alpha: .12),
+                          color: BenTokens.cyan.withValues(alpha: .12),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: BenTokens.gold.withValues(alpha: .38),
+                            color: BenTokens.cyan.withValues(alpha: .42),
                           ),
                         ),
                         child: const Icon(
                           Icons.add_rounded,
-                          color: BenTokens.gold,
+                          color: BenTokens.cyan,
                           size: 23,
                         ),
                       ),
@@ -198,7 +198,7 @@ class _MemoryActionOptionData {
     required this.title,
     required this.subtitle,
     required this.action,
-    this.accent = BenTokens.gold,
+    this.accent = BenTokens.cyan,
   });
 }
 
@@ -217,16 +217,16 @@ class _MemoryOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = data.accent;
     return Material(
-      color: const Color(0xFF181818),
+      color: BenTokens.panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(19),
-        side: BorderSide(color: Colors.white.withValues(alpha: .085)),
+        side: BorderSide(color: accent.withValues(alpha: .24)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(19),
-        splashColor: accent.withValues(alpha: .12),
+        splashColor: accent.withValues(alpha: .16),
         child: SizedBox(
           width: width,
           height: 116,
