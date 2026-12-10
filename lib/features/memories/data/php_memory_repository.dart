@@ -4,6 +4,7 @@ import '../../../core/paging/cursor_page.dart';
 import '../../../models/memory.dart';
 import '../domain/memory_repository_contract.dart';
 import '../domain/memory_map_query.dart';
+import '../domain/memory_map_density.dart';
 import '../domain/memory_map_repository_contract.dart';
 
 /// PHP API'den gelen anıları uygulamanın domain modeline dönüştürür.
@@ -99,6 +100,45 @@ class PhpMemoryRepository
           ? cursor
           : (items.isEmpty ? beforeId ?? 0 : int.tryParse(items.last.id) ?? 0),
       hasMore: hasMore,
+    );
+  }
+
+  @override
+  Future<MemoryMapDensity> listDensity({
+    required MemoryMapBounds bounds,
+    String postType = 'all',
+    required double cellSize,
+    int limit = 240,
+  }) async {
+    if (!cellSize.isFinite ||
+        cellSize < 0.001 ||
+        cellSize > 1.0 ||
+        limit < 1 ||
+        limit > 300 ||
+        !const {'all', 'story', 'memory'}.contains(postType)) {
+      throw ArgumentError('Harita yoğunluk sorgusu parametreleri geçersiz.');
+    }
+    final result = await _api.get(
+      'memories/map-density',
+      query: {
+        ...bounds.toQueryParameters(),
+        'post_type': postType,
+        'cell_size': cellSize.toStringAsFixed(6),
+        'limit': '$limit',
+      },
+    );
+    if (result is! Map || result['cells'] is! List) {
+      throw const FormatException('BEN harita yoğunluk yanıtı geçersiz.');
+    }
+    final cells = (result['cells'] as List)
+        .whereType<Map>()
+        .map((row) => MemoryMapDensityCell.fromJson(
+              Map<String, dynamic>.from(row),
+            ))
+        .toList(growable: false);
+    return MemoryMapDensity(
+      cells: cells,
+      totalCount: _integer(result['total_count']),
     );
   }
 
