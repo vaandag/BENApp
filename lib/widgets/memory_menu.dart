@@ -237,101 +237,103 @@ class _MemoryOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = data.accent;
     return Material(
-      color: BenTokens.panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(19),
-        side: BorderSide(color: accent.withValues(alpha: .24)),
-      ),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(19),
       elevation: 5,
       shadowColor: accent.withValues(alpha: .18),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(19),
-        splashColor: accent.withValues(alpha: .16),
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
-            ),
-            borderRadius: BorderRadius.circular(19),
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
           ),
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(color: accent.withValues(alpha: .24)),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(19),
+          splashColor: accent.withValues(alpha: .16),
           child: SizedBox(
-          width: width,
-          height: 116,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(13, 12, 12, 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            BenTokens.panel2,
-                            BenTokens.navy,
-                            BenTokens.ink,
+            width: width,
+            height: 116,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(13, 12, 12, 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              BenTokens.panel2,
+                              BenTokens.navy,
+                              BenTokens.ink,
+                            ],
+                          ),
+                          border: Border.all(
+                            color: accent.withValues(alpha: .48),
+                            width: 1,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withValues(alpha: .16),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: .32),
+                              blurRadius: 7,
+                              offset: const Offset(0, 4),
+                            ),
                           ],
                         ),
-                        border: Border.all(
-                          color: accent.withValues(alpha: .48),
-                          width: 1,
+                        child: Icon(
+                          data.icon,
+                          color: BenTokens.cyanBright,
+                          size: 22,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: accent.withValues(alpha: .16),
-                            blurRadius: 12,
-                            offset: const Offset(0, 3),
-                          ),
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: .32),
-                            blurRadius: 7,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
                       ),
-                      child: Icon(data.icon, color: BenTokens.cyanBright, size: 22),
-                    ),
-                    const Spacer(),
-                    Icon(
-                      Icons.arrow_outward_rounded,
-                      color: Colors.white.withValues(alpha: .35),
-                      size: 16,
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Text(
-                  data.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: BenTokens.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
+                      const Spacer(),
+                      Icon(
+                        Icons.arrow_outward_rounded,
+                        color: BenTokens.muted.withValues(alpha: .62),
+                        size: 16,
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  data.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: BenTokens.muted,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
+                  const Spacer(),
+                  Text(
+                    data.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: BenTokens.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    data.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: BenTokens.muted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
