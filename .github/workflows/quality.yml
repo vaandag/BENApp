@@ -65,6 +65,8 @@ jobs:
         run: php backend/tests/media_mime_test.php
       - name: PHP memory updates
         run: php backend/tests/memory_update_test.php
+      - name: PHP memory map discovery
+        run: php backend/tests/memory_map_discovery_test.php
       - name: PHP messaging
         run: php backend/tests/messaging_test.php
       - name: PHP notifications
