@@ -142,10 +142,11 @@ class _MessagesScreenState extends State<MessagesScreen>
               '${m['avatar_url'] ?? ''}',
               '${m['preview'] ?? ''}',
               _time('${m['created_at'] ?? ''}'),
-              !_messageIsRead(m['is_read']) &&
-                      int.tryParse('${m['sender_id'] ?? 0}') != uid
-                  ? 1
-                  : 0,
+              int.tryParse('${m['unread_count'] ?? ''}') ??
+                  (!_messageIsRead(m['is_read']) &&
+                          int.tryParse('${m['sender_id'] ?? 0}') != uid
+                      ? 1
+                      : 0),
             ),
           )
           .where((c) => c.id > 0)
@@ -821,8 +822,7 @@ class _ChatScreenState extends State<_ChatScreen>
     }
   }
 
-  Future<void> _edit(int i) async {
-    final m = _messages[i];
+  Future<void> _edit(_Message m) async {
     final c = TextEditingController(text: m.text);
 
     await showDialog(
@@ -857,13 +857,27 @@ class _ChatScreenState extends State<_ChatScreen>
                 );
 
                 if (mounted) {
-                  setState(() => m.text = t);
+                  setState(() {
+                    final currentIndex =
+                        _messages.indexWhere((message) => message.id == m.id);
+                    if (currentIndex >= 0) _messages[currentIndex].text = t;
+                  });
                 }
 
                 if (x.mounted) {
                   Navigator.pop(x);
                 }
-              } catch (_) {}
+              } catch (error) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        error.toString().replaceFirst('ApiException: ', ''),
+                      ),
+                    ),
+                  );
+                }
+              }
             },
           ),
         ],
@@ -873,19 +887,29 @@ class _ChatScreenState extends State<_ChatScreen>
     c.dispose();
   }
 
-  Future<void> _delete(int i) async {
-    final m = _messages[i];
-
+  Future<void> _delete(_Message m) async {
     try {
       await _repository.deleteMessage(m.id);
 
       if (mounted) {
-        setState(() => _messages.removeAt(i));
+        setState(() {
+          _messages.removeWhere((message) => message.id == m.id);
+        });
       }
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error.toString().replaceFirst('ApiException: ', ''),
+            ),
+          ),
+        );
+      }
+    }
   }
 
-  void _menu(int i) {
+  void _menu(_Message message) {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
@@ -898,7 +922,7 @@ class _ChatScreenState extends State<_ChatScreen>
               title: const Text('Düzenle'),
               onTap: () {
                 Navigator.pop(c);
-                _edit(i);
+                _edit(message);
               },
             ),
             ListTile(
@@ -909,7 +933,7 @@ class _ChatScreenState extends State<_ChatScreen>
               title: const Text('Sil'),
               onTap: () {
                 Navigator.pop(c);
-                _delete(i);
+                _delete(message);
               },
             ),
           ],
@@ -961,7 +985,7 @@ class _ChatScreenState extends State<_ChatScreen>
                           itemBuilder: (_, i) {
                             final m = _messages[i];
                             return GestureDetector(
-                              onLongPress: m.mine ? () => _menu(i) : null,
+                              onLongPress: m.mine ? () => _menu(m) : null,
                               child: Align(
                                 alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
                                 child: Container(
