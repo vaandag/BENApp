@@ -88,7 +88,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _streetMode = false;
   _MapContentFilter _contentFilter = _MapContentFilter.all;
   Memory? _selectedMemory;
-  LatLng? _userLocation;
   LatLng? _initialCenter;
   bool _initialCenterReady = false;
   final LocationService _locationService = LocationService();
@@ -167,7 +166,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           result.snapshot!.latLng.latitude,
           result.snapshot!.latLng.longitude,
         );
-        _userLocation = point;
         _initialCenter = point;
       }
     } catch (_) {}
@@ -306,7 +304,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   tiltGesturesEnabled: true,
                   scrollGesturesEnabled: true,
                   zoomGesturesEnabled: true,
-                  myLocationEnabled: _userLocation != null,
+                  // BEN World shows memories only, never the viewer's live location dot.
+                  myLocationEnabled: false,
                   myLocationTrackingMode: MyLocationTrackingMode.none,
                   onMapCreated: (controller) {
                     _controller = controller;
@@ -1158,7 +1157,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     final location = result.snapshot!.latLng;
     // LocationService uses latlong2.LatLng; MapLibre needs its own LatLng type.
     final point = LatLng(location.latitude, location.longitude);
-    _userLocation = point;
     setState(() {});
     try {
       await controller.animateCamera(
