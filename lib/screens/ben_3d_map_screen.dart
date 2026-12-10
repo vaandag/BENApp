@@ -1806,15 +1806,15 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
           height: 48,
           padding: const EdgeInsets.only(left: 13, right: 5),
           decoration: BoxDecoration(
-            color: const Color(0xE809171D),
+            color: const Color(0xD9122830),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: const Color(0xFF4BDDD4).withValues(alpha: .28),
+              color: const Color(0xFF4BDDD4).withValues(alpha: .18),
             ),
             boxShadow: const [
               BoxShadow(
-                color: Colors.black45,
-                blurRadius: 16,
+                color: Colors.black.withValues(alpha: .24),
+                blurRadius: 12,
                 offset: Offset(0, 6),
               ),
             ],
@@ -1876,10 +1876,10 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
           Container(
             constraints: const BoxConstraints(maxHeight: 230),
             decoration: BoxDecoration(
-              color: const Color(0xF10A171D),
+              color: const Color(0xE812252C),
               borderRadius: BorderRadius.circular(15),
               border: Border.all(
-                color: const Color(0xFF4BDDD4).withValues(alpha: .22),
+                color: const Color(0xFF4BDDD4).withValues(alpha: .16),
               ),
             ),
             child: results.isNotEmpty
