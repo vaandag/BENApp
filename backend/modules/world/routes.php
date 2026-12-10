@@ -13,6 +13,47 @@ function ben_dispatch_world_routes(
   string $method,
   array $query
 ): void {
+  if ($path === 'places/search' && $method === 'GET') {
+    $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    $ipIdentity = hash('sha256', $remoteAddress !== '' ? $remoteAddress : 'unknown');
+    ben_enforce_rate_limit($pdo, 'world-place-search-ip:' . $ipIdentity, 60, 60);
+    $viewerId = ben_optional_user_id($pdo);
+    if ($viewerId > 0) {
+      ben_enforce_rate_limit($pdo, 'world-place-search-user:' . $viewerId, 30, 60);
+    }
+
+    try {
+      $places = ben_world_search_places(
+        $pdo,
+        (string)($query['q'] ?? ''),
+        max(1, min(8, (int)($query['limit'] ?? 8)))
+      );
+    } catch (DomainException $error) {
+      http_response_code(422);
+      echo json_encode([
+        'ok' => false,
+        'message' => $error->getMessage(),
+        'code' => 'INVALID_PLACE_SEARCH',
+      ]);
+      exit;
+    } catch (RuntimeException $error) {
+      http_response_code(503);
+      echo json_encode([
+        'ok' => false,
+        'message' => 'Yer arama şu anda kullanılamıyor.',
+        'code' => 'PLACE_SEARCH_UNAVAILABLE',
+      ]);
+      exit;
+    }
+
+    echo json_encode([
+      'ok' => true,
+      'places' => $places,
+      'attribution' => '© OpenStreetMap contributors',
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+  }
+
   if (($path === 'regions/resolve' || $path === 'regional/rooms') && $method === 'GET') {
     $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
     $ipIdentity = hash('sha256', $remoteAddress !== '' ? $remoteAddress : 'unknown');
