@@ -192,6 +192,15 @@ class _MessagesScreenState extends State<MessagesScreen>
         );
       } catch (_) {
         // The user may have been deleted or blocked after the message arrived.
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Bu konuşmaya artık erişilemiyor.'),
+              ),
+            );
+        }
       }
     }
 
