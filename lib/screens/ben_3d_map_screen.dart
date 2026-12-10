@@ -1811,7 +1811,7 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
             border: Border.all(
               color: const Color(0xFF4BDDD4).withValues(alpha: .18),
             ),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: .24),
                 blurRadius: 12,
