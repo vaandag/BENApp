@@ -163,7 +163,9 @@ void main() {
       dynamic body;
       switch ('${request.method} ${request.url.path}') {
         case 'GET /api/messages/conversations':
-          body = [{'id': 7, 'username': 'ada'}];
+          body = [
+            {'id': 7, 'username': 'ada', 'unread_count': 3},
+          ];
           break;
         case 'GET /api/users/7':
           body = {'id': 7, 'username': 'ada'};
@@ -204,7 +206,9 @@ void main() {
     final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
     try {
       final repository = ApiConnectRepository(api);
-      expect((await repository.listConversations(userId: 4)).single['id'], 7);
+      final conversations = await repository.listConversations(userId: 4);
+      expect(conversations.single['id'], 7);
+      expect(conversations.single['unread_count'], 3);
       expect((await repository.getUser(7))['username'], 'ada');
       expect((await repository.searchUsers('ada')).single['id'], 7);
       expect((await repository.listMessages(7)).single['id'], 21);
