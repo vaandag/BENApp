@@ -356,7 +356,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     final selectedId = _selectedMemory?.id;
     if (selectedId != null) {
       Memory? refreshedSelection;
-      for (final memory in widget.memories) {
+      for (final memory in _mapMemorySource) {
         if (memory.id == selectedId && !memory.isExpired) {
           refreshedSelection = memory;
           break;
@@ -673,7 +673,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                           MaterialPageRoute(
                             builder: (_) => MemoryFullscreenViewer(
                               memory: _selectedMemory!,
-                              memories: widget.memories,
+                              memories: _mapMemorySource,
                               onDelete: widget.onDelete,
                               onRefresh: widget.onRefresh,
                               socialRepository: widget.socialRepository,
