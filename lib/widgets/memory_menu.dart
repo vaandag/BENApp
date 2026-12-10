@@ -292,6 +292,7 @@ class _MemoryOption extends StatelessWidget {
                   ),
                 ),
               ],
+              ),
             ),
           ),
         ),
