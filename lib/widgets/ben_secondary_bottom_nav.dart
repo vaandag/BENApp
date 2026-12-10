@@ -126,7 +126,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
                         child: Container(
                           width: 49,
                           height: 49,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: LinearGradient(
                               begin: Alignment.topLeft,
