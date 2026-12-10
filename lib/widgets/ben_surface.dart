@@ -43,15 +43,15 @@ class BenSurface extends StatelessWidget {
               stops: const [0, .48, 1],
             )
           : null,
-      color: dark ? null : Colors.white,
+      color: dark ? null : theme.colorScheme.surface,
       borderRadius: radius,
       border: Border.all(
         color: borderColor,
         width: highlighted ? BenTokens.borderFocus : BenTokens.borderThin,
       ),
       boxShadow: [
-        BoxShadow(color: BenTokens.red.withValues(alpha: dark ? .075 : .025), blurRadius: 24, offset: const Offset(-5, 8)),
-        BoxShadow(color: BenTokens.cyan.withValues(alpha: dark ? .07 : .025), blurRadius: 22, offset: const Offset(6, -4)),
+        BoxShadow(color: BenTokens.cyan.withValues(alpha: dark ? .055 : .018), blurRadius: 24, offset: const Offset(-5, 8)),
+        BoxShadow(color: BenTokens.cyanDeep.withValues(alpha: dark ? .035 : .012), blurRadius: 22, offset: const Offset(6, -4)),
         ...BenTokens.softShadow(dark),
       ],
     );
