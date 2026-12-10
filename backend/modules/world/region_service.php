@@ -218,7 +218,7 @@ function ben_world_search_places(
     $context = stream_context_create([
       'http' => [
         'timeout' => 5,
-        'header' => "User-Agent: BENApp/1.0 (map place search)\\r\\nAccept: application/json\\r\\n",
+        'header' => "User-Agent: BENApp/1.0 (map place search)\r\nAccept: application/json\\r\\n",
       ],
     ]);
     $raw = @file_get_contents($url, false, $context);
