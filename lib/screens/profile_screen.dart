@@ -1128,9 +1128,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         height: 62,
                         padding: const EdgeInsets.symmetric(horizontal: 9),
                         decoration: BoxDecoration(
-                          color: const Color(0xE90F0F0F),
+                          color: BenTokens.panel.withValues(alpha: .92),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: _line.withValues(alpha: .85)),
+                          border: Border.all(color: _line.withValues(alpha: .58)),
                         ),
                         child: Row(
                           children: [
@@ -1221,7 +1221,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 decoration: BoxDecoration(
                   color: BenTokens.panel,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-                  border: Border.all(color: _line, width: 1.4),
+                  border: Border.all(color: _line.withValues(alpha: .72), width: 1.0),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x66000000),
