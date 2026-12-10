@@ -54,7 +54,8 @@ class _Chat {
           .toUpperCase();
 }
 
-class _MessagesScreenState extends State<MessagesScreen> {
+class _MessagesScreenState extends State<MessagesScreen>
+    with WidgetsBindingObserver {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   late final ConnectRepositoryContract _repository;
@@ -74,13 +75,42 @@ class _MessagesScreenState extends State<MessagesScreen> {
   void initState() {
     super.initState();
     _repository = widget.repository;
+    _isForeground =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
     _load().then((_) {
       if (widget.initialUserId != null) _openInitialConversation();
     });
+    _startInboxPolling();
+  }
+
+  bool _isForeground = false;
+
+  void _startInboxPolling() {
+    _inboxPollTimer?.cancel();
+    if (!_isForeground) {
+      _inboxPollTimer = null;
+      return;
+    }
     _inboxPollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
-      if (!mounted || _query.trim().isNotEmpty || _refreshing) return;
-      _load();
+      if (!mounted || !_isForeground || _query.trim().isNotEmpty || _refreshing) {
+        return;
+      }
+      unawaited(_load());
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    _isForeground = state == AppLifecycleState.resumed;
+    if (_isForeground) {
+      _startInboxPolling();
+      if (_query.trim().isEmpty && !_refreshing) unawaited(_load());
+    } else {
+      _inboxPollTimer?.cancel();
+      _inboxPollTimer = null;
+    }
   }
 
   Future<void> _load() async {
@@ -241,6 +271,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _inboxPollTimer?.cancel();
     _peopleSearchDebounce?.cancel();
     _peopleSearchGeneration++;
@@ -268,14 +299,31 @@ class _MessagesScreenState extends State<MessagesScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const Expanded(
-                    child: Text(
-                      'Yeni konuşma',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Mesajlar',
+                          style: TextStyle(
+                            fontSize: 23,
+                            height: 1.1,
+                            letterSpacing: -.55,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'Konuşmaların ve yeni bağlantıların',
+                          style: TextStyle(
+                            color: BenTokens.muted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   _RoundAction(
