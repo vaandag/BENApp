@@ -13,7 +13,32 @@ function ben_dispatch_memory_routes(
   array $query,
   string $privateMediaDir
 ): void {
-if ($path === 'memories' && $method === 'GET') {
+if ($path === 'memories/map' && $method === 'GET') {
+    $uid = ben_optional_user_id($pdo);
+    $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    $ipIdentity = hash('sha256', $remoteAddress !== '' ? $remoteAddress : 'unknown');
+    ben_enforce_rate_limit($pdo, 'memory-map-ip:' . $ipIdentity, 180, 60);
+    if ($uid > 0) {
+      ben_enforce_rate_limit($pdo, 'memory-map-user:' . $uid, 120, 60);
+    }
+
+    try {
+      $page = ben_memory_map_discover($pdo, $uid, $query);
+    } catch (DomainException $error) {
+      http_response_code(422);
+      echo json_encode([
+        'ok' => false,
+        'message' => $error->getMessage(),
+        'code' => 'INVALID_MAP_QUERY',
+      ]);
+      exit;
+    }
+
+    echo json_encode(['ok' => true] + $page, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+  }
+
+  if ($path === 'memories' && $method === 'GET') {
     $uid=ben_optional_user_id($pdo);
     $scope=trim((string)($query['scope']??'discover'));
     $limit=max(1,min(100,(int)($query['limit']??50)));
