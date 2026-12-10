@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_tokens.dart';
+
 /// BEN marka varlığının tek, gerçek görsel kaynağı.
 /// Navigasyon ikonları veya harita pinleri bunun yerine geçmez.
 class BENMark extends StatelessWidget {
