@@ -116,7 +116,10 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   late final AnimationController _pulseController;
 
   List<Memory> get _mapMemorySource {
-    if (!_viewportQuerySucceeded) return widget.memories;
+    if (!_viewportQuerySucceeded ||
+        _viewportQueryPostType != _currentMapPostType) {
+      return widget.memories;
+    }
 
     final byId = <String, Memory>{
       for (final memory in _viewportMemories) memory.id: memory,
