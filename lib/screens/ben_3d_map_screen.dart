@@ -15,6 +15,8 @@ import '../features/world/domain/world_region_resolver.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/memories/domain/memory_map_query.dart';
+import '../features/memories/domain/memory_map_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
@@ -80,6 +82,14 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _worldTileProjectionRunning = false;
   bool _worldTileProjectionPending = false;
   int _worldTileProjectionRequest = 0;
+  bool _viewportQueryRunning = false;
+  bool _viewportQueryPending = false;
+  int _viewportQueryRequest = 0;
+  String _viewportQuerySignature = '';
+  String _viewportQueryPostType = 'all';
+  List<Memory> _viewportMemories = const <Memory>[];
+  int _viewportMemoryCount = 0;
+  bool _viewportQuerySucceeded = false;
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
   bool _worldGalleryOpen = false;
   List<Memory> _worldGalleryMemories = const <Memory>[];
@@ -105,8 +115,33 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   late final AnimationController _pulseController;
 
+  List<Memory> get _mapMemorySource {
+    if (!_viewportQuerySucceeded) return widget.memories;
+
+    final byId = <String, Memory>{
+      for (final memory in _viewportMemories) memory.id: memory,
+    };
+    final viewerId = AuthService.currentUser?.id;
+    if (viewerId != null) {
+      // Keep this account's unsynced drafts visible without importing other
+      // users' stale feed entries into the server-authorized viewport.
+      for (final memory in widget.memories) {
+        if (memory.ownerId == viewerId) {
+          byId.putIfAbsent(memory.id, () => memory);
+        }
+      }
+    }
+    return byId.values.toList(growable: false);
+  }
+
   List<Memory> get _locatedMemories =>
-      WorldMemoryProjection.locatedMemories(widget.memories);
+      WorldMemoryProjection.locatedMemories(_mapMemorySource);
+
+  String get _currentMapPostType => switch (_contentFilter) {
+        _MapContentFilter.all => 'all',
+        _MapContentFilter.stories => 'story',
+        _MapContentFilter.memories => 'memory',
+      };
 
   List<Memory> get _mapMemories => switch (_contentFilter) {
         _MapContentFilter.all => _locatedMemories,
@@ -124,8 +159,120 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       _worldTilePositions = const <_WorldTilePosition>[];
     });
     _worldTileProjectionRequest++;
+    unawaited(_refreshViewportMemories());
     unawaited(_refreshWorldTilePositions());
     unawaited(_refreshVisibleDiscoveries());
+  }
+
+  Future<void> _refreshViewportMemories() async {
+    if (!_showMemoryLayer || !_styleReady || !mounted) return;
+    final controller = _controller;
+    final repository = _memoryRepository;
+    if (controller == null ||
+        !_isUsableController(controller) ||
+        repository is! MemoryMapRepositoryContract) {
+      return;
+    }
+
+    if (_viewportQueryRunning) {
+      _viewportQueryPending = true;
+      return;
+    }
+
+    _viewportQueryRunning = true;
+    final requestId = ++_viewportQueryRequest;
+    try {
+      final visible = await controller.getVisibleRegion();
+      if (!_isUsableController(controller) ||
+          requestId != _viewportQueryRequest ||
+          !_showMemoryLayer ||
+          !mounted) {
+        return;
+      }
+
+      final bounds = MemoryMapBounds(
+        south: math.min(
+          visible.southwest.latitude,
+          visible.northeast.latitude,
+        ),
+        west: visible.southwest.longitude,
+        north: math.max(
+          visible.southwest.latitude,
+          visible.northeast.latitude,
+        ),
+        east: visible.northeast.longitude,
+      );
+      final postType = _currentMapPostType;
+      final signature = '${bounds.signature}:$postType';
+      if (_viewportQuerySucceeded && signature == _viewportQuerySignature) {
+        return;
+      }
+
+      const maxViewportMemories = 300;
+      final byId = <String, Memory>{};
+      int? beforeId;
+      var hasMore = true;
+      var totalCount = 0;
+
+      while (hasMore && byId.length < maxViewportMemories) {
+        final page = await repository.listMapPage(
+          bounds: bounds,
+          postType: postType,
+          limit: 100,
+          beforeId: beforeId,
+        );
+        if (!mounted ||
+            !_isUsableController(controller) ||
+            requestId != _viewportQueryRequest ||
+            !_showMemoryLayer) {
+          return;
+        }
+
+        totalCount = page.totalCount;
+        for (final memory in page.items) {
+          byId[memory.id] = memory;
+        }
+
+        final nextCursor = page.nextCursor;
+        if (!page.hasMore ||
+            page.items.isEmpty ||
+            nextCursor <= 0 ||
+            nextCursor == beforeId) {
+          hasMore = false;
+        } else {
+          beforeId = nextCursor;
+        }
+      }
+
+      if (!mounted ||
+          !_isUsableController(controller) ||
+          requestId != _viewportQueryRequest ||
+          !_showMemoryLayer) {
+        return;
+      }
+
+      setState(() {
+        _viewportMemories = byId.values.toList(growable: false);
+        _viewportMemoryCount = totalCount;
+        _viewportQueryPostType = postType;
+        _viewportQuerySignature = signature;
+        _viewportQuerySucceeded = true;
+      });
+      _worldTileProjectionRequest++;
+      unawaited(_refreshWorldTilePositions());
+      unawaited(_refreshVisibleDiscoveries());
+    } catch (_) {
+      // Keep the last good viewport data (or the local feed fallback) during
+      // temporary network/API failures. Camera movement must remain responsive.
+    } finally {
+      _viewportQueryRunning = false;
+      if (_viewportQueryPending && mounted && _showMemoryLayer) {
+        _viewportQueryPending = false;
+        unawaited(_refreshViewportMemories());
+      } else {
+        _viewportQueryPending = false;
+      }
+    }
   }
 
   @override
@@ -231,9 +378,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     // Reconcile annotations when the server adds, removes or relocates a pin.
     if (_markerSignature(oldWidget.memories) != _markerSignature(widget.memories) &&
         _styleReady && _showMemoryLayer) {
+      _viewportQuerySignature = '';
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final controller = _controller;
         if (controller == null) return;
+        unawaited(_refreshViewportMemories());
         unawaited(
           _enqueueAnnotationUpdate(
             controller,
@@ -254,6 +403,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     _worldTileTimer?.cancel();
     _regionResolver.dispose();
     _worldTileProjectionRequest++;
+    _viewportQueryRequest++;
     _pulseController.dispose();
     super.dispose();
   }
@@ -643,6 +793,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           controller,
           () => _addBenMemoryLayer(controller),
         );
+        unawaited(_refreshViewportMemories());
         unawaited(_refreshWorldTilePositions());
       }
 
@@ -703,6 +854,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (controller == null || !_isUsableController(controller)) return;
 
     if (_showMemoryLayer) {
+      unawaited(_refreshViewportMemories());
       unawaited(_refreshVisibleDiscoveries());
     } else {
       _clearVisibleDiscoveries();
@@ -903,13 +1055,17 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         });
 
       final cards = visible.take(8).toList(growable: false);
+      final count = _viewportQuerySucceeded &&
+              _viewportQueryPostType == _currentMapPostType
+          ? _viewportMemoryCount
+          : visible.length;
       final signature =
-          '${visible.length}:${cards.map((memory) => memory.id).join('|')}';
+          '$count:${cards.map((memory) => memory.id).join('|')}';
       if (!mounted || signature == _visibleDiscoverySignature) return;
 
       setState(() {
         _visibleDiscoveryMemories = cards;
-        _visibleDiscoveryCount = visible.length;
+        _visibleDiscoveryCount = count;
         _visibleDiscoverySignature = signature;
       });
     } catch (_) {
@@ -1106,9 +1262,12 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       if (!show) _worldTilePositions = const <_WorldTilePosition>[];
     });
     if (show) {
+      unawaited(_refreshViewportMemories());
       await _refreshWorldTilePositions();
       unawaited(_refreshVisibleDiscoveries());
     } else {
+      _viewportQueryRequest++;
+      _viewportQuerySignature = '';
       _worldTileTimer?.cancel();
       _worldTileTimer = null;
       _worldTileProjectionRequest++;
