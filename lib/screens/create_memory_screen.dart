@@ -287,7 +287,14 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       appBar: AppBar(
-        title: const Text('Yeni Paylaşım', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: Text(
+          widget.initialPostType == 'story'
+              ? 'An paylaş'
+              : widget.initialPostType == 'memory'
+                  ? 'Anı oluştur'
+                  : 'Yeni Paylaşım',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
         actions: [
           Padding(
   padding: const EdgeInsets.only(right: 10),
@@ -330,7 +337,18 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: BenTokens.cyan.withValues(alpha: .08), borderRadius: BorderRadius.circular(20), border: Border.all(color: BenTokens.cyan.withValues(alpha: .22))),
-            child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan), SizedBox(width: 12), Expanded(child: Text('Yayınlamadan önce Story veya Kalıcı Anı seçersin. Story 24 saat yaşar; Kalıcı Anı profilinde ve konumunda kalır.', style: TextStyle(fontWeight: FontWeight.w700, height: 1.35)))]),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan),
+              const SizedBox(width: 12),
+              Expanded(child: Text(
+                widget.initialPostType == 'story'
+                    ? 'Bu An 24 saat boyunca görünür, sonra otomatik kaybolur.'
+                    : widget.initialPostType == 'memory'
+                        ? 'Bu Anı profilinde ve konumunda kalıcı olarak saklanır.'
+                        : 'Yayınlamadan önce An veya Anı türünü seçebilirsin.',
+                style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4),
+              )),
+            ]),
           ),
         ],
       ),
