@@ -807,6 +807,23 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
+                      for (final density in _densityPositions)
+                        if (density.center.dx > -30 &&
+                            density.center.dx < width + 30 &&
+                            density.center.dy > safeTop - 30 &&
+                            density.center.dy < height - safeBottom + 30)
+                          Positioned(
+                            left: (density.center.dx - density.diameter / 2)
+                                .clamp(4.0, math.max(4.0, width - density.diameter))
+                                .toDouble(),
+                            top: (density.center.dy - density.diameter / 2)
+                                .clamp(safeTop, math.max(safeTop, height - safeBottom - density.diameter))
+                                .toDouble(),
+                            child: _MemoryDensityGlow(
+                              count: density.cell.count,
+                              onTap: () => _zoomToDensity(density),
+                            ),
+                          ),
                       for (final tile in _worldTilePositions)
                         if (tile.center.dx > 42 &&
                             tile.center.dx < width - 42 &&
@@ -824,7 +841,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                             child: tile.isCluster
                                 ? _WorldMemoryClusterTile(
                                     count: tile.memories.length,
-                                    onTap: () => _openWorldGallery(tile.memories),
+                                    onTap: () => _handleWorldTileTap(tile),
                                   )
                                 : _WorldMemoryTile(
                                     mediaRepository: widget.mediaRepository,
@@ -933,6 +950,24 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
               left: 14,
               right: 68,
               top: widget.embedded ? 52 : 118,
+              child: SafeArea(
+                bottom: false,
+                child: _WorldPlaceSearchPanel(
+                  controller: _placeSearchController,
+                  busy: _placeSearchRunning,
+                  performed: _placeSearchPerformed,
+                  notice: _placeSearchNotice,
+                  results: _placeSearchResults,
+                  onSearch: _searchPlaces,
+                  onSelect: _selectPlace,
+                ),
+              ),
+            ),
+          if (!widget.profilePreview)
+            Positioned(
+              left: 14,
+              right: 68,
+              top: widget.embedded ? 104 : 166,
               child: SafeArea(
                 bottom: false,
                 child: _MapContentFilterBar(
@@ -1210,6 +1245,13 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         !_isUsableController(controller)) {
       return;
     }
+    // At low zoom, show density instead of hundreds of overlapping memory cards.
+    if (_zoom <= 13.5) {
+      if (_worldTilePositions.isNotEmpty) {
+        setState(() => _worldTilePositions = const <_WorldTilePosition>[]);
+      }
+      return;
+    }
     if (_worldTileProjectionRunning) {
       _worldTileProjectionPending = true;
       return;
@@ -1228,7 +1270,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           .where((memory) => _isInsideVisibleRegion(memory, bounds))
           .toList(growable: true)
         ..sort((a, b) => _distanceFromCamera(a).compareTo(_distanceFromCamera(b)));
-      final selected = candidates.take(36).toList(growable: false);
+      final selected = candidates.take(144).toList(growable: false);
 
       final projected = await Future.wait(selected.map((memory) async {
         try {
@@ -1258,35 +1300,28 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
               item.center.dx >= -70 &&
               item.center.dy >= -90)
           .toList(growable: false);
-      final remaining = List<_ProjectedWorldMemory>.of(usable);
-      final tiles = <_WorldTilePosition>[];
-
-      // Screen-space collision grouping keeps cards legible while the camera
-      // is moving. Grouping affects only the visual layer; saved coordinates
-      // and memory records are never changed.
-      while (remaining.isNotEmpty) {
-        final anchor = remaining.removeAt(0);
-        final group = <_ProjectedWorldMemory>[anchor];
-        for (var index = remaining.length - 1; index >= 0; index--) {
-          final candidate = remaining[index];
-          if ((candidate.center - anchor.center).distance <= 94) {
-            group.add(remaining.removeAt(index));
-          }
-        }
-        final center = Offset(
-          group.fold<double>(0, (sum, item) => sum + item.center.dx) /
-              group.length,
-          group.fold<double>(0, (sum, item) => sum + item.center.dy) /
-              group.length,
+      // Adaptive connected components avoid order-dependent collisions and
+      // let dense memory groups split naturally as the camera zooms in.
+      final clusters = MapClusterProjection.cluster<_ProjectedWorldMemory>(
+        usable.map((item) => MapProjectedPoint<_ProjectedWorldMemory>(
+          value: item,
+          x: item.center.dx,
+          y: item.center.dy,
+        )),
+        radius: MapClusterProjection.radiusForZoom(_zoom),
+      );
+      final viewerId = AuthService.currentUser?.id;
+      final tiles = clusters.map((cluster) {
+        final memories = cluster.values
+            .map((item) => item.memory)
+            .toList(growable: false);
+        return _WorldTilePosition(
+          memories: memories,
+          center: Offset(cluster.centerX, cluster.centerY),
+          isPersonal: viewerId != null &&
+              memories.every((memory) => memory.ownerId == viewerId),
         );
-        tiles.add(_WorldTilePosition(
-          memories: group.map((item) => item.memory).toList(growable: false),
-          center: center,
-          isPersonal: group.every((item) =>
-              AuthService.currentUser?.id != null &&
-              item.memory.ownerId == AuthService.currentUser!.id),
-        ));
-      }
+      }).toList(growable: false);
 
       setState(() => _worldTilePositions = tiles);
     } catch (_) {
@@ -1659,6 +1694,286 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         const SnackBar(content: Text('Konum alındı ancak harita bu noktaya taşınamadı.')),
       );
     }
+  }
+}
+
+class _MemoryDensityPosition {
+  const _MemoryDensityPosition({
+    required this.cell,
+    required this.center,
+  });
+
+  final MemoryMapDensityCell cell;
+  final Offset center;
+
+  double get diameter =>
+      (58 + math.min(36, math.log(cell.count + 1) * 8)).toDouble();
+}
+
+class _MemoryDensityGlow extends StatelessWidget {
+  const _MemoryDensityGlow({
+    required this.count,
+    required this.onTap,
+  });
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final diameter =
+        (58 + math.min(36, math.log(count + 1) * 8)).toDouble();
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: diameter,
+        height: diameter,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [
+                const Color(0xFF49E9DD).withValues(alpha: .32),
+                const Color(0xFF21AFAF).withValues(alpha: .19),
+                const Color(0xFF1B8092).withValues(alpha: .03),
+                Colors.transparent,
+              ],
+              stops: const [0, .38, .78, 1],
+            ),
+            border: Border.all(
+              color: const Color(0xFF67F2E7).withValues(alpha: .35),
+              width: 1,
+            ),
+          ),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xDD07151B),
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(
+                  color: const Color(0xFF67F2E7).withValues(alpha: .52),
+                ),
+              ),
+              child: Text(
+                count > 999 ? '999+' : '$count',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorldPlaceSearchPanel extends StatelessWidget {
+  const _WorldPlaceSearchPanel({
+    required this.controller,
+    required this.busy,
+    required this.performed,
+    required this.notice,
+    required this.results,
+    required this.onSearch,
+    required this.onSelect,
+  });
+
+  final TextEditingController controller;
+  final bool busy;
+  final bool performed;
+  final String? notice;
+  final List<WorldPlace> results;
+  final VoidCallback onSearch;
+  final ValueChanged<WorldPlace> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final showResults = busy || performed || notice != null || results.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          height: 48,
+          padding: const EdgeInsets.only(left: 13, right: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xE809171D),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: const Color(0xFF4BDDD4).withValues(alpha: .28),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Colors.black45,
+                blurRadius: 16,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.search_rounded, color: Color(0xFF5BE7DE), size: 19),
+              const SizedBox(width: 9),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => onSearch(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Yer veya şehir ara',
+                    hintStyle: TextStyle(
+                      color: Colors.white.withValues(alpha: .48),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                ),
+              ),
+              if (busy)
+                const SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: Padding(
+                    padding: EdgeInsets.all(7),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF5BE7DE),
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  tooltip: 'Yer ara',
+                  onPressed: onSearch,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Color(0xFF5BE7DE),
+                    size: 19,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (showResults) ...[
+          const SizedBox(height: 7),
+          Container(
+            constraints: const BoxConstraints(maxHeight: 230),
+            decoration: BoxDecoration(
+              color: const Color(0xF10A171D),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: const Color(0xFF4BDDD4).withValues(alpha: .22),
+              ),
+            ),
+            child: results.isNotEmpty
+                ? ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    itemCount: results.length + 1,
+                    separatorBuilder: (_, __) => Divider(
+                      height: 1,
+                      color: Colors.white.withValues(alpha: .07),
+                    ),
+                    itemBuilder: (context, index) {
+                      if (index == results.length) {
+                        return const Padding(
+                          padding: EdgeInsets.fromLTRB(12, 7, 12, 8),
+                          child: Text(
+                            '© OpenStreetMap contributors',
+                            style: TextStyle(
+                              color: Colors.white38,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        );
+                      }
+                      final place = results[index];
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => onSelect(place),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.place_rounded,
+                                  color: Color(0xFF5BE7DE),
+                                  size: 17,
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        place.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        place.displayName,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(alpha: .54),
+                                          fontSize: 9,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.north_west_rounded,
+                                  color: Colors.white54,
+                                  size: 14,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      busy
+                          ? 'Yerler aranıyor…'
+                          : notice ?? 'Sonuç bulunamadı.',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .72),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ],
+    );
   }
 }
 
