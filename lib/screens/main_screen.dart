@@ -956,7 +956,7 @@ class _MainScreenState
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF24111D), Color(0xFF120C18), Color(0xFF08050B)],
+                  colors: [BenTokens.panel, BenTokens.navy, BenTokens.ink],
                 ),
                 borderRadius: BorderRadius.circular(
                   BenTokens.radiusXl,
@@ -1028,7 +1028,7 @@ class _MainScreenState
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF21101C), Color(0xFF100B17), Color(0xFF08050B)],
+                colors: [BenTokens.panel, BenTokens.navy, BenTokens.ink],
               ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: BenTokens.cyan.withValues(alpha: .24)),
