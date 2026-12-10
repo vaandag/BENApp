@@ -1418,12 +1418,12 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF24111D), Color(0xFF17101F), Color(0xFF0A0710)],
+            colors: [BenTokens.panel, BenTokens.navy, BenTokens.night],
           ),
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
           boxShadow: [
-            BoxShadow(color: BenTokens.red.withValues(alpha: .11), blurRadius: 25, offset: const Offset(-5, 9)),
+            BoxShadow(color: BenTokens.cyan.withValues(alpha: .06), blurRadius: 25, offset: const Offset(-5, 9)),
             BoxShadow(color: BenTokens.cyan.withValues(alpha: .08), blurRadius: 22, offset: const Offset(5, -4)),
             BoxShadow(color: Colors.black.withValues(alpha: dark ? .34 : .10), blurRadius: 28, offset: const Offset(0, 14)),
           ],
