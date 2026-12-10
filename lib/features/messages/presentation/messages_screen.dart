@@ -70,6 +70,7 @@ class _MessagesScreenState extends State<MessagesScreen>
   Timer? _inboxPollTimer;
   Timer? _peopleSearchDebounce;
   int _peopleSearchGeneration = 0;
+  bool _chatIsOpen = false;
 
   @override
   void initState() {
@@ -87,13 +88,20 @@ class _MessagesScreenState extends State<MessagesScreen>
   bool _isForeground = false;
 
   void _pauseInboxPolling() {
+    _chatIsOpen = true;
     _inboxPollTimer?.cancel();
     _inboxPollTimer = null;
   }
 
+  void _resumeInboxPolling() {
+    _chatIsOpen = false;
+    _startInboxPolling();
+    if (mounted && _isForeground) unawaited(_load());
+  }
+
   void _startInboxPolling() {
     _inboxPollTimer?.cancel();
-    if (!_isForeground) {
+    if (!_isForeground || _chatIsOpen) {
       _inboxPollTimer = null;
       return;
     }
@@ -216,10 +224,7 @@ class _MessagesScreenState extends State<MessagesScreen>
         ),
       ),
     );
-    if (mounted) {
-      _startInboxPolling();
-      unawaited(_load());
-    }
+    if (mounted) _resumeInboxPolling();
   }
 
   Future<void> _searchPeople(String value) async {
@@ -421,10 +426,7 @@ class _MessagesScreenState extends State<MessagesScreen>
                       ),
                     );
 
-                    if (mounted) {
-                      _startInboxPolling();
-                      unawaited(_load());
-                    }
+                    if (mounted) _resumeInboxPolling();
                   },
                 ),
               ),
