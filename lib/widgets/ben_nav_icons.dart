@@ -31,7 +31,7 @@ class BENNavIcon extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: selected
-              ? [BenTokens.red.withValues(alpha: .28), BenTokens.panel, BenTokens.cyanDeep.withValues(alpha: .42)]
+              ? [BenTokens.cyan.withValues(alpha: .24), BenTokens.panel2, BenTokens.cyanDeep.withValues(alpha: .34)]
               : [BenTokens.panel2, BenTokens.night2],
         ),
         border: Border.all(
@@ -39,7 +39,7 @@ class BENNavIcon extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: (selected ? BenTokens.cyan : BenTokens.red).withValues(alpha: selected ? .20 : .06),
+            color: BenTokens.cyan.withValues(alpha: selected ? .22 : .08),
             blurRadius: selected ? 13 : 6,
             offset: const Offset(0, 3),
           ),
