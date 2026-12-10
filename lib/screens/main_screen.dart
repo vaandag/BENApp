@@ -223,7 +223,9 @@ class _MainScreenState
     }
 
     if (type == 'message') {
-      final conversationUserId = targetId ?? actorId;
+      // The actor is the sender and therefore the reliable conversation peer.
+      // target_id may identify a message record rather than a user account.
+      final conversationUserId = actorId ?? targetId;
       if (conversationUserId != null && conversationUserId > 0) {
         await Navigator.of(context).push(
           MaterialPageRoute(
