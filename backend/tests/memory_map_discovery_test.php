@@ -34,7 +34,7 @@ $add = static function (
   string $privacy = 'public',
   string $postType = 'memory',
   ?string $expiresAt = null
-) use ($insertMemory, $users): int {
+) use ($pdo, $insertMemory, $users): int {
   $insertMemory->execute([
     $users[$owner],
     $title,
