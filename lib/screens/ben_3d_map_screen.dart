@@ -101,7 +101,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   String _densityQuerySignature = '';
   List<MemoryMapDensityCell> _densityCells = const <MemoryMapDensityCell>[];
   List<_MemoryDensityPosition> _densityPositions = const <_MemoryDensityPosition>[];
-  int _densityMemoryCount = 0;
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
   bool _worldGalleryOpen = false;
   List<Memory> _worldGalleryMemories = const <Memory>[];
@@ -317,7 +316,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         setState(() {
           _densityPositions = const <_MemoryDensityPosition>[];
           _densityCells = const <MemoryMapDensityCell>[];
-          _densityMemoryCount = 0;
           _densityQuerySucceeded = false;
           _densityQuerySignature = '';
         });
@@ -390,7 +388,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       setState(() {
         _densityCells = density.cells;
-        _densityMemoryCount = density.totalCount;
         _densityQuerySignature = signature;
         _densityQuerySucceeded = true;
       });
@@ -544,8 +541,16 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
     final latitudes = tile.memories.map((memory) => memory.latitude!).toList();
     final longitudes = tile.memories.map((memory) => memory.longitude!).toList();
-    final latitudeSpan = latitudes.reduce(math.max) - latitudes.reduce(math.min);
-    final longitudeSpan = longitudes.reduce(math.max) - longitudes.reduce(math.min);
+    final latitudeMin =
+        latitudes.fold<double>(latitudes.first, math.min);
+    final latitudeMax =
+        latitudes.fold<double>(latitudes.first, math.max);
+    final longitudeMin =
+        longitudes.fold<double>(longitudes.first, math.min);
+    final longitudeMax =
+        longitudes.fold<double>(longitudes.first, math.max);
+    final latitudeSpan = latitudeMax - latitudeMin;
+    final longitudeSpan = longitudeMax - longitudeMin;
     if (_zoom >= 18.2 ||
         (latitudeSpan < 0.00002 && longitudeSpan < 0.00002)) {
       _openWorldGallery(tile.memories);
