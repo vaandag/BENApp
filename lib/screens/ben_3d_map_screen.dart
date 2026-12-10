@@ -183,6 +183,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
 
     if (_viewportQueryRunning) {
+      // Discard the in-flight viewport response; after it settles, immediately
+      // query the latest camera/filter state instead of flashing stale pins.
+      _viewportQueryRequest++;
       _viewportQueryPending = true;
       return;
     }
