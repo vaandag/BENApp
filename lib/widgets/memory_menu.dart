@@ -1,344 +1,164 @@
 import 'package:flutter/material.dart';
-
 import '../core/theme/app_tokens.dart';
 
-enum MemoryAction {
-  photo,
-  video,
-  music,
-  text,
-  location,
-  live,
+enum MemoryAction { photo, video, music, text, location, live }
+
+class MemoryMenuSelection {
+  final MemoryAction action;
+  final String? postType;
+  const MemoryMenuSelection(this.action, {this.postType});
 }
 
 class MemoryMenu {
-  static Future<void> show(
-    BuildContext context, {
-    required ValueChanged<MemoryAction> onSelected,
+  static Future<void> show(BuildContext context, {
+    required ValueChanged<MemoryMenuSelection> onSelected,
   }) async {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetContext) {
-        final height = MediaQuery.sizeOf(sheetContext).height;
-        final actions = <_MemoryActionOptionData>[
-          _MemoryActionOptionData(
-            icon: Icons.photo_camera_outlined,
-            title: 'Fotoğraf',
-            subtitle: 'Bir kare bırak',
-            action: MemoryAction.photo,
-          ),
-          _MemoryActionOptionData(
-            icon: Icons.videocam_outlined,
-            title: 'Video',
-            subtitle: 'Hareketli anını kaydet',
-            action: MemoryAction.video,
-          ),
-          _MemoryActionOptionData(
-            icon: Icons.graphic_eq_rounded,
-            title: 'Müzik',
-            subtitle: 'Sesinle iz bırak',
-            action: MemoryAction.music,
-          ),
-          _MemoryActionOptionData(
-            icon: Icons.edit_note_rounded,
-            title: 'Yazı',
-            subtitle: 'Bir düşünce paylaş',
-            action: MemoryAction.text,
-          ),
-          _MemoryActionOptionData(
-            icon: Icons.location_on_outlined,
-            title: 'Konum',
-            subtitle: 'Bir yere iz bırak',
-            action: MemoryAction.location,
-          ),
-          _MemoryActionOptionData(
-            icon: Icons.sensors_rounded,
-            title: 'Canlı yayın',
-            subtitle: 'Şimdi canlıya geç',
-            action: MemoryAction.live,
-            accent: BenTokens.cyan,
-          ),
-        ];
-
-        return ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: height * .84),
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [BenTokens.navy, BenTokens.ink],
-                ),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-                border: Border(
-                  top: BorderSide(color: BenTokens.cyan.withValues(alpha: .24), width: 1),
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .34),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              BenTokens.cyanSoft,
-                              BenTokens.cyanBright,
-                              BenTokens.cyanDeep,
-                            ],
-                          ),
-                          border: Border.all(
-                            color: BenTokens.cyanSoft.withValues(alpha: .70),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: BenTokens.cyan.withValues(alpha: .26),
-                              blurRadius: 13,
-                              offset: const Offset(0, 4),
-                            ),
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: .28),
-                              blurRadius: 7,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.add_rounded,
-                          color: BenTokens.ink,
-                          size: 23,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Anı oluştur',
-                              style: TextStyle(
-                                color: BenTokens.white,
-                                fontSize: 23,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -.6,
-                              ),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'BEN dünyasına yeni bir iz bırak.',
-                              style: TextStyle(
-                                color: BenTokens.muted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final itemWidth = (constraints.maxWidth - 12) / 2;
-                      return Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: actions
-                            .map(
-                              (item) => _MemoryOption(
-                                width: itemWidth,
-                                data: item,
-                                onTap: () {
-                                  Navigator.pop(sheetContext);
-                                  onSelected(item.action);
-                                },
-                              ),
-                            )
-                            .toList(),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  Center(
-                    child: Text(
-                      'İnsan  •  Zaman  •  Yer  •  Anı',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .34),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (_) => _MemoryMenuSheet(onSelected: onSelected),
     );
   }
 }
 
-class _MemoryActionOptionData {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final MemoryAction action;
-  final Color accent;
-
-  const _MemoryActionOptionData({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.action,
-    this.accent = BenTokens.cyan,
-  });
+class _MemoryMenuSheet extends StatefulWidget {
+  final ValueChanged<MemoryMenuSelection> onSelected;
+  const _MemoryMenuSheet({required this.onSelected});
+  @override
+  State<_MemoryMenuSheet> createState() => _MemoryMenuSheetState();
 }
 
-class _MemoryOption extends StatelessWidget {
-  final double width;
-  final _MemoryActionOptionData data;
-  final VoidCallback onTap;
+class _MemoryMenuSheetState extends State<_MemoryMenuSheet> {
+  String? _category;
 
-  const _MemoryOption({
-    required this.width,
-    required this.data,
-    required this.onTap,
-  });
+  static const _types = <_MemoryTypeOption>[
+    _MemoryTypeOption(Icons.photo_camera_outlined, 'Fotoğraf', 'Bir kare bırak', MemoryAction.photo),
+    _MemoryTypeOption(Icons.videocam_outlined, 'Video', 'Hareketli anını kaydet', MemoryAction.video),
+    _MemoryTypeOption(Icons.graphic_eq_rounded, 'Müzik', 'Sesinle iz bırak', MemoryAction.music),
+    _MemoryTypeOption(Icons.edit_note_rounded, 'Yazı', 'Bir düşünce paylaş', MemoryAction.text),
+    _MemoryTypeOption(Icons.location_on_outlined, 'Konum', 'Bir yere iz bırak', MemoryAction.location),
+  ];
+
+  void _choose(MemoryAction action, {String? postType}) {
+    Navigator.pop(context);
+    widget.onSelected(MemoryMenuSelection(action, postType: postType));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final accent = data.accent;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(19),
-      elevation: 5,
-      shadowColor: accent.withValues(alpha: .18),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
+    final height = MediaQuery.sizeOf(context).height;
+    final choosingType = _category == 'story' || _category == 'memory';
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: height * .78),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 26),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Color(0xFF132B32), BenTokens.navy, BenTokens.ink],
           ),
-          borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: accent.withValues(alpha: .24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+          border: Border(top: BorderSide(color: BenTokens.cyan.withValues(alpha: .20))),
         ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(19),
-          splashColor: accent.withValues(alpha: .16),
-          child: SizedBox(
-            width: width,
-            height: 116,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(13, 12, 12, 11),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              BenTokens.panel2,
-                              BenTokens.navy,
-                              BenTokens.ink,
-                            ],
-                          ),
-                          border: Border.all(
-                            color: accent.withValues(alpha: .48),
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(alpha: .16),
-                              blurRadius: 12,
-                              offset: const Offset(0, 3),
-                            ),
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: .32),
-                              blurRadius: 7,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          data.icon,
-                          color: BenTokens.cyanBright,
-                          size: 22,
-                        ),
-                      ),
-                      const Spacer(),
-                      Icon(
-                        Icons.arrow_outward_rounded,
-                        color: BenTokens.muted.withValues(alpha: .62),
-                        size: 16,
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    data.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: BenTokens.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    data.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: BenTokens.muted,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        child: AnimatedSize(
+          duration: BenTokens.motionStandard,
+          curve: BenTokens.motionCurve,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .30), borderRadius: BorderRadius.circular(99)))),
+            const SizedBox(height: 22),
+            Row(children: [
+              if (choosingType)
+                IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _category = null), icon: const Icon(Icons.arrow_back_rounded, color: BenTokens.muted))
+              else
+                Container(width: 42, height: 42, decoration: BoxDecoration(shape: BoxShape.circle, color: BenTokens.cyan.withValues(alpha: .14), border: Border.all(color: BenTokens.cyan.withValues(alpha: .28))), child: const Icon(Icons.add_rounded, color: BenTokens.cyanBright, size: 24)),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(choosingType ? (_category == 'story' ? 'An paylaş' : 'Anı oluştur') : 'Ne bırakmak istersin?', style: const TextStyle(color: BenTokens.white, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -.4)),
+                const SizedBox(height: 3),
+                Text(choosingType ? 'İçerik türünü seç.' : 'BEN dünyasında nasıl bir iz bırakacaksın?', style: const TextStyle(color: BenTokens.muted, fontSize: 12, fontWeight: FontWeight.w500)),
+              ])),
+            ]),
+            const SizedBox(height: 20),
+            if (!choosingType) ...[
+              _CategoryCard(icon: Icons.bolt_rounded, title: 'An', subtitle: '24 saatlik, geçici paylaşımlar', accent: BenTokens.cyanBright, onTap: () => setState(() => _category = 'story')),
+              const SizedBox(height: 10),
+              _CategoryCard(icon: Icons.bookmark_rounded, title: 'Anı', subtitle: 'Profilinde ve BEN haritanda kalıcı iz', accent: BenTokens.gold, onTap: () => setState(() => _category = 'memory')),
+              const SizedBox(height: 10),
+              _CategoryCard(icon: Icons.sensors_rounded, title: 'Canlı', subtitle: 'Şimdi canlı yayın başlat', accent: BenTokens.cyan, onTap: () => _choose(MemoryAction.live)),
+            ] else
+              LayoutBuilder(builder: (context, constraints) {
+                final width = (constraints.maxWidth - 10) / 2;
+                return Wrap(spacing: 10, runSpacing: 10, children: _types.map((item) => SizedBox(
+                  width: width,
+                  child: _TypeCard(data: item, onTap: () => _choose(item.action, postType: _category)),
+                )).toList());
+              }),
+            const SizedBox(height: 14),
+            Center(child: Text('İNSAN  •  ZAMAN  •  YER  •  ANI', style: TextStyle(color: Colors.white.withValues(alpha: .28), fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.3))),
+          ]),
         ),
       ),
     );
   }
+}
+
+class _MemoryTypeOption {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final MemoryAction action;
+  const _MemoryTypeOption(this.icon, this.title, this.subtitle, this.action);
+}
+
+class _CategoryCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+  const _CategoryCard({required this.icon, required this.title, required this.subtitle, required this.accent, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent, borderRadius: BorderRadius.circular(20),
+    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(20), child: Ink(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      decoration: BoxDecoration(color: BenTokens.panel2.withValues(alpha: .66), borderRadius: BorderRadius.circular(20), border: Border.all(color: accent.withValues(alpha: .20))),
+      child: Row(children: [
+        Container(width: 48, height: 48, decoration: BoxDecoration(color: accent.withValues(alpha: .10), borderRadius: BorderRadius.circular(15)), child: Icon(icon, color: accent, size: 23)),
+        const SizedBox(width: 13),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: BenTokens.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3),
+          Text(subtitle, style: const TextStyle(color: BenTokens.muted, fontSize: 11, height: 1.3)),
+        ])),
+        Icon(Icons.chevron_right_rounded, color: BenTokens.muted.withValues(alpha: .75)),
+      ]),
+    )),
+  );
+}
+
+class _TypeCard extends StatelessWidget {
+  final _MemoryTypeOption data;
+  final VoidCallback onTap;
+  const _TypeCard({required this.data, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent, borderRadius: BorderRadius.circular(18),
+    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(18), child: Ink(
+      height: 112, padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: BenTokens.panel2.withValues(alpha: .62), borderRadius: BorderRadius.circular(18), border: Border.all(color: BenTokens.cyan.withValues(alpha: .16))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(data.icon, color: BenTokens.cyanBright, size: 23),
+        const Spacer(),
+        Text(data.title, style: const TextStyle(color: BenTokens.white, fontSize: 14, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 2),
+        Text(data.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BenTokens.muted, fontSize: 10)),
+      ]),
+    )),
+  );
 }
