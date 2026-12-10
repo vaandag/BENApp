@@ -52,7 +52,7 @@ final class MapClusterProjection {
     final points = input
         .where((point) => point.x.isFinite && point.y.isFinite)
         .toList(growable: false);
-    if (points.isEmpty) return const <MapProjectedCluster<T>>[];
+    if (points.isEmpty) return List<MapProjectedCluster<T>>.empty(growable: false);
 
     final parents = List<int>.generate(points.length, (index) => index);
     final ranks = List<int>.filled(points.length, 0);
