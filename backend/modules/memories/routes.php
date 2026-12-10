@@ -15,7 +15,32 @@ function ben_dispatch_memory_routes(
   array $query,
   string $privateMediaDir
 ): void {
-if ($path === 'memories/map' && $method === 'GET') {
+if ($path === 'memories/map-density' && $method === 'GET') {
+    $uid = ben_optional_user_id($pdo);
+    $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    $ipIdentity = hash('sha256', $remoteAddress !== '' ? $remoteAddress : 'unknown');
+    ben_enforce_rate_limit($pdo, 'memory-map-density-ip:' . $ipIdentity, 120, 60);
+    if ($uid > 0) {
+      ben_enforce_rate_limit($pdo, 'memory-map-density-user:' . $uid, 90, 60);
+    }
+
+    try {
+      $density = ben_memory_map_density($pdo, $uid, $query);
+    } catch (DomainException $error) {
+      http_response_code(422);
+      echo json_encode([
+        'ok' => false,
+        'message' => $error->getMessage(),
+        'code' => 'INVALID_MAP_DENSITY_QUERY',
+      ]);
+      exit;
+    }
+
+    echo json_encode(['ok' => true] + $density, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+  }
+
+  if ($path === 'memories/map' && $method === 'GET') {
     $uid = ben_optional_user_id($pdo);
     $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
     $ipIdentity = hash('sha256', $remoteAddress !== '' ? $remoteAddress : 'unknown');
