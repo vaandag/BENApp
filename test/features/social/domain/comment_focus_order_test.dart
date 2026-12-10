@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ben_app/features/social/domain/comment_focus_order.dart';
+import 'package:benapp/features/social/domain/comment_focus_order.dart';
 
 class _TestComment {
   final int id;
