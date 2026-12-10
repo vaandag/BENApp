@@ -18,9 +18,9 @@ function ben_dispatch_connect_routes(
 if ($path === 'messages/conversations' && $method === 'GET') {
     $uid=ben_require_user_id($pdo);
     $sql="SELECT u.id,u.username,u.avatar_url,m.body AS preview,m.created_at,m.sender_id,m.is_read,
-      (SELECT COUNT(*) FROM messages unread
-        WHERE unread.sender_id=u.id AND unread.receiver_id=$uid
-          AND unread.is_read=0 AND unread.deleted_at IS NULL) AS unread_count
+      (SELECT COUNT(*) FROM messages unread_messages
+        WHERE unread_messages.sender_id=u.id AND unread_messages.receiver_id=$uid
+          AND unread_messages.is_read=0 AND unread_messages.deleted_at IS NULL) AS unread_count
       FROM users u
       JOIN (
         SELECT CASE WHEN sender_id=$uid THEN receiver_id ELSE sender_id END AS other_id,
