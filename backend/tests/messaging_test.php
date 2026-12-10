@@ -79,14 +79,33 @@ $checks['blocked conversation cannot be marked read directly'] =
 $visibleIncomingMessageId = ben_send_message(
   $pdo, $thirdId, $receiverId, 'Visible unblocked incoming message'
 );
-$bulkReadCount = ben_mark_messages_read($pdo, $receiverId);
+$directReadCount = ben_mark_messages_read($pdo, $receiverId, $thirdId);
 $blockedMessageState->execute([$messageId]);
 $visibleMessageState = $pdo->prepare('SELECT is_read FROM messages WHERE id=?');
 $visibleMessageState->execute([$visibleIncomingMessageId]);
-$checks['bulk read skips blocked senders but marks visible conversations'] =
+$visibleNoticeState = $pdo->prepare(
+  "SELECT is_read FROM notifications
+   WHERE user_id=? AND type='message' AND actor_user_id=?
+   ORDER BY id DESC LIMIT 1"
+);
+$visibleNoticeState->execute([$receiverId, $thirdId]);
+$checks['opening a conversation marks its messages and message alerts read together'] =
+  $directReadCount === 1 &&
+  (int)$blockedMessageState->fetchColumn() === 0 &&
+  (int)$visibleMessageState->fetchColumn() === 1 &&
+  (int)$visibleNoticeState->fetchColumn() === 1;
+
+$bulkIncomingMessageId = ben_send_message(
+  $pdo, $thirdId, $receiverId, 'Bulk-read incoming message'
+);
+$bulkReadCount = ben_mark_messages_read($pdo, $receiverId);
+$visibleMessageState->execute([$bulkIncomingMessageId]);
+$visibleNoticeState->execute([$receiverId, $thirdId]);
+$checks['bulk read skips blocked senders and clears visible message alerts'] =
   $bulkReadCount === 1 &&
   (int)$blockedMessageState->fetchColumn() === 0 &&
-  (int)$visibleMessageState->fetchColumn() === 1;
+  (int)$visibleMessageState->fetchColumn() === 1 &&
+  (int)$visibleNoticeState->fetchColumn() === 1;
 
 $blockedRejected = false;
 try {
@@ -104,8 +123,40 @@ try {
 
 $checks['blocked pair cannot message'] = $blockedRejected;
 $checks['self message rejected'] = $invalidRejected;
+
+$beforeFailedSend = (int)$pdo->query('SELECT COUNT(*) FROM messages')->fetchColumn();
+$pdo->exec(
+  "CREATE TRIGGER fail_message_notification BEFORE INSERT ON notifications
+   WHEN NEW.type='message'
+   BEGIN SELECT RAISE(ABORT, 'forced notification failure'); END"
+);
+$notificationFailureRolledBack = false;
+try {
+  ben_send_message($pdo, $thirdId, $receiverId, 'This send must roll back');
+} catch (PDOException $error) {
+  $notificationFailureRolledBack = str_contains($error->getMessage(), 'forced notification failure');
+}
+$pdo->exec('DROP TRIGGER fail_message_notification');
+$afterFailedSend = (int)$pdo->query('SELECT COUNT(*) FROM messages')->fetchColumn();
+$checks['notification failure rolls back its message and releases transaction'] =
+  $notificationFailureRolledBack &&
+  $beforeFailedSend === $afterFailedSend &&
+  !$pdo->inTransaction();
+
+$unicodeBody = str_repeat('😀', 130);
+$unicodeMessageId = ben_send_message($pdo, $thirdId, $receiverId, $unicodeBody);
+$unicodeNotice = $pdo->query(
+  "SELECT text FROM notifications WHERE type='message' ORDER BY id DESC LIMIT 1"
+)->fetchColumn();
+$unicodePreview = substr((string)$unicodeNotice, strlen('@third: '));
+$unicodeCharacters = preg_match_all('/./us', $unicodePreview);
+$checks['message notification previews preserve complete UTF-8 characters'] =
+  $unicodeMessageId > 0 &&
+  json_encode($unicodeNotice) !== false &&
+  $unicodeCharacters === 120;
+
 $count = (int)$pdo->query('SELECT COUNT(*) FROM messages')->fetchColumn();
-$checks['rejected sends do not create messages'] = $count === 3;
+$checks['rejected sends do not create messages'] = $count === 5;
 
 foreach ($checks as $name => $passed) {
   if (!$passed) throw new RuntimeException("Messaging test failed: $name");
