@@ -1,4 +1,5 @@
 import 'memory_map_query.dart';
+import 'memory_map_density.dart';
 
 /// Optional spatial-query capability implemented by the remote Memory adapter.
 abstract interface class MemoryMapRepositoryContract {
@@ -7,5 +8,12 @@ abstract interface class MemoryMapRepositoryContract {
     String postType = 'all',
     int limit = 100,
     int? beforeId,
+  });
+
+  Future<MemoryMapDensity> listDensity({
+    required MemoryMapBounds bounds,
+    String postType = 'all',
+    required double cellSize,
+    int limit = 240,
   });
 }
