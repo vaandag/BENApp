@@ -314,4 +314,78 @@ void main() {
     }
   });
 
+  test('map density queries the backend and parses privacy-filtered cells', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/memories/map-density');
+      expect(request.url.queryParameters, {
+        'south': '40.900000',
+        'west': '28.800000',
+        'north': '41.200000',
+        'east': '29.200000',
+        'post_type': 'memory',
+        'cell_size': '0.025000',
+        'limit': '240',
+      });
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'total_count': 18,
+          'cells': [
+            {'lat': 41.01, 'lng': 29.02, 'count': 12},
+            {'lat': 41.12, 'lng': 29.11, 'count': 6},
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final density = await PhpMemoryRepository(api).listDensity(
+        bounds: MemoryMapBounds(
+          south: 40.9,
+          west: 28.8,
+          north: 41.2,
+          east: 29.2,
+        ),
+        postType: 'memory',
+        cellSize: 0.025,
+        limit: 240,
+      );
+      expect(density.totalCount, 18);
+      expect(density.cells, hasLength(2));
+      expect(density.cells.first.count, 12);
+      expect(density.cells.last.latitude, 41.12);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('map density rejects unsafe parameters before network access', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      await expectLater(
+        PhpMemoryRepository(api).listDensity(
+          bounds: MemoryMapBounds(
+            south: 40,
+            west: 28,
+            north: 42,
+            east: 30,
+          ),
+          cellSize: 0,
+        ),
+        throwsArgumentError,
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
 }
