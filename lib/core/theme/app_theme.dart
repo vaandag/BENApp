@@ -31,7 +31,7 @@ class AppTheme {
       onPrimaryContainer: BenTokens.cyanSoft,
       onPrimary: BenTokens.ink,
       secondary: BenTokens.gold,
-      secondaryContainer: const Color(0xFF3B1727),
+      secondaryContainer: const Color(0xFF342B14),
       onSecondaryContainer: BenTokens.goldBright,
       onSecondary: BenTokens.ink,
       surface: surface,
@@ -90,7 +90,7 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: dark ? const Color(0xF20A040E) : Colors.white,
+        backgroundColor: dark ? const Color(0xF2071117) : Colors.white,
         surfaceTintColor: Colors.transparent,
         indicatorColor: BenTokens.cyan.withValues(alpha: dark ? .16 : .12),
         height: 66,
