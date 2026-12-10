@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/map_discovery.php';
+
 /**
  * Dispatch BEN Memory feed, detail, create, edit, delete and reactions.
  * Visibility, expiry, idempotency, owner checks and API payloads stay intact.
