@@ -143,6 +143,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         _MapContentFilter.memories => 'memory',
       };
 
+  int get _currentViewportMemoryCount =>
+      _viewportQuerySucceeded && _viewportQueryPostType == _currentMapPostType
+          ? _viewportMemoryCount
+          : _locatedMemories.length;
+
   List<Memory> get _mapMemories => switch (_contentFilter) {
         _MapContentFilter.all => _locatedMemories,
         _MapContentFilter.stories =>
@@ -656,7 +661,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                         ? _WorldHint(
                             key: const ValueKey('world-hint'),
                             onTap: _flyToNearestMemory,
-                            count: _locatedMemories.length,
+                            count: _currentViewportMemoryCount,
                           )
                         : _NearbyMemoriesShelf(
                             key: const ValueKey('nearby-memory-shelf'),
