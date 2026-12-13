@@ -2510,8 +2510,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     final repository = widget.worldRepository;
     if (repository is WorldPlaceSearchRepositoryContract) {
+      final placeSearchRepository =
+          repository as WorldPlaceSearchRepositoryContract;
       try {
-        final candidates = await repository.searchPlaces(
+        final candidates = await placeSearchRepository.searchPlaces(
           '${region.region}, ${region.country}',
           limit: 6,
         );
