@@ -48,7 +48,11 @@ void main() {
     await api.close();
   });
 
-  Future<void> openStory(WidgetTester tester) async {
+  Future<void> openStory(
+    WidgetTester tester, {
+    List<Memory>? stories,
+    String openUser = 'story-user',
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData.dark(),
@@ -61,7 +65,7 @@ void main() {
             worldRepository: ApiWorldRepository(api),
             connectRepository: ApiConnectRepository(api),
             trustRepository: ApiTrustRepository(api),
-            connectionMemories: [story],
+            connectionMemories: stories ?? [story],
             currentUser: const BenUser(
               id: 1,
               username: 'reader',
@@ -72,10 +76,47 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('story-user'));
+    await tester.tap(find.text(openUser));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
+
+
+  testWidgets('each Story circle opens the matching account story', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final olderStory = Memory(
+      id: 'story-owner-one',
+      ownerId: 2,
+      ownerUsername: 'story-user-one',
+      type: MemoryType.text,
+      text: 'OLDER OWNER STORY CONTENT',
+      postType: 'story',
+      expiresAt: now.add(const Duration(hours: 20)),
+      createdAt: now.subtract(const Duration(hours: 2)),
+    );
+    final newerStory = Memory(
+      id: 'story-owner-two',
+      ownerId: 3,
+      ownerUsername: 'story-user-two',
+      type: MemoryType.text,
+      text: 'NEWER OWNER STORY CONTENT',
+      postType: 'story',
+      expiresAt: now.add(const Duration(hours: 22)),
+      createdAt: now.subtract(const Duration(hours: 1)),
+    );
+
+    // The newer account is sorted first. Tap the second circle deliberately.
+    await openStory(
+      tester,
+      stories: [olderStory, newerStory],
+      openUser: 'story-user-one',
+    );
+
+    expect(find.text('OLDER OWNER STORY CONTENT'), findsOneWidget);
+    expect(find.text('NEWER OWNER STORY CONTENT'), findsNothing);
+  });
 
   testWidgets('Story opens its memory on a center tap', (tester) async {
     await openStory(tester);
