@@ -48,3 +48,15 @@ display a modal information popup.
 The authenticated `GET /memories/{id}` route applies the same expiry, privacy,
 and block visibility rules as the feed endpoint and is used to resolve memory
 deep links when the memory is not already loaded in the current feed.
+
+
+## Password recovery email
+
+The Identity module sends an 8-digit one-time recovery code through Resend. Codes expire after 15 minutes, allow at most five incorrect attempts and are rate-limited by both IP and email. A successful recovery updates the password and revokes all active sessions.
+
+Configure these variables in the PHP hosting environment (never commit them):
+
+- `BEN_RESEND_API_KEY` — Resend API key with permission to send mail.
+- `BEN_MAIL_FROM` — sender address on a domain verified in Resend, for example `BEN <no-reply@example.com>`.
+
+The API uses Resend's HTTPS email endpoint. Until both variables are configured, the recovery request returns a service-unavailable response rather than pretending an email was sent. Normal login and authenticated password changes remain available.
