@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -150,7 +148,7 @@ class BenMemoryTreeSection extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  tree.yearCount.toString() + ' zaman dalı',
+                  '${tree.yearCount} zaman dalı',
                   style: const TextStyle(
                     color: BenTokens.muted,
                     fontSize: 9,
@@ -486,10 +484,7 @@ class _TreeYearBranchCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      year.memoryCount.toString() +
-                          ' kalıcı anı • ' +
-                          year.months.length.toString() +
-                          ' dal',
+                      '${year.memoryCount} kalıcı anı • ${year.months.length} dal',
                       style: const TextStyle(
                         color: BenTokens.muted,
                         fontSize: 9,
@@ -574,7 +569,7 @@ class _TreeMonthBranch extends StatelessWidget {
             ),
             const SizedBox(width: 7),
             Text(
-              month.memoryCount.toString() + ' yaprak',
+              '${month.memoryCount} yaprak',
               style: const TextStyle(
                 color: BenTokens.muted,
                 fontSize: 9,
@@ -954,5 +949,5 @@ String _treeMonthName(int month) {
 String _treeDate(DateTime date) {
   final day = date.day.toString().padLeft(2, '0');
   final month = date.month.toString().padLeft(2, '0');
-  return day + '.' + month + '.' + date.year.toString();
+  return '${day}.${month}.${date.year}';
 }

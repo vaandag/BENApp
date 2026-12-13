@@ -12,7 +12,7 @@ Memory _memory(
   return Memory(
     id: id,
     type: MemoryType.text,
-    text: 'Anı ' + id,
+    text: 'Anı $id',
     postType: postType,
     latitude: latitude,
     longitude: longitude,
