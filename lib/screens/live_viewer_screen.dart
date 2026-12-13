@@ -183,7 +183,15 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> with WidgetsBinding
             _hostPeerId == null) {
           return;
         }
-        unawaited(_sendSignal('candidate', candidate.toMap()).then((_) {}));
+        unawaited(_sendSignal('candidate', candidate.toMap()).then((sent) {
+          if (!sent &&
+              mounted &&
+              _joined &&
+              _renderer.srcObject == null &&
+              identical(_pc, pc)) {
+            _scheduleReconnect(delay: LivePeerRecoveryPolicy.retryDelay);
+          }
+        }));
       };
       pc.onTrack = (event) {
         if (!mounted || !identical(_pc, pc) || !_joined) return;
@@ -645,7 +653,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> with WidgetsBinding
                               ),
                               const SizedBox(height: 14),
                               FilledButton.icon(
-                                onPressed: _busy ? null : _retryJoin,
+                                onPressed: _busy ? null : () => _retryJoin(),
                                 icon: const Icon(Icons.refresh_rounded),
                                 label: const Text('Tekrar bağlan'),
                               ),
