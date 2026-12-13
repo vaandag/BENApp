@@ -8,6 +8,17 @@ $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 ben_migrate($pdo);
 
+// Guard the real HTTP header separators used by the live Nominatim request.
+// This prevents literal "\\r\\n" characters from silently breaking search.
+$searchHttpOptions = stream_context_get_options(
+  ben_world_place_search_http_context()
+);
+$searchHeader = (string)($searchHttpOptions['http']['header'] ?? '');
+if (!str_contains($searchHeader, "Accept: application/json\r\n") ||
+    str_contains($searchHeader, '\\r\\n')) {
+  throw new RuntimeException('World place search must use real CRLF HTTP header delimiters.');
+}
+
 $calls = [];
 $geocoder = static function (string $query, int $limit) use (&$calls): array {
   $calls[] = [$query, $limit];
