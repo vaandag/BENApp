@@ -1796,26 +1796,56 @@ class _RoundAction extends StatelessWidget {
             child: Container(
               width: 40,
               height: 40,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night],
-            ),
-            border: Border.all(color: _teal.withValues(alpha: .62)),
-            boxShadow: [
-              BoxShadow(color: _teal.withValues(alpha: .22), blurRadius: 11, offset: const Offset(0, 4)),
-              const BoxShadow(color: Color(0x553FFFFFFF), blurRadius: 2, offset: Offset(-1, -1)),
-            ],
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned(top: 4, left: 9, right: 9, child: Container(height: 1.2, color: Colors.white24)),
-              Icon(icon, color: _tealSoft, size: 19, semanticLabel: tooltip,
-                shadows: const [Shadow(color: BenTokens.cyanGlow, blurRadius: 7)]),
-            ],
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    BenTokens.panel2,
+                    BenTokens.panel,
+                    BenTokens.night,
+                  ],
+                ),
+                border: Border.all(
+                  color: _teal.withValues(alpha: .62),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: _teal.withValues(alpha: .22),
+                    blurRadius: 11,
+                    offset: const Offset(0, 4),
+                  ),
+                  const BoxShadow(
+                    color: Color(0x55FFFFFF),
+                    blurRadius: 2,
+                    offset: Offset(-1, -1),
+                  ),
+                ],
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned(
+                    top: 4,
+                    left: 9,
+                    right: 9,
+                    child: Container(
+                      height: 1.2,
+                      color: Colors.white24,
+                    ),
+                  ),
+                  Icon(
+                    icon,
+                    color: _tealSoft,
+                    size: 19,
+                    semanticLabel: tooltip,
+                    shadows: const [
+                      Shadow(color: BenTokens.cyanGlow, blurRadius: 7),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
