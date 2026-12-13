@@ -13,7 +13,7 @@ abstract interface class EconomyRepositoryContract {
 
   Future<Map<String, dynamic>> getCreatorEarnings({int limit = 30});
 
-  Future<List<Map<String, dynamic>>> getCoinPackages();
+  Future<Map<String, dynamic>> getCoinPackages();
 
   Future<Map<String, dynamic>> getCoinWallet();
 
