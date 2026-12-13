@@ -7,6 +7,10 @@ import '../domain/media_repository_contract.dart';
 final class ApiMediaRepository implements MediaRepositoryContract {
   const ApiMediaRepository(this._api);
 
+  static const int maxMemoryMediaBytes = 100 * 1024 * 1024;
+  static const int maxImageBytes = 15 * 1024 * 1024;
+  static const int maxAudioBytes = 25 * 1024 * 1024;
+
   final ApiClient _api;
 
   @override
@@ -29,6 +33,23 @@ final class ApiMediaRepository implements MediaRepositoryContract {
     final file = File(normalized);
     if (!await file.exists()) {
       throw FileSystemException('Anı medya dosyası bulunamadı.', normalized);
+    }
+    final size = await file.length();
+    if (size <= 0) {
+      throw FileSystemException('Anı medya dosyası boş.', normalized);
+    }
+    final extension = normalized.split('.').last.toLowerCase();
+    final maxBytes = switch (extension) {
+      'jpg' || 'jpeg' || 'png' || 'webp' => maxImageBytes,
+      'mp3' || 'm4a' || 'aac' || 'wav' || 'ogg' || 'flac' => maxAudioBytes,
+      _ => maxMemoryMediaBytes,
+    };
+    if (size > maxBytes) {
+      final limitMb = maxBytes ~/ (1024 * 1024);
+      throw FileSystemException(
+        'Bu medya dosyası en fazla $limitMb MB olabilir.',
+        normalized,
+      );
     }
     final url = await _api.uploadFile(
       normalized,
