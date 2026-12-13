@@ -5,6 +5,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../core/errors/app_exception.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/messages/domain/live_peer_recovery_policy.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../services/trust_safety_actions.dart';
@@ -22,11 +23,13 @@ class LiveViewerScreen extends StatefulWidget {
   State<LiveViewerScreen> createState() => _LiveViewerScreenState();
 }
 
-class _LiveViewerScreenState extends State<LiveViewerScreen> {
+class _LiveViewerScreenState extends State<LiveViewerScreen> with WidgetsBindingObserver {
   ConnectRepositoryContract get _connect => widget.connect;
   final RTCVideoRenderer _renderer = RTCVideoRenderer();
   String _peerId = _newPeerId();
   final List<RTCIceCandidate> _pendingCandidates = <RTCIceCandidate>[];
+  final Set<int> _processedSignalIds = <int>{};
+  Map<String, dynamic>? _pendingAnswerPayload;
   bool _rendererInitialized = false;
   bool _joining = false;
   String? _failureMessage;
@@ -34,6 +37,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   RTCPeerConnection? _pc;
   Timer? _pollTimer;
   Timer? _heartbeatTimer;
+  Timer? _reconnectTimer;
   String? _hostPeerId;
   bool _joined = false;
   bool _remoteDescriptionReady = false;
@@ -43,6 +47,11 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   int _viewerCount = 0;
   String _status = 'Canlıya bağlanıyor…';
   bool _polling = false;
+  bool _isForeground = true;
+  bool _reconnecting = false;
+  bool _liveEnded = false;
+  int _reconnectAttempts = 0;
+  static const int _maxReconnectAttempts = 5;
   bool _turnAvailable = false;
   List<Map<String, dynamic>> _iceServers = <Map<String, dynamic>>[
     <String, dynamic>{'urls': <String>['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']},
@@ -51,7 +60,30 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   @override
   void initState() {
     super.initState();
-    _join();
+    WidgetsBinding.instance.addObserver(this);
+    _isForeground = WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (_isForeground) _join();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    _isForeground = state == AppLifecycleState.resumed;
+    if (!_isForeground) {
+      _pollTimer?.cancel();
+      _heartbeatTimer?.cancel();
+      _connectionTimeoutTimer?.cancel();
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
+      return;
+    }
+
+    if (_joined) {
+      unawaited(_retryJoin(resetRetryCount: false));
+    } else if (!_joining && !_liveEnded) {
+      unawaited(_join());
+    }
   }
 
   Future<void> _loadIceServers() async {
@@ -71,7 +103,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   }
 
   Future<void> _join() async {
-    if (_joining || _joined) return;
+    if (!_isForeground || _joining || _joined || _liveEnded) return;
     _joining = true;
     if (mounted) {
       setState(() {
@@ -167,6 +199,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         }
       };
       _joined = true;
+      _failureMessage = null;
       if (!_turnAvailable && mounted) {
         setState(() {
           _status = 'STUN ile bağlantı deneniyor • TURN ayarı yok';
@@ -188,8 +221,9 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         setState(() {
           _status = 'Video akışı henüz gelmedi.';
           _failureMessage =
-              'Yayıncıyla medya bağlantısı kurulamadı. Tekrar deneyebilir veya yayıncının bağlantı ayarlarını kontrol edebilirsin.';
+              'Yayıncıyla medya bağlantısı kurulamadı. Bağlantı otomatik yenilenecek.';
         });
+        _scheduleReconnect();
       });
       if (mounted) {
         setState(() {
@@ -216,57 +250,122 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
       try {
         await pc?.dispose();
       } catch (_) {}
+      _liveEnded = error is AppException && error.statusCode == 404;
       if (mounted) {
         setState(() {
           _busy = false;
-          _status = 'Canlıya bağlanılamadı.';
-          _failureMessage = error.toString();
+          _status = _liveEnded ? 'Yayın sona erdi.' : 'Canlıya bağlanılamadı.';
+          _failureMessage = _liveEnded
+              ? 'Bu canlı yayın artık aktif değil.'
+              : 'Bağlantı kurulamadı. BEN yeniden bağlanmayı deneyecek.';
         });
       }
     } finally {
       _joining = false;
+      if (mounted && _isForeground && !_joined && !_liveEnded && !_reconnecting) {
+        _scheduleReconnect();
+      }
     }
   }
 
   void _updateConnectionStatus(Object state) {
     if (!mounted) return;
-    final connection = state.toString().toLowerCase();
-    setState(() {
-      if (connection.contains('failed')) {
-        _status = 'Medya bağlantısı kurulamadı.';
-        _failureMessage =
-            'ICE bağlantısı başarısız. TURN sunucusu olmayan bazı mobil ağlarda bu durum yaşanabilir.';
-      } else if (connection.contains('disconnected')) {
-        _status = 'Yayıncı bağlantısı kesildi.';
-        _failureMessage = 'Bağlantı kesildi. Yeniden bağlanmayı deneyebilirsin.';
-      } else if (connection.contains('connected') ||
-          connection.contains('completed')) {
-        _status = 'CANLI bağlantısı kuruldu';
-        _failureMessage = null;
+    switch (LivePeerRecoveryPolicy.classify(state)) {
+      case LivePeerRecoveryAction.connected:
+        _reconnectTimer?.cancel();
+        _reconnectTimer = null;
+        _reconnectAttempts = 0;
+        setState(() {
+          _status = 'CANLI bağlantısı kuruldu';
+          _failureMessage = null;
+        });
         _connectionTimeoutTimer?.cancel();
-      } else if (connection.contains('checking') ||
-          connection.contains('connecting')) {
-        _status = 'Medya bağlantısı kuruluyor…';
-      }
+        break;
+      case LivePeerRecoveryAction.waitForRecovery:
+        setState(() {
+          _status = 'Yayın bağlantısı yeniden kuruluyor…';
+          _failureMessage = 'Kısa süreli ağ kesintisi bekleniyor.';
+        });
+        _scheduleReconnect(delay: LivePeerRecoveryPolicy.disconnectGracePeriod);
+        break;
+      case LivePeerRecoveryAction.reconnect:
+        setState(() {
+          _status = 'Medya bağlantısı yenileniyor…';
+          _failureMessage = 'Bağlantı hatası algılandı. Otomatik tekrar denenecek.';
+        });
+        _scheduleReconnect(delay: LivePeerRecoveryPolicy.retryDelay);
+        break;
+      case LivePeerRecoveryAction.unchanged:
+        final value = state.toString().toLowerCase();
+        if (value.contains('checking') || value.contains('connecting')) {
+          setState(() => _status = 'Medya bağlantısı kuruluyor…');
+        }
+        break;
+    }
+  }
+
+  void _scheduleReconnect({Duration? delay}) {
+    if (!mounted ||
+        !_isForeground ||
+        _joining ||
+        _reconnecting ||
+        _liveEnded ||
+        _reconnectTimer?.isActive == true ||
+        (!_joined && _failureMessage == null)) {
+      return;
+    }
+    if (_reconnectAttempts >= _maxReconnectAttempts) {
+      setState(() {
+        _status = 'Bağlantı kurulamadı.';
+        _failureMessage = 'Otomatik deneme sınırına ulaşıldı. Tekrar bağlan düğmesini kullanabilirsin.';
+      });
+      return;
+    }
+
+    final seconds = _reconnectAttempts == 0
+        ? 6
+        : _reconnectAttempts == 1
+            ? 12
+            : _reconnectAttempts == 2
+                ? 24
+                : 30;
+    _reconnectTimer = Timer(delay ?? Duration(seconds: seconds), () {
+      if (!mounted || !_isForeground || _reconnecting || _liveEnded) return;
+      _reconnectAttempts++;
+      unawaited(_retryJoin(resetRetryCount: false));
     });
   }
 
-  Future<void> _retryJoin() async {
-    await _leave();
-    _peerId = _newPeerId();
-    _hostPeerId = null;
-    _remoteDescriptionReady = false;
-    _pendingCandidates.clear();
-    _renderer.srcObject = null;
-    if (!mounted) return;
-    await _join();
+  Future<void> _retryJoin({bool resetRetryCount = true}) async {
+    if (!mounted || !_isForeground || _joining || _reconnecting || _liveEnded) return;
+    _reconnecting = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    if (resetRetryCount) _reconnectAttempts = 0;
+    try {
+      await _leave();
+      if (!mounted || !_isForeground) return;
+      _peerId = _newPeerId();
+      _hostPeerId = null;
+      _remoteDescriptionReady = false;
+      _pendingCandidates.clear();
+      _pendingAnswerPayload = null;
+      _processedSignalIds.clear();
+      _renderer.srcObject = null;
+      await _join();
+    } finally {
+      _reconnecting = false;
+      if (mounted && _isForeground && !_joined && !_liveEnded) {
+        _scheduleReconnect();
+      }
+    }
   }
 
   static String _newPeerId() =>
       'viewer-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
 
   Future<void> _pollSignals() async {
-    if (!_joined || !mounted || _polling) return;
+    if (!_joined || !_isForeground || !mounted || _polling) return;
     _polling = true;
     final pollingPeerId = _peerId;
     try {
@@ -274,28 +373,75 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         widget.liveId,
         peerId: pollingPeerId,
       );
-      if (!mounted || !_joined || pollingPeerId != _peerId) return;
+      if (!mounted || !_joined || !_isForeground || pollingPeerId != _peerId) return;
       final signals = result['signals'] is List
           ? result['signals'] as List
           : const [];
+      final acknowledgements = <int>[];
       for (final item in signals) {
         if (!mounted || !_joined || pollingPeerId != _peerId) return;
-        if (item is! Map || item['payload'] is! Map) continue;
+        if (item is! Map) continue;
+        final signalId = int.tryParse('${item['id'] ?? ''}');
+        if (signalId == null || signalId <= 0) continue;
+        if (_processedSignalIds.contains(signalId)) {
+          acknowledgements.add(signalId);
+          continue;
+        }
+
         final kind = item['kind']?.toString();
         final fromPeer = item['from_peer']?.toString();
-        final payload = item['payload'] as Map;
-        if (_hostPeerId == null && fromPeer != null) _hostPeerId = fromPeer;
-        if (kind == 'offer') await _handleOffer(payload);
-        if (kind == 'candidate') await _handleCandidate(payload);
+        final payload = item['payload'];
+        if (fromPeer == null ||
+            fromPeer.isEmpty ||
+            payload is! Map ||
+            (_hostPeerId != null && fromPeer != _hostPeerId)) {
+          _processedSignalIds.add(signalId);
+          acknowledgements.add(signalId);
+          continue;
+        }
+
+        if (kind == 'offer') {
+          await _handleOffer(payload);
+        } else if (kind == 'candidate') {
+          await _handleCandidate(payload);
+        }
+        // Unknown signal kinds are discarded so they cannot poison the queue.
+        _processedSignalIds.add(signalId);
+        acknowledgements.add(signalId);
+      }
+
+      if (acknowledgements.isNotEmpty &&
+          mounted &&
+          _joined &&
+          pollingPeerId == _peerId) {
+        try {
+          await _connect.ackLiveSignals(
+            widget.liveId,
+            peerId: pollingPeerId,
+            signalIds: acknowledgements,
+          );
+          _processedSignalIds.removeAll(acknowledgements);
+        } catch (_) {
+          // Keep the IDs in memory so a replay is acknowledged without
+          // applying the same SDP/ICE event twice.
+        }
       }
     } catch (error) {
       if (!mounted || !_joined || pollingPeerId != _peerId) return;
       if (error is AppException && error.statusCode == 404) {
-        setState(() => _status = 'Yayın sona erdi.');
+        _liveEnded = true;
+        setState(() {
+          _status = 'Yayın sona erdi.';
+          _failureMessage = 'Yayıncı oturumu kapattı veya bağlantısı zaman aşımına uğradı.';
+        });
         await _leave();
         if (mounted) Navigator.pop(context);
       } else if (mounted && _joined) {
-        setState(() => _status = 'Bağlantı yenileniyor…');
+        setState(() {
+          _status = 'Bağlantı yenileniyor…';
+          _failureMessage = 'Sinyal bağlantısı geçici olarak kesildi.';
+        });
+        _scheduleReconnect(delay: LivePeerRecoveryPolicy.retryDelay);
       }
     } finally {
       _polling = false;
@@ -305,35 +451,47 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   Future<void> _handleOffer(Map payload) async {
     final pc = _pc;
     if (pc == null || !_joined || !mounted) return;
-    await pc.setRemoteDescription(
-      RTCSessionDescription(
-        payload['sdp']?.toString(),
-        payload['type']?.toString(),
-      ),
-    );
-    if (!mounted || !_joined || !identical(_pc, pc)) return;
-    _remoteDescriptionReady = true;
-    for (final candidate in _pendingCandidates) {
-      if (!mounted || !_joined || !identical(_pc, pc)) return;
-      try {
-        await pc.addCandidate(candidate);
-      } catch (_) {}
-    }
-    _pendingCandidates.clear();
 
-    final answer = await pc.createAnswer({
-      'offerToReceiveAudio': true,
-      'offerToReceiveVideo': true,
-    });
-    if (!mounted || !_joined || !identical(_pc, pc)) return;
-    await pc.setLocalDescription(answer);
-    if (!mounted || !_joined || !identical(_pc, pc)) return;
-    if (_hostPeerId != null) {
-      await _sendSignal(
-        'answer',
-        (await pc.getLocalDescription())?.toMap() ?? answer.toMap(),
+    // If sending the answer failed after applying the offer, retain the
+    // generated answer and retry that POST rather than setting the same offer
+    // as a new remote description.
+    if (_pendingAnswerPayload == null) {
+      await pc.setRemoteDescription(
+        RTCSessionDescription(
+          payload['sdp']?.toString(),
+          payload['type']?.toString(),
+        ),
       );
+      if (!mounted || !_joined || !identical(_pc, pc)) return;
+      _remoteDescriptionReady = true;
+      for (final candidate in _pendingCandidates) {
+        if (!mounted || !_joined || !identical(_pc, pc)) return;
+        try {
+          await pc.addCandidate(candidate);
+        } catch (_) {}
+      }
+      _pendingCandidates.clear();
+
+      final answer = await pc.createAnswer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': true,
+      });
+      if (!mounted || !_joined || !identical(_pc, pc)) return;
+      await pc.setLocalDescription(answer);
+      if (!mounted || !_joined || !identical(_pc, pc)) return;
+      _pendingAnswerPayload =
+          (await pc.getLocalDescription())?.toMap() ?? answer.toMap();
     }
+
+    final answerPayload = _pendingAnswerPayload;
+    if (answerPayload == null) {
+      throw StateError('WebRTC yanıtı oluşturulamadı.');
+    }
+    final sent = await _sendSignal('answer', answerPayload);
+    if (!sent) {
+      throw StateError('Yayıncıya bağlantı yanıtı gönderilemedi.');
+    }
+    _pendingAnswerPayload = null;
   }
 
   Future<void> _handleCandidate(Map payload) async {
@@ -347,20 +505,38 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     try { await pc.addCandidate(candidate); } catch (_) { _pendingCandidates.add(candidate); }
   }
 
-  Future<void> _sendSignal(String kind, Map<String, dynamic> payload) async {
+  Future<bool> _sendSignal(String kind, Map<String, dynamic> payload) async {
     final to = _hostPeerId;
-    if (to == null) return;
-    try { await _connect.sendLiveSignal(widget.liveId, fromPeer: _peerId, toPeer: to, kind: kind, payload: payload); } catch (_) {}
+    if (to == null) return false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await _connect.sendLiveSignal(
+          widget.liveId,
+          fromPeer: _peerId,
+          toPeer: to,
+          kind: kind,
+          payload: payload,
+        );
+        return true;
+      } catch (_) {
+        if (attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        }
+      }
+    }
+    return false;
   }
 
   Future<void> _heartbeat() async {
-    if (!_joined) return;
+    if (!_joined || !_isForeground) return;
     try { await _connect.heartbeatLiveSession(widget.liveId, peerId: _peerId); } catch (_) {}
   }
 
   Future<void> _leave() async {
     final wasJoined = _joined;
     final leavingPeerId = _peerId;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _joined = false;
     _connectionTimeoutTimer?.cancel();
     _pollTimer?.cancel();
@@ -378,10 +554,14 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     try { await pc?.close(); } catch (_) {}
     try { await pc?.dispose(); } catch (_) {}
     _renderer.srcObject = null;
+    _pendingAnswerPayload = null;
+    _processedSignalIds.clear();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _reconnectTimer?.cancel();
     _connectionTimeoutTimer?.cancel();
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
