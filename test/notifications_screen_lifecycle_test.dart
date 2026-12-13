@@ -12,17 +12,26 @@ final class _NotificationsRepositoryFake extends Fake
   int listCalls = 0;
   int unreadCalls = 0;
   int feedCalls = 0;
+  int markReadCalls = 0;
+  List<Map<String, dynamic>> notifications = <Map<String, dynamic>>[];
 
   @override
   Future<List<Map<String, dynamic>>> listNotifications({int? userId}) async {
     listCalls++;
-    return <Map<String, dynamic>>[];
+    return notifications;
   }
 
   @override
   Future<int> unreadNotificationCount() async {
     unreadCalls++;
-    return 0;
+    return notifications.where((item) =>
+        item['is_read'] == 0 || item['is_read'] == '0' || item['is_read'] == false
+    ).length;
+  }
+
+  @override
+  Future<void> markNotificationRead(int notificationId) async {
+    markReadCalls++;
   }
 
   @override
@@ -87,4 +96,70 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     AuthService.currentUser = null;
   });
+  testWidgets('tapping a reply notification marks it read and forwards its full destination',
+      (tester) async {
+    AuthService.currentUser = const BenUser(
+      id: 72,
+      username: 'notification_test',
+      email: 'notification@example.test',
+    );
+    final repository = _NotificationsRepositoryFake()
+      ..notifications = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 501,
+          'type': 'comment_reply',
+          'text': '@deniz yorumuna yanıt verdi.',
+          'is_read': 0,
+          'created_at': '2026-12-13 12:00:00',
+          'target_type': 'memory',
+          'target_id': 801,
+          'actor_user_id': 44,
+          'target_comment_id': 9901,
+        },
+      ];
+    Map<String, dynamic>? openedNotification;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => NotificationsScreen(
+                        repository: repository,
+                        onOpenNotification: (notification) async {
+                          openedNotification = notification;
+                        },
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Bildirimleri aç'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Bildirimleri aç'));
+    await tester.pumpAndSettle();
+    expect(find.text('@deniz yorumuna yanıt verdi.'), findsOneWidget);
+
+    await tester.tap(find.text('@deniz yorumuna yanıt verdi.'));
+    await tester.pumpAndSettle();
+
+    expect(repository.markReadCalls, 1);
+    expect(openedNotification?['target_type'], 'memory');
+    expect(openedNotification?['target_id'], 801);
+    expect(openedNotification?['target_comment_id'], 9901);
+    expect(openedNotification?['actor_user_id'], 44);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    AuthService.currentUser = null;
+  });
+
 }
