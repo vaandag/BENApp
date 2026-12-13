@@ -44,6 +44,21 @@ final class ApiEconomyRepository implements EconomyRepositoryContract {
   }
 
   @override
+  Future<Map<String, dynamic>> getCreatorEarnings({int limit = 30}) async {
+    if (limit < 1 || limit > 100) {
+      throw ArgumentError('Creator earnings page size must be between 1 and 100.');
+    }
+    final result = await _api.get(
+      'creator/earnings',
+      query: {'limit': '$limit'},
+    );
+    if (result is! Map) {
+      throw const FormatException('Yayıncı kazanç yanıtı geçersiz.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
   Future<Map<String, dynamic>> sendLiveGift({
     required int liveId,
     required String giftKey,
