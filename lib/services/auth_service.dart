@@ -159,42 +159,7 @@ class AuthService implements IdentityRepositoryContract {
     if (!normalizedEmail.contains('@')) {
       throw const ApiException('Geçerli bir e-posta adresi gir.');
     }
-    if (!RegExp(r'^\\d{8}
-    final normalized = password;
-    if (normalized.isEmpty) {
-      throw const ApiException('Hesap silme için şifre gerekli.');
-    }
-    await api.post('account/delete', body: {'password': normalized});
-    await clearSession();
-  }
-
-  Future<void> updateCachedUser(BenUser user) async {
-    currentUser = user;
-    await _persistUser();
-  }
-
-  Future<void> _persistUser() async {
-    final user = currentUser;
-    if (user == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_userKey, jsonEncode(user.toJson()));
-  }
-
-  static Future<void> persistCurrentUser() async {
-    final user = currentUser;
-    if (user == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_userKey, jsonEncode(user.toJson()));
-  }
-
-  Future<void> clearSession() async {
-    currentUser = null;
-    await api.setToken(null);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_userKey);
-  }
-}
-).hasMatch(code.trim())) {
+    if (!RegExp(r'^\d{8}$').hasMatch(code.trim())) {
       throw const ApiException('E-postana gelen 8 haneli kodu gir.');
     }
     if (newPassword.length < 8 || newPassword.length > 72) {
