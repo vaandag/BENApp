@@ -7,7 +7,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/di/app_dependencies.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/presentation/messages_screen.dart';
-import '../features/messages/domain/notification_semantics.dart';
+import '../features/messages/domain/notification_destination.dart';
 
 import '../models/memory.dart';
 import '../services/auth_service.dart';
@@ -213,73 +213,30 @@ class _MainScreenState
   Future<void> _openNotificationDestination(
     Map<String, dynamic> notification,
   ) async {
-    final type = '${notification['type'] ?? ''}'.trim().toLowerCase();
-    final rawTargetType =
-        '${notification['target_type'] ?? notification['targetType'] ?? ''}'
-            .trim()
-            .toLowerCase();
-    final targetType = NotificationSemantics.normalizeTargetType(rawTargetType);
-    int? readPositiveId(Iterable<Object?> values) {
-      for (final value in values) {
-        final parsed = int.tryParse('${value ?? ''}'.trim());
-        if (parsed != null && parsed > 0) return parsed;
-      }
-      return null;
-    }
+    final destination =
+        NotificationDestination.fromNotification(notification);
 
-    final targetId = readPositiveId([
-      notification['target_id'],
-      notification['targetId'],
-      notification['memory_id'],
-      notification['target_memory_id'],
-      notification['post_id'],
-      notification['target_post_id'],
-      notification['memoryId'],
-      notification['postId'],
-      notification['content_id'],
-      notification['entity_id'],
-    ]);
-    final actorId = readPositiveId([
-      notification['actor_user_id'],
-      notification['actorId'],
-    ]);
-    final targetCommentId = readPositiveId([
-      notification['target_comment_id'],
-      notification['comment_id'],
-      notification['targetCommentId'],
-    ]);
+    switch (destination.kind) {
+      case NotificationDestinationKind.announcement:
+        await _openNotificationDetails(notification);
+        return;
 
-    if (type == 'announcement' || targetType == 'announcement') {
-      await _openNotificationDetails(notification);
-      return;
-    }
-
-    if (type == 'message') {
-      // The actor is the sender and therefore the reliable conversation peer.
-      // target_id may identify a message record rather than a user account.
-      final conversationUserId = actorId ?? targetId;
-      if (conversationUserId != null && conversationUserId > 0) {
+      case NotificationDestinationKind.message:
         await Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => MessagesScreen(
               repository: widget.dependencies.connect,
-              initialUserId: conversationUserId,
+              initialUserId: destination.id!,
             ),
           ),
         );
-      } else {
-        await _showUnavailableNotification(notification);
-      }
-      return;
-    }
+        return;
 
-    if (targetType == 'user' || type == 'follow') {
-      final userId = targetId ?? (type == 'follow' ? actorId : null);
-      if (userId != null && userId > 0) {
+      case NotificationDestinationKind.user:
         await Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => PublicProfileScreen(
-              userId: userId,
+              userId: destination.id!,
               repository: widget.dependencies.social,
               trustRepository: widget.dependencies.trust,
               memoryRepository: widget.dependencies.memories,
@@ -288,83 +245,77 @@ class _MainScreenState
             ),
           ),
         );
-      } else {
-        await _showUnavailableNotification(notification);
-      }
-      return;
-    }
+        return;
 
-    if (targetType == 'live' || type == 'live_gift') {
-      if (targetId != null && targetId > 0) {
+      case NotificationDestinationKind.live:
         await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => LiveViewerScreen(
-            liveId: targetId,
-            connect: widget.dependencies.connect,
-            economy: widget.dependencies.economy,
-            trustRepository: widget.dependencies.trust,
-          )),
-        );
-      } else {
-        await _showUnavailableNotification(notification);
-      }
-      return;
-    }
-
-    if (targetType == 'memory' || NotificationSemantics.isMemoryNotification(type)) {
-      if (targetId == null || targetId <= 0) {
-        await _showUnavailableNotification(notification);
-        return;
-      }
-
-      Memory? memory;
-      for (final item in _memories) {
-        if (int.tryParse(item.id) == targetId) {
-          memory = item;
-          break;
-        }
-      }
-      if (memory == null) {
-        try {
-          memory = await _phpRepository.getById(targetId);
-        } catch (_) {
-          // Continue to the local cache before declaring the destination unavailable.
-        }
-      }
-      if (memory == null) {
-        try {
-          memory = await _repository.getById('$targetId');
-        } catch (_) {
-          // The full-page fallback below explains genuinely unavailable content.
-        }
-      }
-      if (!mounted) return;
-      if (memory == null) {
-        await _showUnavailableNotification(notification);
-        return;
-      }
-
-      final openComments = NotificationSemantics.opensComments(type);
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => MemoryFullscreenViewer(
-            memory: memory!,
-            memories: _memories,
-            onDelete: _deleteMemory,
-            onRefresh: _refreshMemories,
-            openCommentsOnStart: openComments,
-            initialCommentId: targetCommentId,
-            socialRepository: widget.dependencies.social,
-            mediaRepository: widget.dependencies.media,
-            memoryRepository: widget.dependencies.memories,
-            connectRepository: widget.dependencies.connect,
-            trustRepository: widget.dependencies.trust,
+          MaterialPageRoute(
+            builder: (_) => LiveViewerScreen(
+              liveId: destination.id!,
+              connect: widget.dependencies.connect,
+              economy: widget.dependencies.economy,
+              trustRepository: widget.dependencies.trust,
+            ),
           ),
-        ),
-      );
-      return;
-    }
+        );
+        return;
 
-    await _openNotificationDetails(notification);
+      case NotificationDestinationKind.memory:
+        final targetId = destination.id!;
+        Memory? memory;
+        for (final item in _memories) {
+          if (int.tryParse(item.id) == targetId) {
+            memory = item;
+            break;
+          }
+        }
+        if (memory == null) {
+          try {
+            memory = await _phpRepository.getById(targetId);
+          } catch (_) {
+            // Continue to the local cache before declaring it unavailable.
+          }
+        }
+        if (memory == null) {
+          try {
+            memory = await _repository.getById('$targetId');
+          } catch (_) {
+            // The full-page fallback explains genuinely unavailable content.
+          }
+        }
+        if (!mounted) return;
+        if (memory == null) {
+          await _showUnavailableNotification(notification);
+          return;
+        }
+
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => MemoryFullscreenViewer(
+              memory: memory!,
+              memories: _memories,
+              onDelete: _deleteMemory,
+              onRefresh: _refreshMemories,
+              openCommentsOnStart: destination.openComments,
+              initialCommentId: destination.commentId,
+              socialRepository: widget.dependencies.social,
+              mediaRepository: widget.dependencies.media,
+              memoryRepository: widget.dependencies.memories,
+              connectRepository: widget.dependencies.connect,
+              trustRepository: widget.dependencies.trust,
+            ),
+          ),
+        );
+        return;
+
+      case NotificationDestinationKind.unavailable:
+        await _showUnavailableNotification(notification);
+        return;
+
+      case NotificationDestinationKind.detail:
+        await _openNotificationDetails(notification);
+        return;
+    }
   }
 
   Future<void> _loadMemories() async {
