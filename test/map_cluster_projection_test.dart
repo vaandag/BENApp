@@ -96,12 +96,13 @@ void main() {
 
       expect(forward.expand((cluster) => cluster.values).toSet(), hasLength(90));
       expect(reversed.expand((cluster) => cluster.values).toSet(), hasLength(90));
-      final forwardGroups = forward
-          .map((cluster) => cluster.values.toSet().toString())
-          .toSet();
-      final reversedGroups = reversed
-          .map((cluster) => cluster.values.toSet().toString())
-          .toSet();
+      String canonicalGroup(MapProjectedCluster<int> cluster) {
+        final sorted = cluster.values.toList()..sort();
+        return sorted.join(',');
+      }
+
+      final forwardGroups = forward.map(canonicalGroup).toSet();
+      final reversedGroups = reversed.map(canonicalGroup).toSet();
       expect(reversedGroups, forwardGroups);
     });
 
