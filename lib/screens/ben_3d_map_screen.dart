@@ -95,7 +95,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   int _viewportMemoryCount = 0;
   bool _viewportQuerySucceeded = false;
   List<Memory> _profileOwnMemories = const <Memory>[];
-  bool _profileOwnMemoriesLoaded = false;
   int _profileOwnMemoriesRequestId = 0;
   int _densityRequestId = 0;
   bool _densityQueryRunning = false;
@@ -819,7 +818,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 !memory.isExpired &&
                 (memory.ownerId == null || memory.ownerId == userId))
             .toList(growable: false);
-        _profileOwnMemoriesLoaded = true;
       });
       _worldTileProjectionRequest++;
       unawaited(_refreshWorldTilePositions());
@@ -854,7 +852,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       setState(() {
         _profileOwnMemories = byId.values.toList(growable: false)
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        _profileOwnMemoriesLoaded = true;
       });
       _worldTileProjectionRequest++;
       unawaited(_refreshWorldTilePositions());
@@ -870,7 +867,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 !memory.isExpired &&
                 (memory.ownerId == null || memory.ownerId == userId))
             .toList(growable: false);
-        _profileOwnMemoriesLoaded = true;
       });
       _worldTileProjectionRequest++;
       unawaited(_refreshWorldTilePositions());
@@ -945,7 +941,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _visibleDiscoveryCount = 0;
       _visibleDiscoverySignature = '';
       if (widget.profilePreview) {
-        _profileOwnMemoriesLoaded = false;
         _worldTilePositions = const <_WorldTilePosition>[];
         _densityPositions = const <_MemoryDensityPosition>[];
         _densityCells = const <MemoryMapDensityCell>[];
@@ -992,7 +987,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       if (widget.profilePreview) {
         // Refresh the owner's server-backed list too, so deleted or newly
         // created personal memories cannot leave stale pins on the profile.
-        _profileOwnMemoriesLoaded = false;
         _worldTilePositions = const <_WorldTilePosition>[];
         unawaited(_loadProfileOwnMemories());
       } else {
