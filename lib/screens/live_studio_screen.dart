@@ -31,6 +31,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   MediaStream? _localStream;
   Timer? _pollTimer;
   Timer? _heartbeatTimer;
+  Timer? _earningsTimer;
   int? _liveId;
   bool _starting = true;
   bool _live = false;
@@ -40,6 +41,12 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   int _viewerCount = 0;
   int _connectedViewerCount = 0;
   bool _polling = false;
+  bool _earningsLoading = false;
+  int _giftCount = 0;
+  int _totalGiftCoins = 0;
+  int _pendingGiftCoins = 0;
+  int _settledGiftCoins = 0;
+  int _legacyGiftCoins = 0;
   bool _turnAvailable = false;
   List<Map<String, dynamic>> _iceServers = <Map<String, dynamic>>[
     <String, dynamic>{'urls': <String>['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']},
@@ -49,7 +56,99 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   void initState() {
     super.initState();
     _boot();
+    unawaited(_loadCreatorEarnings());
   }
+
+  Future<void> _loadCreatorEarnings() async {
+    if (_earningsLoading) return;
+    _earningsLoading = true;
+    try {
+      final result = await widget.economy.getCreatorEarnings(limit: 10);
+      if (!mounted) return;
+      setState(() {
+        _giftCount = _readEarningsInt(result, 'gift_count');
+        _totalGiftCoins = _readEarningsInt(result, 'total_gift_coins');
+        _pendingGiftCoins = _readEarningsInt(result, 'pending_gift_coins');
+        _settledGiftCoins = _readEarningsInt(result, 'settled_gift_coins');
+        _legacyGiftCoins = _readEarningsInt(result, 'legacy_gift_coins');
+      });
+    } catch (_) {
+      // Creator earnings are supplementary to streaming; retain last good values.
+    } finally {
+      _earningsLoading = false;
+    }
+  }
+
+  int _readEarningsInt(Map<String, dynamic> result, String key) =>
+      int.tryParse('${result[key] ?? ''}') ?? 0;
+
+  Future<void> _showCreatorEarnings() async {
+    await _loadCreatorEarnings();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF10231F),
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'YAYINCI HEDİYE KAZANÇLARI',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .6,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _earningsMetric('Toplam hediye jetonu', _totalGiftCoins),
+              _earningsMetric('Bekleyen hediye jetonu', _pendingGiftCoins),
+              _earningsMetric('Tamamlanan hediye jetonu', _settledGiftCoins),
+              _earningsMetric('Eski dönem hediyeleri', _legacyGiftCoins),
+              const SizedBox(height: 8),
+              Text(
+                '$_giftCount hediye kaydı',
+                style: const TextStyle(color: Colors.white60, fontSize: 11),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .06),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: BenTokens.gold.withValues(alpha: .28)),
+                ),
+                child: const Text(
+                  'Bu tutarlar hediye jetonudur; nakit bakiye veya çekilebilir para değildir. Para çekme özelliği henüz aktif değil.',
+                  style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _earningsMetric(String label, int value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ),
+            Text(
+              '🪙 $value',
+              style: const TextStyle(color: BenTokens.gold, fontWeight: FontWeight.w900, fontSize: 13),
+            ),
+          ],
+        ),
+      );
 
   Future<void> _boot() async {
     try {
@@ -95,6 +194,11 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       _status = 'CANLI • bağlantılar bekleniyor';
       _pollTimer = Timer.periodic(const Duration(milliseconds: 1100), (_) => _pollSignalsAndPeers());
       _heartbeatTimer = Timer.periodic(const Duration(seconds: 12), (_) => _heartbeat());
+      _earningsTimer?.cancel();
+      _earningsTimer = Timer.periodic(
+        const Duration(seconds: 20),
+        (_) => unawaited(_loadCreatorEarnings()),
+      );
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) {
@@ -276,6 +380,8 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     _live = false;
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
+    _earningsTimer?.cancel();
+    unawaited(_loadCreatorEarnings());
     for (final id in _peers.keys.toList()) { await _closePeer(id); }
     if (mounted) Navigator.pop(context);
   }
@@ -307,6 +413,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     }
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
+    _earningsTimer?.cancel();
     for (final pc in _peers.values) { pc.close(); pc.dispose(); }
     for (final track in _localStream?.getTracks() ?? const <MediaStreamTrack>[]) { track.stop(); }
     _localStream?.dispose();
@@ -394,6 +501,21 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
                             color: Colors.white,
                             fontWeight: FontWeight.w900,
                           ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _showCreatorEarnings,
+                        style: TextButton.styleFrom(
+                          foregroundColor: BenTokens.gold,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.card_giftcard_rounded, size: 16),
+                        label: Text(
+                          _earningsLoading && _giftCount == 0
+                              ? 'Kazanç'
+                              : '$_pendingGiftCoins',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
                         ),
                       ),
                       if (_live)
