@@ -85,6 +85,11 @@ $pdo->exec("INSERT INTO live_gifts(live_id,sender_id,receiver_id,gift_key,amount
   (32,1,3,'rose',10),
   (32,2,3,'diamond',100)");
 
+$pdo->exec("INSERT INTO creator_earnings_ledger(
+  live_gift_id,creator_user_id,sender_user_id,live_id,gift_key,quantity,gross_coin_amount
+)
+SELECT id,receiver_id,sender_id,live_id,gift_key,quantity,amount FROM live_gifts");
+
 $pdo->exec("INSERT INTO notification_devices(user_id,device_id,platform,label) VALUES
   (1,'deleted-device-identifier','ios','Deleted iPhone'),
   (2,'other-device-identifier','android','Other Android')");
@@ -164,6 +169,8 @@ try {
   expect_true(row_count($pdo,'live_chat_messages','user_id=2 AND live_id=32') === 1, 'Unrelated live chat message was removed.');
   expect_true(row_count($pdo,'live_gifts','sender_id=1 OR receiver_id=1 OR live_id=31') === 0, 'Live gift records tied to the deleted account remain.');
   expect_true(row_count($pdo,'live_gifts','live_id=32 AND sender_id=2 AND receiver_id=3') === 1, 'Unrelated live gift was removed.');
+  expect_true(row_count($pdo,'creator_earnings_ledger','creator_user_id=1 OR sender_user_id=1 OR live_id=31') === 0, 'Creator reward records tied to deleted account or live remain.');
+  expect_true(row_count($pdo,'creator_earnings_ledger','live_id=32 AND creator_user_id=3 AND sender_user_id=2') === 1, 'Unrelated creator reward record was removed.');
   expect_true(row_count($pdo,'notification_devices','user_id=1') === 0, 'Deleted account device registrations remain.');
   expect_true(row_count($pdo,'notification_devices','user_id=2') === 1, 'Another account device registration was removed.');
   expect_true(row_count($pdo,'user_privacy_settings','user_id=1') === 0, 'Deleted account privacy settings remain.');
