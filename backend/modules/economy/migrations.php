@@ -15,5 +15,8 @@ function ben_economy_schema_migrations(): array {
       3 => 'ALTER TABLE live_gifts ADD COLUMN idempotency_key TEXT',
       4 => 'CREATE UNIQUE INDEX IF NOT EXISTS idx_live_gifts_sender_request ON live_gifts(sender_id,idempotency_key) WHERE idempotency_key IS NOT NULL',
     ],
+    '017_live_gift_quantity' => [
+      1 => 'ALTER TABLE live_gifts ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 99)',
+    ],
   ];
 }
