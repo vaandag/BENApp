@@ -11,6 +11,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
+import '../features/world/domain/world_location.dart';
 import '../features/world/domain/map_cluster_projection.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
@@ -128,6 +129,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   final LocationService _locationService = LocationService();
   late final WorldRegionResolver _regionResolver;
   String? _currentRegionLabel;
+  WorldRegion? _currentWorldRegion;
+  WorldPlace? _activeWorldPlace;
   final TextEditingController _placeSearchController = TextEditingController();
   List<WorldPlace> _placeSearchResults = const <WorldPlace>[];
   WorldPlaceBounds? _selectedPlaceBounds;
@@ -751,6 +754,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _selectedMemory = null;
       _selectedPlaceBounds = place.bounds;
       _selectedPlaceName = place.name;
+      _activeWorldPlace = place;
       _visibleDiscoveryMemories = const <Memory>[];
       _visibleDiscoveryCount = 0;
       _visibleDiscoverySignature = '';
@@ -877,8 +881,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       onResolved: (region) {
         if (!mounted) return;
         final label = region.region.trim();
-        if (label.isNotEmpty && label != _currentRegionLabel) {
-          setState(() => _currentRegionLabel = label);
+        final changed = label != _currentRegionLabel ||
+            region.country != _currentWorldRegion?.country;
+        if (changed) {
+          setState(() {
+            _currentWorldRegion = region;
+            _currentRegionLabel = label.isNotEmpty ? label : null;
+          });
+        } else {
+          _currentWorldRegion = region;
         }
       },
     );
@@ -1453,6 +1464,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             onTap: _flyToNearestMemory,
                             onExploreAll: _openViewportGallery,
                             onExploreWorld: _openWorldOverview,
+                            countryCode: _currentWorldRegion?.country,
+                            regionName: _currentWorldRegion?.region,
+                            placeName: _selectedPlaceName,
+                            onExploreCountry: _openCountryOverview,
+                            onExploreCity: _openCityOverview,
+                            onExplorePlace: _openSelectedPlaceOverview,
                             count: _visibleDiscoveryCount,
                           )
                         : _NearbyMemoriesShelf(
@@ -1462,6 +1479,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             count: _visibleDiscoveryCount,
                             openingAll: _worldGalleryOpening,
                             placeName: _selectedPlaceName,
+                            countryCode: _currentWorldRegion?.country,
+                            regionName: _currentWorldRegion?.region,
+                            onExploreWorld: _openWorldOverview,
+                            onExploreCountry: _openCountryOverview,
+                            onExploreCity: _openCityOverview,
+                            onExplorePlace: _openSelectedPlaceOverview,
                             onOpenAll: _openViewportGallery,
                             onSelect: (memory) => _selectMemory(memory.id),
                           ))
@@ -2444,6 +2467,113 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
 
+
+  Future<void> _openCountryOverview() async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    _discoveryRequestId++;
+    _worldGalleryRequestId++;
+    setState(() {
+      _selectedMemory = null;
+      _selectedPlaceBounds = null;
+      _selectedPlaceName = null;
+      _activeWorldPlace = null;
+      _worldGalleryOpen = false;
+      _worldGalleryOpening = false;
+      _worldGalleryLoadingMore = false;
+      _worldGalleryHasMore = false;
+      _worldGalleryMemories = const <Memory>[];
+      _visibleDiscoveryMemories = const <Memory>[];
+      _visibleDiscoveryCount = 0;
+      _visibleDiscoverySignature = '';
+    });
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(target:_target,zoom:4.8,tilt:0,bearing:0),
+        ),
+        duration: const Duration(milliseconds:760),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Ülke görünümü açılamadı.')),
+      );
+    }
+  }
+
+  Future<void> _openCityOverview() async {
+    final region = _currentWorldRegion;
+    if (region == null) return;
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    final repository = widget.worldRepository;
+    if (repository is WorldPlaceSearchRepositoryContract) {
+      try {
+        final candidates = await repository.searchPlaces(
+          '${region.region}, ${region.country}',
+          limit: 6,
+        );
+        final place = candidates.where((candidate) {
+          final category = candidate.category.toLowerCase();
+          return category == 'city' ||
+              category == 'administrative' ||
+              category == 'municipality' ||
+              candidate.name.toLowerCase() == region.region.toLowerCase();
+        }).firstOrNull;
+        if (!mounted || !_isUsableController(controller)) return;
+        if (place != null) {
+          _discoveryRequestId++;
+          _worldGalleryRequestId++;
+          setState(() {
+            _selectedMemory = null;
+            _selectedPlaceBounds = null;
+            _selectedPlaceName = null;
+            _activeWorldPlace = null;
+            _worldGalleryOpen = false;
+            _worldGalleryOpening = false;
+            _worldGalleryLoadingMore = false;
+            _worldGalleryHasMore = false;
+            _worldGalleryMemories = const <Memory>[];
+            _visibleDiscoveryMemories = const <Memory>[];
+            _visibleDiscoveryCount = 0;
+            _visibleDiscoverySignature = '';
+          });
+          await controller.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target:LatLng(place.latitude,place.longitude),
+                zoom:11.4,tilt:36,bearing:_bearing,
+              ),
+            ),
+            duration:const Duration(milliseconds:820),
+          );
+          return;
+        }
+      } catch (_) {
+        // A city search failure falls back to the current viewport center.
+      }
+    }
+
+    setState(() {
+      _selectedPlaceBounds = null;
+      _selectedPlaceName = null;
+      _activeWorldPlace = null;
+    });
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(target:_target,zoom:11.4,tilt:36,bearing:_bearing),
+      ),
+      duration:const Duration(milliseconds:820),
+    );
+  }
+
+  Future<void> _openSelectedPlaceOverview() async {
+    final place = _activeWorldPlace;
+    if (place != null) await _selectPlace(place);
+  }
+
   Future<void> _openWorldOverview() async {
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
@@ -2455,6 +2585,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _selectedMemory = null;
       _selectedPlaceBounds = null;
       _selectedPlaceName = null;
+      _activeWorldPlace = null;
       _worldGalleryOpen = false;
       _worldGalleryOpening = false;
       _worldGalleryLoadingMore = false;
@@ -3614,6 +3745,121 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
       );
 }
 
+
+class _MapExplorerCrumbs extends StatelessWidget {
+  const _MapExplorerCrumbs({
+    required this.countryCode,
+    required this.regionName,
+    required this.placeName,
+    required this.onWorld,
+    required this.onCountry,
+    required this.onCity,
+    required this.onPlace,
+    this.onMemories,
+  });
+
+  final String? countryCode;
+  final String? regionName;
+  final String? placeName;
+  final VoidCallback onWorld;
+  final VoidCallback onCountry;
+  final VoidCallback onCity;
+  final VoidCallback onPlace;
+  final VoidCallback? onMemories;
+
+  String _flag(String? code) {
+    final normalized = (code ?? '').trim().toUpperCase();
+    if (normalized.length != 2 ||
+        normalized.codeUnits.any((unit) => unit < 65 || unit > 90)) {
+      return '🌐';
+    }
+    return String.fromCharCodes(normalized.codeUnits.map(
+      (unit) => 0x1F1E6 + unit - 65,
+    ));
+  }
+
+  Widget _chip({
+    required String label,
+    required VoidCallback onTap,
+    bool active = false,
+    IconData? icon,
+  }) => Padding(
+    padding: const EdgeInsets.only(right: 5),
+    child: Material(
+      color: active
+          ? BenTokens.cyan.withValues(alpha: .17)
+          : Colors.white.withValues(alpha: .055),
+      borderRadius: BorderRadius.circular(99),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(99),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(
+              color: active
+                  ? BenTokens.cyan.withValues(alpha: .42)
+                  : Colors.white.withValues(alpha: .09),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 10, color: active ? BenTokens.cyan : Colors.white70),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: active ? BenTokens.cyanBright : Colors.white70,
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 30,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      children: [
+        _chip(label: 'DÜNYA', icon: Icons.public_rounded, onTap: onWorld),
+        if (countryCode?.trim().isNotEmpty == true)
+          _chip(
+            label: _flag(countryCode) + ' ' + countryCode!.toUpperCase(),
+            onTap: onCountry,
+          ),
+        if (regionName?.trim().isNotEmpty == true)
+          _chip(
+            label: regionName!.toUpperCase(),
+            icon: Icons.location_city_rounded,
+            active: placeName == null,
+            onTap: onCity,
+          ),
+        if (placeName?.trim().isNotEmpty == true)
+          _chip(
+            label: placeName!.toUpperCase(),
+            icon: Icons.place_rounded,
+            active: true,
+            onTap: onPlace,
+          ),
+        if (onMemories != null)
+          _chip(label: 'ANI KÜMESİ', icon: Icons.grid_view_rounded, onTap: onMemories!),
+      ],
+    ),
+  );
+}
+
 class _MapPinLegend extends StatelessWidget {
   final String? regionName;
   const _MapPinLegend({this.regionName});
@@ -3793,6 +4039,12 @@ class _NearbyMemoriesShelf extends StatelessWidget {
   final int count;
   final bool openingAll;
   final String? placeName;
+  final String? countryCode;
+  final String? regionName;
+  final VoidCallback onExploreWorld;
+  final VoidCallback onExploreCountry;
+  final VoidCallback onExploreCity;
+  final VoidCallback onExplorePlace;
   final VoidCallback onOpenAll;
   final ValueChanged<Memory> onSelect;
 
@@ -3803,6 +4055,12 @@ class _NearbyMemoriesShelf extends StatelessWidget {
     required this.count,
     required this.openingAll,
     this.placeName,
+    this.countryCode,
+    this.regionName,
+    required this.onExploreWorld,
+    required this.onExploreCountry,
+    required this.onExploreCity,
+    required this.onExplorePlace,
     required this.onOpenAll,
     required this.onSelect,
   });
@@ -3916,6 +4174,17 @@ class _NearbyMemoriesShelf extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 2),
+              _MapExplorerCrumbs(
+                countryCode: countryCode,
+                regionName: regionName,
+                placeName: placeName,
+                onWorld: onExploreWorld,
+                onCountry: onExploreCountry,
+                onCity: onExploreCity,
+                onPlace: onExplorePlace,
+                onMemories: onOpenAll,
               ),
               const SizedBox(height: 9),
               SizedBox(
@@ -4054,12 +4323,24 @@ class _WorldHint extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onExploreAll;
   final VoidCallback onExploreWorld;
+  final VoidCallback onExploreCountry;
+  final VoidCallback onExploreCity;
+  final VoidCallback onExplorePlace;
+  final String? countryCode;
+  final String? regionName;
+  final String? placeName;
   final int count;
   const _WorldHint({
     super.key,
     required this.onTap,
     required this.count,
     required this.onExploreWorld,
+    required this.onExploreCountry,
+    required this.onExploreCity,
+    required this.onExplorePlace,
+    this.countryCode,
+    this.regionName,
+    this.placeName,
     this.onExploreAll,
   });
 
@@ -4095,6 +4376,17 @@ class _WorldHint extends StatelessWidget {
                       Text(
                         count > 0 ? 'Bölgedeki anıların tamamını keşfet' : 'En yakın anıyı keşfet',
                         style: TextStyle(color: Colors.white.withValues(alpha: .60), fontSize: 10.5, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 9),
+                      _MapExplorerCrumbs(
+                        countryCode: countryCode,
+                        regionName: regionName,
+                        placeName: placeName,
+                        onWorld: onExploreWorld,
+                        onCountry: onExploreCountry,
+                        onCity: onExploreCity,
+                        onPlace: onExplorePlace,
+                        onMemories: count > 0 ? onExploreAll : null,
                       ),
                     ],
                   ),

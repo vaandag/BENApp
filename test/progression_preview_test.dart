@@ -11,8 +11,8 @@ void main() {
         'earned_badges': 4,
         'total_badges': 10,
         'badges': [
-          {'id': 'first_memory', 'name': 'İlk Anı', 'earned': true},
-          {'id': 'memory_10', 'name': 'Anı Avcısı', 'earned': false},
+          {'id': 'first_memory', 'name': 'İlk Anı', 'description': 'İlk kalıcı anı', 'current': 1, 'target': 1, 'progress': 1.0, 'earned': true},
+          {'id': 'memory_10', 'name': 'Anı Avcısı', 'description': '10 kalıcı anı', 'current': 3, 'target': 10, 'progress': 0.3, 'earned': false},
           {'id': 'memory_50', 'name': 'Anı Mimarı', 'earned': false},
           {'id': 'first_story', 'name': 'İlk Story', 'earned': true},
           {'id': 'first_comment', 'name': 'Sohbete Katıl', 'earned': true},
@@ -32,7 +32,12 @@ void main() {
         'Sohbete Katıl',
       ]);
       expect(preview.badges.first.earned, isTrue);
+      expect(preview.badges.first.current, 1);
+      expect(preview.badges.first.target, 1);
       expect(preview.badges[1].earned, isFalse);
+      expect(preview.badges[1].current, 3);
+      expect(preview.badges[1].target, 10);
+      expect(preview.badges[1].progress, closeTo(0.3, 0.000001));
     });
 
     test('handles empty or malformed progression safely', () {

@@ -4,11 +4,19 @@ final class ProgressionBadgePreview {
     required this.id,
     required this.name,
     required this.earned,
+    this.description = '',
+    this.current = 0,
+    this.target = 0,
+    this.progress = 0,
   });
 
   final String id;
   final String name;
   final bool earned;
+  final String description;
+  final int current;
+  final int target;
+  final double progress;
 }
 
 final class ProgressionPreview {
@@ -42,6 +50,12 @@ final class ProgressionPreview {
               id: '${badge['id'] ?? ''}'.trim(),
               name: '${badge['name'] ?? ''}'.trim(),
               earned: badge['earned'] == true,
+              description: '${badge['description'] ?? ''}'.trim(),
+              current: _readInt(badge['current']),
+              target: _readInt(badge['target']),
+              progress: (badge['progress'] is num
+                  ? (badge['progress'] as num).toDouble()
+                  : 0.0).clamp(0.0, 1.0).toDouble(),
             );
           }).where((badge) => badge.id.isNotEmpty && badge.name.isNotEmpty).toList()
         : <ProgressionBadgePreview>[];

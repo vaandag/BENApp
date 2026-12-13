@@ -1358,6 +1358,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           mediaRepository: widget.mediaRepository,
                           onOpenMemory: _showMemory,
                           onOpenMap: widget.onOpenMap,
+                          progressionRepository: widget.socialRepository,
                         ),
                         const SizedBox(height: 20),
                         _SectionHeading(

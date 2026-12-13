@@ -3,26 +3,58 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../features/memories/domain/memory_tree_projection.dart';
+import '../features/progression/domain/progression_preview.dart';
+import '../features/social/domain/social_repository_contract.dart';
 import '../models/memory.dart';
 import 'ben_cosmic_backdrop.dart';
 
-class BenMemoryTreeSection extends StatelessWidget {
+class BenMemoryTreeSection extends StatefulWidget {
   const BenMemoryTreeSection({
     super.key,
     required this.memories,
     required this.mediaRepository,
     required this.onOpenMemory,
     required this.onOpenMap,
+    required this.progressionRepository,
   });
 
   final List<Memory> memories;
   final MediaRepositoryContract mediaRepository;
   final ValueChanged<Memory> onOpenMemory;
   final VoidCallback onOpenMap;
+  final SocialRepositoryContract progressionRepository;
+
+  @override
+  State<BenMemoryTreeSection> createState() => _BenMemoryTreeSectionState();
+}
+
+class _BenMemoryTreeSectionState extends State<BenMemoryTreeSection> {
+  ProgressionPreview? _progression;
+  bool _progressionLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProgression();
+  }
+
+  Future<void> _loadProgression() async {
+    try {
+      final payload = await widget.progressionRepository.getProgression();
+      if (!mounted) return;
+      setState(() {
+        _progression = ProgressionPreview.fromJson(payload);
+        _progressionLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _progressionLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final tree = MemoryTreeProjection.fromMemories(memories);
+    final tree = MemoryTreeProjection.fromMemories(widget.memories);
     final latest = tree.memories.take(5).toList(growable: false);
 
     return Container(
@@ -108,6 +140,11 @@ class BenMemoryTreeSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          _TreeBadgeMilestones(
+            progression: _progression,
+            loading: _progressionLoading,
+          ),
+          const SizedBox(height: 12),
           if (latest.isEmpty)
             Container(
               width: double.infinity,
@@ -168,8 +205,8 @@ class BenMemoryTreeSection extends StatelessWidget {
                   final memory = latest[index];
                   return _TreePreviewLeaf(
                     memory: memory,
-                    mediaRepository: mediaRepository,
-                    onTap: () => onOpenMemory(memory),
+                    mediaRepository: widget.mediaRepository,
+                    onTap: () => widget.onOpenMemory(memory),
                   );
                 },
               ),
@@ -181,7 +218,7 @@ class BenMemoryTreeSection extends StatelessWidget {
               if (tree.locatedCount > 0)
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: onOpenMap,
+                    onPressed: widget.onOpenMap,
                     icon: const Icon(Icons.public_rounded, size: 15),
                     label: const Text('Haritadaki izler'),
                     style: OutlinedButton.styleFrom(
@@ -228,9 +265,10 @@ class BenMemoryTreeSection extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => BenMemoryTreeScreen(
           tree: tree,
-          mediaRepository: mediaRepository,
-          onOpenMemory: onOpenMemory,
-          onOpenMap: onOpenMap,
+          mediaRepository: widget.mediaRepository,
+          onOpenMemory: widget.onOpenMemory,
+          onOpenMap: widget.onOpenMap,
+          progression: _progression,
         ),
       ),
     );
@@ -244,12 +282,14 @@ class BenMemoryTreeScreen extends StatelessWidget {
     required this.mediaRepository,
     required this.onOpenMemory,
     required this.onOpenMap,
+    this.progression,
   });
 
   final MemoryTreeProjection tree;
   final MediaRepositoryContract mediaRepository;
   final ValueChanged<Memory> onOpenMemory;
   final VoidCallback onOpenMap;
+  final ProgressionPreview? progression;
 
   @override
   Widget build(BuildContext context) {
@@ -320,7 +360,7 @@ class BenMemoryTreeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _TreeOverview(tree: tree),
+                        _TreeOverview(tree: tree, progression: progression),
                         const SizedBox(height: 17),
                         if (tree.years.isEmpty)
                           const _TreeEmptyState()
@@ -358,10 +398,158 @@ class BenMemoryTreeScreen extends StatelessWidget {
   }
 }
 
+
+class _TreeBadgeMilestones extends StatelessWidget {
+  const _TreeBadgeMilestones({
+    required this.progression,
+    this.loading = false,
+  });
+
+  final ProgressionPreview? progression;
+  final bool loading;
+
+  static const _treeBadgeIds = <String>{
+    'first_memory',
+    'memory_10',
+    'memory_50',
+    'time_keeper',
+    'world_mapper',
+  };
+
+  IconData _icon(String id) => switch (id) {
+    'first_memory' => Icons.flag_rounded,
+    'memory_10' => Icons.collections_bookmark_rounded,
+    'memory_50' => Icons.auto_awesome_rounded,
+    'time_keeper' => Icons.history_rounded,
+    'world_mapper' => Icons.public_rounded,
+    _ => Icons.workspace_premium_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final badges = progression?.badges
+        .where((badge) => _treeBadgeIds.contains(badge.id))
+        .toList(growable: false) ?? const <ProgressionBadgePreview>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'AĞACININ ROZET YOLU',
+                style: TextStyle(
+                  color: BenTokens.gold,
+                  fontSize: 9,
+                  letterSpacing: .8,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            if (progression != null)
+              Text(
+                '${progression!.earnedBadges}/${progression!.totalBadges} kazanıldı',
+                style: const TextStyle(
+                  color: BenTokens.muted,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: LinearProgressIndicator(minHeight: 3),
+          )
+        else if (badges.isEmpty)
+          const Text(
+            'Rozet ilerlemesi şu an görüntülenemiyor.',
+            style: TextStyle(color: BenTokens.muted, fontSize: 10),
+          )
+        else
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: badges.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 7),
+              itemBuilder: (context, index) {
+                final badge = badges[index];
+                final color = badge.earned ? BenTokens.gold : BenTokens.cyan;
+                final current = badge.target > 0
+                    ? badge.current.clamp(0, badge.target)
+                    : badge.current;
+                final targetLabel = badge.target > 0
+                    ? '${current}/${badge.target}'
+                    : badge.earned ? 'Kazanıldı' : 'Devam ediyor';
+                return Container(
+                  width: 142,
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: BenTokens.ink.withValues(alpha: .24),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: color.withValues(alpha: .23)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(_icon(badge.id), color: color, size: 15),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              badge.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: BenTokens.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          if (badge.earned)
+                            Icon(Icons.check_circle_rounded,color:color,size:12),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(
+                        targetLabel,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: badge.progress,
+                          minHeight: 4,
+                          backgroundColor: Colors.white.withValues(alpha: .09),
+                          valueColor: AlwaysStoppedAnimation<Color>(color),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _TreeOverview extends StatelessWidget {
-  const _TreeOverview({required this.tree});
+  const _TreeOverview({required this.tree, this.progression});
 
   final MemoryTreeProjection tree;
+  final ProgressionPreview? progression;
 
   @override
   Widget build(BuildContext context) {
@@ -411,6 +599,8 @@ class _TreeOverview extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          _TreeBadgeMilestones(progression: progression, loading: false),
           const SizedBox(height: 11),
           const Text(
             'Story paylaşımların ayrı arşivinde kalır. Burada yalnızca kalıcı anıların, oluşturuldukları yıl ve ay sırasıyla yer alır.',
