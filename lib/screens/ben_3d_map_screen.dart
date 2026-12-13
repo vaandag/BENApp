@@ -1437,6 +1437,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             key: const ValueKey('world-hint'),
                             onTap: _flyToNearestMemory,
                             onExploreAll: _openViewportGallery,
+                            onExploreWorld: _openWorldOverview,
                             count: _visibleDiscoveryCount,
                           )
                         : _NearbyMemoriesShelf(
@@ -2341,6 +2342,54 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!mounted || _selectedMemory == null) return;
     setState(() => _selectedMemory = null);
     unawaited(_refreshVisibleDiscoveries());
+  }
+
+
+  Future<void> _openWorldOverview() async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    _discoveryRequestId++;
+    _worldGalleryRequestId++;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _selectedMemory = null;
+      _selectedPlaceBounds = null;
+      _selectedPlaceName = null;
+      _worldGalleryOpen = false;
+      _worldGalleryOpening = false;
+      _worldGalleryLoadingMore = false;
+      _worldGalleryHasMore = false;
+      _worldGalleryMemories = const <Memory>[];
+      _visibleDiscoveryMemories = const <Memory>[];
+      _visibleDiscoveryCount = 0;
+      _visibleDiscoverySignature = '';
+      _placeSearchExpanded = false;
+      _placeSearchResults = const <WorldPlace>[];
+      _placeSearchNotice = null;
+      _placeSearchPerformed = false;
+    });
+
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          const CameraPosition(
+            target: LatLng(18, 0),
+            zoom: 3.2,
+            tilt: 0,
+            bearing: 0,
+          ),
+        ),
+        duration: const Duration(milliseconds: 900),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Dünya görünümü şu anda açılamadı. Tekrar dene.'),
+        ),
+      );
+    }
   }
 
   Future<void> _flyToNearestMemory() async {
@@ -3864,8 +3913,15 @@ class _NearbyMemoriesShelf extends StatelessWidget {
 class _WorldHint extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onExploreAll;
+  final VoidCallback onExploreWorld;
   final int count;
-  const _WorldHint({super.key, required this.onTap, required this.count, this.onExploreAll});
+  const _WorldHint({
+    super.key,
+    required this.onTap,
+    required this.count,
+    required this.onExploreWorld,
+    this.onExploreAll,
+  });
 
   @override
   Widget build(BuildContext context) => Material(
@@ -3903,7 +3959,21 @@ class _WorldHint extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.arrow_forward_rounded, color: BenTokens.cyan),
+                if (count > 0)
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: BenTokens.cyan,
+                  )
+                else
+                  IconButton(
+                    tooltip: 'Dünya görünümü',
+                    onPressed: onExploreWorld,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.public_rounded,
+                      color: BenTokens.cyan,
+                    ),
+                  ),
               ],
             ),
           ),
