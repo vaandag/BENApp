@@ -284,7 +284,8 @@ function ben_get_creator_earnings(PDO $pdo, int $creatorId, int $limit = 30): ar
     "SELECT COUNT(*) AS gift_count,
        COALESCE(SUM(gross_coin_amount),0) AS total_gift_coins,
        COALESCE(SUM(CASE WHEN status='pending' THEN gross_coin_amount ELSE 0 END),0) AS pending_gift_coins,
-       COALESCE(SUM(CASE WHEN status='settled' THEN gross_coin_amount ELSE 0 END),0) AS settled_gift_coins
+       COALESCE(SUM(CASE WHEN status='settled' THEN gross_coin_amount ELSE 0 END),0) AS settled_gift_coins,
+       COALESCE(SUM(CASE WHEN status='legacy' THEN gross_coin_amount ELSE 0 END),0) AS legacy_gift_coins
      FROM creator_earnings_ledger WHERE creator_user_id=?"
   );
   $summary->execute([$creatorId]);
@@ -307,6 +308,7 @@ function ben_get_creator_earnings(PDO $pdo, int $creatorId, int $limit = 30): ar
     'total_gift_coins' => (int)($totals['total_gift_coins'] ?? 0),
     'pending_gift_coins' => (int)($totals['pending_gift_coins'] ?? 0),
     'settled_gift_coins' => (int)($totals['settled_gift_coins'] ?? 0),
+    'legacy_gift_coins' => (int)($totals['legacy_gift_coins'] ?? 0),
     'withdrawable_amount' => 0,
     'cash_payout_enabled' => false,
     'unit' => 'gift_coin',
