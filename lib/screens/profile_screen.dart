@@ -3788,21 +3788,6 @@ String _memoryTypeLabel(MemoryType type) {
   }
 }
 
-IconData _memoryTypeIcon(MemoryType type) {
-  switch (type) {
-    case MemoryType.photo:
-      return Icons.photo_rounded;
-    case MemoryType.video:
-      return Icons.play_circle_fill_rounded;
-    case MemoryType.text:
-      return Icons.article_rounded;
-    case MemoryType.music:
-      return Icons.music_note_rounded;
-    case MemoryType.location:
-      return Icons.place_rounded;
-  }
-}
-
 String _memoryCardTitle(Memory memory) {
   if (memory.title?.trim().isNotEmpty == true) return memory.title!.trim();
   if (memory.hasText) return memory.text!.trim();
