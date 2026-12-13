@@ -196,13 +196,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _MapContentFilter.memories => 'memory',
       };
 
-  List<Memory> get _mapMemories => switch (_contentFilter) {
-        _MapContentFilter.all => _locatedMemories,
-        _MapContentFilter.stories =>
-          _locatedMemories.where((memory) => memory.isStory).toList(growable: false),
-        _MapContentFilter.memories =>
-          _locatedMemories.where((memory) => !memory.isStory).toList(growable: false),
-      };
+  List<Memory> get _mapMemories => widget.profilePreview
+      ? _locatedMemories
+      : switch (_contentFilter) {
+          _MapContentFilter.all => _locatedMemories,
+          _MapContentFilter.stories =>
+            _locatedMemories.where((memory) => memory.isStory).toList(growable: false),
+          _MapContentFilter.memories =>
+            _locatedMemories.where((memory) => !memory.isStory).toList(growable: false),
+        };
 
   void _setContentFilter(_MapContentFilter filter) {
     if (_contentFilter == filter || !mounted) return;
@@ -330,6 +332,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       });
       _worldTileProjectionRequest++;
       unawaited(_refreshWorldTilePositions());
+      unawaited(_refreshMemoryDensity());
       unawaited(_refreshVisibleDiscoveries());
     } catch (_) {
       // Keep the last good viewport data (or the local feed fallback) during
@@ -346,9 +349,57 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
 
+  List<MemoryMapDensityCell> _buildPersonalDensityCells(double cellSize) {
+    final groups = <(int, int), List<Memory>>{};
+    for (final memory in _profileOwnMemories) {
+      final latitude = memory.latitude;
+      final longitude = memory.longitude;
+      if (memory.isExpired ||
+          !memory.hasLocation ||
+          latitude == null ||
+          longitude == null ||
+          !latitude.isFinite ||
+          !longitude.isFinite ||
+          latitude.abs() > 90 ||
+          longitude.abs() > 180) {
+        continue;
+      }
+
+      final latitudeCell = (latitude / cellSize).floor();
+      final longitudeScale = math
+          .cos(latitude * math.pi / 180)
+          .abs()
+          .clamp(.05, 1.0)
+          .toDouble();
+      final longitudeCellSize = cellSize / longitudeScale;
+      final longitudeCell = (longitude / longitudeCellSize).floor();
+      (groups[(latitudeCell, longitudeCell)] ??= <Memory>[]).add(memory);
+    }
+
+    final cells = groups.values.map((memories) {
+      final latitude = memories.fold<double>(
+            0,
+            (sum, memory) => sum + memory.latitude!,
+          ) /
+          memories.length;
+      final longitude = memories.fold<double>(
+            0,
+            (sum, memory) => sum + memory.longitude!,
+          ) /
+          memories.length;
+      return MemoryMapDensityCell(
+        latitude: latitude,
+        longitude: longitude,
+        count: memories.length,
+      );
+    }).toList()
+      ..sort((a, b) => b.count.compareTo(a.count));
+
+    return cells.take(240).toList(growable: false);
+  }
+
   Future<void> _refreshMemoryDensity() async {
-    if (widget.profilePreview ||
-        !_showMemoryLayer ||
+    if (!_showMemoryLayer ||
         !_styleReady ||
         !mounted ||
         _zoom > 13.5) {
@@ -368,7 +419,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     final controller = _controller;
     if (controller == null ||
         !_isUsableController(controller) ||
-        _memoryRepository is! MemoryMapRepositoryContract) {
+        (!widget.profilePreview &&
+            _memoryRepository is! MemoryMapRepositoryContract)) {
       return;
     }
     if (_densityQueryRunning) {
@@ -380,6 +432,36 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _densityQueryRunning = true;
     final requestId = ++_densityRequestId;
     try {
+      if (widget.profilePreview) {
+        final cellSize = (0.025 * math.pow(2, (12 - _zoom) / 2))
+            .clamp(0.006, 1.0)
+            .toDouble();
+        final signature = 'personal:' +
+            _profileOwnMemories
+                .map((memory) => '${memory.id}:${memory.latitude}:${memory.longitude}')
+                .join('|') +
+            ':' +
+            cellSize.toStringAsFixed(4);
+        if (_densityQuerySucceeded && signature == _densityQuerySignature) {
+          await _projectMemoryDensity(controller, requestId);
+          return;
+        }
+        if (!mounted ||
+            !_isUsableController(controller) ||
+            requestId != _densityRequestId ||
+            !_showMemoryLayer ||
+            _zoom > 13.5) {
+          return;
+        }
+        setState(() {
+          _densityCells = _buildPersonalDensityCells(cellSize);
+          _densityQuerySignature = signature;
+          _densityQuerySucceeded = true;
+        });
+        await _projectMemoryDensity(controller, requestId);
+        return;
+      }
+
       final visible = await controller.getVisibleRegion();
       if (!mounted ||
           !_isUsableController(controller) ||
@@ -821,6 +903,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       });
       _worldTileProjectionRequest++;
       unawaited(_refreshWorldTilePositions());
+      unawaited(_refreshMemoryDensity());
       return;
     }
 
@@ -855,6 +938,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       });
       _worldTileProjectionRequest++;
       unawaited(_refreshWorldTilePositions());
+      unawaited(_refreshMemoryDensity());
     } catch (_) {
       if (!mounted ||
           !widget.profilePreview ||
@@ -870,6 +954,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       });
       _worldTileProjectionRequest++;
       unawaited(_refreshWorldTilePositions());
+      unawaited(_refreshMemoryDensity());
     }
   }
 
