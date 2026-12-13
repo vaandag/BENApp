@@ -7,6 +7,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/di/app_dependencies.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/presentation/messages_screen.dart';
+import '../features/messages/domain/notification_semantics.dart';
 
 import '../models/memory.dart';
 import '../services/auth_service.dart';
@@ -214,10 +215,7 @@ class _MainScreenState
         '${notification['target_type'] ?? notification['targetType'] ?? ''}'
             .trim()
             .toLowerCase();
-    final targetType = switch (rawTargetType) {
-      'post' || 'story' || 'permanent_memory' => 'memory',
-      _ => rawTargetType,
-    };
+    final targetType = NotificationSemantics.normalizeTargetType(rawTargetType);
     int? readPositiveId(Iterable<Object?> values) {
       for (final value in values) {
         final parsed = int.tryParse('${value ?? ''}'.trim());
@@ -309,17 +307,7 @@ class _MainScreenState
       return;
     }
 
-    const memoryNotificationTypes = {
-      'like',
-      'post_like',
-      'memory_like',
-      'comment',
-      'new_comment',
-      'post_comment',
-      'comment_reply',
-      'comment_like',
-    };
-    if (targetType == 'memory' || memoryNotificationTypes.contains(type)) {
+    if (targetType == 'memory' || NotificationSemantics.isMemoryNotification(type)) {
       if (targetId == null || targetId <= 0) {
         await _showUnavailableNotification(notification);
         return;
@@ -352,9 +340,7 @@ class _MainScreenState
         return;
       }
 
-      final openComments = type == 'comment' ||
-          type == 'comment_reply' ||
-          type == 'comment_like';
+      final openComments = NotificationSemantics.opensComments(type);
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => MemoryFullscreenViewer(
