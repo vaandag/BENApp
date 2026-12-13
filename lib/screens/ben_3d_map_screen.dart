@@ -665,8 +665,16 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
     if (target == null) return;
 
-    if (_zoom >= 18.2 || target.isEffectivelySameLocation) {
+    if (target.isEffectivelySameLocation) {
       _openWorldGallery(tile.memories);
+      return;
+    }
+    if (_zoom >= 18.2) {
+      if (_memoryRepository is MemoryMapRepositoryContract) {
+        await _openViewportGallery();
+      } else {
+        _openWorldGallery(tile.memories);
+      }
       return;
     }
 
