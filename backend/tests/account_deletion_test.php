@@ -64,6 +64,46 @@ $pdo->exec("INSERT INTO follows(follower_id,following_id) VALUES
   (1,2),(2,1),(2,3)");
 $pdo->exec("INSERT INTO notifications(user_id,type,text) VALUES
   (1,'test','delete inbox'),(2,'test','keep inbox')");
+
+$pdo->exec("INSERT INTO notifications(
+  user_id,type,text,target_type,target_id,actor_user_id,target_comment_id
+) VALUES
+  (2,'like','deleted actor','memory',22,1,NULL),
+  (3,'comment','deleted memory','memory',11,2,102),
+  (3,'follow','deleted user','user',1,2,NULL),
+  (3,'comment','unrelated','memory',22,2,202)");
+
+$pdo->exec("INSERT INTO live_chat_messages(live_id,user_id,body) VALUES
+  (31,1,'deleted host chat'),
+  (31,2,'chat in deleted live'),
+  (32,1,'deleted viewer chat'),
+  (32,2,'keep chat')");
+
+$pdo->exec("INSERT INTO live_gifts(live_id,sender_id,receiver_id,gift_key,amount) VALUES
+  (31,1,2,'rose',10),
+  (31,2,1,'star',25),
+  (32,1,3,'rose',10),
+  (32,2,3,'diamond',100)");
+
+$pdo->exec("INSERT INTO notification_devices(user_id,device_id,platform,label) VALUES
+  (1,'deleted-device-identifier','ios','Deleted iPhone'),
+  (2,'other-device-identifier','android','Other Android')");
+
+$pdo->exec("INSERT INTO user_privacy_settings(user_id,searchable) VALUES
+  (1,0),(2,1)");
+
+$pdo->exec("INSERT INTO password_recovery_codes(user_id,code_hash,expires_at) VALUES
+  (1,'deleted-code-hash',datetime('now','+1 hour')),
+  (2,'other-code-hash',datetime('now','+1 hour'))");
+
+$pdo->exec("INSERT INTO admin_announcements(admin_user_id,audience,target_user_id,title,body) VALUES
+  (1,'all',NULL,'Deleted admin announcement','Remove with admin account'),
+  (2,'user',1,'Targeted at deleted user','Remove with target account'),
+  (2,'user',2,'Other user announcement','Keep')");
+
+$pdo->exec("UPDATE content_reports
+  SET status='resolved',reviewed_by=1,reviewed_at=CURRENT_TIMESTAMP
+  WHERE reporter_id=3 AND target_type='user' AND target_id=2");
 $pdo->exec("INSERT INTO regional_messages(room_id,user_id,body) VALUES
   (1,1,'delete regional'),(1,2,'keep regional')");
 $pdo->exec("INSERT INTO coin_transactions(from_user,to_user,amount,type) VALUES
@@ -117,6 +157,22 @@ try {
   expect_true(row_count($pdo,'follows','follower_id=1 OR following_id=1') === 0, 'Follow records remain.');
   expect_true(row_count($pdo,'notifications','user_id=1') === 0, 'Account inbox notifications remain.');
   expect_true(row_count($pdo,'notifications','user_id=2') === 1, 'Unrelated notifications were removed.');
+  expect_true(row_count($pdo,'notifications','actor_user_id=1 OR (target_type=\'user\' AND target_id=1) OR (target_type=\'memory\' AND target_id=11) OR target_comment_id IN (101,102) OR (target_type=\'live\' AND target_id=31)') === 0, 'Notifications still reference the deleted account or its content.');
+  expect_true(row_count($pdo,'notifications','user_id=3') === 1, 'Unrelated recipient notifications were removed.');
+  expect_true(row_count($pdo,'live_chat_messages','user_id=1 OR live_id=31') === 0, 'Live chat messages tied to the deleted account remain.');
+  expect_true(row_count($pdo,'live_chat_messages','user_id=2 AND live_id=32') === 1, 'Unrelated live chat message was removed.');
+  expect_true(row_count($pdo,'live_gifts','sender_id=1 OR receiver_id=1 OR live_id=31') === 0, 'Live gift records tied to the deleted account remain.');
+  expect_true(row_count($pdo,'live_gifts','live_id=32 AND sender_id=2 AND receiver_id=3') === 1, 'Unrelated live gift was removed.');
+  expect_true(row_count($pdo,'notification_devices','user_id=1') === 0, 'Deleted account device registrations remain.');
+  expect_true(row_count($pdo,'notification_devices','user_id=2') === 1, 'Another account device registration was removed.');
+  expect_true(row_count($pdo,'user_privacy_settings','user_id=1') === 0, 'Deleted account privacy settings remain.');
+  expect_true(row_count($pdo,'user_privacy_settings','user_id=2') === 1, 'Another account privacy settings were removed.');
+  expect_true(row_count($pdo,'password_recovery_codes','user_id=1') === 0, 'Deleted account password recovery record remains.');
+  expect_true(row_count($pdo,'password_recovery_codes','user_id=2') === 1, 'Another account password recovery record was removed.');
+  expect_true(row_count($pdo,'admin_announcements','admin_user_id=1 OR target_user_id=1') === 0, 'Admin announcements still reference the deleted account.');
+  expect_true(row_count($pdo,'admin_announcements','admin_user_id=2 AND target_user_id=2') === 1, 'Unrelated admin announcement was removed.');
+  $reviewer = $pdo->query("SELECT reviewed_by FROM content_reports WHERE reporter_id=3 AND target_type='user' AND target_id=2")->fetchColumn();
+  expect_true($reviewer === null, 'A retained moderation report still references the deleted reviewer.');
   expect_true(row_count($pdo,'regional_messages','user_id=1') === 0, 'Regional messages remain.');
   expect_true(row_count($pdo,'regional_messages','user_id=2') === 1, 'Unrelated regional messages were removed.');
   expect_true(row_count($pdo,'lives','user_id=1') === 0, 'Owned live sessions remain.');
