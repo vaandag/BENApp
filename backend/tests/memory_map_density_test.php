@@ -129,4 +129,21 @@ if ($sparse['total_count'] !== 325 ||
   throw new RuntimeException('Adaptive memory density dropped sparse cells or exceeded the response cap.');
 }
 
+$singleCell = ben_memory_map_density(
+  $pdo,
+  $users['viewer'],
+  [
+    'south' => -90,
+    'west' => -180,
+    'north' => 90,
+    'east' => 180,
+    'cell_size' => 0.001,
+    'limit' => 1,
+  ]
+);
+if (count($singleCell['cells']) !== 1 ||
+    array_sum(array_column($singleCell['cells'], 'count')) !== 325) {
+  throw new RuntimeException('Adaptive memory density failed to converge for a one-cell response cap.');
+}
+
 echo "Memory map density aggregates only authorized, active memories by viewport cell.\n";

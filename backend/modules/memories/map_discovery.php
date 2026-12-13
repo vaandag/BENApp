@@ -260,7 +260,7 @@ function ben_memory_map_density(PDO $pdo, int $viewerId, array $query): array {
   // Without this step, SQL LIMIT silently hides low-density locations.
   $effectiveCellSize = $cellSize;
   $groupCount = $totalCount;
-  for ($attempt = 0; $attempt < 32 && $groupCount > $limit; $attempt++) {
+  for ($attempt = 0; $attempt < 64 && $groupCount > $limit; $attempt++) {
     $grid = number_format($effectiveCellSize, 6, '.', '');
     $groupCountStatement = $pdo->prepare(
       "SELECT COUNT(*) FROM (
@@ -276,10 +276,10 @@ function ben_memory_map_density(PDO $pdo, int $viewerId, array $query): array {
     if ($groupCount <= $limit) break;
 
     $scale = max(1.5, sqrt($groupCount / $limit) * 1.08);
-    $effectiveCellSize = min(180.0, $effectiveCellSize * $scale);
+    $effectiveCellSize = min(720.0, $effectiveCellSize * $scale);
   }
 
-  // One 180-degree grid yields at most nine cells for valid coordinates.
+  // A 720-degree grid maps every valid coordinate into a single cell.
   $grid = number_format($effectiveCellSize, 6, '.', '');
   $statement = $pdo->prepare(
     "SELECT AVG(m.lat) AS lat, AVG(m.lng) AS lng, COUNT(*) AS memory_count

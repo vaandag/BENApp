@@ -93,9 +93,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   String _viewportQueryPostType = 'all';
   List<Memory> _viewportMemories = const <Memory>[];
   int _viewportMemoryCount = 0;
-  MemoryMapBounds? _viewportBounds;
-  int? _viewportNextCursor;
-  bool _viewportHasMore = false;
   bool _viewportQuerySucceeded = false;
   int _densityRequestId = 0;
   bool _densityQueryRunning = false;
@@ -302,9 +299,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       setState(() {
         _viewportMemories = byId.values.toList(growable: false);
         _viewportMemoryCount = totalCount;
-        _viewportBounds = bounds;
-        _viewportNextCursor = hasMore ? beforeId : null;
-        _viewportHasMore = hasMore;
         _viewportQueryPostType = postType;
         _viewportQuerySignature = signature;
         _viewportQuerySucceeded = true;
@@ -3199,7 +3193,9 @@ class _WorldHint extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
-          onTap: count > 0 && onExploreAll != null ? onExploreAll : onTap,
+          onTap: count > 0 && onExploreAll != null
+              ? () => onExploreAll!()
+              : onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Row(
