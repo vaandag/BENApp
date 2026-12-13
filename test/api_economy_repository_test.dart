@@ -75,7 +75,9 @@ void main() {
           'ok': true,
           'gift': 'Gül',
           'gift_key': 'rose',
-          'amount': 10,
+          'quantity': 3,
+          'unit_amount': 10,
+          'amount': 30,
           'sender_balance': 90,
         }),
         200,
@@ -91,7 +93,9 @@ void main() {
         idempotencyKey: 'live-gift-test-request-0001',
       );
       expect(receipt['gift_key'], 'rose');
-      expect(receipt['amount'], 10);
+      expect(receipt['quantity'], 3);
+      expect(receipt['unit_amount'], 10);
+      expect(receipt['amount'], 30);
       expect(receipt['sender_balance'], 90);
     } finally {
       await api.close();
