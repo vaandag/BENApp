@@ -558,6 +558,7 @@ void main() {
       expect(peers['peers'], isEmpty);
       final signals = await repository.getLiveSignals(9, peerId: 'host-9');
       expect(signals['signals'], isEmpty);
+      await repository.ackLiveSignals(9, peerId: 'host-9', signalIds: [11, 12]);
       await repository.sendLiveSignal(
         9,
         fromPeer: 'host-9',
@@ -572,21 +573,27 @@ void main() {
       expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
         'GET /api/live/9/peers',
         'GET /api/live/9/signals',
+        'POST /api/live/9/signals/ack',
         'POST /api/live/9/signal',
         'POST /api/live/9/heartbeat',
         'POST /api/live/9/leave',
         'POST /api/live/9/stop',
       ]);
       expect(requests[1].url.queryParameters['peer_id'], 'host-9');
+      expect(requests[1].url.queryParameters['ack_mode'], '1');
       expect(jsonDecode(requests[2].body), {
+        'peer_id': 'host-9',
+        'signal_ids': [11, 12],
+      });
+      expect(jsonDecode(requests[3].body), {
         'from_peer': 'host-9',
         'to_peer': 'viewer-9',
         'kind': 'offer',
         'payload': {'sdp': 'v=0'},
       });
-      expect(jsonDecode(requests[3].body), {'peer_id': 'host-9'});
-      expect(jsonDecode(requests[4].body), {'peer_id': 'viewer-9'});
-      expect(requests[5].body, isEmpty);
+      expect(jsonDecode(requests[4].body), {'peer_id': 'host-9'});
+      expect(jsonDecode(requests[5].body), {'peer_id': 'viewer-9'});
+      expect(requests[6].body, isEmpty);
     } finally {
       await api.close();
     }
