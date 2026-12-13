@@ -19,7 +19,7 @@ class LiveStudioScreen extends StatefulWidget {
   State<LiveStudioScreen> createState() => _LiveStudioScreenState();
 }
 
-class _LiveStudioScreenState extends State<LiveStudioScreen> {
+class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBindingObserver {
   ConnectRepositoryContract get _connect => widget.connect;
   final RTCVideoRenderer _renderer = RTCVideoRenderer();
   bool _rendererInitialized = false;
@@ -28,6 +28,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   final Map<String, List<RTCIceCandidate>> _pendingCandidates = <String, List<RTCIceCandidate>>{};
   final Set<String> _remoteDescriptionReady = <String>{};
   final Set<String> _connectedPeers = <String>{};
+  final Set<int> _processedSignalIds = <int>{};
   final Map<String, DateTime> _peerRetryAfter = <String, DateTime>{};
   final Map<String, Timer> _peerDisconnectTimers = <String, Timer>{};
 
@@ -44,6 +45,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   int _viewerCount = 0;
   int _connectedViewerCount = 0;
   bool _polling = false;
+  bool _heartbeatInFlight = false;
   bool _stopping = false;
   bool _earningsLoading = false;
   int _giftCount = 0;
@@ -59,8 +61,16 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _boot();
     unawaited(_loadCreatorEarnings());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted || !_live) return;
+    unawaited(_heartbeat());
+    unawaited(_pollSignalsAndPeers());
   }
 
   Future<void> _loadCreatorEarnings() async {
@@ -296,15 +306,29 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       final list = signals['signals'] is List
           ? signals['signals'] as List
           : const [];
+      final acknowledgements = <int>[];
       for (final item in list) {
         if (!_isActiveLive(liveId)) return;
         if (item is! Map) continue;
+        final signalId = int.tryParse('${item['id'] ?? ''}');
+        if (signalId == null || signalId <= 0) continue;
+        if (_processedSignalIds.contains(signalId)) {
+          acknowledgements.add(signalId);
+          continue;
+        }
+
         final fromPeer = item['from_peer']?.toString();
         final kind = item['kind']?.toString();
         final payload = item['payload'];
-        if (fromPeer == null || kind == null || payload is! Map) continue;
+        if (fromPeer == null || fromPeer.isEmpty || payload is! Map) {
+          _processedSignalIds.add(signalId);
+          acknowledgements.add(signalId);
+          continue;
+        }
+
         final pc = _peers[fromPeer];
-        if (kind == 'answer' && pc != null) {
+        if (kind == 'answer') {
+          if (pc == null) continue;
           await pc.setRemoteDescription(
             RTCSessionDescription(
               payload['sdp']?.toString(),
@@ -317,13 +341,40 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
           }
           _remoteDescriptionReady.add(fromPeer);
           await _flushPending(fromPeer, pc);
-        } else if (kind == 'candidate' && pc != null) {
-          final candidate = RTCIceCandidate(payload['candidate']?.toString(), payload['sdpMid']?.toString(), int.tryParse('${payload['sdpMLineIndex'] ?? ''}'));
+        } else if (kind == 'candidate') {
+          if (pc == null) continue;
+          final candidate = RTCIceCandidate(
+            payload['candidate']?.toString(),
+            payload['sdpMid']?.toString(),
+            int.tryParse('${payload['sdpMLineIndex'] ?? ''}'),
+          );
           if (!_remoteDescriptionReady.contains(fromPeer)) {
             _pendingCandidates.putIfAbsent(fromPeer, () => []).add(candidate);
           } else {
-            try { await pc.addCandidate(candidate); } catch (_) { _pendingCandidates.putIfAbsent(fromPeer, () => []).add(candidate); }
+            try {
+              await pc.addCandidate(candidate);
+            } catch (_) {
+              _pendingCandidates.putIfAbsent(fromPeer, () => []).add(candidate);
+            }
           }
+        }
+        // Unknown signal types are discarded deliberately so one malformed
+        // row cannot block the rest of a peer's queue.
+        _processedSignalIds.add(signalId);
+        acknowledgements.add(signalId);
+      }
+
+      if (acknowledgements.isNotEmpty) {
+        try {
+          await _connect.ackLiveSignals(
+            liveId,
+            peerId: _peerId,
+            signalIds: acknowledgements,
+          );
+          _processedSignalIds.removeAll(acknowledgements);
+        } catch (_) {
+          // The next poll receives the same rows; processed IDs are not applied
+          // twice and will be acknowledged again when the API is reachable.
         }
       }
       if (mounted) {
@@ -502,8 +553,17 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   Future<void> _heartbeat() async {
     final id = _liveId;
-    if (!_live || id == null) return;
-    try { await _connect.heartbeatLiveSession(id, peerId: _peerId); } catch (_) {}
+    if (!_live || id == null || _heartbeatInFlight) return;
+    _heartbeatInFlight = true;
+    try {
+      await _connect.heartbeatLiveSession(id, peerId: _peerId);
+    } catch (_) {
+      if (mounted && _isActiveLive(id)) {
+        setState(() => _status = 'Sunucu bağlantısı yenileniyor…');
+      }
+    } finally {
+      _heartbeatInFlight = false;
+    }
   }
 
   Future<void> _stopLive({bool closeScreen = true}) async {
@@ -534,6 +594,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       await _closePeer(peerId);
     }
     _liveId = null;
+    _processedSignalIds.clear();
     _stopping = false;
     if (closeScreen && mounted) Navigator.pop(context);
   }
@@ -560,6 +621,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final activeLiveId = _live ? _liveId : null;
     if (activeLiveId != null) {
       unawaited(_stopLiveOnDispose(activeLiveId));
