@@ -101,9 +101,6 @@ $pdo->exec("INSERT INTO admin_announcements(admin_user_id,audience,target_user_i
   (2,'user',1,'Targeted at deleted user','Remove with target account'),
   (2,'user',2,'Other user announcement','Keep')");
 
-$pdo->exec("UPDATE content_reports
-  SET status='resolved',reviewed_by=1,reviewed_at=CURRENT_TIMESTAMP
-  WHERE reporter_id=3 AND target_type='user' AND target_id=2");
 $pdo->exec("INSERT INTO regional_messages(room_id,user_id,body) VALUES
   (1,1,'delete regional'),(1,2,'keep regional')");
 $pdo->exec("INSERT INTO coin_transactions(from_user,to_user,amount,type) VALUES
@@ -128,6 +125,10 @@ foreach ([
 ] as $report) {
   $reports->execute($report);
 }
+
+$pdo->exec("UPDATE content_reports
+  SET status='resolved',reviewed_by=1,reviewed_at=CURRENT_TIMESTAMP
+  WHERE reporter_id=3 AND target_type='user' AND target_id=2");
 
 $root = sys_get_temp_dir() . '/ben_account_delete_' . bin2hex(random_bytes(5));
 $avatars = $root . '/avatars';
