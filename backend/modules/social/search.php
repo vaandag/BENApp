@@ -13,7 +13,7 @@ function ben_social_search_users(PDO $pdo, string $query, int $viewerId = 0): ar
 
   if ($viewerId > 0) {
     $statement = $pdo->prepare(
-      'SELECT u.id,u.username,u.avatar_url,u.xp,u.coins,u.created_at
+      'SELECT u.id,u.username,u.avatar_url,u.xp,u.created_at
        FROM users u
        WHERE u.username LIKE ?
          AND u.id<>?
@@ -32,7 +32,7 @@ function ben_social_search_users(PDO $pdo, string $query, int $viewerId = 0): ar
     $statement->execute(['%' . $normalized . '%', $viewerId, $viewerId, $viewerId]);
   } else {
     $statement = $pdo->prepare(
-      'SELECT u.id,u.username,u.avatar_url,u.xp,u.coins,u.created_at
+      'SELECT u.id,u.username,u.avatar_url,u.xp,u.created_at
        FROM users u
        WHERE u.username LIKE ?
          AND NOT EXISTS (
