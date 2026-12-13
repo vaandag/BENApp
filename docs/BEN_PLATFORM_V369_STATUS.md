@@ -37,6 +37,10 @@ Commit: `95905a12f274c48e20ee1e4549778e26c55b2055`
 
 These are the specific exercised flows, not a substitute for full device acceptance across all content types and devices.
 
+## Notification delivery scope
+
+- In-app notification list and unread badge currently refresh by foreground polling. The existing device registry stores installation metadata, but native APNs/FCM token registration and server-side push dispatch are not connected. The app does not yet guarantee remote push delivery while backgrounded or terminated. Before advertising push notifications, implement APNs/FCM delivery, token lifecycle, permission UX and device acceptance tests; otherwise describe notifications as in-app only for launch.
+
 ## Remaining release blockers
 
 1. **Live relay:** configure a public/reachable coturn-compatible TURN service and PHP environment variables `BEN_TURN_URLS` and `BEN_TURN_SHARED_SECRET`; then test publisher and viewer on separate devices/networks. The CI validates credential generation, not relay reachability.
