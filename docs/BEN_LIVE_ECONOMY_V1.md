@@ -21,12 +21,12 @@ BEN should reproduce the interaction model, not copy another product's branding 
 
 Existing code already provides a useful foundation:
 - `backend/modules/economy/coins.php` atomically transfers internal coins for live gifts.
-- The current live gift catalog is hard-coded to only `rose` (10), `star` (25) and `diamond` (100).
+- The first implementation expanded the server-owned catalogue to nine gifts across Popular, Basic, Premium, Special and Legendary categories; prices remain server-defined.
 - A live gift debits the sender's `users.coins`, credits the host's `users.coins`, writes `coin_transactions` and `live_gifts`, and creates a notification in one transaction.
 - The operation is idempotent when the client supplies a request key.
-- The live viewer already has a gift picker and a pending-gift retry store to avoid accidental double charging.
-- Live chat polling already returns recent gift events.
-- The economy repository currently exposes coin transfer and live-gift calls.
+- The live viewer now loads the server catalogue into a category-filtered gift drawer, displays current balance and total price, supports quantities from 1 to 99, and retains the pending-gift retry store to avoid accidental double charging.
+- Live chat polling now returns recent gift events including quantity and total coin amount.
+- The economy repository exposes server catalogue retrieval, coin transfer and quantity-aware live-gift calls.
 
 Not yet implemented/verified:
 - Apple App Store / Google Play in-app purchase products and server-side purchase receipt/token verification.
@@ -129,3 +129,23 @@ The existing `live/{id}/gift` route should be evolved compatibly; do not break e
 A module is not complete until automated tests cover success, insufficient balance, duplicate request, replay, concurrent sends, ended room, blocked users, refund/revocation and account deletion as applicable; UI tests cover loading/error/empty states; and real-device sandbox tests validate Apple and Google purchase flows. Live media still requires a two-device, cross-network test with TURN configured.
 
 APK/IPA generation and physical-device acceptance remain with the project owner; this workstream should not interrupt feature implementation by repeatedly requesting store builds.
+
+
+## Implementation progress — 13 December 2026
+
+Completed in the first implementation slice:
+- Added a server-owned nine-item gift catalogue and authenticated `GET live/gifts/catalog` endpoint.
+- Added quantity support (1–99) and server-calculated total price to `POST live/{id}/gift`; the client cannot set the price.
+- Added a schema migration for the gift quantity field using a globally unique migration version.
+- Preserved atomic sender debit, host credit, transaction ledger, live gift event and host notification.
+- Idempotency now validates the room, receiver, gift key, total amount and quantity before returning an earlier receipt.
+- The chat feed returns quantity, and the gift drawer renders catalogue categories, current coin balance, unit price, quantity controls and total price.
+- Added/expanded PHP and Flutter tests for multi-quantity gift accounting, catalog retrieval, chat-feed quantity and request validation.
+
+Still not implemented:
+- Real-money top-ups through Apple/Google in-app purchase with backend receipt verification, refund and revocation handling.
+- A separate creator earnings ledger and a real payout process. The current host credit still goes into the existing user coin balance.
+- Animated full-screen gift effects, multi-send visual bursts, live goals, rankings and creator analytics.
+- Production device and store-sandbox acceptance.
+
+This progress entry describes code committed to the development branch; it does not mean it is deployed to the production server.
