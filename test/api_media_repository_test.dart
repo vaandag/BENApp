@@ -159,6 +159,73 @@ void main() {
     }
   });
 
+  test('memory upload validates per-media size limits before network transfer', () async {
+    final directory = await Directory.systemTemp.createTemp('ben-media-size-');
+    final photo = File('${directory.path}/large-photo.jpg');
+    final audio = File('${directory.path}/large-audio.mp3');
+    final video = File('${directory.path}/large-video.mp4');
+    for (final entry in [
+      (file: photo, size: ApiMediaRepository.maxImageBytes + 1),
+      (file: audio, size: ApiMediaRepository.maxAudioBytes + 1),
+      (file: video, size: ApiMediaRepository.maxMemoryMediaBytes + 1),
+    ]) {
+      final handle = await entry.file.open(mode: FileMode.write);
+      await handle.truncate(entry.size);
+      await handle.close();
+    }
+
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{"ok":true,"url":"/api/media/unexpected"}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      for (final file in [photo, audio, video]) {
+        await expectLater(
+          ApiMediaRepository(api).uploadMemoryMedia(
+            filePath: file.path,
+            idempotencyKey: 'memory-size-check-0001',
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+      }
+      expect(calls, 0);
+    } finally {
+      await api.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test('memory upload rejects an empty file before network transfer', () async {
+    final directory = await Directory.systemTemp.createTemp('ben-media-empty-');
+    final file = File('${directory.path}/empty.mp4');
+    await file.writeAsBytes(const []);
+    var calls = 0;
+    final api = ApiClient(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{"ok":true,"url":"/api/media/unexpected"}', 200);
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      await expectLater(
+        ApiMediaRepository(api).uploadMemoryMedia(
+          filePath: file.path,
+          idempotencyKey: 'memory-empty-0001',
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('memory upload surfaces server idempotency conflicts without retrying as a new upload', () async {
     final directory = await Directory.systemTemp.createTemp('ben-media-conflict-');
     final file = File('${directory.path}/memory.jpg');
