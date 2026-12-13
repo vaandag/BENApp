@@ -21,6 +21,7 @@ $expectedVersions = [
   '015_notification_comment_targets',
   '016_coin_idempotency',
   '016_privacy_settings',
+  '017_password_recovery',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -61,6 +62,8 @@ $checks = [
   'notification actor column' => ben_schema_column_exists($pdo, 'notifications', 'actor_user_id'),
   'notification comment target column' => ben_schema_column_exists($pdo, 'notifications', 'target_comment_id'),
   'Trust privacy settings table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_privacy_settings'")->fetchColumn(),
+  'password recovery codes table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='password_recovery_codes'")->fetchColumn(),
+  'password recovery expiry index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_password_recovery_expiry'")->fetchColumn(),
   'coin transaction idempotency column' => ben_schema_column_exists($pdo, 'coin_transactions', 'idempotency_key'),
   'live gift idempotency column' => ben_schema_column_exists($pdo, 'live_gifts', 'idempotency_key'),
   'coin transaction idempotency index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_coin_transactions_sender_request'")->fetchColumn(),
