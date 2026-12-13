@@ -323,7 +323,8 @@ function ben_get_creator_earnings(PDO $pdo, int $creatorId, int $limit = 30): ar
  * Invalid or missing configuration fails closed with an empty catalog.
  */
 function ben_coin_package_catalog(): array {
-  $raw = trim((string)ben_env('BEN_COIN_PRODUCTS_JSON', ''));
+  $configured = getenv('BEN_COIN_PRODUCTS_JSON');
+  $raw = trim($configured === false ? '' : $configured);
   if ($raw === '') return [];
   $decoded = json_decode($raw, true);
   if (!is_array($decoded) || !array_is_list($decoded)) return [];
