@@ -1,0 +1,56 @@
+# BEN Platform — V369 implementation status
+
+Branch: `ui/ben-design-system-v1`
+Commit: `95905a12f274c48e20ee1e4549778e26c55b2055`
+
+## Trust and live-reporting
+
+- Live viewer includes a flag action that submits `target_type=live` and the current live ID through the existing Trust report service.
+- The Trust dependency is wired into live viewer navigation from live discovery and notification deep links.
+- Live-target reports are already supported by the backend moderation queue, including the live title and owner context.
+- Added `test/trust_safety_actions_test.dart` to verify the live report action submits the correct target.
+
+## Account deletion data cleanup
+
+- Deletes live chat messages written by the account or attached to live rooms owned by it.
+- Deletes live gifts where the account was sender/recipient or the live room belonged to it.
+- Deletes device notification registrations, user privacy settings and password-recovery records.
+- Deletes admin announcements authored by the account or targeted at it.
+- Deletes notifications received by the account, produced by the account as actor, or targeting its user/memories/comments/live rooms.
+- Removes moderation reports filed by the account or about its content; surviving reports have reviewer IDs anonymized if the deleted account was the reviewer.
+- Account deletion regression test now checks these rows are removed while unrelated users' records remain.
+
+## Previously completed release hardening
+
+- V367: Public profile and user-search responses no longer expose wallet `coins` balances. Public XP/profile information remains available, and owner-only email behavior is preserved.
+- V368: Live ICE configuration validates/de-duplicates TURN URLs, keeps STUN fallbacks, and creates one-hour account-scoped coturn REST credentials without exposing the shared secret.
+
+## Verification
+
+- Quality Gate #367: **passed** — PHP syntax, all backend behavior tests, Flutter Analyze and Flutter Tests.
+- Run: https://github.com/vaandag/BENApp/actions/runs/49135991909
+
+## Verified iPhone flows reported by the user
+
+- Place search: entering “Galata Kulesi” opens the result tray; selecting it moves the map to the selected location.
+- Tested notification tap opens its destination content.
+
+These are the specific exercised flows, not a substitute for full device acceptance across all content types and devices.
+
+Production runtime secrets: use `docs/BEN_PRODUCTION_ENVIRONMENT.md` to pass TURN and Resend configuration to Ubuntu PHP-FPM without putting secrets in the repository or app bundle.
+
+## Notification delivery scope
+
+- In-app notification list and unread badge currently refresh by foreground polling. The existing device registry stores installation metadata, but native APNs/FCM token registration and server-side push dispatch are not connected. The app does not yet guarantee remote push delivery while backgrounded or terminated. Before advertising push notifications, implement APNs/FCM delivery, token lifecycle, permission UX and device acceptance tests; otherwise describe notifications as in-app only for launch.
+
+## Remaining release blockers
+
+1. **Live relay:** configure a public/reachable coturn-compatible TURN service and PHP environment variables `BEN_TURN_URLS` and `BEN_TURN_SHARED_SECRET`; then test publisher and viewer on separate devices/networks. The CI validates credential generation, not relay reachability.
+2. **Password recovery:** configure `BEN_RESEND_API_KEY` and `BEN_MAIL_FROM` using a verified sender. The API intentionally fails closed if mail is not configured.
+3. **Legal/operator information:** privacy and terms are visibly marked as drafts and contain placeholders for legal operator name, contact/support, hosting/subprocessors/countries, retention periods, KVKK channel, effective dates, appeal contact and virtual-item/payment terms. These cannot be truthfully completed without the operator's actual details and legal review.
+4. **Apple identity:** iOS Xcode project still has placeholder Bundle ID `com.example.mobile`; Android uses `com.ben.app`. Reserve/finalize the Apple Bundle ID before App Store submission. Changing it will create a different app identity for existing SideStore installs.
+5. **Device acceptance:** complete real-device 3D map lifecycle/pin reconciliation, camera/photo/video/audio upload/retry, Trust moderation/reporting and live broadcast tests.
+6. **Store distribution:** current CI creates an unsigned SideStore IPA and Android debug APK. Store submission needs valid Apple signing/App Store Connect setup and an Android release signing configuration/AAB.
+7. **Production deployment:** V367–V369 backend code changes have not yet been deployed to the user's WSL server. Before deployment, back up the SQLite database and preserve media/storage and environment files.
+
+APK/IPA creation and physical-device execution remain user-started.
