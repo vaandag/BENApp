@@ -115,10 +115,12 @@ void main() {
     });
     final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
     try {
-      final packages = await ApiEconomyRepository(api).getCoinPackages();
+      final catalog = await ApiEconomyRepository(api).getCoinPackages();
+      final packages = catalog['packages'] as List;
       expect(packages, hasLength(1));
-      expect(packages.single['product_id'], 'ben_coins_100');
-      expect(packages.single['coins'], 100);
+      expect((packages.single as Map)['product_id'], 'ben_coins_100');
+      expect((packages.single as Map)['coins'], 100);
+      expect(catalog['purchases_enabled'], false);
     } finally {
       await api.close();
     }
