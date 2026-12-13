@@ -1349,6 +1349,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_showMemoryLayer || !_styleReady || !mounted) {
       _worldTileTimer?.cancel();
       _worldTileTimer = null;
+      _worldTileProjectionRequest++;
+      _worldTileProjectionPending = false;
       if (_worldTilePositions.isNotEmpty && mounted) {
         setState(() => _worldTilePositions = const <_WorldTilePosition>[]);
       }
@@ -1360,8 +1362,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       unawaited(_refreshWorldTilePositions());
       return;
     }
-    // Keep one throttle alive during a gesture; restarting it on every camera
-    // callback would postpone projection until the user stops moving.
+    // One periodic throttle is shared during a pan/zoom gesture.
     _worldTileTimer ??= Timer.periodic(
       const Duration(milliseconds: 120),
       (_) => unawaited(_refreshWorldTilePositions()),
@@ -1377,7 +1378,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         !_isUsableController(controller)) {
       return;
     }
-    // At low zoom, show density instead of hundreds of overlapping memory cards.
+
+    // At city scale, the density layer is clearer and avoids overlapping
+    // hundreds of individual cards.
     if (_zoom <= 13.5) {
       _worldTileProjectionRequest++;
       _worldTileProjectionPending = false;
@@ -1387,6 +1390,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
     if (_worldTileProjectionRunning) {
+      _worldTileProjectionRequest++;
       _worldTileProjectionPending = true;
       return;
     }
@@ -1396,16 +1400,22 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     try {
       final bounds = await controller.getVisibleRegion();
       if (!_isUsableController(controller) ||
-          requestId != _worldTileProjectionRequest) {
+          requestId != _worldTileProjectionRequest ||
+          !_showMemoryLayer) {
         return;
       }
 
       final candidates = _mapMemories
           .where((memory) => _isInsideVisibleRegion(memory, bounds))
           .toList(growable: true)
-        ..sort((a, b) => _distanceFromCamera(a).compareTo(_distanceFromCamera(b)));
-      final selected = candidates.take(144).toList(growable: false);
+        ..sort(
+          (a, b) => _distanceFromCamera(a).compareTo(_distanceFromCamera(b)),
+        );
 
+      // Project a broader candidate set, then prefer memories nearest the
+      // camera center. Screen-space clustering reduces these to visible tiles.
+      const projectionLimit = 240;
+      final selected = candidates.take(projectionLimit).toList(growable: false);
       final projected = await Future.wait(selected.map((memory) async {
         try {
           final point = await controller.toScreenLocation(
@@ -1422,7 +1432,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           !_isUsableController(controller) ||
-          requestId != _worldTileProjectionRequest) {
+          requestId != _worldTileProjectionRequest ||
+          !_showMemoryLayer) {
         return;
       }
 
@@ -1431,11 +1442,10 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           .where((item) =>
               item.center.dx.isFinite &&
               item.center.dy.isFinite &&
-              item.center.dx >= -70 &&
-              item.center.dy >= -90)
+              item.center.dx >= -96 &&
+              item.center.dy >= -120)
           .toList(growable: false);
-      // Adaptive connected components avoid order-dependent collisions and
-      // let dense memory groups split naturally as the camera zooms in.
+
       final clusters = MapClusterProjection.cluster<_ProjectedWorldMemory>(
         usable.map((item) => MapProjectedPoint<_ProjectedWorldMemory>(
           value: item,
@@ -1459,7 +1469,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       setState(() => _worldTilePositions = tiles);
     } catch (_) {
-      // A failed projection must not interfere with native map gestures.
+      // A failed projection never blocks native camera gestures.
     } finally {
       _worldTileProjectionRunning = false;
       if (_worldTileProjectionPending && mounted) {
