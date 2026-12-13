@@ -937,19 +937,15 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                             ),
                           ),
                       for (final tile in _worldTilePositions)
-                        if (tile.center.dx > 42 &&
-                            tile.center.dx < width - 42 &&
-                            tile.center.dy > safeTop &&
-                            tile.center.dy < height - safeBottom)
+                        if (tile.center.dx >= (tile.isCluster ? 39.0 : 50.0) &&
+                            tile.center.dx <= width - (tile.isCluster ? 39.0 : 50.0) &&
+                            tile.center.dy >= safeTop + (tile.isCluster ? 39.0 : 57.0) &&
+                            tile.center.dy <= height - safeBottom - (tile.isCluster ? 39.0 : 57.0))
                           Positioned(
-                            left: (tile.center.dx -
-                                    (tile.isCluster ? 35.0 : 46.0))
-                                .clamp(4.0, math.max(4.0, width - (tile.isCluster ? 74.0 : 96.0)))
-                                .toDouble(),
-                            top: (tile.center.dy -
-                                    (tile.isCluster ? 35.0 : 54.0))
-                                .clamp(safeTop, math.max(safeTop, height - safeBottom - (tile.isCluster ? 70.0 : 108.0)))
-                                .toDouble(),
+                            left: tile.center.dx -
+                                (tile.isCluster ? 35.0 : 46.0),
+                            top: tile.center.dy -
+                                (tile.isCluster ? 35.0 : 54.0),
                             child: tile.isCluster
                                 ? _WorldMemoryClusterTile(
                                     count: tile.memories.length,
@@ -1443,8 +1439,16 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         )),
         radius: MapClusterProjection.radiusForZoom(_zoom),
       );
+      final collisionSafeClusters = MapClusterProjection.declutter(
+        clusters,
+        singleHalfWidth: 46,
+        singleHalfHeight: 53,
+        clusterHalfWidth: 35,
+        clusterHalfHeight: 35,
+        spacing: 8,
+      );
       final viewerId = AuthService.currentUser?.id;
-      final tiles = clusters.map((cluster) {
+      final tiles = collisionSafeClusters.map((cluster) {
         final memories = cluster.values
             .map((item) => item.memory)
             .toList(growable: false);
