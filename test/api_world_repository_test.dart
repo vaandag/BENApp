@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:benapp/core/network/api_client.dart';
 import 'package:benapp/features/world/data/api_world_repository.dart';
+import 'package:benapp/features/world/domain/world_place.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -83,6 +84,12 @@ void main() {
               'lat': '41.0256',
               'lng': '28.9741',
               'category': 'attraction',
+              'bounds': {
+                'south': 41.00,
+                'west': 28.90,
+                'north': 41.10,
+                'east': 29.05,
+              },
             },
           ],
         }),
@@ -101,9 +108,30 @@ void main() {
       expect(places.single.latitude, 41.0256);
       expect(places.single.longitude, 28.9741);
       expect(places.single.category, 'attraction');
+      expect(places.single.bounds?.south, 41.00);
+      expect(places.single.bounds?.west, 28.90);
+      expect(places.single.bounds?.north, 41.10);
+      expect(places.single.bounds?.east, 29.05);
     } finally {
       await api.close();
     }
+  });
+
+  test('malformed place bounds are ignored without rejecting the search result', () {
+    final place = WorldPlace.fromJson({
+      'name': 'Test city',
+      'display_name': 'Test city, Türkiye',
+      'lat': 41,
+      'lng': 29,
+      'category': 'city',
+      'bounds': {
+        'south': 42,
+        'west': 28,
+        'north': 41,
+        'east': 30,
+      },
+    });
+    expect(place.bounds, isNull);
   });
 
   test('place search validates query and result limit before network access', () async {

@@ -254,13 +254,38 @@ function ben_world_search_places(
     // Nominatim's addresstype distinguishes city, county, suburb and other
     // administrative scopes more reliably than its generic OSM feature type.
     $category = trim((string)($item['addresstype'] ?? $item['type'] ?? $item['class'] ?? 'place'));
-    $places[] = [
+    $place = [
       'name' => $name,
       'display_name' => $displayName,
       'lat' => $latitude,
       'lng' => $longitude,
       'category' => $category !== '' ? $category : 'place',
     ];
+
+    // Nominatim boundingbox order is south, north, west, east. Preserve
+    // antimeridian-crossing bounds and omit malformed provider extents.
+    $rawBounds = $item['boundingbox'] ?? null;
+    if (is_array($rawBounds) && count($rawBounds) >= 4) {
+      $south = is_numeric($rawBounds[0]) ? (float)$rawBounds[0] : null;
+      $north = is_numeric($rawBounds[1]) ? (float)$rawBounds[1] : null;
+      $west = is_numeric($rawBounds[2]) ? (float)$rawBounds[2] : null;
+      $east = is_numeric($rawBounds[3]) ? (float)$rawBounds[3] : null;
+      if ($south !== null && $north !== null && $west !== null && $east !== null &&
+          is_finite($south) && is_finite($north) &&
+          is_finite($west) && is_finite($east) &&
+          $south >= -90 && $north <= 90 && $south <= $north &&
+          $west >= -180 && $west <= 180 &&
+          $east >= -180 && $east <= 180) {
+        $place['bounds'] = [
+          'south' => $south,
+          'west' => $west,
+          'north' => $north,
+          'east' => $east,
+        ];
+      }
+    }
+
+    $places[] = $place;
     if (count($places) >= $limit) break;
   }
 

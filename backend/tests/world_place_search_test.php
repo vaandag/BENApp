@@ -33,6 +33,7 @@ $geocoder = static function (string $query, int $limit) use (&$calls): array {
       'type' => 'administrative',
       'class' => 'boundary',
       'addresstype' => 'suburb',
+      'boundingbox' => ['40.95', '41.03', '29.01', '29.10'],
     ],
     [
       'display_name' => 'Invalid coordinate',
@@ -70,6 +71,12 @@ if (count($places) !== 3 ||
     $places[1]['category'] !== 'leisure' ||
     $places[2]['name'] !== 'Kadıköy' ||
     $places[2]['category'] !== 'suburb' ||
+    $places[2]['bounds'] !== [
+      'south' => 40.95,
+      'west' => 29.01,
+      'north' => 41.03,
+      'east' => 29.10,
+    ] ||
     $calls !== [['Galata Kulesi', 8]] ||
     $rateCalls !== [['world-nominatim-global', 1, 1]]) {
   throw new RuntimeException('World place search did not normalize provider results or apply its global provider limit.');

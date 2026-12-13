@@ -104,6 +104,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
   bool _worldGalleryOpen = false;
   List<Memory> _worldGalleryMemories = const <Memory>[];
+  String _worldGalleryTitle = 'BEN WORLD / ANI KEŞFİ';
   bool _worldGalleryOpening = false;
   bool _worldGalleryLoadingMore = false;
   bool _worldGalleryHasMore = false;
@@ -124,6 +125,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   String? _currentRegionLabel;
   final TextEditingController _placeSearchController = TextEditingController();
   List<WorldPlace> _placeSearchResults = const <WorldPlace>[];
+  WorldPlaceBounds? _selectedPlaceBounds;
+  String? _selectedPlaceName;
   bool _placeSearchRunning = false;
   bool _placeSearchPerformed = false;
   String? _placeSearchNotice;
@@ -473,12 +476,19 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         widget.worldRepository as WorldPlaceSearchRepositoryContract;
     final requestId = ++_placeSearchRequestId;
     FocusManager.instance.primaryFocus?.unfocus();
+    _discoveryRequestId++;
     setState(() {
+      _selectedPlaceBounds = null;
+      _selectedPlaceName = null;
       _placeSearchRunning = true;
       _placeSearchPerformed = true;
       _placeSearchNotice = null;
       _placeSearchResults = const <WorldPlace>[];
+      _visibleDiscoveryMemories = const <Memory>[];
+      _visibleDiscoveryCount = 0;
+      _visibleDiscoverySignature = '';
     });
+    unawaited(_refreshVisibleDiscoveries());
     try {
       final places = await repository.searchPlaces(query, limit: 6);
       if (!mounted || requestId != _placeSearchRequestId) return;
@@ -566,9 +576,19 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         : targetZoom <= 14
             ? 46.0
             : math.max(_tilt, 52).toDouble();
+    _discoveryRequestId++;
+    _worldGalleryRequestId++;
     setState(() {
       _selectedMemory = null;
+      _selectedPlaceBounds = place.bounds;
+      _selectedPlaceName = place.name;
+      _visibleDiscoveryMemories = const <Memory>[];
+      _visibleDiscoveryCount = 0;
+      _visibleDiscoverySignature = '';
       _worldGalleryOpen = false;
+      _worldGalleryOpening = false;
+      _worldGalleryLoadingMore = false;
+      _worldGalleryHasMore = false;
       _worldGalleryMemories = const <Memory>[];
       _placeSearchResults = const <WorldPlace>[];
       _placeSearchNotice = null;
@@ -587,8 +607,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         ),
         duration: const Duration(milliseconds: 950),
       );
-      // onCameraIdle refreshes map pins, density clusters and the discovery
-      // shelf from the selected area's server-authorized viewport.
+      // Pins remain viewport-scoped; the discovery shelf and gallery use the
+      // selected place's full provider boundary when one is available.
+      unawaited(_refreshVisibleDiscoveries());
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -951,6 +972,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                 child: _WorldMemoryGalleryOverlay(
                   mediaRepository: widget.mediaRepository,
                   memories: _worldGalleryMemories,
+                  title: _worldGalleryTitle,
                   totalCount: _worldGalleryTotalCount,
                   hasMore: _worldGalleryHasMore,
                   loadingMore: _worldGalleryLoadingMore,
@@ -1435,6 +1457,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     _worldGalleryRequestId++;
     setState(() {
       _worldGalleryMemories = sorted;
+      _worldGalleryTitle = 'BEN WORLD / ANI KEŞFİ';
       _worldGalleryTotalCount = sorted.length;
       _worldGalleryNextCursor = null;
       _worldGalleryHasMore = false;
@@ -1456,18 +1479,29 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     final requestId = ++_worldGalleryRequestId;
     setState(() => _worldGalleryOpening = true);
     try {
-      final visible = await controller.getVisibleRegion();
-      if (!mounted ||
-          requestId != _worldGalleryRequestId ||
-          !_isUsableController(controller)) {
-        return;
+      final placeBounds = _selectedPlaceBounds;
+      MemoryMapBounds bounds;
+      if (placeBounds != null) {
+        bounds = MemoryMapBounds(
+          south: placeBounds.south,
+          west: placeBounds.west,
+          north: placeBounds.north,
+          east: placeBounds.east,
+        );
+      } else {
+        final visible = await controller.getVisibleRegion();
+        if (!mounted ||
+            requestId != _worldGalleryRequestId ||
+            !_isUsableController(controller)) {
+          return;
+        }
+        bounds = MemoryMapBounds(
+          south: math.min(visible.southwest.latitude, visible.northeast.latitude).toDouble(),
+          west: visible.southwest.longitude,
+          north: math.max(visible.southwest.latitude, visible.northeast.latitude).toDouble(),
+          east: visible.northeast.longitude,
+        );
       }
-      final bounds = MemoryMapBounds(
-        south: math.min(visible.southwest.latitude, visible.northeast.latitude).toDouble(),
-        west: visible.southwest.longitude,
-        north: math.max(visible.southwest.latitude, visible.northeast.latitude).toDouble(),
-        east: visible.northeast.longitude,
-      );
       final postType = _currentMapPostType;
       final repository = _memoryRepository as MemoryMapRepositoryContract;
       final page = await repository.listMapPage(
@@ -1484,6 +1518,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
       setState(() {
         _worldGalleryMemories = page.items;
+        _worldGalleryTitle = _selectedPlaceName?.trim().isNotEmpty == true
+            ? '${_selectedPlaceName!.toUpperCase()} / ANI KEŞFİ'
+            : 'BEN WORLD / ANI KEŞFİ';
         _worldGalleryTotalCount = page.totalCount;
         _worldGalleryBounds = bounds;
         _worldGalleryPostType = postType;
@@ -1605,14 +1642,49 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     final requestId = ++_discoveryRequestId;
     try {
-      final bounds = await controller.getVisibleRegion();
+      final placeBounds = _selectedPlaceBounds;
+      if (placeBounds != null &&
+          _memoryRepository is MemoryMapRepositoryContract) {
+        final bounds = MemoryMapBounds(
+          south: placeBounds.south,
+          west: placeBounds.west,
+          north: placeBounds.north,
+          east: placeBounds.east,
+        );
+        final postType = _currentMapPostType;
+        final page = await (_memoryRepository as MemoryMapRepositoryContract)
+            .listMapPage(
+          bounds: bounds,
+          postType: postType,
+          limit: 8,
+        );
+        if (!mounted ||
+            !_isUsableController(controller) ||
+            requestId != _discoveryRequestId ||
+            placeBounds != _selectedPlaceBounds ||
+            postType != _currentMapPostType) {
+          return;
+        }
+        final cards = page.items.take(8).toList(growable: false);
+        final signature =
+            'place:${_selectedPlaceName ?? ''}:$postType:${page.totalCount}:${cards.map((memory) => memory.id).join('|')}';
+        if (signature == _visibleDiscoverySignature) return;
+        setState(() {
+          _visibleDiscoveryMemories = cards;
+          _visibleDiscoveryCount = page.totalCount;
+          _visibleDiscoverySignature = signature;
+        });
+        return;
+      }
+
+      final visible = await controller.getVisibleRegion();
       if (!_isUsableController(controller) ||
           requestId != _discoveryRequestId) {
         return;
       }
 
-      final visible = _mapMemories
-          .where((memory) => _isInsideVisibleRegion(memory, bounds))
+      final localVisible = _mapMemories
+          .where((memory) => _isInsideVisibleRegion(memory, visible))
           .toList(growable: true)
         ..sort((a, b) {
           final distance = _distanceFromCamera(a).compareTo(
@@ -1622,11 +1694,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           return b.createdAt.compareTo(a.createdAt);
         });
 
-      final cards = visible.take(8).toList(growable: false);
+      final cards = localVisible.take(8).toList(growable: false);
       final count = _viewportQuerySucceeded &&
               _viewportQueryPostType == _currentMapPostType
           ? _viewportMemoryCount
-          : visible.length;
+          : localVisible.length;
       final signature =
           '$count:${cards.map((memory) => memory.id).join('|')}';
       if (!mounted || signature == _visibleDiscoverySignature) return;
@@ -2531,6 +2603,7 @@ class _HexagonClipper extends CustomClipper<Path> {
 class _WorldMemoryGalleryOverlay extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final List<Memory> memories;
+  final String title;
   final int totalCount;
   final bool hasMore;
   final bool loadingMore;
@@ -2541,6 +2614,7 @@ class _WorldMemoryGalleryOverlay extends StatefulWidget {
   const _WorldMemoryGalleryOverlay({
     required this.mediaRepository,
     required this.memories,
+    required this.title,
     required this.totalCount,
     required this.hasMore,
     required this.loadingMore,
@@ -2640,10 +2714,12 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                             children: [
                               const Icon(Icons.public_rounded, color: BenTokens.cyan, size: 19),
                               const SizedBox(width: 8),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'BEN WORLD  /  ANI KEŞFİ',
-                                  style: TextStyle(color: Colors.white, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w900),
+                                  widget.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w900),
                                 ),
                               ),
                               Text(
