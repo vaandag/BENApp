@@ -18,5 +18,9 @@ function ben_identity_schema_migrations(): array {
       1 => 'CREATE TABLE IF NOT EXISTS auth_rate_limits (bucket_key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, reset_at INTEGER NOT NULL)',
       2 => 'CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_reset ON auth_rate_limits(reset_at)',
     ],
+    '017_password_recovery' => [
+      1 => "CREATE TABLE IF NOT EXISTS password_recovery_codes (user_id INTEGER PRIMARY KEY, code_hash TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)",
+      2 => 'CREATE INDEX IF NOT EXISTS idx_password_recovery_expiry ON password_recovery_codes(expires_at)',
+    ],
   ];
 }
