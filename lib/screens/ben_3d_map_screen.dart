@@ -2691,44 +2691,52 @@ class _MemoryDensityGlow extends StatelessWidget {
   Widget build(BuildContext context) {
     final diameter =
         (58 + math.min(36, math.log(count + 1) * 8)).toDouble();
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: '$count anı içeren harita yoğunluğu',
+      hint: 'Bu bölgedeki anı noktalarına yaklaşır.',
       onTap: onTap,
-      child: SizedBox(
-        width: diameter,
-        height: diameter,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [
-                const Color(0xFF49E9DD).withValues(alpha: .32),
-                const Color(0xFF21AFAF).withValues(alpha: .19),
-                const Color(0xFF1B8092).withValues(alpha: .03),
-                Colors.transparent,
-              ],
-              stops: const [0, .38, .78, 1],
-            ),
-            border: Border.all(
-              color: const Color(0xFF67F2E7).withValues(alpha: .35),
-              width: 1,
-            ),
-          ),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: onTap,
+          child: SizedBox(
+            width: diameter,
+            height: diameter,
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xDD07151B),
-                borderRadius: BorderRadius.circular(99),
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFF49E9DD).withValues(alpha: .32),
+                    const Color(0xFF21AFAF).withValues(alpha: .19),
+                    const Color(0xFF1B8092).withValues(alpha: .03),
+                    Colors.transparent,
+                  ],
+                  stops: const [0, .38, .78, 1],
+                ),
                 border: Border.all(
-                  color: const Color(0xFF67F2E7).withValues(alpha: .52),
+                  color: const Color(0xFF67F2E7).withValues(alpha: .35),
+                  width: 1,
                 ),
               ),
-              child: Text(
-                count > 999 ? '999+' : '$count',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xDD07151B),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: const Color(0xFF67F2E7).withValues(alpha: .52),
+                    ),
+                  ),
+                  child: Text(
+                    count > 999 ? '999+' : '$count',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -2968,38 +2976,96 @@ class _MapAdPosition {
 }
 
 class _MapSponsoredBubble extends StatelessWidget {
-  const _MapSponsoredBubble({required this.name, required this.imageUrl, required this.onTap});
+  const _MapSponsoredBubble({
+    required this.name,
+    required this.imageUrl,
+    required this.onTap,
+  });
+
   final String name;
   final String imageUrl;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      width: 58,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xF51A2020),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFFFC857), width: 1.5),
-        boxShadow: const [BoxShadow(color: Color(0x66000000),blurRadius:10,offset:Offset(0,3))],
-      ),
-      child: Column(mainAxisSize:MainAxisSize.min,children:[
-        Container(
-          width:46,height:34,
-          decoration:BoxDecoration(color:const Color(0xFF2A3432),borderRadius:BorderRadius.circular(9)),
-          clipBehavior:Clip.antiAlias,
-          child:imageUrl.startsWith('https://')
-            ? Image.network(imageUrl,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.storefront_rounded,color:Color(0xFFFFC857),size:20))
-            : const Icon(Icons.storefront_rounded,color:Color(0xFFFFC857),size:20),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Reklam. $name.',
+        hint: 'Sponsorlu işletme tanıtımını açar.',
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              width: 58,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xF51A2020),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: const Color(0xFFFFC857),
+                  width: 1.5,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 46,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2A3432),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: imageUrl.startsWith('https://')
+                        ? Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.storefront_rounded,
+                              color: Color(0xFFFFC857),
+                              size: 20,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.storefront_rounded,
+                            color: Color(0xFFFFC857),
+                            size: 20,
+                          ),
+                  ),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'REKLAM',
+                    style: TextStyle(
+                      color: Color(0xFFFFC857),
+                      fontSize: 7,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .5,
+                    ),
+                  ),
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 8,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        const SizedBox(height:3),
-        const Text('REKLAM',style:TextStyle(color:Color(0xFFFFC857),fontSize:7,fontWeight:FontWeight.w900,letterSpacing:.5)),
-        Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:8,fontWeight:FontWeight.w900)),
-      ]),
-    ),
-  );
+      );
 }
 
 class _ProjectedWorldMemory {
@@ -3117,10 +3183,18 @@ class _WorldMemoryTile extends StatelessWidget {
     final title = memory.title?.trim().isNotEmpty == true
         ? memory.title!.trim()
         : 'BEN anısı';
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final kind = memory.isStory ? 'Story' : 'Kalıcı anı';
+    final owner = personal ? 'Kişisel' : 'Keşif';
+    return Semantics(
+      button: true,
+      label: '$kind. $title. $owner harita anısı.',
+      hint: 'Anı ayrıntılarını açar.',
       onTap: onTap,
-      child: Transform(
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Transform(
         alignment: Alignment.center,
         transform: Matrix4.identity()
           ..setEntry(3, 2, .001)
@@ -3228,6 +3302,7 @@ class _WorldMemoryTile extends StatelessWidget {
                 ),
               ],
             ),
+          ),
           ),
         ),
       ),

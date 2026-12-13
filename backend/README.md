@@ -1,4 +1,4 @@
-# BEN API — V192
+# BEN API — V200
 
 PHP + SQLite development backend for BENApp. V192 adds a production-oriented foundation while keeping the existing endpoint contract compatible with the current Flutter client.
 
@@ -13,7 +13,7 @@ Health:
 curl http://127.0.0.1:8080/api/health
 ```
 
-Expected service version: `192`.
+Expected service version: `200`.
 
 ## Environment
 - `BEN_ALLOWED_ORIGIN` — production CORS origin; when unset, development remains `*`.

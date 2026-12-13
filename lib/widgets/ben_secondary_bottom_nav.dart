@@ -44,43 +44,135 @@ class BENSecondaryBottomNav extends StatelessWidget {
     BENNavigationBridge.openComposer();
   }
 
-  Widget _item(BuildContext context, BENNavIconType type, String label, int index, int selectedTab) {
+  Widget _item(
+    BuildContext context,
+    BENNavIconType type,
+    String label,
+    int index,
+    int selectedTab,
+  ) {
     final selected = selectedTab == index;
+
+    void activate() {
+      _select(context, index);
+    }
+
     return Expanded(
-      child: InkWell(
-        onTap: () => _select(context, index),
-        borderRadius: BorderRadius.circular(16),
-        child: SizedBox(
-          height: 68,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 170),
-                width: selected ? 46 : 40,
-                height: 30,
-                decoration: selected
-                    ? BoxDecoration(
-                        gradient: LinearGradient(colors: [
-                          BenTokens.cyan.withValues(alpha: .18),
-                          BenTokens.cyan.withValues(alpha: .12),
-                        ]),
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: BenTokens.cyan.withValues(alpha: .28)),
-                      )
-                    : null,
-                child: Center(child: BENNavIcon(type: type, selected: selected, size: 23)),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        hint: selected ? 'Seçili sekme.' : '$label sekmesini açar.',
+        onTap: activate,
+        child: ExcludeSemantics(
+          child: InkWell(
+            onTap: activate,
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              height: 68,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 170),
+                    width: selected ? 46 : 40,
+                    height: 30,
+                    decoration: selected
+                        ? BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                BenTokens.cyan.withValues(alpha: .18),
+                                BenTokens.cyan.withValues(alpha: .12),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: BenTokens.cyan.withValues(alpha: .28),
+                            ),
+                          )
+                        : null,
+                    child: Center(
+                      child: BENNavIcon(
+                        type: type,
+                        selected: selected,
+                        size: 23,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight:
+                          selected ? FontWeight.w900 : FontWeight.w600,
+                      color: selected
+                          ? BenTokens.cyanBright
+                          : BenTokens.muted.withValues(alpha: .72),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                  color: selected ? BenTokens.cyanBright : BenTokens.muted.withValues(alpha: .72),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _createItem(BuildContext context) {
+    void activate() {
+      _create(context);
+    }
+
+    return Expanded(
+      child: Center(
+        child: Semantics(
+          button: true,
+          label: 'Yeni anı oluştur',
+          hint: 'Anı, Story veya canlı yayın oluşturma seçeneklerini açar.',
+          onTap: activate,
+          child: ExcludeSemantics(
+            child: GestureDetector(
+              onTap: activate,
+              child: Container(
+                width: 49,
+                height: 49,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      BenTokens.cyanBright,
+                      BenTokens.cyan,
+                      BenTokens.cyanDeep,
+                    ],
+                  ),
+                  border: Border.all(
+                    color: BenTokens.cyanSoft.withValues(alpha: .62),
+                    width: 1.1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: BenTokens.cyanShadow,
+                      blurRadius: 18,
+                      spreadRadius: 1,
+                    ),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .34),
+                      blurRadius: 9,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: BenTokens.ink,
+                  size: 29,
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -119,31 +211,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
                 children: [
                   _item(context, BENNavIconType.ben, 'BEN', 0, selectedTab),
                   _item(context, BENNavIconType.map, 'Harita', 1, selectedTab),
-                  Expanded(
-                    child: Center(
-                      child: GestureDetector(
-                        onTap: () => _create(context),
-                        child: Container(
-                          width: 49,
-                          height: 49,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [BenTokens.cyanBright, BenTokens.cyan, BenTokens.cyanDeep],
-                            ),
-                            border: Border.all(color: BenTokens.cyanSoft.withValues(alpha: .62), width: 1.1),
-                            boxShadow: [
-                              BoxShadow(color: BenTokens.cyanShadow, blurRadius: 18, spreadRadius: 1),
-                              BoxShadow(color: Colors.black.withValues(alpha: .34), blurRadius: 9, offset: const Offset(0, 4)),
-                            ],
-                          ),
-                          child: const Icon(Icons.add_rounded, color: BenTokens.ink, size: 29),
-                        ),
-                      ),
-                    ),
-                  ),
+                  _createItem(context),
                   _item(context, BENNavIconType.messages, 'Mesajlar', 3, selectedTab),
                   _item(context, BENNavIconType.profile, 'Profil', 4, selectedTab),
                 ],

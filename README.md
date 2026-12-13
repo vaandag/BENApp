@@ -81,7 +81,7 @@ Workflow PHP kaynaklarını üretim hosting hesabına dağıtmaz. Backend günce
 
 ## Denetim
 
-Kaynak kodu denetim bulguları ve öncelikli iyileştirme planı için [BENAPP_AUDIT_V214.md](BENAPP_AUDIT_V214.md) dosyasına bakın.
+Güncel ürün/mimari envanteri, riskler ve yayın öncesi kabul listesi için [BENAPP_PLATFORM_AUDIT_2026-12-14.md](BENAPP_PLATFORM_AUDIT_2026-12-14.md) dosyasına bakın. Önceki `BENAPP_AUDIT_V214.md` belge geçmişi olarak korunur.
 
 ## Ürün koruma kuralları
 

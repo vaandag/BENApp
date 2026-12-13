@@ -1270,40 +1270,54 @@ class _MainScreenState
   Widget _createNavigationItem() {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Expanded(
-      child: Center(
-        child: GestureDetector(
-          onTap: _openMemoryMenu,
-          child: Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [BenTokens.cyanSoft, BenTokens.cyanBright, BenTokens.cyanDeep],
-              ),
-              border: Border.all(
-                color: BenTokens.cyanSoft.withValues(alpha: .72),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: BenTokens.cyan.withValues(alpha: dark ? .32 : .22),
-                  blurRadius: 22,
-                  spreadRadius: 1.5,
+      child: Semantics(
+        button: true,
+        label: 'Yeni anı oluştur',
+        hint: 'Anı, Story veya canlı yayın oluşturma seçeneklerini açar.',
+        onTap: _openMemoryMenu,
+        child: ExcludeSemantics(
+          child: Center(
+            child: GestureDetector(
+              onTap: _openMemoryMenu,
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      BenTokens.cyanSoft,
+                      BenTokens.cyanBright,
+                      BenTokens.cyanDeep,
+                    ],
+                  ),
+                  border: Border.all(
+                    color: BenTokens.cyanSoft.withValues(alpha: .72),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: BenTokens.cyan.withValues(
+                        alpha: dark ? .32 : .22,
+                      ),
+                      blurRadius: 22,
+                      spreadRadius: 1.5,
+                    ),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .34),
+                      blurRadius: 10,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
                 ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .34),
-                  blurRadius: 10,
-                  offset: const Offset(0, 5),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: BenTokens.ink,
+                  size: 30,
                 ),
-              ],
-            ),
-            child: const Icon(
-              Icons.add_rounded,
-              color: BenTokens.ink,
-              size: 30,
+              ),
             ),
           ),
         ),
@@ -1319,57 +1333,76 @@ class _MainScreenState
         ? Colors.white.withValues(alpha: .48)
         : Colors.black.withValues(alpha: .42);
 
+    void activate() {
+      if (type == BENNavIconType.create) {
+        _openMemoryMenu();
+        return;
+      }
+      if (_selectedIndex == index || !mounted) return;
+      if (index != 1 && _mapSearchActive) _closeMapPlaceSearch();
+      setState(() {
+        if (index != 1) _mapSearchActive = false;
+        _selectedIndex = index;
+        if (index == 1 || index == 4) _mapInitialized = true;
+      });
+      BENNavigationBridge.select(index);
+    }
+
     return Expanded(
-      child: InkWell(
-        onTap: () {
-          if (type == BENNavIconType.create) {
-            _openMemoryMenu();
-            return;
-          }
-          if (_selectedIndex == index) return;
-          if (!mounted) return;
-          if (index != 1 && _mapSearchActive) _closeMapPlaceSearch();
-          setState(() {
-            if (index != 1) _mapSearchActive = false;
-            _selectedIndex = index;
-            if (index == 1 || index == 4) _mapInitialized = true;
-          });
-          BENNavigationBridge.select(index);
-        },
-        borderRadius: BorderRadius.circular(18),
-        child: SizedBox(
-          height: 72,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: selected ? 48 : 42,
-                height: 31,
-                decoration: selected
-                    ? BoxDecoration(
-                        gradient: LinearGradient(colors: [
-                          BenTokens.cyanDeep.withValues(alpha: .20),
-                          BenTokens.cyan.withValues(alpha: .13),
-                        ]),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: BenTokens.cyan.withValues(alpha: .26)),
-                      )
-                    : null,
-                child: Center(
-                  child: BENNavIcon(type: type, selected: selected, size: 24),
-                ),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        hint: selected ? 'Seçili sekme.' : '$label sekmesini açar.',
+        onTap: activate,
+        child: ExcludeSemantics(
+          child: InkWell(
+            onTap: activate,
+            borderRadius: BorderRadius.circular(18),
+            child: SizedBox(
+              height: 72,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: selected ? 48 : 42,
+                    height: 31,
+                    decoration: selected
+                        ? BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                BenTokens.cyanDeep.withValues(alpha: .20),
+                                BenTokens.cyan.withValues(alpha: .13),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: BenTokens.cyan.withValues(alpha: .26),
+                            ),
+                          )
+                        : null,
+                    child: Center(
+                      child: BENNavIcon(
+                        type: type,
+                        selected: selected,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: selected ? selectedColor : mutedColor,
+                      fontWeight:
+                          selected ? FontWeight.w900 : FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: selected ? selectedColor : mutedColor,
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
