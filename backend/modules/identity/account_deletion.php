@@ -47,6 +47,54 @@ function ben_delete_account_data(
           OR (target_type='live' AND target_id IN (SELECT id FROM lives WHERE user_id=?))"
     )->execute([$userId, $userId, $userId, $userId, $userId, $userId]);
 
+    // Reports that remain valid after an administrator leaves retain their
+    // moderation outcome, but no longer point to the deleted reviewer account.
+    $pdo->prepare(
+      'UPDATE content_reports SET reviewed_by=NULL WHERE reviewed_by=?'
+    )->execute([$userId]);
+
+    // Notifications are private records for recipients as well as references
+    // to actors/content. Remove references to the deleted account and its data
+    // before deleting memories, comments, live rooms or the account itself.
+    $pdo->prepare(
+      "DELETE FROM notifications
+       WHERE user_id=? OR actor_user_id=?
+          OR (target_type='user' AND target_id=?)
+          OR (target_type='memory' AND target_id IN (
+                SELECT id FROM memories WHERE user_id=?
+             ))
+          OR (target_type='comment' AND target_id IN (
+                SELECT id FROM comments
+                WHERE user_id=? OR memory_id IN (SELECT id FROM memories WHERE user_id=?)
+             ))
+          OR target_comment_id IN (
+                SELECT id FROM comments
+                WHERE user_id=? OR memory_id IN (SELECT id FROM memories WHERE user_id=?)
+             )
+          OR (target_type='live' AND target_id IN (SELECT id FROM lives WHERE user_id=?))"
+    )->execute([
+      $userId, $userId, $userId,
+      $userId, $userId, $userId, $userId, $userId, $userId,
+    ]);
+
+    // Remove account-owned and account-referencing live chat/gift history.
+    $pdo->prepare(
+      'DELETE FROM live_chat_messages
+       WHERE user_id=? OR live_id IN (SELECT id FROM lives WHERE user_id=?)'
+    )->execute([$userId, $userId]);
+    $pdo->prepare(
+      'DELETE FROM live_gifts
+       WHERE sender_id=? OR receiver_id=?
+          OR live_id IN (SELECT id FROM lives WHERE user_id=?)'
+    )->execute([$userId, $userId, $userId]);
+
+    $pdo->prepare('DELETE FROM notification_devices WHERE user_id=?')->execute([$userId]);
+    $pdo->prepare('DELETE FROM user_privacy_settings WHERE user_id=?')->execute([$userId]);
+    $pdo->prepare('DELETE FROM password_recovery_codes WHERE user_id=?')->execute([$userId]);
+    $pdo->prepare(
+      'DELETE FROM admin_announcements WHERE admin_user_id=? OR target_user_id=?'
+    )->execute([$userId, $userId]);
+
     $pdo->prepare(
       'DELETE FROM comment_likes
        WHERE user_id=? OR comment_id IN (
@@ -73,7 +121,6 @@ function ben_delete_account_data(
     $pdo->prepare('DELETE FROM memories WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM messages WHERE sender_id=? OR receiver_id=?')->execute([$userId, $userId]);
     $pdo->prepare('DELETE FROM follows WHERE follower_id=? OR following_id=?')->execute([$userId, $userId]);
-    $pdo->prepare('DELETE FROM notifications WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM regional_messages WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM lives WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM coin_transactions WHERE from_user=? OR to_user=?')->execute([$userId, $userId]);
