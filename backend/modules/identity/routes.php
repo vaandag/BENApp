@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/password_change.php';
+require_once __DIR__ . '/password_recovery.php';
 
 /**
  * Dispatch BEN Identity and session endpoints.
@@ -14,6 +15,61 @@ function ben_dispatch_identity_routes(
   string $method,
   array $input
 ): void {
+if ($path === 'auth/password/recovery/request' && $method === 'POST') {
+    $email = strtolower(trim((string)($input['email'] ?? '')));
+    $ipHash = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    ben_enforce_rate_limit($pdo, 'password-recovery-ip:' . $ipHash, 10, 3600);
+    if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      ben_enforce_rate_limit(
+        $pdo,
+        'password-recovery-email:' . hash('sha256', $email),
+        3,
+        900
+      );
+    }
+    try {
+      $result = ben_request_password_recovery($pdo, $email);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 503,
+        $status === 422 ? 'INVALID_EMAIL' : 'PASSWORD_RECOVERY_UNAVAILABLE'
+      );
+    }
+    ben_ok($result);
+  }
+
+if ($path === 'auth/password/recovery/complete' && $method === 'POST') {
+    $email = strtolower(trim((string)($input['email'] ?? '')));
+    $ipHash = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    ben_enforce_rate_limit($pdo, 'password-recovery-complete-ip:' . $ipHash, 12, 900);
+    if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      ben_enforce_rate_limit(
+        $pdo,
+        'password-recovery-complete-email:' . hash('sha256', $email),
+        8,
+        900
+      );
+    }
+    try {
+      $result = ben_complete_password_recovery(
+        $pdo,
+        $email,
+        (string)($input['code'] ?? ''),
+        (string)($input['new_password'] ?? '')
+      );
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        'INVALID_PASSWORD_RECOVERY'
+      );
+    }
+    ben_ok($result);
+  }
+
 if ($path === 'account/delete' && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     $password = (string)($input['password'] ?? '');
