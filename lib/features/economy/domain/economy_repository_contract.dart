@@ -13,6 +13,17 @@ abstract interface class EconomyRepositoryContract {
 
   Future<Map<String, dynamic>> getCreatorEarnings({int limit = 30});
 
+  Future<List<Map<String, dynamic>>> getCoinPackages();
+
+  Future<Map<String, dynamic>> getCoinWallet();
+
+  Future<Map<String, dynamic>> verifyCoinPurchase({
+    required String store,
+    required String productId,
+    required String verificationData,
+    String? transactionId,
+  });
+
   Future<Map<String, dynamic>> sendLiveGift({
     required int liveId,
     required String giftKey,
