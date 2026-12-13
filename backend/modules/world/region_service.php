@@ -179,6 +179,21 @@ function ben_world_get_or_create_regional_room(
 }
 
 /**
+ * Build the Nominatim place-search request context.
+ *
+ * Keep real CRLF delimiters in HTTP headers. A literal backslash-r/backslash-n
+ * makes the header invalid and causes the provider request to fail.
+ */
+function ben_world_place_search_http_context() {
+  return stream_context_create([
+    'http' => [
+      'timeout' => 5,
+      'header' => "User-Agent: BENApp/1.0 (map place search)\r\nAccept: application/json\r\n",
+    ],
+  ]);
+}
+
+/**
  * Search named places with the public Nominatim service.
  * External provider calls are globally rate-limited; callers should debounce
  * user input and request only after an explicit submit.
@@ -215,12 +230,7 @@ function ben_world_search_places(
   } else {
     $url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=' .
       $limit . '&q=' . rawurlencode($cleanQuery);
-    $context = stream_context_create([
-      'http' => [
-        'timeout' => 5,
-        'header' => "User-Agent: BENApp/1.0 (map place search)\r\nAccept: application/json\\r\\n",
-      ],
-    ]);
+    $context = ben_world_place_search_http_context();
     $raw = @file_get_contents($url, false, $context);
     if (!is_string($raw) || $raw === '') {
       throw new RuntimeException('Yer arama sağlayıcısına şu anda ulaşılamıyor.');
