@@ -22,6 +22,7 @@ $expectedVersions = [
   '016_coin_idempotency',
   '016_privacy_settings',
   '017_password_recovery',
+  '018_live_gift_quantity',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -66,6 +67,7 @@ $checks = [
   'password recovery expiry index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_password_recovery_expiry'")->fetchColumn(),
   'coin transaction idempotency column' => ben_schema_column_exists($pdo, 'coin_transactions', 'idempotency_key'),
   'live gift idempotency column' => ben_schema_column_exists($pdo, 'live_gifts', 'idempotency_key'),
+  'live gift quantity column' => ben_schema_column_exists($pdo, 'live_gifts', 'quantity'),
   'coin transaction idempotency index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_coin_transactions_sender_request'")->fetchColumn(),
   'live gift idempotency index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_live_gifts_sender_request'")->fetchColumn(),
 ];
