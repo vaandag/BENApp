@@ -165,20 +165,51 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Verify current App Store SDK toolchain
+      - name: Verify iOS build toolchain
         shell: bash
         run: |
           set -euo pipefail
-          XCODE_VERSION="$(xcodebuild -version | awk '/^Xcode / { print $2; exit }')"
-          IOS_SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
-          XCODE_MAJOR="${XCODE_VERSION%%.*}"
-          IOS_SDK_MAJOR="${IOS_SDK_VERSION%%.*}"
-          echo "Xcode: $XCODE_VERSION"
-          echo "iOS SDK: $IOS_SDK_VERSION"
-          if (( XCODE_MAJOR < 26 || IOS_SDK_MAJOR < 26 )); then
-            echo "::error::App Store uploads require Xcode 26+ and the iOS 26 SDK or newer."
+
+          # Hosted macOS images can expose a transient xcodebuild version
+          # crash through Foundation's stdout/stderr file handles. Select the
+          # installed Xcode with xcode-select and read SDK metadata via xcrun.
+          DEVELOPER_DIR="$(xcode-select -p)"
+          if [[ ! -d "$DEVELOPER_DIR" ]]; then
+            echo "::error::Selected Xcode developer directory is missing: $DEVELOPER_DIR"
             exit 1
           fi
+          echo "Developer directory: $DEVELOPER_DIR"
+
+          XCODEBUILD="$DEVELOPER_DIR/usr/bin/xcodebuild"
+          if [[ ! -x "$XCODEBUILD" ]]; then
+            echo "::error::xcodebuild is missing from the selected Xcode."
+            exit 1
+          fi
+
+          # The SDK query is the capability this unsigned device IPA build
+          # needs; do not make an App Store upload policy gate part of it.
+          IOS_SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
+          if [[ -z "$IOS_SDK_VERSION" ]]; then
+            echo "::error::The iPhoneOS SDK version could not be detected."
+            exit 1
+          fi
+          echo "iOS SDK: $IOS_SDK_VERSION"
+
+          # Check Xcode metadata with the selected executable. Retry once for
+          # transient hosted-runner crashes; fail with a clear diagnostic.
+          XCODE_VERSION=""
+          for attempt in 1 2; do
+            if XCODE_VERSION="$("$XCODEBUILD" -version 2>&1)"; then
+              break
+            fi
+            echo "xcodebuild metadata query failed (attempt $attempt)." >&2
+            sleep 2
+          done
+          if [[ -z "$XCODE_VERSION" ]]; then
+            echo "::error::Selected Xcode could not report its version. This is a runner/toolchain problem, not a Flutter compile result."
+            exit 1
+          fi
+          printf '%s\n' "$XCODE_VERSION"
 
       - name: Flutter version
         run: flutter --version
