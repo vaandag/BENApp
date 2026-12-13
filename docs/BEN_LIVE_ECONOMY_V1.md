@@ -1,0 +1,131 @@
+# BEN Live Economy — Product & Technical Blueprint (V1)
+
+## Goal
+
+Turn BEN Live into a creator-and-viewer economy, inspired by the interaction pattern in the supplied live-stream recording, while retaining BEN's teal/dark visual identity and global live-stream scope.
+
+This is a product/engineering blueprint, not a claim that payments or creator payouts are already implemented.
+
+## Reference interaction observed
+
+The supplied recording shows:
+- A full-screen live video with host identity, follow/join affordances and viewer count at the top.
+- Chat and viewer activity layered over the video.
+- Persistent bottom actions for comment, reactions, gifts and sharing.
+- A gift drawer with categories, illustrated gifts, visible coin prices and a prominent top-up action.
+- Gift/reward progress messaging and live-event style affordances.
+
+BEN should reproduce the interaction model, not copy another product's branding or artwork.
+
+## Current implementation audit
+
+Existing code already provides a useful foundation:
+- `backend/modules/economy/coins.php` atomically transfers internal coins for live gifts.
+- The current live gift catalog is hard-coded to only `rose` (10), `star` (25) and `diamond` (100).
+- A live gift debits the sender's `users.coins`, credits the host's `users.coins`, writes `coin_transactions` and `live_gifts`, and creates a notification in one transaction.
+- The operation is idempotent when the client supplies a request key.
+- The live viewer already has a gift picker and a pending-gift retry store to avoid accidental double charging.
+- Live chat polling already returns recent gift events.
+- The economy repository currently exposes coin transfer and live-gift calls.
+
+Not yet implemented/verified:
+- Apple App Store / Google Play in-app purchase products and server-side purchase receipt/token verification.
+- A top-up package catalogue, purchase history and refund/revocation reconciliation.
+- A separate creator earnings balance/ledger. Current behavior credits spendable coins directly to the host; that is not a creator payout system.
+- Platform commission, creator share, settlement rules, payout eligibility, identity/tax checks and payout execution.
+- A complete gift catalogue, animated gift assets/effects, multi-quantity sending and live ranking/event mechanics.
+- Production payment-provider configuration and real-device purchase sandbox tests.
+
+## Product modules
+
+### 1. Live room experience
+- Full-screen video; host avatar/name, follow action, live title/category, viewer count and room status.
+- Scrolling chat with join, follow, like and gift activity events.
+- Bottom actions: comment, tap-to-like, gift, share, guest/connection request.
+- Gift drawer slides up without closing or interrupting the stream.
+- Host controls: mute/remove viewer, block, report, slow mode, moderator assignment and end-live confirmation.
+- Multi-guest/co-host mode is a later capability and must not destabilize the one-host stream.
+
+### 2. Gift catalogue and sending
+- Server-owned catalogue: stable key, localized name, category, coin price, asset/animation reference, effect tier, availability window and enabled flag.
+- Initial categories: Popular, Basic, Premium, Animated, Seasonal and BEN Exclusive.
+- Gift card shows animation/illustration, name and exact coin cost.
+- Quantity selector and send confirmation show total cost before debit.
+- Gift event appears in chat and as an overlay/effect for all participants.
+- High-tier gifts may trigger full-screen effects, but effects must be rate-limited and have reduced-motion/low-bandwidth fallbacks.
+- Gift sending remains server-authoritative, atomic and idempotent.
+
+### 3. Coin wallet and top-up
+- Wallet shows available coin balance, top-up entry, transaction history and pending/refunded purchase states.
+- Packages and localized prices are configured server-side and mapped to App Store / Google Play product IDs.
+- Client initiates native store purchase; backend verifies the signed Apple transaction or Google Play purchase token before crediting coins.
+- Purchase token/order ID is unique and idempotent. Never credit coins based only on a client-supplied success flag.
+- Handle pending, cancelled, failed, refunded, revoked and duplicate purchase notifications.
+- Do not sell coins through an external payment flow inside iOS/Android where store policy requires in-app purchase.
+
+### 4. Creator earnings and settlement
+- Keep viewer coins separate from creator earnings.
+- On a successful gift, debit viewer coins and credit a creator-earnings ledger in the same database transaction; record gross coin value, platform share, creator share, gift, sender, host and live room.
+- Creator dashboard: estimated earnings, settled earnings, pending balance, gift history and live-session summary.
+- Payout is a separate, auditable process with eligibility checks, identity/tax information, minimum threshold, hold/reversal handling and a supported payout provider.
+- Platform fee and creator share are configuration/business decisions; do not hard-code a percentage before approval and legal/accounting review.
+- Refunded purchases, fraud, chargebacks and policy violations must be handled without silently creating negative or duplicate balances.
+
+### 5. Retention and creator tools
+- Live goals (e.g. community target), session gift milestones and opt-in event campaigns.
+- Weekly/daily live leaderboards and top supporters, with privacy controls and anti-manipulation rules.
+- Follow reminders and notification preferences; no spammy forced notifications.
+- Creator analytics: unique viewers, watch duration, follows, chat activity, gifts and net earnings.
+- All leaderboards must use server-calculated, abuse-resistant data.
+
+## Data and API design direction
+
+Introduce a ledger-first model rather than treating the `users.coins` field as the full economy:
+- `coin_products`: package/product mapping and availability.
+- `coin_purchases`: store, product ID, transaction/order ID, token hash/reference, status, credited amount and verification timestamps.
+- `coin_ledger`: immutable credit/debit/refund entries with unique idempotency reference and source.
+- `live_gift_catalog`: server-owned gift definitions and pricing.
+- `live_gifts`: gift event, quantity, total coin debit, host and room; extend existing table compatibly.
+- `creator_earnings_ledger`: gross, platform share, creator share, status and source gift.
+- `creator_payouts`: request, eligibility/status, provider reference and audit trail.
+- Store notification/webhook inbox with unique provider event IDs to make purchase/refund processing idempotent.
+
+Suggested API groups:
+- `GET economy/wallet`
+- `GET economy/coin-products`
+- `POST economy/purchases/verify` (store-specific verification, server authoritative)
+- `GET economy/transactions`
+- `GET live/gifts/catalog`
+- `POST live/{id}/gift` (gift key + quantity + idempotency key)
+- `GET creator/earnings`
+- `GET creator/payouts`
+- `POST creator/payouts` (only after compliance/provider work is complete)
+
+The existing `live/{id}/gift` route should be evolved compatibly; do not break existing clients during migration.
+
+## Security, compliance and reliability gates
+
+- Never trust client-provided coin balances, gift prices, package prices, creator share or payment success.
+- Every balance mutation is server-side, transactional, ledger-backed and idempotent.
+- Verify store purchase signatures/tokens on the backend; validate app/package identity, product, quantity, environment and transaction state.
+- Add refund/revocation processing and reconciliation jobs.
+- Rate-limit gifts, top-ups, chat and repeated high-value actions; detect self-gifting, collusion and abnormal velocity.
+- Protect account deletion, blocked-user rules, reporting and moderation across all new tables.
+- Publish clear coin expiry/refund, virtual item, creator earnings and payout terms before enabling real-money transactions.
+- Do not launch creator cash-out until legal, tax, identity and provider requirements are resolved.
+
+## Delivery sequence
+
+1. **Audit and foundation:** schema compatibility, ledger invariants, catalogue endpoint and tests.
+2. **Gift experience:** catalogue UI, quantity, animations, overlay events and reliable retry.
+3. **Wallet:** balance/history and store product catalogue.
+4. **Store purchases:** Apple/Google sandbox verification, duplicate/refund/revoke tests.
+5. **Creator earnings:** separate ledger, creator dashboard and accounting reconciliation.
+6. **Payouts:** compliance/provider integration and end-to-end settlement tests.
+7. **Retention/live polish:** goals, rankings, events, moderation and performance.
+
+## Acceptance criteria
+
+A module is not complete until automated tests cover success, insufficient balance, duplicate request, replay, concurrent sends, ended room, blocked users, refund/revocation and account deletion as applicable; UI tests cover loading/error/empty states; and real-device sandbox tests validate Apple and Google purchase flows. Live media still requires a two-device, cross-network test with TURN configured.
+
+APK/IPA generation and physical-device acceptance remain with the project owner; this workstream should not interrupt feature implementation by repeatedly requesting store builds.
