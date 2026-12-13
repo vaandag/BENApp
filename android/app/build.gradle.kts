@@ -16,15 +16,6 @@ val releaseSigningConfigured = listOf(
     "storePassword",
 ).all { signingValue(it) != null }
 
-if (gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) } &&
-    !releaseSigningConfigured
-) {
-    throw GradleException(
-        "Android release signing is not configured. Create android/key.properties " +
-            "from android/key.properties.example and provide your private keystore values."
-    )
-}
-
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
