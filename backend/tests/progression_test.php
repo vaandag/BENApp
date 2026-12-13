@@ -14,10 +14,12 @@ $targetUserId = (int)$pdo->lastInsertId();
 $user->execute(['other-user','other@example.test','hash']);
 $emptyUserId = (int)$pdo->lastInsertId();
 
-$memory = $pdo->prepare('INSERT INTO memories(user_id,title,post_type) VALUES(?,?,?)');
-$memory->execute([$targetUserId,'Memory one','memory']);
-$memory->execute([$targetUserId,'Memory two','memory']);
-$memory->execute([$targetUserId,'Story one','story']);
+$memory = $pdo->prepare(
+  'INSERT INTO memories(user_id,title,post_type,lat,lng,created_at) VALUES(?,?,?,?,?,?)'
+);
+$memory->execute([$targetUserId,'Memory one','memory',40.7128,-74.0060,'2021-05-12 10:00:00']);
+$memory->execute([$targetUserId,'Memory two','memory',35.6762,139.6503,'2024-08-18 14:30:00']);
+$memory->execute([$targetUserId,'Story one','story',41.0082,28.9784,'2025-03-01 09:00:00']);
 
 $comment = $pdo->prepare('INSERT INTO comments(memory_id,user_id,body) VALUES(?,?,?)');
 for ($i = 0; $i < 3; $i++) {
@@ -56,6 +58,8 @@ $counts = $summary['counts'];
 $expectedCounts = [
   'memories' => 2,
   'stories' => 1,
+  'memory_years' => 2,
+  'memory_places' => 2,
   'comments' => 3,
   'likes' => 4,
   'following' => 5,
@@ -78,13 +82,19 @@ if ($summary['xp'] !== $expectedXp ||
 
 $badges = [];
 foreach ($summary['badges'] as $badge) $badges[$badge['id']] = $badge;
-if (count($badges) !== 10 ||
-    $summary['total_badges'] !== 10 ||
+if (count($badges) !== 12 ||
+    $summary['total_badges'] !== 12 ||
     $badges['first_memory']['earned'] !== true ||
     $badges['first_story']['earned'] !== true ||
     $badges['first_comment']['earned'] !== true ||
     $badges['first_live']['earned'] !== true ||
     $badges['local_voice']['earned'] !== false ||
+    $badges['time_keeper']['earned'] !== false ||
+    $badges['time_keeper']['current'] !== 2 ||
+    abs($badges['time_keeper']['progress'] - (2 / 3)) > 0.000001 ||
+    $badges['world_mapper']['earned'] !== false ||
+    $badges['world_mapper']['current'] !== 2 ||
+    abs($badges['world_mapper']['progress'] - 0.4) > 0.000001 ||
     $summary['earned_badges'] !== 4) {
   throw new RuntimeException('Progression badge unlock rules or totals are incorrect.');
 }

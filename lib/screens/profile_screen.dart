@@ -18,6 +18,7 @@ import '../features/world/domain/world_repository_contract.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
+import '../widgets/ben_memory_tree.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'community_screen.dart';
@@ -1346,6 +1347,13 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             'Kalıcı anılarım',
                             permanentMemories,
                           ),
+                        ),
+                        const SizedBox(height: 18),
+                        BenMemoryTreeSection(
+                          memories: permanentMemories,
+                          mediaRepository: widget.mediaRepository,
+                          onOpenMemory: _showMemory,
+                          onOpenMap: widget.onOpenMap,
                         ),
                         const SizedBox(height: 20),
                         _SectionHeading(
@@ -2927,6 +2935,22 @@ class _EmptyFeature extends StatelessWidget {
   }
 }
 
+IconData _progressionBadgeIcon(String id) => switch (id) {
+      'first_memory' => Icons.flag_rounded,
+      'memory_10' => Icons.collections_bookmark_rounded,
+      'memory_50' => Icons.auto_awesome_rounded,
+      'first_story' => Icons.bolt_rounded,
+      'first_comment' => Icons.forum_rounded,
+      'comment_25' => Icons.record_voice_over_rounded,
+      'local_voice' => Icons.campaign_rounded,
+      'first_live' => Icons.sensors_rounded,
+      'live_5' => Icons.videocam_rounded,
+      'explorer_10' => Icons.travel_explore_rounded,
+      'time_keeper' => Icons.history_rounded,
+      'world_mapper' => Icons.public_rounded,
+      _ => Icons.workspace_premium_rounded,
+    };
+
 class _BadgePreview extends StatefulWidget {
   final VoidCallback onTap;
   final SocialRepositoryContract repository;
@@ -2972,19 +2996,7 @@ class _BadgePreviewState extends State<_BadgePreview> {
     }
   }
 
-  IconData _iconForBadge(String id) => switch (id) {
-        'first_memory' => Icons.flag_rounded,
-        'memory_10' => Icons.collections_bookmark_rounded,
-        'memory_50' => Icons.auto_awesome_rounded,
-        'first_story' => Icons.bolt_rounded,
-        'first_comment' => Icons.forum_rounded,
-        'comment_25' => Icons.record_voice_over_rounded,
-        'local_voice' => Icons.campaign_rounded,
-        'first_live' => Icons.sensors_rounded,
-        'live_5' => Icons.videocam_rounded,
-        'explorer_10' => Icons.travel_explore_rounded,
-        _ => Icons.workspace_premium_rounded,
-      };
+  IconData _iconForBadge(String id) => _progressionBadgeIcon(id);
 
   @override
   Widget build(BuildContext context) {
@@ -3681,6 +3693,7 @@ class _BadgesTabState extends State<_BadgesTab> {
               ),
               itemBuilder: (context, index) {
                 final badge = badges[index];
+                final badgeId = badge['id']?.toString() ?? '';
                 final name = badge['name']?.toString() ?? 'BEN rozeti';
                 final description = badge['description']?.toString() ?? '';
                 final earned = badge['earned'] == true;
@@ -3703,7 +3716,9 @@ class _BadgesTabState extends State<_BadgesTab> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        earned ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded,
+                        earned
+                            ? _progressionBadgeIcon(badgeId)
+                            : Icons.lock_outline_rounded,
                         color: earned ? _gold : Colors.white38,
                         size: 27,
                       ),

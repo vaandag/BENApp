@@ -15,6 +15,13 @@ function ben_progression_summary(PDO $pdo, int $userId): array {
     "SELECT
       (SELECT COUNT(*) FROM memories WHERE user_id=? AND post_type!='story') memories,
       (SELECT COUNT(*) FROM memories WHERE user_id=? AND post_type='story') stories,
+      (SELECT COUNT(DISTINCT strftime('%Y', created_at))
+       FROM memories WHERE user_id=? AND post_type!='story') memory_years,
+      (SELECT COUNT(DISTINCT printf('%.2f:%.2f', lat, lng))
+       FROM memories
+       WHERE user_id=? AND post_type!='story'
+         AND lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180
+      ) memory_places,
       (SELECT COUNT(*) FROM comments WHERE user_id=?) comments,
       (SELECT COUNT(*) FROM memory_likes WHERE user_id=?) likes,
       (SELECT COUNT(*) FROM follows WHERE follower_id=?) following,
@@ -23,8 +30,8 @@ function ben_progression_summary(PDO $pdo, int $userId): array {
       (SELECT COUNT(*) FROM live_chat_messages WHERE user_id=?) live_chat_messages"
   );
   $query->execute([
-    $userId, $userId, $userId, $userId,
-    $userId, $userId, $userId, $userId,
+    $userId, $userId, $userId, $userId, $userId,
+    $userId, $userId, $userId, $userId, $userId,
   ]);
   $counts = $query->fetch(PDO::FETCH_ASSOC) ?: [];
   foreach ($counts as $key => $value) {
@@ -47,6 +54,8 @@ function ben_progression_summary(PDO $pdo, int $userId): array {
     ['id'=>'first_memory','name'=>'İlk Anı','description'=>'İlk kalıcı anını paylaş.','count'=>'memories','target'=>1],
     ['id'=>'memory_10','name'=>'Anı Avcısı','description'=>'10 anı oluştur.','count'=>'memories','target'=>10],
     ['id'=>'memory_50','name'=>'Anı Mimarı','description'=>'50 anı oluştur.','count'=>'memories','target'=>50],
+    ['id'=>'time_keeper','name'=>'Zaman Yolcusu','description'=>'3 farklı yılda kalıcı anı biriktir.','count'=>'memory_years','target'=>3],
+    ['id'=>'world_mapper','name'=>'Dünya Kaşifi','description'=>'5 farklı konumda kalıcı anı bırak.','count'=>'memory_places','target'=>5],
     ['id'=>'first_story','name'=>'İlk Story','description'=>'İlk Story paylaşımını yap.','count'=>'stories','target'=>1],
     ['id'=>'first_comment','name'=>'Sohbete Katıl','description'=>'İlk yorumunu yaz.','count'=>'comments','target'=>1],
     ['id'=>'comment_25','name'=>'Topluluk Sesi','description'=>'25 yorum yaz.','count'=>'comments','target'=>25],
