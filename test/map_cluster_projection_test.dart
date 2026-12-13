@@ -57,6 +57,54 @@ void main() {
       );
     });
 
+
+    test('keeps distant points separate while merging dense nearby groups', () {
+      final points = <MapProjectedPoint<int>>[
+        for (var i = 0; i < 40; i++)
+          MapProjectedPoint(value: i, x: 100 + (i % 5) * 3, y: 100 + (i ~/ 5) * 3),
+        const MapProjectedPoint(value: 100, x: 520, y: 520),
+        const MapProjectedPoint(value: 101, x: 525, y: 522),
+      ];
+      final clusters = MapClusterProjection.cluster<int>(
+        points,
+        radius: 32,
+      );
+
+      expect(clusters, hasLength(2));
+      final dense = clusters.singleWhere((cluster) => cluster.values.length == 40);
+      expect(dense.centerX, greaterThan(100));
+      expect(dense.centerX, lessThan(115));
+      expect(dense.centerY, greaterThan(100));
+      expect(dense.centerY, lessThan(125));
+      expect(
+        clusters.singleWhere((cluster) => cluster.values.contains(100)).values,
+        containsAll([100, 101]),
+      );
+      expect(clusters.expand((cluster) => cluster.values).toSet(), hasLength(42));
+    });
+
+    test('does not lose any item when the input order is reversed', () {
+      final points = [
+        for (var i = 0; i < 90; i++)
+          MapProjectedPoint(value: i, x: (i % 10) * 18.0, y: (i ~/ 10) * 18.0),
+      ];
+      final forward = MapClusterProjection.cluster<int>(points, radius: 24);
+      final reversed = MapClusterProjection.cluster<int>(
+        points.reversed,
+        radius: 24,
+      );
+
+      expect(forward.expand((cluster) => cluster.values).toSet(), hasLength(90));
+      expect(reversed.expand((cluster) => cluster.values).toSet(), hasLength(90));
+      final forwardGroups = forward
+          .map((cluster) => cluster.values.toSet().toString())
+          .toSet();
+      final reversedGroups = reversed
+          .map((cluster) => cluster.values.toSet().toString())
+          .toSet();
+      expect(reversedGroups, forwardGroups);
+    });
+
     test('rejects an invalid cluster radius', () {
       expect(
         () => MapClusterProjection.cluster<int>(const [], radius: 0),
