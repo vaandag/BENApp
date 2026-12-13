@@ -48,12 +48,14 @@ final class ProgressionPreview {
 
     final rawProgress = json['progress'];
     final progress = rawProgress is num
-        ? rawProgress.toDouble().clamp(0.0, 1.0)
+        ? rawProgress.toDouble().clamp(0.0, 1.0).toDouble()
         : 0.0;
 
     return ProgressionPreview(
       xp: _readInt(json['xp']),
-      level: _readInt(json['level'], fallback: 1).clamp(1, 1 << 30),
+      level: _readInt(json['level'], fallback: 1)
+          .clamp(1, 1 << 30)
+          .toInt(),
       earnedBadges: _readInt(
         json['earned_badges'],
         fallback: badges.where((badge) => badge.earned).length,
