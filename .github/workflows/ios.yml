@@ -84,6 +84,24 @@ jobs:
       - name: Tests
         run: flutter test
 
+
+  build-android:
+    name: Build installable Android debug APK
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
       - name: Resolve Android production API URL
         id: android-api
         shell: bash
@@ -116,21 +134,20 @@ jobs:
           API_URL="${API_URL%/}"
           echo "api_url=$API_URL" >> "$GITHUB_OUTPUT"
 
-      - name: Build Android release APK
-        continue-on-error: true
+      - name: Build Android debug APK
         env:
           BEN_API_URL: ${{ steps.android-api.outputs.api_url }}
           BEN_MAPTILER_KEY: ${{ secrets.BEN_MAPTILER_KEY }}
         run: |
-          flutter build apk --release --no-pub \
+          flutter build apk --debug --no-pub \
             --dart-define=BEN_API_URL="$BEN_API_URL" \
             --dart-define=BEN_MAPTILER_KEY="$BEN_MAPTILER_KEY"
 
       - name: Upload Android compatibility APK
         uses: actions/upload-artifact@v4
         with:
-          name: BENApp-Android-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: BENApp-Android-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
 
   build-ios:
     name: Build unsigned iOS IPA for SideStore
