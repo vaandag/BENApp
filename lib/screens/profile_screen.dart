@@ -1071,6 +1071,10 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   Widget build(BuildContext context) {
     final pins = _pins;
     final routes = _makeRoutes();
+    final storyMemories =
+        _personalMemories.where((memory) => memory.isStory).toList();
+    final permanentMemories =
+        _personalMemories.where((memory) => !memory.isStory).toList();
     return Stack(
         fit: StackFit.expand,
         children: [
@@ -1195,7 +1199,13 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 7),
+                  _RoundAction(
+                    icon: Icons.edit_rounded,
+                    tooltip: 'Profili düzenle',
+                    onTap: () => setState(() => _editing = true),
+                  ),
+                  const SizedBox(width: 7),
                   _RoundAction(
                     icon: Icons.settings_outlined,
                     tooltip: 'Profil ayarları',
@@ -1220,15 +1230,23 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
           ),
           DraggableScrollableSheet(
             controller: _sheetController,
-            initialChildSize: .47,
-            minChildSize: .39,
+            initialChildSize: .43,
+            minChildSize: .34,
             maxChildSize: .94,
             snap: true,
-            snapSizes: const [.47, .70, .94],
+            snapSizes: const [.43, .68, .94],
             builder: (context, scrollController) {
               return Container(
                 decoration: BoxDecoration(
-                  color: BenTokens.panel,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      BenTokens.panel2,
+                      BenTokens.panel,
+                      BenTokens.night2,
+                    ],
+                  ),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
                   border: Border.all(color: _teal.withValues(alpha: .18), width: .8),
                   boxShadow: const [
@@ -1262,7 +1280,55 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'KİŞİSEL DÜNYAN',
+                                    style: TextStyle(
+                                      color: _tealSoft,
+                                      fontSize: 10,
+                                      letterSpacing: 1.25,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Anıların ve izlerin',
+                                    style: TextStyle(
+                                      color: _white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: widget.onOpenMap,
+                              icon: const Icon(Icons.map_outlined, size: 15),
+                              label: const Text('Haritada aç'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: _teal,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 7,
+                                ),
+                                minimumSize: const Size(0, 34),
+                                textStyle: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(
@@ -1354,7 +1420,20 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           ],
                         ),
 
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 12),
+                        _MemoryTypeSummary(
+                          storyCount: storyMemories.length,
+                          permanentCount: permanentMemories.length,
+                          onStoriesTap: () => _showMemoryGroup(
+                            'Story arşivim',
+                            storyMemories,
+                          ),
+                          onPermanentTap: () => _showMemoryGroup(
+                            'Kalıcı anılarım',
+                            permanentMemories,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
                         _SectionHeading(
                           title: 'BEN EKONOMİ',
                           icon: Icons.account_balance_wallet_outlined,
@@ -1703,15 +1782,20 @@ class _RoundAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Container(
-          width: 38,
-          height: 38,
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Container(
+              width: 40,
+              height: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: const LinearGradient(
@@ -1732,6 +1816,7 @@ class _RoundAction extends StatelessWidget {
               Icon(icon, color: _tealSoft, size: 19, semanticLabel: tooltip,
                 shadows: const [Shadow(color: BenTokens.cyanGlow, blurRadius: 7)]),
             ],
+            ),
           ),
         ),
       ),
@@ -1799,9 +1884,13 @@ class _StatsPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 13),
       decoration: BoxDecoration(
-        color: BenTokens.panel,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
+        ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: BenTokens.cyan.withValues(alpha: .17)),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
       ),
       child: Row(
         children: [
@@ -1822,7 +1911,7 @@ class _StatsPanel extends StatelessWidget {
                           items[i].value,
                           style: const TextStyle(
                             color: _teal,
-                            fontSize: 23,
+                            fontSize: 21,
                             height: 1.1,
                             fontWeight: FontWeight.w900,
                           ),
@@ -1833,8 +1922,8 @@ class _StatsPanel extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: _tealSoft,
-                            fontSize: 8,
-                            letterSpacing: .75,
+                            fontSize: 9,
+                            letterSpacing: .65,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -1846,6 +1935,191 @@ class _StatsPanel extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _MemoryTypeSummary extends StatelessWidget {
+  final int storyCount;
+  final int permanentCount;
+  final VoidCallback onStoriesTap;
+  final VoidCallback onPermanentTap;
+
+  const _MemoryTypeSummary({
+    required this.storyCount,
+    required this.permanentCount,
+    required this.onStoriesTap,
+    required this.onPermanentTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = storyCount + permanentCount;
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF17323A), BenTokens.panel, BenTokens.night2],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.auto_awesome_mosaic_rounded,
+                size: 16,
+                color: BenTokens.cyan,
+              ),
+              const SizedBox(width: 7),
+              const Expanded(
+                child: Text(
+                  'ANI ARŞİVİN',
+                  style: TextStyle(
+                    color: BenTokens.cyanSoft,
+                    fontSize: 10,
+                    letterSpacing: 1.05,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Text(
+                '$total içerik',
+                style: const TextStyle(
+                  color: BenTokens.muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              Expanded(
+                child: _MemoryTypeTile(
+                  icon: Icons.bolt_rounded,
+                  label: 'STORY',
+                  description: 'Geçici paylaşımlar',
+                  count: storyCount,
+                  color: BenTokens.cyan,
+                  onTap: storyCount > 0 ? onStoriesTap : null,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: _MemoryTypeTile(
+                  icon: Icons.bookmark_rounded,
+                  label: 'KALICI ANI',
+                  description: 'Dünyanda saklanır',
+                  count: permanentCount,
+                  color: BenTokens.gold,
+                  onTap: permanentCount > 0 ? onPermanentTap : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemoryTypeTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String description;
+  final int count;
+  final Color color;
+  final VoidCallback? onTap;
+
+  const _MemoryTypeTile({
+    required this.icon,
+    required this.label,
+    required this.description,
+    required this.count,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color.withValues(alpha: .055),
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: color.withValues(alpha: .20)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: color, size: 16),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 9,
+                        letterSpacing: .45,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$count',
+                      style: const TextStyle(
+                        color: BenTokens.white,
+                        fontSize: 20,
+                        height: 1,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BenTokens.muted,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: color.withValues(alpha: .8),
+                  size: 18,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

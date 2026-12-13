@@ -982,7 +982,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       final dx = density.center.dx - tile.center.dx;
                       final dy = density.center.dy - tile.center.dy;
                       final exclusion = density.diameter / 2 +
-                          (tile.isCluster ? 43.0 : 52.0);
+                          (tile.isCluster ? 45.0 : 52.0);
                       return dx * dx + dy * dy < exclusion * exclusion;
                     });
                   });
@@ -1007,15 +1007,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             ),
                           ),
                       for (final tile in _worldTilePositions)
-                        if (tile.center.dx >= (tile.isCluster ? 39.0 : 50.0) &&
-                            tile.center.dx <= width - (tile.isCluster ? 39.0 : 50.0) &&
-                            tile.center.dy >= safeTop + (tile.isCluster ? 39.0 : 57.0) &&
-                            tile.center.dy <= height - safeBottom - (tile.isCluster ? 39.0 : 57.0))
+                        if (tile.center.dx >= (tile.isCluster ? 41.0 : 50.0) &&
+                            tile.center.dx <= width - (tile.isCluster ? 41.0 : 50.0) &&
+                            tile.center.dy >= safeTop + (tile.isCluster ? 41.0 : 57.0) &&
+                            tile.center.dy <= height - safeBottom - (tile.isCluster ? 41.0 : 57.0))
                           Positioned(
                             left: tile.center.dx -
-                                (tile.isCluster ? 35.0 : 46.0),
+                                (tile.isCluster ? 37.0 : 46.0),
                             top: tile.center.dy -
-                                (tile.isCluster ? 35.0 : 54.0),
+                                (tile.isCluster ? 37.0 : 54.0),
                             child: tile.isCluster
                                 ? _WorldMemoryClusterTile(
                                     count: tile.memories.length,
@@ -1072,6 +1072,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                     children: [
                       _GlassButton(
                         icon: Icons.arrow_back_rounded,
+                        tooltip: 'Haritadan geri dön',
                         onTap: () => Navigator.pop(context),
                       ),
                       const Spacer(),
@@ -1079,6 +1080,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         icon: _streetMode
                             ? Icons.explore_rounded
                             : Icons.directions_walk_rounded,
+                        tooltip: _streetMode
+                            ? 'Sokak keşif modunu kapat'
+                            : 'Sokak keşif modunu aç',
+                        active: _streetMode,
                         onTap: _toggleStreetMode,
                       ),
                     ],
@@ -1094,6 +1099,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 top: false,
                 child: _GlassButton(
                   icon: Icons.my_location_rounded,
+                  tooltip: 'Konumuma git',
                   onTap: _locateUser,
                 ),
               ),
@@ -1110,16 +1116,22 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       icon: _showMemoryLayer
                           ? Icons.visibility_rounded
                           : Icons.visibility_off_rounded,
+                      tooltip: _showMemoryLayer
+                          ? 'Anı katmanını gizle'
+                          : 'Anıları haritada göster',
+                      active: _showMemoryLayer,
                       onTap: _toggleMemoryLayer,
                     ),
                     const SizedBox(height: 8),
                     _GlassButton(
                       icon: Icons.threed_rotation_rounded,
+                      tooltip: '3D görünümü sıfırla',
                       onTap: _resetPerspective,
                     ),
                     const SizedBox(height: 8),
                     _GlassButton(
                       icon: Icons.my_location_rounded,
+                      tooltip: 'Konumuma git',
                       onTap: _locateUser,
                     ),
                   ],
@@ -1201,6 +1213,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         : _NearbyMemoriesShelf(
                             key: const ValueKey('nearby-memory-shelf'),
                             memories: _visibleDiscoveryMemories,
+                            mediaRepository: widget.mediaRepository,
                             count: _visibleDiscoveryCount,
                             openingAll: _worldGalleryOpening,
                             placeName: _selectedPlaceName,
@@ -2457,7 +2470,7 @@ class _MapContentFilterBar extends StatelessWidget {
     const options = <(_MapContentFilter, String, IconData)>[
       (_MapContentFilter.all, 'Tümü', Icons.public_rounded),
       (_MapContentFilter.stories, 'Story', Icons.bolt_rounded),
-      (_MapContentFilter.memories, 'Kalıcı anılar', Icons.bookmark_rounded),
+      (_MapContentFilter.memories, 'Kalıcı', Icons.bookmark_rounded),
     ];
 
     return SingleChildScrollView(
@@ -2770,14 +2783,14 @@ class _WorldMemoryClusterTile extends StatelessWidget {
             onLongPress: onLongPress,
             customBorder: const CircleBorder(),
             child: SizedBox(
-              width: 70,
-              height: 70,
+              width: 74,
+              height: 74,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   Container(
-                    width: 68,
-                    height: 68,
+                    width: 72,
+                    height: 72,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: BenTokens.cyan.withValues(alpha: .08),
@@ -2797,8 +2810,8 @@ class _WorldMemoryClusterTile extends StatelessWidget {
                   ClipPath(
                     clipper: _HexagonClipper(),
                     child: Container(
-                      width: 60,
-                      height: 60,
+                      width: 62,
+                      height: 62,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           begin: Alignment.topLeft,
@@ -3198,11 +3211,11 @@ class _MapPinLegend extends StatelessWidget {
             ],
             const _LegendDot(color: BenTokens.gold),
             SizedBox(width: 5),
-            Text('Kişisel', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+            Text('BEN', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .35)),
             SizedBox(width: 11),
             _LegendDot(color: BenTokens.cyan),
             SizedBox(width: 5),
-            Text('Keşif', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+            Text('DÜNYA', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .35)),
           ],
         ),
       );
@@ -3222,21 +3235,59 @@ class _LegendDot extends StatelessWidget {
 
 class _GlassButton extends StatelessWidget {
   final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
-  const _GlassButton({required this.icon, required this.onTap});
+  final bool active;
+
+  const _GlassButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.active = false,
+  });
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: const Color(0xEE081117),
-        shape: const CircleBorder(),
-        elevation: 8,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 46,
-            height: 46,
-            child: Icon(icon, color: BenTokens.cyan, size: 22),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tooltip,
+        child: Tooltip(
+          message: tooltip,
+          child: Material(
+            color: active
+                ? const Color(0xEE123239)
+                : const Color(0xEE081117),
+            shape: const CircleBorder(),
+            elevation: active ? 10 : 7,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: active
+                        ? BenTokens.cyan.withValues(alpha: .72)
+                        : Colors.white.withValues(alpha: .13),
+                    width: active ? 1.2 : .8,
+                  ),
+                  boxShadow: active
+                      ? [
+                          BoxShadow(
+                            color: BenTokens.cyan.withValues(alpha: .16),
+                            blurRadius: 12,
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Icon(
+                  icon,
+                  color: active ? BenTokens.cyanBright : BenTokens.cyan,
+                  size: 22,
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -3304,6 +3355,7 @@ class _WalkButton extends StatelessWidget {
 
 class _NearbyMemoriesShelf extends StatelessWidget {
   final List<Memory> memories;
+  final MediaRepositoryContract mediaRepository;
   final int count;
   final bool openingAll;
   final String? placeName;
@@ -3313,6 +3365,7 @@ class _NearbyMemoriesShelf extends StatelessWidget {
   const _NearbyMemoriesShelf({
     super.key,
     required this.memories,
+    required this.mediaRepository,
     required this.count,
     required this.openingAll,
     this.placeName,
@@ -3329,6 +3382,22 @@ class _NearbyMemoriesShelf extends StatelessWidget {
           width: 48,
           height: 58,
           fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _placeholder(memory),
+        ),
+      );
+    }
+    final mediaUrl = memory.mediaUrl?.trim() ?? '';
+    if (memory.type == MemoryType.photo && mediaUrl.isNotEmpty) {
+      final protected = mediaRepository.resolveProtectedMedia(mediaUrl);
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          protected.uri.toString(),
+          headers: protected.headers,
+          width: 48,
+          height: 58,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
           errorBuilder: (_, __, ___) => _placeholder(memory),
         ),
       );
@@ -3468,17 +3537,48 @@ class _NearbyMemoriesShelf extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(
-                                      owner,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(
-                                          alpha: .58,
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: (memory.isStory
+                                                    ? BenTokens.cyan
+                                                    : BenTokens.gold)
+                                                .withValues(alpha: .12),
+                                            borderRadius: BorderRadius.circular(99),
+                                          ),
+                                          child: Text(
+                                            memory.isStory ? 'STORY' : 'KALICI',
+                                            style: TextStyle(
+                                              color: memory.isStory
+                                                  ? BenTokens.cyan
+                                                  : BenTokens.gold,
+                                              fontSize: 7,
+                                              letterSpacing: .35,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
                                         ),
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            owner,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: Colors.white.withValues(
+                                                alpha: .58,
+                                              ),
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                     const SizedBox(height: 4),
                                     const Row(
