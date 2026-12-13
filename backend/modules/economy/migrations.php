@@ -28,11 +28,11 @@ function ben_economy_schema_migrations(): array {
         gift_key TEXT NOT NULL,
         quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 99),
         gross_coin_amount INTEGER NOT NULL CHECK(gross_coin_amount > 0),
-        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','settled','reversed')),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','settled','reversed','legacy')),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       )",
-      2 => "INSERT OR IGNORE INTO creator_earnings_ledger(live_gift_id,creator_user_id,sender_user_id,live_id,gift_key,quantity,gross_coin_amount)
-        SELECT id,receiver_id,sender_id,live_id,gift_key,quantity,amount FROM live_gifts",
+      2 => "INSERT OR IGNORE INTO creator_earnings_ledger(live_gift_id,creator_user_id,sender_user_id,live_id,gift_key,quantity,gross_coin_amount,status)
+        SELECT id,receiver_id,sender_id,live_id,gift_key,quantity,amount,'legacy' FROM live_gifts",
       3 => 'CREATE INDEX IF NOT EXISTS idx_creator_earnings_creator_created ON creator_earnings_ledger(creator_user_id,id DESC)',
       4 => 'CREATE INDEX IF NOT EXISTS idx_creator_earnings_live ON creator_earnings_ledger(live_id)',
     ],
