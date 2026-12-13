@@ -32,13 +32,26 @@ final class ApiEconomyRepository implements EconomyRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getLiveGiftCatalog() async {
+    final result = await _api.get('live/gifts/catalog');
+    if (result is! Map || result['gifts'] is! List) {
+      throw const FormatException('Canlı hediye kataloğu yanıtı geçersiz.');
+    }
+    return (result['gifts'] as List)
+        .whereType<Map>()
+        .map((gift) => Map<String, dynamic>.from(gift))
+        .toList(growable: false);
+  }
+
+  @override
   Future<Map<String, dynamic>> sendLiveGift({
     required int liveId,
     required String giftKey,
+    int quantity = 1,
     String? idempotencyKey,
   }) async {
     final normalizedKey = giftKey.trim();
-    if (liveId <= 0 || normalizedKey.isEmpty) {
+    if (liveId <= 0 || normalizedKey.isEmpty || quantity < 1 || quantity > 99) {
       throw ArgumentError('A valid live session and gift key are required.');
     }
     final requestKey = _validatedIdempotencyKey(idempotencyKey);
@@ -47,6 +60,7 @@ final class ApiEconomyRepository implements EconomyRepositoryContract {
       'live/$liveId/gift',
       body: {
         'gift_key': normalizedKey,
+        'quantity': quantity,
         if (requestKey != null) 'idempotency_key': requestKey,
       },
     );
