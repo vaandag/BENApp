@@ -174,7 +174,8 @@ if ($path === 'messages/conversations' && $method === 'GET') {
        ORDER BY n.id DESC LIMIT 100'
     );
     $statement->execute([$uid]);
-    ben_json($statement->fetchAll(PDO::FETCH_ASSOC));
+    $items = $statement->fetchAll(PDO::FETCH_ASSOC);
+    ben_json(ben_notification_resolve_legacy_targets($pdo, $uid, $items));
   }
 }
 
