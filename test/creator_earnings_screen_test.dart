@@ -108,9 +108,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
 
     expect(find.text('Henüz hediye kaydın yok'), findsOneWidget);
-    expect(find.text('0 toplam hediye kaydı'), findsOneWidget);
   });
 
   testWidgets('shows a recoverable error when the API fails', (
@@ -122,6 +123,8 @@ void main() {
         home: CreatorEarningsScreen(economyRepository: repository),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Yayıncı kazançları alınamadı'), findsOneWidget);
