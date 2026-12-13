@@ -97,6 +97,91 @@ void main() {
     }
   });
 
+  test('coin packages are read with the store enabled state', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/coins/products');
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'purchases_enabled': false,
+          'packages': [
+            {'product_id': 'ben_coins_100', 'coins': 100},
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final packages = await ApiEconomyRepository(api).getCoinPackages();
+      expect(packages, hasLength(1));
+      expect(packages.single['product_id'], 'ben_coins_100');
+      expect(packages.single['coins'], 100);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('coin wallet reads server balance and purchase history', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/coins/wallet');
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'available_coins': 750,
+          'transactions': [],
+          'purchases': [],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final wallet = await ApiEconomyRepository(api).getCoinWallet();
+      expect(wallet['available_coins'], 750);
+      expect(wallet['purchases'], isEmpty);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('store purchase verification sends provider proof to backend', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/coins/purchases/verify');
+      expect(
+        jsonDecode(request.body),
+        {
+          'store': 'apple',
+          'product_id': 'ben_coins_100',
+          'verification_data': 'signed-store-transaction',
+          'transaction_id': '1000000123456789',
+        },
+      );
+      return http.Response(
+        jsonEncode({'ok': true, 'available_coins': 100}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final result = await ApiEconomyRepository(api).verifyCoinPurchase(
+        store: ' Apple ',
+        productId: ' ben_coins_100 ',
+        verificationData: 'signed-store-transaction',
+        transactionId: '1000000123456789',
+      );
+      expect(result['available_coins'], 100);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('live gift maps the existing route and returns the sender balance', () async {
     final client = MockClient((request) async {
       expect(request.method, 'POST');
@@ -164,6 +249,22 @@ void main() {
           liveId: 17,
           giftKey: 'rose',
           quantity: 100,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.verifyCoinPurchase(
+          store: 'unknown',
+          productId: 'ben_coins_100',
+          verificationData: 'proof',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.verifyCoinPurchase(
+          store: 'google',
+          productId: '',
+          verificationData: 'proof',
         ),
         throwsArgumentError,
       );
