@@ -25,6 +25,7 @@ $expectedVersions = [
   '018_live_gift_quantity',
   '019_creator_earnings_ledger',
   '020_coin_purchase_ledger',
+  '021_world_map_ads',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -53,6 +54,7 @@ $checks = [
   'connect messages table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='messages'")->fetchColumn(),
   'world rooms table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='regional_rooms'")->fetchColumn(),
   'world region cache table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_region_cache'")->fetchColumn(),
+  'world map ads table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='map_ad_campaigns'")->fetchColumn(),
   'economy ledger table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coin_transactions'")->fetchColumn(),
   'trust blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
   'lives.host_peer_id' => ben_schema_column_exists($pdo, 'lives', 'host_peer_id'),

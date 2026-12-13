@@ -6,16 +6,19 @@ import 'package:flutter/material.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import 'admin_announcement_history_screen.dart';
+import '../features/world/domain/world_place_search_repository_contract.dart';
 import 'admin_map_ads_screen.dart';
 
 class AdminModerationScreen extends StatefulWidget {
   final TrustRepositoryContract trustRepository;
   final ConnectRepositoryContract connectRepository;
+  final WorldPlaceSearchRepositoryContract? placeSearchRepository;
 
   const AdminModerationScreen({
     super.key,
     required this.trustRepository,
     required this.connectRepository,
+    this.placeSearchRepository,
   });
 
   @override
@@ -174,7 +177,10 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
             tooltip: 'Harita reklamları',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => AdminMapAdsScreen(repository: widget.connectRepository),
+                builder: (_) => AdminMapAdsScreen(
+                  repository: widget.connectRepository,
+                  placeSearchRepository: widget.placeSearchRepository,
+                ),
               ),
             ),
             icon: const Icon(Icons.place_rounded),

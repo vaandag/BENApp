@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/world/domain/world_place.dart';
+import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 
 class AdminMapAdsScreen extends StatefulWidget {
-  const AdminMapAdsScreen({super.key,required this.repository});
+  const AdminMapAdsScreen({super.key,required this.repository,this.placeSearchRepository});
   final ConnectRepositoryContract repository;
+  final WorldPlaceSearchRepositoryContract? placeSearchRepository;
   @override State<AdminMapAdsScreen> createState()=>_AdminMapAdsScreenState();
 }
 class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
@@ -20,10 +23,52 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
   @override void dispose(){_name.dispose();_address.dispose();_description.dispose();_lat.dispose();_lng.dispose();_image.dispose();_website.dispose();super.dispose();}
   Future<void> _load() async {
     setState(()=>_loading=true);
+    _error=null;
     try{final rows=await widget.repository.listAdminMapAds();if(!mounted)return;setState(()=>_items=rows);}
     catch(e){if(!mounted)return;setState(()=>_error=e.toString());}
     finally{if(mounted)setState(()=>_loading=false);}
   }
+  Future<void> _searchAddress() async {
+    final search = widget.placeSearchRepository;
+    final query = _address.text.trim();
+    if (search == null || query.length < 3) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Adres araması için en az 3 karakter gir.')));
+      return;
+    }
+    try {
+      final places = await search.searchPlaces(query,limit:8);
+      if (!mounted) return;
+      if (places.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bu adres için konum bulunamadı.')));
+        return;
+      }
+      final selected = await showModalBottomSheet<WorldPlace>(
+        context:context,
+        builder:(context)=>SafeArea(child:ListView(
+          shrinkWrap:true,
+          children:[
+            const ListTile(title:Text('İşletme konumunu seç',style:TextStyle(fontWeight:FontWeight.w900))),
+            for(final place in places)
+              ListTile(
+                leading:const Icon(Icons.place_outlined),
+                title:Text(place.name),
+                subtitle:Text(place.displayName,maxLines:2,overflow:TextOverflow.ellipsis),
+                onTap:()=>Navigator.pop(context,place),
+              ),
+          ],
+        )),
+      );
+      if(selected==null||!mounted)return;
+      setState((){
+        _address.text=selected.displayName;
+        _lat.text=selected.latitude.toStringAsFixed(6);
+        _lng.text=selected.longitude.toStringAsFixed(6);
+      });
+    } catch(error) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Adres aranamadı: '+error.toString())));
+    }
+  }
+
   Future<void> _pickDate() async {
     final d=await showDatePicker(context:context,initialDate:_ends,firstDate:DateTime.now().add(const Duration(days:1)),lastDate:DateTime.now().add(const Duration(days:730)));
     if(d!=null)setState(()=>_ends=DateTime(d.year,d.month,d.day,23,59,59));
@@ -59,7 +104,14 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
         TextField(controller:_name,decoration:const InputDecoration(labelText:'İşletme adı')),
         const SizedBox(height:9),
         DropdownButtonFormField<String>(value:_category,decoration:const InputDecoration(labelText:'Kategori'),items:_categories.map((s)=>DropdownMenuItem(value:s,child:Text(s))).toList(),onChanged:(s)=>setState(()=>_category=s??_category)),
-        const SizedBox(height:9),TextField(controller:_address,decoration:const InputDecoration(labelText:'Gerçek açık adres')),
+        const SizedBox(height:9),
+        TextField(controller:_address,decoration:const InputDecoration(labelText:'İşletme adresi veya adı')),
+        const SizedBox(height:6),
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          onPressed:widget.placeSearchRepository==null?null:_searchAddress,
+          icon:const Icon(Icons.travel_explore_rounded),
+          label:const Text('Adresi haritada bul ve konumu doldur'),
+        )),
         const SizedBox(height:9),Row(children:[
           Expanded(child:TextField(controller:_lat,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Enlem (lat)'))),
           const SizedBox(width:9),Expanded(child:TextField(controller:_lng,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Boylam (lng)')))]),
