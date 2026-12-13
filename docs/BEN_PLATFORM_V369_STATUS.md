@@ -60,3 +60,16 @@ APK/IPA creation and physical-device execution remain user-started.
 - Feed Story: tapping a Story avatar now uses the exact tapped account index. Added a regression widget test that taps the non-first account and verifies its Story content is opened.
 - iOS IPA workflow: the previous run failed before Flutter iOS compilation. The hosted macOS 26 arm64 runner crashed inside `xcodebuild -version` with a Foundation `NSConcreteFileHandle` exception (exit 134). The workflow now selects the installed Xcode via `xcode-select`, queries the iPhoneOS SDK via `xcrun`, and retries the metadata query once. This is a workflow robustness change; the new version still requires an actual macOS runner run to verify.
 - Quality Gate #439 passed before the subsequent projection-budget change. The latest projection update and iOS workflow change are awaiting their own CI verification; no new IPA build has been reported as successful.
+
+
+## Latest continuation — 13 December 2026
+
+- Notification routing now shares one canonical type map. Legacy `post`, `story` and `permanent_memory` destinations normalize to memories; `comment`, `new_comment`, `post_comment`, `comment_reply` and `comment_like` open the matching memory with its comments panel expanded. Like/comment aliases also use consistent notification icons.
+- Added `test/notification_semantics_test.dart` for notification aliases, target normalization and comment-opening classification.
+- The profile badge preview no longer shows illustrative static badge names. It reads the canonical progression response and displays actual XP, level, earned/total badge counts, level progress, and the real badge names/status returned by the backend.
+- Added `ProgressionPreview` as a typed presentation model and `test/progression_preview_test.dart` for XP, level, earned-state, progress bounds and malformed response handling.
+- iOS toolchain preflight no longer executes the previously crashing `xcodebuild -version` metadata command. It checks the selected Xcode directory, the presence of `xcodebuild`, and the iPhoneOS SDK reported by `xcrun`. This removes the known preflight crash path; it does **not** prove that a macOS IPA build succeeds.
+- Quality Gate #449 passed after the notification changes: https://github.com/vaandag/BENApp/actions/runs/49149990105
+- Quality Gate #450 passed after the iOS workflow preflight change: https://github.com/vaandag/BENApp/actions/runs/49150197615
+- Quality Gate #454 passed on `8c4e3a61df4d95ce45a1d5f0ec7e6049014b34a4`: PHP syntax and backend tests, Flutter Analyze, and the complete Flutter test suite. Run: https://github.com/vaandag/BENApp/actions/runs/49150565208
+- No unsigned IPA artifact has been built or verified by this work. The user retains control of manual APK/IPA builds and physical-device tests.
