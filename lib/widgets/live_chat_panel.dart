@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/errors/app_exception.dart';
 
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/messages/domain/live_chat_polling_policy.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../features/economy/data/pending_live_gift_store.dart';
 import '../core/theme/app_tokens.dart';
@@ -45,6 +46,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
   final PendingLiveGiftStore _pendingGiftStore = PendingLiveGiftStore();
   Future<void>? _pendingGiftRestore;
   bool _polling = false;
+  bool _rateLimitedPolling = false;
 
   @override
   void initState() {
@@ -55,7 +57,9 @@ class _LiveChatPanelState extends State<LiveChatPanel>
     _startChatPolling();
   }
 
-  void _startChatPolling() {
+  void _startChatPolling({
+    Duration interval = LiveChatPollingPolicy.normalInterval,
+  }) {
     _pollTimer?.cancel();
     if (!mounted ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
@@ -63,7 +67,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
       return;
     }
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 2),
+      interval,
       (_) => unawaited(_load()),
     );
   }
@@ -99,6 +103,10 @@ class _LiveChatPanelState extends State<LiveChatPanel>
         _hostUserId = int.tryParse('${result['host_user_id'] ?? ''}');
         _loading = false;
       });
+      if (_rateLimitedPolling) {
+        _rateLimitedPolling = false;
+        _startChatPolling();
+      }
       if (wasAtBottom && _scroll.hasClients) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scroll.hasClients) {
@@ -106,7 +114,13 @@ class _LiveChatPanelState extends State<LiveChatPanel>
           }
         });
       }
-    } catch (_) {
+    } catch (error) {
+      if (error is AppException && error.statusCode == 429) {
+        _rateLimitedPolling = true;
+        _startChatPolling(
+          interval: LiveChatPollingPolicy.rateLimitedInterval,
+        );
+      }
       if (mounted && _loading) setState(() => _loading = false);
     } finally {
       _polling = false;
