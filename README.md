@@ -36,9 +36,14 @@ PHP kontrollerini çalıştır (PHP 8.3 ve PDO SQLite gerekir):
 ```bash
 find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 php backend/tests/schema_migration_test.php
+php backend/tests/account_deletion_test.php
+php backend/tests/notifications_test.php
 php backend/tests/messaging_test.php
 php backend/tests/live_chat_test.php
 php backend/tests/live_sessions_test.php
+php backend/tests/live_ice_config_test.php
+php backend/tests/social_search_test.php
+php backend/tests/social_profile_privacy_test.php
 ```
 
 Android emülatöründe yerel API kullanımı:
