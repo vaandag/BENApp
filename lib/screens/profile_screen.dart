@@ -213,6 +213,7 @@ class _ProfileExperience extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
+  final EconomyRepositoryContract economyRepository;
   final int followers;
   final int followingCount;
   final ThemeMode themeMode;
@@ -236,6 +237,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.mediaRepository,
     required this.connectRepository,
     required this.worldRepository,
+    required this.economyRepository,
     required this.followers,
     required this.followingCount,
     required this.themeMode,
