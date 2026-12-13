@@ -300,6 +300,7 @@ class _MainScreenState
             liveId: targetId,
             connect: widget.dependencies.connect,
             economy: widget.dependencies.economy,
+            trustRepository: widget.dependencies.trust,
           )),
         );
       } else {
@@ -703,6 +704,7 @@ class _MainScreenState
       await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(
           connect: widget.dependencies.connect,
           economy: widget.dependencies.economy,
+          trustRepository: widget.dependencies.trust,
         )));
       return;
     }
@@ -866,6 +868,7 @@ class _MainScreenState
           builder: (_) => LiveScreen(
             connect: widget.dependencies.connect,
             economy: widget.dependencies.economy,
+            trustRepository: widget.dependencies.trust,
           ),
         ),
       ),
