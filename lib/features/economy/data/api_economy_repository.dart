@@ -44,6 +44,57 @@ final class ApiEconomyRepository implements EconomyRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getCoinPackages() async {
+    final result = await _api.get('coins/products');
+    if (result is! Map || result['packages'] is! List) {
+      throw const FormatException('Jeton paketleri yanıtı geçersiz.');
+    }
+    return (result['packages'] as List)
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getCoinWallet() async {
+    final result = await _api.get('coins/wallet');
+    if (result is! Map) {
+      throw const FormatException('Jeton cüzdanı yanıtı geçersiz.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
+  Future<Map<String, dynamic>> verifyCoinPurchase({
+    required String store,
+    required String productId,
+    required String verificationData,
+    String? transactionId,
+  }) async {
+    final normalizedStore = store.trim().toLowerCase();
+    final normalizedProductId = productId.trim();
+    if (!const {'apple', 'google'}.contains(normalizedStore) ||
+        normalizedProductId.isEmpty ||
+        verificationData.trim().isEmpty) {
+      throw ArgumentError('Geçerli mağaza ve satın alma doğrulama bilgisi gerekli.');
+    }
+    final result = await _api.post(
+      'coins/purchases/verify',
+      body: {
+        'store': normalizedStore,
+        'product_id': normalizedProductId,
+        'verification_data': verificationData,
+        if (transactionId != null && transactionId.trim().isNotEmpty)
+          'transaction_id': transactionId.trim(),
+      },
+    );
+    if (result is! Map) {
+      throw const FormatException('Satın alma doğrulama yanıtı geçersiz.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
   Future<Map<String, dynamic>> getCreatorEarnings({int limit = 30}) async {
     if (limit < 1 || limit > 100) {
       throw ArgumentError('Creator earnings page size must be between 1 and 100.');
