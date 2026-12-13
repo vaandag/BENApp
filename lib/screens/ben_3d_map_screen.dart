@@ -453,16 +453,34 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
   }
 
+  /// The shared BEN top bar edits the same controller used by World search.
+  TextEditingController get placeSearchController => _placeSearchController;
+
   /// Opens the compact place search from the shared BEN top bar.
   void openPlaceSearch() {
     if (!mounted || widget.profilePreview) return;
     setState(() => _placeSearchExpanded = true);
   }
 
+  /// Runs a search submitted from the shared BEN top bar.
+  void submitPlaceSearch() {
+    if (!mounted || widget.profilePreview) return;
+    unawaited(_searchPlaces());
+  }
+
+  /// Closes the place-search results layer from the shared BEN top bar.
+  void closePlaceSearch() {
+    if (!mounted) return;
+    _closePlaceSearch();
+  }
+
   void _closePlaceSearch() {
     FocusManager.instance.primaryFocus?.unfocus();
+    _placeSearchRequestId++;
+    _placeSearchController.clear();
     setState(() {
       _placeSearchExpanded = false;
+      _placeSearchRunning = false;
       _placeSearchResults = const <WorldPlace>[];
       _placeSearchNotice = null;
       _placeSearchPerformed = false;
@@ -1117,6 +1135,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 bottom: false,
                 child: _WorldPlaceSearchPanel(
                   controller: _placeSearchController,
+                  showInput: !widget.embedded,
                   busy: _placeSearchRunning,
                   performed: _placeSearchPerformed,
                   notice: _placeSearchNotice,
@@ -2129,9 +2148,11 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
     required this.onSearch,
     required this.onSelect,
     this.onClose,
+    this.showInput = true,
   });
 
   final TextEditingController controller;
+  final bool showInput;
   final bool busy;
   final bool performed;
   final String? notice;
@@ -2146,7 +2167,8 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
+        if (showInput)
+          Container(
           height: 48,
           padding: const EdgeInsets.only(left: 13, right: 5),
           decoration: BoxDecoration(

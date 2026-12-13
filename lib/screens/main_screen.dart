@@ -84,6 +84,8 @@ class _MainScreenState
 
   int _selectedIndex = 0;
   bool _mapInitialized = false;
+  bool _mapSearchActive = false;
+  final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
   final GlobalKey<Ben3DMapScreenState> _mapScreenKey =
       GlobalKey<Ben3DMapScreenState>(debugLabel: 'ben-world-map-3d');
 
@@ -122,6 +124,7 @@ class _MainScreenState
     BENNavigationBridge.selectedTab.removeListener(_onBridgeTabChanged);
     if (BENNavigationBridge.openCreate == _openMemoryMenu) BENNavigationBridge.openCreate = null;
     WidgetsBinding.instance.removeObserver(this);
+    _mapSearchFocusNode.dispose();
     super.dispose();
   }
 
@@ -142,8 +145,10 @@ class _MainScreenState
   void _onBridgeTabChanged() {
     final index = BENNavigationBridge.selectedTab.value;
     if (!mounted || index < 0 || index > 4 || index == _selectedIndex) return;
+    if (index != 1 && _mapSearchActive) _closeMapPlaceSearch();
     setState(() {
       _selectedIndex = index;
+      if (index != 1) _mapSearchActive = false;
       if (index == 1 || index == 4) _mapInitialized = true;
     });
   }
@@ -1047,6 +1052,29 @@ class _MainScreenState
     );
   }
 
+  void _openMapPlaceSearch() {
+    final mapState = _mapScreenKey.currentState;
+    if (mapState == null || _selectedIndex != 1) return;
+    mapState.openPlaceSearch();
+    setState(() => _mapSearchActive = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _mapSearchActive) _mapSearchFocusNode.requestFocus();
+    });
+  }
+
+  void _submitMapPlaceSearch() {
+    _mapSearchFocusNode.unfocus();
+    _mapScreenKey.currentState?.submitPlaceSearch();
+  }
+
+  void _closeMapPlaceSearch() {
+    _mapScreenKey.currentState?.closePlaceSearch();
+    _mapSearchFocusNode.unfocus();
+    if (mounted && _mapSearchActive) {
+      setState(() => _mapSearchActive = false);
+    }
+  }
+
   Widget _globalTopBar(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final showSearch = _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
@@ -1080,23 +1108,67 @@ class _MainScreenState
             ),
             child: Row(
               children: [
-                const SizedBox(width: 6),
-                const BENBrandHeader(subtitle: 'insan • zaman • yer • anı'),
-                const Spacer(),
-                if (showNotifications)
-                  _topAction(
-                    BenHeaderActionType.notifications,
-                    _openNotifications,
+                if (_selectedIndex == 1 && _mapSearchActive) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.search_rounded, color: BenTokens.cyan, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _mapScreenKey.currentState?.placeSearchController,
+                      focusNode: _mapSearchFocusNode,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _submitMapPlaceSearch(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Şehir, yer veya mekan ara',
+                        hintStyle: TextStyle(
+                          color: Colors.white.withValues(alpha: .48),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
                   ),
-                if (showSearch)
-                  _topAction(
-                    BenHeaderActionType.search,
-                    _selectedIndex == 1
-                        ? () => _mapScreenKey.currentState?.openPlaceSearch()
-                        : () => _showGlobalSearch(context),
+                  IconButton(
+                    tooltip: 'Ara',
+                    onPressed: _submitMapPlaceSearch,
+                    visualDensity: VisualDensity.compact,
+                    splashRadius: 20,
+                    icon: const Icon(Icons.arrow_forward_rounded, color: BenTokens.cyan, size: 20),
                   ),
-                if (showMenu)
-                  _topAction(BenHeaderActionType.more, () => _showGlobalMenu(context)),
+                  IconButton(
+                    tooltip: 'Aramayı kapat',
+                    onPressed: _closeMapPlaceSearch,
+                    visualDensity: VisualDensity.compact,
+                    splashRadius: 20,
+                    icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 19),
+                  ),
+                ] else ...[
+                  const SizedBox(width: 6),
+                  const BENBrandHeader(subtitle: 'insan • zaman • yer • anı'),
+                  const Spacer(),
+                  if (showNotifications)
+                    _topAction(
+                      BenHeaderActionType.notifications,
+                      _openNotifications,
+                    ),
+                  if (showSearch)
+                    _topAction(
+                      BenHeaderActionType.search,
+                      _selectedIndex == 1
+                          ? _openMapPlaceSearch
+                          : () => _showGlobalSearch(context),
+                    ),
+                  if (showMenu)
+                    _topAction(BenHeaderActionType.more, () => _showGlobalMenu(context)),
+                ],
               ],
             ),
           ),
@@ -1256,7 +1328,9 @@ class _MainScreenState
           }
           if (_selectedIndex == index) return;
           if (!mounted) return;
+          if (index != 1 && _mapSearchActive) _closeMapPlaceSearch();
           setState(() {
+            if (index != 1) _mapSearchActive = false;
             _selectedIndex = index;
             if (index == 1 || index == 4) _mapInitialized = true;
           });
