@@ -170,9 +170,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Hosted macOS images can expose a transient xcodebuild version
-          # crash through Foundation's stdout/stderr file handles. Select the
-          # installed Xcode with xcode-select and read SDK metadata via xcrun.
+          # Select the installed Xcode and verify the exact device SDK needed
+          # by this unsigned IPA build. Avoid xcodebuild -version here: that
+          # metadata-only command crashed in the hosted macOS runner before.
           DEVELOPER_DIR="$(xcode-select -p)"
           if [[ ! -d "$DEVELOPER_DIR" ]]; then
             echo "::error::Selected Xcode developer directory is missing: $DEVELOPER_DIR"
@@ -186,30 +186,13 @@ jobs:
             exit 1
           fi
 
-          # The SDK query is the capability this unsigned device IPA build
-          # needs; do not make an App Store upload policy gate part of it.
           IOS_SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
           if [[ -z "$IOS_SDK_VERSION" ]]; then
             echo "::error::The iPhoneOS SDK version could not be detected."
             exit 1
           fi
           echo "iOS SDK: $IOS_SDK_VERSION"
-
-          # Check Xcode metadata with the selected executable. Retry once for
-          # transient hosted-runner crashes; fail with a clear diagnostic.
-          XCODE_VERSION=""
-          for attempt in 1 2; do
-            if XCODE_VERSION="$("$XCODEBUILD" -version 2>&1)"; then
-              break
-            fi
-            echo "xcodebuild metadata query failed (attempt $attempt)." >&2
-            sleep 2
-          done
-          if [[ -z "$XCODE_VERSION" ]]; then
-            echo "::error::Selected Xcode could not report its version. This is a runner/toolchain problem, not a Flutter compile result."
-            exit 1
-          fi
-          printf '%s\n' "$XCODE_VERSION"
+          echo "Xcode build tool is present: $XCODEBUILD"
 
       - name: Flutter version
         run: flutter --version
