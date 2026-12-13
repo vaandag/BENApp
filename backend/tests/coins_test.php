@@ -59,11 +59,23 @@ $peer = $pdo->prepare("INSERT INTO live_peers(peer_id,live_id,user_id,role) VALU
 $peer->execute(['sender-peer-test', $liveId, $sender]);
 
 $liveGiftRequestKey = 'live-gift-test-request-0001';
-$liveGift = ben_send_live_gift($pdo, $sender, $liveId, 'rose', $liveGiftRequestKey);
-$liveGiftRetry = ben_send_live_gift($pdo, $sender, $liveId, 'rose', $liveGiftRequestKey);
+$liveGift = ben_send_live_gift($pdo, $sender, $liveId, 'rose', $liveGiftRequestKey, 3);
+$liveGiftRetry = ben_send_live_gift($pdo, $sender, $liveId, 'rose', $liveGiftRequestKey, 3);
 $liveGiftKeyConflictRejected = false;
-try { ben_send_live_gift($pdo, $sender, $liveId, 'star', $liveGiftRequestKey); }
+try { ben_send_live_gift($pdo, $sender, $liveId, 'star', $liveGiftRequestKey, 3); }
 catch (DomainException $error) { $liveGiftKeyConflictRejected = (int)$error->getCode() === 409; }
+$liveGiftQuantityConflictRejected = false;
+try { ben_send_live_gift($pdo, $sender, $liveId, 'rose', $liveGiftRequestKey, 2); }
+catch (DomainException $error) { $liveGiftQuantityConflictRejected = (int)$error->getCode() === 409; }
+$invalidQuantityRejected = false;
+try { ben_send_live_gift($pdo, $sender, $liveId, 'rose', null, 100); }
+catch (DomainException $error) { $invalidQuantityRejected = (int)$error->getCode() === 422; }
+$excessiveTotalRejected = false;
+try { ben_send_live_gift($pdo, $sender, $liveId, 'galaxy', null, 99); }
+catch (DomainException $error) { $excessiveTotalRejected = (int)$error->getCode() === 422; }
+$catalog = ben_live_gift_catalog();
+$catalogKeys = array_column($catalog, 'key');
+$catalogHasNewTiers = in_array('rocket', $catalogKeys, true) && in_array('galaxy', $catalogKeys, true);
 $liveGiftCount = (int)$pdo->query('SELECT COUNT(*) FROM live_gifts')->fetchColumn();
 $liveGiftLedgerCount = (int)$pdo->query("SELECT COUNT(*) FROM coin_transactions WHERE type='live_gift'")->fetchColumn();
 $liveGiftNotificationCount = (int)$pdo->query("SELECT COUNT(*) FROM notifications WHERE type='live_gift'")->fetchColumn();
@@ -71,7 +83,7 @@ $balances->execute([$sender]);
 $senderAfterLiveGift = (int)$balances->fetchColumn();
 $balances->execute([$recipient]);
 $recipientAfterLiveGift = (int)$balances->fetchColumn();
-$liveGiftRow = $pdo->query("SELECT live_id,sender_id,receiver_id,gift_key,amount FROM live_gifts ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$liveGiftRow = $pdo->query("SELECT live_id,sender_id,receiver_id,gift_key,amount,quantity FROM live_gifts ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 $liveGiftTransaction = $pdo->query("SELECT from_user,to_user,amount,type FROM coin_transactions WHERE type='live_gift' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 $liveGiftNotification = $pdo->query("SELECT user_id,target_type,target_id,actor_user_id FROM notifications WHERE type='live_gift' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 
@@ -91,22 +103,29 @@ $checks = [
   'failed transfers leave balances untouched' =>
     $senderAfterFailures === 140 && $recipientAfterFailures === 85,
   'live gift atomically transfers catalog coins only once on retry' =>
-    $senderAfterLiveGift === 130 && $recipientAfterLiveGift === 95 &&
-    ($liveGift['amount'] ?? 0) === 10 && ($liveGift['sender_balance'] ?? -1) === 130 &&
-    ($liveGiftRetry['sender_balance'] ?? -1) === 130 &&
+    $senderAfterLiveGift === 110 && $recipientAfterLiveGift === 115 &&
+    ($liveGift['amount'] ?? 0) === 30 && ($liveGift['unit_amount'] ?? 0) === 10 &&
+    ($liveGift['quantity'] ?? 0) === 3 && ($liveGift['sender_balance'] ?? -1) === 110 &&
+    ($liveGiftRetry['sender_balance'] ?? -1) === 110 &&
     $liveGiftCount === 1 && $liveGiftLedgerCount === 1 &&
     $liveGiftNotificationCount === 1,
   'live gift idempotency key rejects a different gift payload' =>
     $liveGiftKeyConflictRejected,
+  'live gift idempotency key rejects a different quantity' =>
+    $liveGiftQuantityConflictRejected,
+  'live gift quantity is bounded' => $invalidQuantityRejected,
+  'live gift total debit is bounded' => $excessiveTotalRejected,
+  'server gift catalogue includes more than the starter gifts' => $catalogHasNewTiers,
   'live gift event stores the room and participants' =>
     (int)$liveGiftRow['live_id'] === $liveId &&
     (int)$liveGiftRow['sender_id'] === $sender &&
     (int)$liveGiftRow['receiver_id'] === $recipient &&
-    $liveGiftRow['gift_key'] === 'rose' && (int)$liveGiftRow['amount'] === 10,
+    $liveGiftRow['gift_key'] === 'rose' && (int)$liveGiftRow['amount'] === 30 &&
+    (int)$liveGiftRow['quantity'] === 3,
   'live gift creates a ledger transaction' =>
     (int)$liveGiftTransaction['from_user'] === $sender &&
     (int)$liveGiftTransaction['to_user'] === $recipient &&
-    (int)$liveGiftTransaction['amount'] === 10 &&
+    (int)$liveGiftTransaction['amount'] === 30 &&
     $liveGiftTransaction['type'] === 'live_gift',
   'live gift notifies the host with a live destination' =>
     (int)$liveGiftNotification['user_id'] === $recipient &&
