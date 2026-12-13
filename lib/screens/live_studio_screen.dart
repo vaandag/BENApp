@@ -299,6 +299,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
           case LivePeerRecoveryAction.connected:
             _peerDisconnectTimers.remove(viewerPeer)?.cancel();
             _connectedPeers.add(viewerPeer);
+            break;
           case LivePeerRecoveryAction.waitForRecovery:
             _connectedPeers.remove(viewerPeer);
             _peerDisconnectTimers.putIfAbsent(
@@ -318,11 +319,13 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
                 },
               ),
             );
+            break;
           case LivePeerRecoveryAction.reconnect:
             _connectedPeers.remove(viewerPeer);
             _peerRetryAfter[viewerPeer] =
                 DateTime.now().add(LivePeerRecoveryPolicy.retryDelay);
             unawaited(_closePeer(viewerPeer));
+            break;
           case LivePeerRecoveryAction.unchanged:
             break;
         }
