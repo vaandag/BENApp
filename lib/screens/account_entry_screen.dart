@@ -4,6 +4,7 @@ import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
 import '../features/identity/domain/identity_repository_contract.dart';
 import '../widgets/ben_logo.dart';
+import 'password_recovery_screen.dart';
 
 class AccountEntryScreen extends StatefulWidget {
   final Future<void> Function(BenUser user) onAuthenticated;
@@ -177,6 +178,23 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
               decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline_rounded)),
               validator: (v) => (v == null || v.length < 6) ? 'En az 6 karakter' : null,
             ),
+            if (!_register)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PasswordRecoveryScreen(
+                                repository: widget.auth,
+                                initialEmail: _email.trim(),
+                              ),
+                            ),
+                          ),
+                  child: const Text('Şifremi unuttum'),
+                ),
+              ),
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
