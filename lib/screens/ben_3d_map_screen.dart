@@ -155,7 +155,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       // public discovery feed. Keep local drafts alongside fetched memories.
       final byId = <String, Memory>{
         for (final memory in _profileOwnMemories)
-          if (!memory.isExpired) memory.id: memory,
+          if (!memory.isExpired &&
+              (memory.ownerId == null || memory.ownerId == viewerId))
+            memory.id: memory,
       };
       for (final memory in widget.memories) {
         if (!memory.isExpired &&
@@ -718,6 +720,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   Future<void> _handleWorldTileTap(_WorldTilePosition tile) async {
+    if (widget.profilePreview) {
+      _openWorldGallery(
+        tile.memories,
+        title: tile.isCluster
+            ? 'AĞACIM / KÜME ANILARI'
+            : 'AĞACIM / KİŞİSEL ANI',
+      );
+      return;
+    }
     if (!tile.isCluster) {
       _openWorldGallery(tile.memories);
       return;
@@ -829,7 +840,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       final byId = <String, Memory>{
         for (final memory in memories)
-          if (!memory.isExpired) memory.id: memory,
+          if (!memory.isExpired &&
+              (memory.ownerId == null || memory.ownerId == userId))
+            memory.id: memory,
       };
       for (final memory in widget.memories) {
         if (!memory.isExpired &&
@@ -976,22 +989,30 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     // Reconcile annotations when the server adds, removes or relocates a pin.
     if (_markerSignature(oldWidget.memories) != _markerSignature(widget.memories) &&
         _styleReady && _showMemoryLayer) {
-      _viewportQuerySignature = '';
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final controller = _controller;
-        if (controller == null) return;
-        unawaited(_refreshViewportMemories());
-        unawaited(
-          _enqueueAnnotationUpdate(
-            controller,
-            () => _addBenMemoryLayer(controller),
-          ).then((_) {
-            _scheduleWorldTileProjection(idle: true);
-            _schedulePreviewSnapshot(controller);
-          }).catchError((Object _) {}),
-        );
-        unawaited(_refreshVisibleDiscoveries());
-      });
+      if (widget.profilePreview) {
+        // Refresh the owner's server-backed list too, so deleted or newly
+        // created personal memories cannot leave stale pins on the profile.
+        _profileOwnMemoriesLoaded = false;
+        _worldTilePositions = const <_WorldTilePosition>[];
+        unawaited(_loadProfileOwnMemories());
+      } else {
+        _viewportQuerySignature = '';
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final controller = _controller;
+          if (controller == null) return;
+          unawaited(_refreshViewportMemories());
+          unawaited(
+            _enqueueAnnotationUpdate(
+              controller,
+              () => _addBenMemoryLayer(controller),
+            ).then((_) {
+              _scheduleWorldTileProjection(idle: true);
+              _schedulePreviewSnapshot(controller);
+            }).catchError((Object _) {}),
+          );
+          unawaited(_refreshVisibleDiscoveries());
+        });
+      }
     }
   }
 
@@ -1727,7 +1748,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
     }
 
-    if (_worldGalleryOpening || !_showMemoryLayer) {
+    if (widget.profilePreview ||
+        _worldGalleryOpening ||
+        !_showMemoryLayer) {
       showLocalFallback();
       return;
     }
@@ -1919,6 +1942,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   Future<void> _refreshVisibleDiscoveries() async {
+    if (!mounted) return;
     if (widget.profilePreview) {
       _discoveryRequestId++;
       if (_visibleDiscoveryMemories.isNotEmpty ||
