@@ -90,7 +90,7 @@ if ($path === 'users' && $method === 'GET') {
     if ($viewer > 0 && ben_trust_users_blocked($pdo, $viewer, $targetId)) {
       ben_error('Kullanıcı bulunamadı.',404,'USER_NOT_FOUND');
     }
-    $s=$pdo->prepare('SELECT id,username,xp,coins,bio,avatar_url,bio_font,bio_color,created_at FROM users WHERE id=?');
+    $s=$pdo->prepare('SELECT id,username,xp,bio,avatar_url,bio_font,bio_color,created_at FROM users WHERE id=?');
     $s->execute([$targetId]); $u=$s->fetch();
     if (!$u) { http_response_code(404); echo json_encode(['ok'=>false,'message'=>'Kullanıcı bulunamadı']); exit; }
     $f=$pdo->prepare('SELECT COUNT(*) FROM follows WHERE following_id=?'); $f->execute([$targetId]); $u['followers']=(int)$f->fetchColumn();
