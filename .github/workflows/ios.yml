@@ -165,6 +165,21 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Verify current App Store SDK toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_VERSION="$(xcodebuild -version | awk '/^Xcode / { print $2; exit }')"
+          IOS_SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
+          XCODE_MAJOR="${XCODE_VERSION%%.*}"
+          IOS_SDK_MAJOR="${IOS_SDK_VERSION%%.*}"
+          echo "Xcode: $XCODE_VERSION"
+          echo "iOS SDK: $IOS_SDK_VERSION"
+          if (( XCODE_MAJOR < 26 || IOS_SDK_MAJOR < 26 )); then
+            echo "::error::App Store uploads require Xcode 26+ and the iOS 26 SDK or newer."
+            exit 1
+          fi
+
       - name: Flutter version
         run: flutter --version
 
