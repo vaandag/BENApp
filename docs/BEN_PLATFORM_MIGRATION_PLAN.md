@@ -1,7 +1,7 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current implementation:** V364 on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V364_STATUS.md`  
+**Current implementation:** V365 on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V365_STATUS.md`  
 **Latest verified quality gate:** V362 Quality Gate #145. V363–V364 changes are pushed but have not been verified by a newer quality run in this status record.
 
 ## Stage 0 — Baseline and guardrails
@@ -135,4 +135,5 @@ Latest quality verification: V362 run #145 (47326393082) passed PHP syntax, API 
 - V364: Hardened notification deep links and made read-status writes non-blocking for destination navigation.
 - V364: Map place results now retain provider bounding boxes. A city/district selection queries memories across that searched area, shows the area count and opens a paginated 100-item gallery. Ordinary map pins remain capped at 300 and viewport-scoped.
 - V364: Density aggregation widens cells when the response limit would otherwise truncate sparse locations; backend regression cases cover sparse groups and the one-cell limit.
+- V365: Corrected the Nominatim place-search HTTP Accept header to use actual CRLF delimiters and added a regression test that inspects the generated stream context.
 - V364: Place-bound parsing, invalid-bound fallback and region-search behavior have focused PHP/Flutter test coverage in the repository. These tests have not been run as part of this update.
