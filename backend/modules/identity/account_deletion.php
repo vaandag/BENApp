@@ -77,6 +77,14 @@ function ben_delete_account_data(
       $userId, $userId, $userId, $userId, $userId, $userId,
     ]);
 
+    // Creator reward records are private financial history tied to both sides
+    // of the gift and the live room; remove every reference to deleted content.
+    $pdo->prepare(
+      'DELETE FROM creator_earnings_ledger
+       WHERE creator_user_id=? OR sender_user_id=?
+          OR live_id IN (SELECT id FROM lives WHERE user_id=?)'
+    )->execute([$userId, $userId, $userId]);
+
     // Remove account-owned and account-referencing live chat/gift history.
     $pdo->prepare(
       'DELETE FROM live_chat_messages
