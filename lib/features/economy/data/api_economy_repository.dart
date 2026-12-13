@@ -44,15 +44,16 @@ final class ApiEconomyRepository implements EconomyRepositoryContract {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getCoinPackages() async {
+  Future<Map<String, dynamic>> getCoinPackages() async {
     final result = await _api.get('coins/products');
     if (result is! Map || result['packages'] is! List) {
       throw const FormatException('Jeton paketleri yanıtı geçersiz.');
     }
-    return (result['packages'] as List)
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .toList(growable: false);
+    return Map<String, dynamic>.from(result)
+      ..['packages'] = (result['packages'] as List)
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
   }
 
   @override
