@@ -1,6 +1,75 @@
 <?php
 declare(strict_types=1);
 
+
+/**
+ * Build a public ICE configuration with short-lived, account-scoped coturn
+ * credentials. The shared TURN secret is read only on the server and never
+ * included in the returned payload.
+ *
+ * BEN_TURN_URLS accepts comma-separated turn:/turns: endpoints, optionally
+ * with a port and ?transport=udp|tcp.
+ *
+ * @return array{ice_servers: array<int, array<string, mixed>>, turn_available: bool}
+ */
+function ben_live_ice_server_configuration(int $userId, ?int $now = null): array {
+  if ($userId <= 0) {
+    throw new InvalidArgumentException('A positive authenticated user ID is required.');
+  }
+
+  $servers = [[
+    'urls' => [
+      'stun:stun.l.google.com:19302',
+      'stun:stun.cloudflare.com:3478',
+    ],
+  ]];
+
+  $rawUrls = trim((string)ben_env('BEN_TURN_URLS', ''));
+  $turnSecret = trim((string)ben_env('BEN_TURN_SHARED_SECRET', ''));
+  if ($rawUrls === '' || $turnSecret === '') {
+    return ['ice_servers' => $servers, 'turn_available' => false];
+  }
+
+  $turnUrls = [];
+  foreach (explode(',', $rawUrls) as $rawUrl) {
+    $url = trim($rawUrl);
+    if ($url === '' ||
+        !preg_match(
+          '/^turns?:(?:\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::([0-9]{1,5}))?(?:\?transport=(udp|tcp))?$/iD',
+          $url,
+          $matches
+        )) {
+      continue;
+    }
+
+    if (isset($matches[1]) && $matches[1] !== '') {
+      $port = (int)$matches[1];
+      if ($port < 1 || $port > 65535) continue;
+    }
+
+    if (!in_array($url, $turnUrls, true)) $turnUrls[] = $url;
+  }
+
+  if ($turnUrls === []) {
+    return ['ice_servers' => $servers, 'turn_available' => false];
+  }
+
+  // Coturn REST API credentials expire after one hour and are scoped to the
+  // authenticated account. Injecting $now keeps the signature deterministic
+  // in regression tests without changing production behavior.
+  $expiresAt = ($now ?? time()) + 3600;
+  $username = $expiresAt . ':' . $userId;
+  $credential = base64_encode(hash_hmac('sha1', $username, $turnSecret, true));
+
+  $servers[] = [
+    'urls' => $turnUrls,
+    'username' => $username,
+    'credential' => $credential,
+  ];
+
+  return ['ice_servers' => $servers, 'turn_available' => true];
+}
+
 /**
  * End live rooms whose host heartbeat has expired and remove orphaned peers/signals.
  * Host heartbeats arrive every 12 seconds; 45 seconds tolerates short network gaps.
