@@ -30,7 +30,7 @@ final class NotificationDestination {
 
   static int? _readPositiveId(Iterable<Object?> values) {
     for (final value in values) {
-      final parsed = int.tryParse('\${value ?? ''}'.trim());
+      final parsed = int.tryParse(value?.toString().trim() ?? '');
       if (parsed != null && parsed > 0) return parsed;
     }
     return null;
@@ -39,9 +39,11 @@ final class NotificationDestination {
   factory NotificationDestination.fromNotification(
     Map<String, dynamic> notification,
   ) {
-    final type = '\${notification['type'] ?? ''}'.trim().toLowerCase();
+    final type = (notification['type']?.toString() ?? '').trim().toLowerCase();
     final rawTargetType =
-        '\${notification['target_type'] ?? notification['targetType'] ?? ''}'
+        (notification['target_type']?.toString() ??
+                notification['targetType']?.toString() ??
+                '')
             .trim()
             .toLowerCase();
     final targetType = NotificationSemantics.normalizeTargetType(rawTargetType);
