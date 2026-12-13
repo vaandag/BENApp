@@ -507,8 +507,11 @@ class _LiveChatPanelState extends State<LiveChatPanel>
         throw StateError('Hediye seçimi geçersiz.');
       }
       final pendingPayloadKey = '$giftKey:$quantity';
+      final isLegacySingleGiftRequest =
+          quantity == 1 && _pendingGiftKey == giftKey;
       if (_pendingGiftKey != null &&
-          _pendingGiftKey != pendingPayloadKey) {
+          _pendingGiftKey != pendingPayloadKey &&
+          !isLegacySingleGiftRequest) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
