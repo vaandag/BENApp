@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current implementation:** V368 on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V368_STATUS.md`  
-**Latest verified quality gate:** V368 Quality Gate #352 (`49134487042`) passed PHP syntax, all configured backend behavior tests (including profile privacy and live ICE configuration), Flutter Analyze and Flutter Tests.
+**Current implementation:** V369 on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V369_STATUS.md`  
+**Latest verified quality gate:** V369 Quality Gate #367 (`49135991909`) passed PHP syntax, all backend tests (including expanded account-deletion cleanup, profile privacy and live ICE configuration), Flutter Analyze and Flutter Tests.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -162,3 +162,14 @@ Latest quality verification: V362 run #145 (47326393082) passed PHP syntax, API 
 
 - V368 release audit: Android `targetSdk=36` is aligned with Google Play's current Android 16/API 36 requirement for new apps; iOS deployment target is 15.5 and usage descriptions are present. The iOS project bundle ID is still a placeholder (`com.example.mobile`) while Android uses `com.ben.app`; reserve the final Apple identifier before store submission.
 - V368: Added an iOS workflow preflight that requires Xcode 26+ and iOS 26 SDK+, matching Apple's current App Store Connect upload baseline. The workflow still emits an unsigned SideStore IPA and does not perform App Store signing.
+
+
+## Latest implementation increments — V369
+
+- V369: Live viewer now exposes an in-context “report live” action and submits it through the existing Trust report API; it is wired from live discovery and notification deep links.
+- V369: Account deletion now removes live chat messages, live gifts, notification device registrations, user privacy settings, password-recovery codes and admin announcements where the deleted user was sender or recipient.
+- V369: Account deletion also removes notifications where the deleted account was actor or the destination is the deleted account/content/live/comment, and clears reviewer IDs from moderation records that remain valid.
+- V369: Expanded `backend/tests/account_deletion_test.php` verifies cleanup while preserving unrelated users' live messages, gifts, device registrations, privacy settings, recovery codes, notifications, announcements, and moderation reports.
+- V369: Added `test/trust_safety_actions_test.dart` for the live-report action.
+- V369: Quality Gate #367 (`49135991909`) passed PHP syntax, all backend tests, Flutter Analyze and Flutter Tests.
+- Remaining release blockers are operational and legal rather than this code set: production TURN service/configuration and two-device network test; verified password-recovery email provider; finalize App Store Bundle ID and legal/operator information; complete media/map/moderation device acceptance; store-signed builds; deploy V367–V369 backend changes after code freeze.
