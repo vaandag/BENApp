@@ -6,7 +6,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
-import '../models/ben_user.dart';
+import '../features/identity/domain/ben_user.dart';
 import '../services/auth_service.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 
