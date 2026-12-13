@@ -1534,8 +1534,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         clusters,
         singleHalfWidth: 46,
         singleHalfHeight: 53,
-        clusterHalfWidth: 35,
-        clusterHalfHeight: 35,
+        clusterHalfWidth: 37,
+        clusterHalfHeight: 37,
         spacing: 8,
       );
       final viewerId = AuthService.currentUser?.id;
