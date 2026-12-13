@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:benapp/core/paging/cursor_page.dart';
 import 'package:benapp/features/identity/domain/ben_user.dart';
 import 'package:benapp/features/messages/domain/connect_repository_contract.dart';
@@ -13,6 +15,7 @@ final class _NotificationsRepositoryFake extends Fake
   int unreadCalls = 0;
   int feedCalls = 0;
   int markReadCalls = 0;
+  Completer<void>? markReadCompleter;
   List<Map<String, dynamic>> notifications = <Map<String, dynamic>>[];
 
   @override
@@ -32,6 +35,8 @@ final class _NotificationsRepositoryFake extends Fake
   @override
   Future<void> markNotificationRead(int notificationId) async {
     markReadCalls++;
+    final pending = markReadCompleter;
+    if (pending != null) await pending.future;
   }
 
   @override
@@ -162,4 +167,62 @@ void main() {
     AuthService.currentUser = null;
   });
 
+  testWidgets('notification destination opens before the read-status request finishes',
+      (tester) async {
+    AuthService.currentUser = const BenUser(
+      id: 73,
+      username: 'notification_fast_open',
+      email: 'fast-open@example.test',
+    );
+    final readWrite = Completer<void>();
+    final repository = _NotificationsRepositoryFake()
+      ..markReadCompleter = readWrite
+      ..notifications = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 502,
+          'type': 'like',
+          'text': 'Gönderini beğendi.',
+          'is_read': 0,
+          'target_type': 'memory',
+          'target_id': 802,
+        },
+      ];
+    Map<String, dynamic>? opened;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => NotificationsScreen(
+                      repository: repository,
+                      onOpenNotification: (notification) async {
+                        opened = notification;
+                      },
+                    ),
+                  ),
+                ),
+                child: const Text('Bildirimleri aç'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Bildirimleri aç'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gönderini beğendi.'));
+    await tester.pumpAndSettle();
+
+    expect(opened?['target_id'], 802);
+    expect(repository.markReadCalls, 1);
+
+    readWrite.complete();
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    AuthService.currentUser = null;
+  });
 }

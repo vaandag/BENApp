@@ -231,7 +231,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     if (_openingNotification) return;
     setState(() => _openingNotification = true);
     try {
-      await _markRead(notification);
+      // Navigation must not wait for the read-status request. The write is
+      // optimistic and self-recovers if the API is temporarily unavailable.
+      unawaited(_markRead(notification));
       if (!mounted) return;
       final callback = widget.onOpenNotification;
       if (callback == null) return;

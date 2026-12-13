@@ -230,7 +230,11 @@ class _MainScreenState
       notification['target_id'],
       notification['targetId'],
       notification['memory_id'],
+      notification['target_memory_id'],
       notification['post_id'],
+      notification['target_post_id'],
+      notification['memoryId'],
+      notification['postId'],
       notification['content_id'],
       notification['entity_id'],
     ]);
