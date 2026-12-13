@@ -69,7 +69,7 @@ class Ben3DMapScreen extends StatefulWidget {
   State<Ben3DMapScreen> createState() => _Ben3DMapScreenState();
 }
 
-class _Ben3DMapScreenState extends State<Ben3DMapScreen>
+class Ben3DMapScreenState extends State<Ben3DMapScreen>
     with SingleTickerProviderStateMixin {
   static const _style = 'https://tiles.openfreemap.org/styles/dark';
   static const _buildingsLayer = 'ben-3d-buildings';
@@ -128,6 +128,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   WorldPlaceBounds? _selectedPlaceBounds;
   String? _selectedPlaceName;
   bool _placeSearchRunning = false;
+  bool _placeSearchExpanded = false;
   bool _placeSearchPerformed = false;
   String? _placeSearchNotice;
   int _placeSearchRequestId = 0;
@@ -449,6 +450,22 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
               point.center.dx >= -120 &&
               point.center.dy >= -120)
           .toList(growable: false);
+    });
+  }
+
+  /// Opens the compact place search from the shared BEN top bar.
+  void openPlaceSearch() {
+    if (!mounted || widget.profilePreview) return;
+    setState(() => _placeSearchExpanded = true);
+  }
+
+  void _closePlaceSearch() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _placeSearchExpanded = false;
+      _placeSearchResults = const <WorldPlace>[];
+      _placeSearchNotice = null;
+      _placeSearchPerformed = false;
     });
   }
 
@@ -927,7 +944,16 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      for (final density in _densityPositions)
+                      final visibleDensityPositions = _densityPositions.where((density) {
+                        return !_worldTilePositions.any((tile) {
+                          final dx = density.center.dx - tile.center.dx;
+                          final dy = density.center.dy - tile.center.dy;
+                          final exclusion = density.diameter / 2 +
+                              (tile.isCluster ? 43.0 : 52.0);
+                          return dx * dx + dy * dy < exclusion * exclusion;
+                        });
+                      });
+                      for (final density in visibleDensityPositions)
                         if (density.center.dx > -30 &&
                             density.center.dx < width + 30 &&
                             density.center.dy > safeTop - 30 &&
@@ -1079,7 +1105,8 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             ),
-          if (!widget.profilePreview)
+          if (!widget.profilePreview &&
+              (!widget.embedded || _placeSearchExpanded))
             Positioned(
               left: 14,
               right: 68,
@@ -1094,6 +1121,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                   results: _placeSearchResults,
                   onSearch: _searchPlaces,
                   onSelect: _selectPlace,
+                  onClose: widget.embedded ? _closePlaceSearch : null,
                 ),
               ),
             ),
@@ -2098,6 +2126,7 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
     required this.results,
     required this.onSearch,
     required this.onSelect,
+    this.onClose,
   });
 
   final TextEditingController controller;
@@ -2107,6 +2136,7 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
   final List<WorldPlace> results;
   final VoidCallback onSearch;
   final ValueChanged<WorldPlace> onSelect;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -2178,6 +2208,17 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
                     Icons.arrow_forward_rounded,
                     color: Color(0xFF5BE7DE),
                     size: 19,
+                  ),
+                ),
+              if (onClose != null)
+                IconButton(
+                  tooltip: 'Aramayı kapat',
+                  onPressed: onClose,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white70,
+                    size: 18,
                   ),
                 ),
             ],
@@ -2546,67 +2587,90 @@ class _WorldMemoryClusterTile extends StatelessWidget {
   final VoidCallback onTap;
   const _WorldMemoryClusterTile({required this.count, required this.onTap});
 
+  String get _countLabel => count > 999
+      ? '${(count / 1000).toStringAsFixed(count >= 10000 ? 0 : 1)}K'
+      : '$count';
+
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          width: 70,
-          height: 70,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Transform.translate(
-                offset: const Offset(4, 5),
-                child: ClipPath(
-                  clipper: _HexagonClipper(),
-                  child: Container(
-                    width: 62,
-                    height: 62,
-                    color: BenTokens.cyanGlow,
-                  ),
-                ),
-              ),
-              ClipPath(
-                clipper: _HexagonClipper(),
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [BenTokens.panel2, BenTokens.night2],
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: '$count anı içeren harita kümesi',
+        hint: 'Yakınlaştırmak ve anıları keşfetmek için dokun',
+        child: Tooltip(
+          message: '$count anı • Yakınlaştır ve keşfet',
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 70,
+                height: 70,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: BenTokens.cyan.withValues(alpha: .08),
+                        border: Border.all(
+                          color: BenTokens.cyan.withValues(alpha: .28),
+                          width: 1,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: BenTokens.cyanGlow,
+                            blurRadius: 20,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
                     ),
-                    border: Border.all(color: BenTokens.cyan, width: 2),
-                    boxShadow: const [
-                      BoxShadow(color: BenTokens.cyanGlow, blurRadius: 16),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        count > 999 ? '${(count / 1000).toStringAsFixed(1)}K' : '$count',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900,
+                    ClipPath(
+                      clipper: _HexagonClipper(),
+                      child: Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [BenTokens.panel2, BenTokens.night2],
+                          ),
+                          border: Border.all(color: BenTokens.cyan, width: 2),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              _countLabel,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                height: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'ANI',
+                              style: TextStyle(
+                                color: BenTokens.cyan,
+                                fontSize: 7,
+                                letterSpacing: 1.2,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const Text(
-                        'ANI',
-                        style: TextStyle(
-                          color: BenTokens.cyan,
-                          fontSize: 7,
-                          letterSpacing: 1.2,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       );
