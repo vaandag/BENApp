@@ -22,18 +22,22 @@ BEN should reproduce the interaction model, not copy another product's branding 
 Existing code already provides a useful foundation:
 - `backend/modules/economy/coins.php` atomically transfers internal coins for live gifts.
 - The first implementation expanded the server-owned catalogue to nine gifts across Popular, Basic, Premium, Special and Legendary categories; prices remain server-defined.
-- A live gift debits the sender's `users.coins`, credits the host's `users.coins`, writes `coin_transactions` and `live_gifts`, and creates a notification in one transaction.
+- A live gift debits the sender's `users.coins`, writes `coin_transactions` and `live_gifts`, creates a separate pending `creator_earnings_ledger` reward and notifies the host in one transaction. It no longer credits the host's spendable `users.coins` balance.
 - The operation is idempotent when the client supplies a request key.
 - The live viewer now loads the server catalogue into a category-filtered gift drawer, displays current balance and total price, supports quantities from 1 to 99, and retains the pending-gift retry store to avoid accidental double charging.
+- New live gifts create separate pending creator reward-coin records; they do not increase the host's spendable coin wallet.
+- Existing historical gift rows are backfilled into the reward table as `legacy`, so old transfers are not counted as new rewards.
+- The authenticated `GET creator/earnings` endpoint returns total, pending, settled and legacy gift-coin counts, always with `withdrawable_amount=0` and `cash_payout_enabled=false`.
+- The live studio shows the creator's gift-coin total in its header and opens a breakdown sheet; this is explicitly labeled non-cash and non-withdrawable.
 - Live chat polling now returns recent gift events including quantity and total coin amount.
 - The economy repository exposes server catalogue retrieval, coin transfer and quantity-aware live-gift calls.
 
 Not yet implemented/verified:
 - Apple App Store / Google Play in-app purchase products and server-side purchase receipt/token verification.
 - A top-up package catalogue, purchase history and refund/revocation reconciliation.
-- A separate creator earnings balance/ledger. Current behavior credits spendable coins directly to the host; that is not a creator payout system.
+- Cash conversion and payout. New gifts create a separate creator reward-coin ledger; cash payout is explicitly disabled.
 - Platform commission, creator share, settlement rules, payout eligibility, identity/tax checks and payout execution.
-- A complete gift catalogue, animated gift assets/effects, multi-quantity sending and live ranking/event mechanics.
+- Animated full-screen gift assets/effects, multi-send bursts, live rankings and event mechanics.
 - Production payment-provider configuration and real-device purchase sandbox tests.
 
 ## Product modules
@@ -144,8 +148,20 @@ Completed in the first implementation slice:
 
 Still not implemented:
 - Real-money top-ups through Apple/Google in-app purchase with backend receipt verification, refund and revocation handling.
-- A separate creator earnings ledger and a real payout process. The current host credit still goes into the existing user coin balance.
+- Real-money creator settlement/payout, eligibility, identity/tax checks and the supported payout provider. Creator rewards remain non-cash pending gift coins.
 - Animated full-screen gift effects, multi-send visual bursts, live goals, rankings and creator analytics.
 - Production device and store-sandbox acceptance.
 
 This progress entry describes code committed to the development branch; it does not mean it is deployed to the production server.
+
+
+## Implementation progress — 13 December 2026 (creator reward separation)
+
+- Added `creator_earnings_ledger` with one unique reward record per live gift, creator/sender/room references, gift key, quantity, gross gift-coin amount and status.
+- The migration backfills old live gifts as `legacy`, keeping prior wallet transfers separate from the new rewards model.
+- New live gifts now debit the viewer's spendable coins and write pending creator gift coins atomically; the host's spendable `users.coins` is no longer credited.
+- Added authenticated `GET creator/earnings`; it exposes total, pending, settled and legacy gift coins, while cash payout remains explicitly disabled.
+- Account deletion removes creator reward records linked to the deleted account or its live rooms.
+- The Live Studio header now displays the pending gift-coin total and opens a breakdown with a clear non-cash/non-withdrawable disclaimer.
+
+This is still an internal gift-coin reward ledger, not money owed in a fiat currency, and no withdrawal operation exists. Do not expose cash conversion or enable payout until business, legal, tax, identity and payout-provider work is complete.
