@@ -51,7 +51,11 @@ Fiziksel cihazda bilgisayarın yerel ağ IP adresini kullan. Üretim derlemesind
 
 ## Sesli anı medya desteği
 
-PHP medya katmanı MP3, M4A, AAC, WAV, OGG ve FLAC dosyalarının MIME imzasını doğrular ve ses yüklemelerini 25 MB ile sınırlar. Bu backend hazırlığıdır; Flutter tarafındaki ses dosyası seçimi, yayınlama ve oynatma deneyimi ayrı geliştirme/test gerektirir.
+- Flutter istemcisi MP3, M4A, AAC, WAV, OGG ve FLAC dosyalarını seçip uygulama belgelerine kopyalar.
+- Ses anıları hesap kapsamlı yerel taslak/senkronizasyon akışına girer ve medya yüklemesi aynı idempotent korumalı upload uç noktasını kullanır.
+- Backend ses MIME imzasını doğrular ve yüklemeyi 25 MB ile sınırlar.
+- Anı detay ekranı korumalı medya URL'sini kimlik doğrulama başlıklarıyla açar; oynat/duraklat ve zaman çizgisi kontrollerini sunar.
+- Uçtan uca kod yolu mevcuttur; iOS ve Android cihazlarında dosya seçme, yükleme/yeniden deneme ve oynatma kabul testleri yayın öncesi tamamlanmalıdır.
 
 ## CI ve iOS testi
 
