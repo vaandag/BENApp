@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current baseline:** V362 at `3844c848d0ec2f75dd705fbbea65049c8586e95f` on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V362_STATUS.md`  
-**Quality gate:** V362 Quality Gate #145 passed all configured PHP behavior checks, Flutter Analyze and the full Flutter test suite.
+**Current implementation:** V364 on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V364_STATUS.md`  
+**Latest verified quality gate:** V362 Quality Gate #145. V363–V364 changes are pushed but have not been verified by a newer quality run in this status record.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -35,6 +35,9 @@
 - [x] Add projection coverage for missing/invalid coordinates, expiry and immutable results.
 - [x] Add World repository contract and API adapter for region and regional-room operations.
 - [x] Resolve the visible region from the single 3D MapLibre camera after a short idle debounce.
+- [x] Preserve Nominatim place bounding boxes and use searched city/district extents for region-wide memory discovery.
+- [x] Add paginated place/viewport memory gallery without increasing the 300-memory map-pin cap.
+- [x] Coarsen density cells adaptively when sparse clusters exceed the response-cell limit; preserve all authorized counts.
 - [x] Extract camera-idle region debounce, coordinate-bucket de-duplication and stale-response handling into the testable `WorldRegionResolver`.
 - [x] Add World resolver regression tests for rapid camera movement, duplicate buckets, late responses, invalid coordinates and retry.
 - [ ] Finish physical-device map lifecycle, pin reconciliation and location-jump verification.
@@ -48,6 +51,7 @@
 - [x] Remove generic `get/post/delete` passthroughs from the Connect contract; presentation layers use explicit domain operations only.
 - [x] Save sender/conversation targets on new message notifications.
 - [x] Save exact comment IDs on comment/reply/comment-like notifications and route them to the highlighted comment.
+- [x] Harden memory notification target parsing and fallback lookup; do not block destination navigation on the read-status request.
 - [x] Apply bilateral block filtering and rate limits to server-side user discovery.
 - [x] Move live-session, live-chat, peer/signaling, regional chat, ICE and admin announcement route groups into the Connect backend module.
 - [x] Add focused client-boundary tests for message ownership, notification unread/read behavior, live-chat routes and live cleanup.
@@ -124,3 +128,11 @@ The client has live domain boundaries and adapters for Identity, Memory, World, 
 - V362: Added account- and live-room-scoped persistent pending live-gift request storage in an isolated Economy service. Restarts retain the same idempotency key, invalid/corrupt records are discarded, and five focused Flutter tests cover restoration, account/room isolation, clear behavior and invalid payloads.
 
 Latest quality verification: V362 run #145 (47326393082) passed PHP syntax, API router and all configured backend behavior checks (including password change, coin idempotency, notifications, live sessions and World regions), Flutter Analyze and Flutter tests. This verifies repository tests, not physical-device behavior or production provider configuration.
+
+## Latest implementation increments — V363 to V364
+
+- V363: Implemented email-based password recovery with hashed single-use codes, expiry/attempt limits, rate limits, session revocation and the Flutter recovery entry point. Resend production configuration remains an operator task.
+- V364: Hardened notification deep links and made read-status writes non-blocking for destination navigation.
+- V364: Map place results now retain provider bounding boxes. A city/district selection queries memories across that searched area, shows the area count and opens a paginated 100-item gallery. Ordinary map pins remain capped at 300 and viewport-scoped.
+- V364: Density aggregation widens cells when the response limit would otherwise truncate sparse locations; backend regression cases cover sparse groups and the one-cell limit.
+- V364: Place-bound parsing, invalid-bound fallback and region-search behavior have focused PHP/Flutter test coverage in the repository. These tests have not been run as part of this update.
