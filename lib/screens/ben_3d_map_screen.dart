@@ -16,6 +16,7 @@ import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_region_resolver.dart';
 import '../features/world/domain/world_repository_contract.dart';
+import '../features/world/domain/world_map_ads_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/memories/domain/memory_map_query.dart';
@@ -104,6 +105,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<MemoryMapDensityCell> _densityCells = const <MemoryMapDensityCell>[];
   List<_MemoryDensityPosition> _densityPositions = const <_MemoryDensityPosition>[];
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
+  List<_MapAdPosition> _mapAdPositions = const <_MapAdPosition>[];
+  int _mapAdsRequestId = 0;
   bool _worldGalleryOpen = false;
   List<Memory> _worldGalleryMemories = const <Memory>[];
   String _worldGalleryTitle = 'BEN WORLD / ANI KEŞFİ';
@@ -1234,6 +1237,18 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                               onTap: () => _zoomToDensity(density),
                             ),
                           ),
+                      for (final ad in _mapAdPositions)
+                        if (ad.center.dx >= 28 && ad.center.dx <= width - 28 &&
+                            ad.center.dy >= safeTop + 30 && ad.center.dy <= height - safeBottom - 30)
+                          Positioned(
+                            left: ad.center.dx - 27,
+                            top: ad.center.dy - 30,
+                            child: _MapSponsoredBubble(
+                              name: '${ad.data['business_name'] ?? 'İşletme'}',
+                              imageUrl: '${ad.data['image_url'] ?? ''}',
+                              onTap: () => _showMapAdDetails(ad.data),
+                            ),
+                          ),
                       for (final tile in _worldTilePositions)
                         if (tile.center.dx >= (tile.isCluster ? 41.0 : 50.0) &&
                             tile.center.dx <= width - (tile.isCluster ? 41.0 : 50.0) &&
@@ -1630,6 +1645,88 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
+
+  Future<void> _refreshMapAds() async {
+    final repository = widget.worldRepository;
+    if (repository is! WorldMapAdsRepositoryContract ||
+        widget.profilePreview ||
+        !_styleReady ||
+        _zoom < 3 ||
+        !mounted) {
+      if (_mapAdPositions.isNotEmpty && mounted) {
+        setState(() => _mapAdPositions = const <_MapAdPosition>[]);
+      }
+      return;
+    }
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    final requestId = ++_mapAdsRequestId;
+    try {
+      final bounds = await controller.getVisibleRegion();
+      final ads = await repository.listMapAds(
+        south: bounds.southwest.latitude,
+        west: bounds.southwest.longitude,
+        north: bounds.northeast.latitude,
+        east: bounds.northeast.longitude,
+      );
+      if (!mounted || requestId != _mapAdsRequestId ||
+          !_isUsableController(controller)) return;
+      final projected = await Future.wait(ads.map((ad) async {
+        final lat = double.tryParse('${ad['lat'] ?? ''}');
+        final lng = double.tryParse('${ad['lng'] ?? ''}');
+        if (lat == null || lng == null || !lat.isFinite || !lng.isFinite ||
+            lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+        try {
+          final point = await controller.toScreenLocation(LatLng(lat,lng));
+          return _MapAdPosition(
+            data: ad,
+            center: Offset(point.x.toDouble(),point.y.toDouble()),
+          );
+        } catch (_) { return null; }
+      }));
+      if (!mounted || requestId != _mapAdsRequestId) return;
+      setState(() => _mapAdPositions = projected.whereType<_MapAdPosition>()
+          .where((ad) => ad.center.dx.isFinite && ad.center.dy.isFinite &&
+              ad.center.dx >= -80 && ad.center.dx <= 2000 && ad.center.dy >= -120 && ad.center.dy <= 3000)
+          .toList(growable: false));
+    } catch (_) {
+      // Ads never block map gestures or the organic memory layer.
+    }
+  }
+
+  void _showMapAdDetails(Map<String, dynamic> ad) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF0A171D),
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20,18,20,28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(children:[
+                Icon(Icons.campaign_rounded,color:Color(0xFFFFC857)),
+                SizedBox(width:8),
+                Text('SPONSORLU İŞLETME',style:TextStyle(color:Color(0xFFFFC857),fontSize:10,fontWeight:FontWeight.w900,letterSpacing:1)),
+              ]),
+              const SizedBox(height:12),
+              Text('${ad['business_name'] ?? 'İşletme'}',style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),
+              const SizedBox(height:5),
+              Text('${ad['category'] ?? ''} · ${ad['address'] ?? ''}',style:const TextStyle(color:Colors.white70,fontSize:12)),
+              const SizedBox(height:12),
+              Text('${ad['description'] ?? ''}',style:const TextStyle(color:Colors.white,fontSize:14,height:1.4)),
+              const SizedBox(height:12),
+              if ('${ad['website_url'] ?? ''}'.trim().isNotEmpty)
+                SelectableText('${ad['website_url']}',style:const TextStyle(color:Color(0xFF35D5C2))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _onCameraIdle() {
     _regionResolver.onCameraIdle(
       latitude: _target.latitude,
@@ -1637,6 +1734,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
     _scheduleWorldTileProjection(idle: true);
     if (!_styleReady || !mounted) return;
+    if (!widget.profilePreview) unawaited(_refreshMapAds());
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
 
@@ -2727,6 +2825,47 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
       ],
     );
   }
+}
+
+class _MapAdPosition {
+  const _MapAdPosition({required this.data, required this.center});
+  final Map<String, dynamic> data;
+  final Offset center;
+}
+
+class _MapSponsoredBubble extends StatelessWidget {
+  const _MapSponsoredBubble({required this.name, required this.imageUrl, required this.onTap});
+  final String name;
+  final String imageUrl;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: 58,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xF51A2020),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFFFC857), width: 1.5),
+        boxShadow: const [BoxShadow(color: Color(0x66000000),blurRadius:10,offset:Offset(0,3))],
+      ),
+      child: Column(mainAxisSize:MainAxisSize.min,children:[
+        Container(
+          width:46,height:34,
+          decoration:BoxDecoration(color:const Color(0xFF2A3432),borderRadius:BorderRadius.circular(9)),
+          clipBehavior:Clip.antiAlias,
+          child:imageUrl.startsWith('https://')
+            ? Image.network(imageUrl,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.storefront_rounded,color:Color(0xFFFFC857),size:20))
+            : const Icon(Icons.storefront_rounded,color:Color(0xFFFFC857),size:20),
+        ),
+        const SizedBox(height:3),
+        const Text('REKLAM',style:TextStyle(color:Color(0xFFFFC857),fontSize:7,fontWeight:FontWeight.w900,letterSpacing:.5)),
+        Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:8,fontWeight:FontWeight.w900)),
+      ]),
+    ),
+  );
 }
 
 class _ProjectedWorldMemory {

@@ -31,5 +31,5 @@ function ben_dispatch_api_routes(
   ben_dispatch_connect_admin_routes($pdo, $path, $method, $input, $query);
   ben_dispatch_economy_routes($pdo, $path, $method, $input, $query);
   ben_dispatch_media_upload_routes($pdo, $path, $method, $input);
-  ben_dispatch_world_routes($pdo, $path, $method, $query);
+  ben_dispatch_world_routes($pdo, $path, $method, $query, $input);
 }

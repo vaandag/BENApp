@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import 'admin_announcement_history_screen.dart';
+import 'admin_map_ads_screen.dart';
 
 class AdminModerationScreen extends StatefulWidget {
   final TrustRepositoryContract trustRepository;
@@ -169,6 +170,15 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
         title: const Text('Yönetim paneli',
             style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [
+          IconButton(
+            tooltip: 'Harita reklamları',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AdminMapAdsScreen(repository: widget.connectRepository),
+              ),
+            ),
+            icon: const Icon(Icons.place_rounded),
+          ),
           IconButton(
             tooltip: 'Duyuru geçmişi',
             onPressed: () => Navigator.of(context).push(

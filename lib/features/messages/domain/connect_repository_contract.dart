@@ -23,6 +23,23 @@ abstract interface class ConnectRepositoryContract {
 
   Future<List<Map<String, dynamic>>> listAdminAnnouncements({int limit = 50});
 
+  Future<List<Map<String, dynamic>>> listAdminMapAds({int limit = 100});
+
+  Future<int> createAdminMapAd({
+    required String businessName,
+    required String category,
+    required String address,
+    required String description,
+    required double latitude,
+    required double longitude,
+    String imageUrl = '',
+    String websiteUrl = '',
+    required DateTime endsAt,
+  });
+
+  Future<void> setAdminMapAdStatus(int campaignId, String status);
+
+
   Future<Map<String, dynamic>> sendAdminAnnouncement({
     required String audience,
     int? targetUserId,

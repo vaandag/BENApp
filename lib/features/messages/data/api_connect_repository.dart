@@ -90,6 +90,70 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listAdminMapAds({int limit = 100}) async {
+    final bounded = limit.clamp(1, 200);
+    final result = await _api.get(
+      'admin/map-ads',
+      query: {'limit': '$bounded'},
+    );
+    return _asRows(result);
+  }
+
+  @override
+  Future<int> createAdminMapAd({
+    required String businessName,
+    required String category,
+    required String address,
+    required String description,
+    required double latitude,
+    required double longitude,
+    String imageUrl = '',
+    String websiteUrl = '',
+    required DateTime endsAt,
+  }) async {
+    if (businessName.trim().isEmpty ||
+        category.trim().isEmpty ||
+        address.trim().isEmpty ||
+        description.trim().isEmpty ||
+        !latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 || latitude > 90 ||
+        longitude < -180 || longitude > 180 ||
+        !endsAt.isAfter(DateTime.now())) {
+      throw ArgumentError('Harita reklamı bilgileri geçersiz.');
+    }
+    final result = _asMap(
+      await _api.post('admin/map-ads', body: {
+        'business_name': businessName.trim(),
+        'category': category.trim(),
+        'address': address.trim(),
+        'description': description.trim(),
+        'lat': latitude,
+        'lng': longitude,
+        'image_url': imageUrl.trim(),
+        'website_url': websiteUrl.trim(),
+        'starts_at': DateTime.now().toIso8601String(),
+        'ends_at': endsAt.toIso8601String(),
+      }),
+      'Harita reklamı oluşturma yanıtı geçersiz.',
+    );
+    final id = int.tryParse('${result['id'] ?? ''}');
+    if (id == null || id <= 0) {
+      throw const FormatException('Sunucu reklam kimliği döndürmedi.');
+    }
+    return id;
+  }
+
+  @override
+  Future<void> setAdminMapAdStatus(int campaignId, String status) async {
+    if (campaignId <= 0 ||
+        !const {'draft', 'active', 'paused', 'ended'}.contains(status)) {
+      throw ArgumentError('Harita reklamı durumu geçersiz.');
+    }
+    await _api.post('admin/map-ads/$campaignId/status', body: {'status': status});
+  }
+
+  @override
   Future<Map<String, dynamic>> sendAdminAnnouncement({
     required String audience,
     int? targetUserId,
