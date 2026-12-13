@@ -941,18 +941,19 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                   final height = constraints.maxHeight;
                   final safeTop = widget.embedded ? 82.0 : 126.0;
                   final safeBottom = 154.0;
+                  final visibleDensityPositions =
+                      _densityPositions.where((density) {
+                    return !_worldTilePositions.any((tile) {
+                      final dx = density.center.dx - tile.center.dx;
+                      final dy = density.center.dy - tile.center.dy;
+                      final exclusion = density.diameter / 2 +
+                          (tile.isCluster ? 43.0 : 52.0);
+                      return dx * dx + dy * dy < exclusion * exclusion;
+                    });
+                  });
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      final visibleDensityPositions = _densityPositions.where((density) {
-                        return !_worldTilePositions.any((tile) {
-                          final dx = density.center.dx - tile.center.dx;
-                          final dy = density.center.dy - tile.center.dy;
-                          final exclusion = density.diameter / 2 +
-                              (tile.isCluster ? 43.0 : 52.0);
-                          return dx * dx + dy * dy < exclusion * exclusion;
-                        });
-                      });
                       for (final density in visibleDensityPositions)
                         if (density.center.dx > -30 &&
                             density.center.dx < width + 30 &&
