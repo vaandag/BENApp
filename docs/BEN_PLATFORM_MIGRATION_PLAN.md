@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current implementation:** V366 on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V366_STATUS.md`  
-**Latest verified quality gate:** V362 Quality Gate #145. V363–V364 changes are pushed but have not been verified by a newer quality run in this status record.
+**Current implementation:** V367 on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V367_STATUS.md`  
+**Latest verified quality gate:** V367 Quality Gate #344 (`49133939420`) passed PHP syntax, all configured backend behavior tests (including public profile privacy), Flutter Analyze and Flutter Tests.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -40,7 +40,7 @@
 - [x] Coarsen density cells adaptively when sparse clusters exceed the response-cell limit; preserve all authorized counts.
 - [x] Extract camera-idle region debounce, coordinate-bucket de-duplication and stale-response handling into the testable `WorldRegionResolver`.
 - [x] Add World resolver regression tests for rapid camera movement, duplicate buckets, late responses, invalid coordinates and retry.
-- [ ] Finish physical-device map lifecycle, pin reconciliation and location-jump verification.
+- [ ] Finish physical-device map lifecycle and pin reconciliation. Place search result selection and location jump to Galata Kulesi were confirmed on iPhone on 13 Dec 2026.
 
 ## Stage 3 — Social + Connect
 
@@ -84,7 +84,7 @@
 - [x] Make coin gifts and live-room gifts idempotent using sender-scoped request keys; duplicate retries do not debit twice and conflicting key reuse is rejected.
 - [x] Keep the 2D map deprecated and out of the primary navigation.
 - [x] Route protected media retrieval for profile, public profile, search, fullscreen/detail and timeline paths through the Media contract.
-- [ ] Finish device-level validation for camera/pin lifecycle, upload retry, notification deep links and moderation journeys.
+- [ ] Finish device-level validation for camera/pin lifecycle, upload retry and moderation journeys. Notification deep-link navigation was confirmed working on iPhone on 13 Dec 2026; this does not replace tests for every notification type.
 - [x] Isolate offline pending Memory synchronization by account and protect in-flight upload/create from account changes.
 - [x] Persist and enforce the account's search discoverability preference through Trust and Social.
 - [ ] Connect APNs/FCM native delivery if remote push notifications are required for the release scope.
@@ -138,3 +138,14 @@ Latest quality verification: V362 run #145 (47326393082) passed PHP syntax, API 
 - V365: Corrected the Nominatim place-search HTTP Accept header to use actual CRLF delimiters and added a regression test that inspects the generated stream context.
 - V366: Added conservative legacy notification destination recovery from the original like/comment event rows when actor, recipient and exact event timestamp produce one unique memory match; ambiguous records remain unresolved.
 - V364: Place-bound parsing, invalid-bound fallback and region-search behavior have focused PHP/Flutter test coverage in the repository. These tests have not been run as part of this update.
+
+
+## Latest implementation increments — V367
+
+- V367: Removed virtual wallet coin balances from public user-profile (`GET /users/{id}`) and user-search (`GET /users?q=`) response payloads. Public XP and relationship/profile fields remain available; authenticated identity/session payloads continue to carry the signed-in user's own balance.
+- V367: Added `backend/tests/social_profile_privacy_test.php` and wired it into the Quality Gate. The test covers authenticated viewers, anonymous viewers and owner-only email behavior.
+- V367: Quality Gate #344 (`49133939420`) passed PHP syntax, all backend behavior tests, Flutter Analyze and Flutter Tests.
+- Device checks reported by the user: iPhone place search selection moves the map to the selected result; notification taps open their destination. Further map lifecycle, upload retry, moderation, and two-device live-stream checks remain open.
+- Live-stream release dependency: the API supports coturn REST credentials through `BEN_TURN_URLS` and `BEN_TURN_SHARED_SECRET`; without these it returns public STUN servers only, which can fail across some NAT/network combinations. Confirm production TURN configuration and two-device connectivity before launch.
+- Password recovery release dependency: configure `BEN_RESEND_API_KEY` and `BEN_MAIL_FROM` with a verified sender in the production PHP environment. Without them, recovery requests fail closed with HTTP 503 rather than pretending an email was sent.
+- Store distribution remains separate from SideStore testing: the current iOS workflow creates an unsigned IPA, and the Android workflow creates a debug APK. App Store / Google Play release builds need signing and store-specific configuration.
