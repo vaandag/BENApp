@@ -401,7 +401,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           highlighted: unread,
                           padding: EdgeInsets.zero,
                           radius: BorderRadius.circular(19),
-                          child: ListTile(
+                          child: Material(
+                            color: Colors.transparent,
+                            child: ListTile(
                             onTap: _openingNotification
                                 ? null
                                 : () => _openNotification(notification),
@@ -472,6 +474,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                                     ),
                                   )
                                 : null,
+                            ),
                           ),
                         );
                       },
