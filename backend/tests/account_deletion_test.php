@@ -110,6 +110,16 @@ $pdo->exec("INSERT INTO regional_messages(room_id,user_id,body) VALUES
   (1,1,'delete regional'),(1,2,'keep regional')");
 $pdo->exec("INSERT INTO coin_transactions(from_user,to_user,amount,type) VALUES
   (1,2,5,'gift'),(2,3,7,'gift')");
+$pdo->exec("INSERT INTO coin_purchases(
+  user_id,store,product_id,provider_transaction_id,purchase_token_hash,coin_amount
+) VALUES
+  (1,'apple','ben_coins_100','apple-tx-deleted','deleted-token-hash',100),
+  (2,'google','ben_coins_500','google-tx-other','other-token-hash',500)");
+$pdo->exec("INSERT INTO coin_ledger(
+  user_id,amount,entry_type,reference_type,reference_id,idempotency_key
+) VALUES
+  (1,100,'purchase','coin_purchase',1,'purchase-ledger-deleted'),
+  (2,500,'purchase','coin_purchase',2,'purchase-ledger-other')");
 $pdo->exec("INSERT INTO user_blocks(blocker_id,blocked_id) VALUES
   (1,2),(2,1)");
 $pdo->exec("INSERT INTO sessions(token,user_id,expires_at) VALUES
@@ -188,6 +198,10 @@ try {
   expect_true(row_count($pdo,'live_signals','live_id=31') === 0, 'Live signaling records remain.');
   expect_true(row_count($pdo,'live_signals','live_id=32') === 1, 'Unrelated live signaling was removed.');
   expect_true(row_count($pdo,'coin_transactions','from_user=1 OR to_user=1') === 0, 'Coin transactions remain.');
+  expect_true(row_count($pdo,'coin_purchases','user_id=1') === 0, 'Deleted account coin purchases remain.');
+  expect_true(row_count($pdo,'coin_purchases','user_id=2') === 1, 'Another account coin purchase was removed.');
+  expect_true(row_count($pdo,'coin_ledger','user_id=1') === 0, 'Deleted account coin ledger rows remain.');
+  expect_true(row_count($pdo,'coin_ledger','user_id=2') === 1, 'Another account coin ledger row was removed.');
   expect_true(row_count($pdo,'user_blocks','blocker_id=1 OR blocked_id=1') === 0, 'Block records remain.');
   expect_true(row_count($pdo,'sessions','user_id=1') === 0, 'Sessions remain.');
   expect_true(row_count($pdo,'sessions','user_id=2') === 1, 'Unrelated sessions were removed.');
