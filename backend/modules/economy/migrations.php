@@ -36,5 +36,36 @@ function ben_economy_schema_migrations(): array {
       3 => 'CREATE INDEX IF NOT EXISTS idx_creator_earnings_creator_created ON creator_earnings_ledger(creator_user_id,id DESC)',
       4 => 'CREATE INDEX IF NOT EXISTS idx_creator_earnings_live ON creator_earnings_ledger(live_id)',
     ],
+    '020_coin_purchase_ledger' => [
+      1 => "CREATE TABLE IF NOT EXISTS coin_purchases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        store TEXT NOT NULL CHECK(store IN ('apple','google')),
+        product_id TEXT NOT NULL,
+        provider_transaction_id TEXT NOT NULL,
+        purchase_token_hash TEXT NOT NULL,
+        coin_amount INTEGER NOT NULL CHECK(coin_amount > 0),
+        quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 100),
+        status TEXT NOT NULL DEFAULT 'credited' CHECK(status IN ('credited','refunded','revoked')),
+        environment TEXT,
+        consumption_status TEXT NOT NULL DEFAULT 'not_required' CHECK(consumption_status IN ('not_required','pending','completed')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        verified_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )",
+      2 => 'CREATE UNIQUE INDEX IF NOT EXISTS idx_coin_purchases_store_transaction ON coin_purchases(store,provider_transaction_id)',
+      3 => 'CREATE UNIQUE INDEX IF NOT EXISTS idx_coin_purchases_store_token_hash ON coin_purchases(store,purchase_token_hash)',
+      4 => 'CREATE INDEX IF NOT EXISTS idx_coin_purchases_user_created ON coin_purchases(user_id,id DESC)',
+      5 => "CREATE TABLE IF NOT EXISTS coin_ledger (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        amount INTEGER NOT NULL CHECK(amount <> 0),
+        entry_type TEXT NOT NULL CHECK(entry_type IN ('purchase','refund','adjustment')),
+        reference_type TEXT NOT NULL,
+        reference_id INTEGER NOT NULL,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )",
+      6 => 'CREATE INDEX IF NOT EXISTS idx_coin_ledger_user_created ON coin_ledger(user_id,id DESC)',
+    ],
   ];
 }
