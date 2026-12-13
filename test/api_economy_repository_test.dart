@@ -65,6 +65,38 @@ void main() {
     }
   });
 
+  test('creator earnings are read as non-withdrawable gift coins', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/creator/earnings');
+      expect(request.url.queryParameters, {'limit': '20'});
+      return http.Response(
+        jsonEncode({
+          'gift_count': 2,
+          'total_gift_coins': 75,
+          'pending_gift_coins': 75,
+          'settled_gift_coins': 0,
+          'withdrawable_amount': 0,
+          'cash_payout_enabled': false,
+          'unit': 'gift_coin',
+          'items': [],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final earnings =
+          await ApiEconomyRepository(api).getCreatorEarnings(limit: 20);
+      expect(earnings['pending_gift_coins'], 75);
+      expect(earnings['withdrawable_amount'], 0);
+      expect(earnings['cash_payout_enabled'], false);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('live gift maps the existing route and returns the sender balance', () async {
     final client = MockClient((request) async {
       expect(request.method, 'POST');
