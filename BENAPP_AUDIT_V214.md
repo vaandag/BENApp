@@ -80,3 +80,16 @@ Bu bir kaynak kodu denetimidir; üretim sunucusuna dağıtım, gerçek hesaplarl
 - Medya upload endpoint'i doğrulanmış audio MIME türlerini kabul eder; ses dosyası boyutu 25 MB ile sınırlandırılır.
 - MIME testlerine MP3/WAV/OGG/FLAC/M4A/AAC imza örnekleri eklendi.
 - Sınır: Flutter tarafında dosya seçme, müzik anısı yayınlama ve ses oynatma akışı henüz eklenmedi. Bu yüzden müzik özelliği uçtan uca tamamlandı sayılmaz.
+
+
+## Current-source recheck — V367 (13 Dec 2026)
+
+The V214/V224 note that music memories lacked a Flutter end-to-end path is historical and no longer describes the current branch. In V367 source:
+
+- `DeviceMediaCapture.pickAudioFromDevice()` selects MP3, M4A, AAC, WAV, OGG and FLAC files and copies the selected file into the app's documents directory.
+- `CreateMemoryScreen` exposes the music type, file selection and local music-memory draft.
+- The account-scoped pending-memory pipeline uploads music through the retry-safe protected media endpoint and persists the returned URL before creating the server memory.
+- `PhpMemoryRepository` maps the server `media_type=music` and protected `media_url` back into the Memory model.
+- `MemoryFullscreenViewer` plays the protected audio with authenticated media headers and exposes play/pause and seek controls.
+
+The code path is implemented; real-device audio selection, upload/retry, and playback still need explicit iOS and Android acceptance tests before being marked device-verified.
