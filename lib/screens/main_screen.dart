@@ -84,6 +84,8 @@ class _MainScreenState
 
   int _selectedIndex = 0;
   bool _mapInitialized = false;
+  final GlobalKey<Ben3DMapScreenState> _mapScreenKey =
+      GlobalKey<Ben3DMapScreenState>(debugLabel: 'ben-world-map-3d');
 
   List<Memory> _memories = [];
   List<Memory> _connectionMemories = [];
@@ -872,7 +874,7 @@ class _MainScreenState
     // same live surface below its UI instead of creating a second map instance.
     final mapSurface = _mapInitialized
         ? Ben3DMapScreen(
-            key: const PageStorageKey('ben-world-map-3d'),
+            key: _mapScreenKey,
             memories: _memories,
             worldRepository: widget.dependencies.world,
             socialRepository: widget.dependencies.social,
@@ -1047,7 +1049,7 @@ class _MainScreenState
 
   Widget _globalTopBar(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final showSearch = _selectedIndex == 0 || _selectedIndex == 3;
+    final showSearch = _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
     final showNotifications = _selectedIndex == 0;
     final showMenu = _selectedIndex == 4;
 
@@ -1087,7 +1089,12 @@ class _MainScreenState
                     _openNotifications,
                   ),
                 if (showSearch)
-                  _topAction(BenHeaderActionType.search, () => _showGlobalSearch(context)),
+                  _topAction(
+                    BenHeaderActionType.search,
+                    _selectedIndex == 1
+                        ? () => _mapScreenKey.currentState?.openPlaceSearch()
+                        : () => _showGlobalSearch(context),
+                  ),
                 if (showMenu)
                   _topAction(BenHeaderActionType.more, () => _showGlobalMenu(context)),
               ],
