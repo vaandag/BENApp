@@ -199,8 +199,6 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
             }
           }
           break;
-        case PurchaseStatus.none:
-          break;
       }
     }
   }
