@@ -287,9 +287,12 @@ class _LiveChatPanelState extends State<LiveChatPanel>
                                     onSelected: (_) {
                                       setSheetState(() {
                                         selectedCategory = category['key']!;
-                                        if (!filteredGifts.any((gift) =>
+                                        if (!gifts.any((gift) =>
                                             gift['key']?.toString() ==
-                                            selectedGiftKey)) {
+                                                selectedGiftKey &&
+                                            (selectedCategory == 'all' ||
+                                                gift['category']?.toString() ==
+                                                    selectedCategory))) {
                                           final next = gifts.firstWhere(
                                             (gift) =>
                                                 selectedCategory == 'all' ||
