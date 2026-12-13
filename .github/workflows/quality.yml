@@ -61,6 +61,8 @@ jobs:
         run: php backend/tests/live_chat_test.php
       - name: PHP live sessions
         run: php backend/tests/live_sessions_test.php
+      - name: PHP live ICE configuration
+        run: php backend/tests/live_ice_config_test.php
       - name: PHP media access
         run: php backend/tests/media_access_test.php
       - name: PHP media MIME
