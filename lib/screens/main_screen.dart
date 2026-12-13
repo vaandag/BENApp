@@ -194,17 +194,16 @@ class _MainScreenState
     );
   }
 
-  Future<void> _discardUnavailableNotification(
+  Future<void> _showUnavailableNotification(
     Map<String, dynamic> notification,
   ) async {
-    final notificationId = int.tryParse('${notification['id'] ?? ''}');
-    if (notificationId != null && notificationId > 0) {
-      try {
-        await widget.dependencies.connect.deleteNotification(notificationId);
-      } catch (_) {
-        // Even if cleanup cannot reach the server, never open a dead target.
-      }
-    }
+    // Keep the notification in the user's history. Expired, private, or
+    // deleted destinations must not silently erase the notification itself.
+    await _openNotificationDetails(
+      notification,
+      unavailableMessage:
+          'Bu bildirimin hedef içeriği artık görüntülenemiyor. Bildirim kaydın korundu.',
+    );
   }
 
   Future<void> _openNotificationDestination(
@@ -236,7 +235,7 @@ class _MainScreenState
           ),
         );
       } else {
-        await _discardUnavailableNotification(notification);
+        await _showUnavailableNotification(notification);
       }
       return;
     }
@@ -257,7 +256,7 @@ class _MainScreenState
           ),
         );
       } else {
-        await _discardUnavailableNotification(notification);
+        await _showUnavailableNotification(notification);
       }
       return;
     }
@@ -272,7 +271,7 @@ class _MainScreenState
           )),
         );
       } else {
-        await _discardUnavailableNotification(notification);
+        await _showUnavailableNotification(notification);
       }
       return;
     }
@@ -285,7 +284,7 @@ class _MainScreenState
     };
     if (targetType == 'memory' || memoryNotificationTypes.contains(type)) {
       if (targetId == null || targetId <= 0) {
-        await _discardUnavailableNotification(notification);
+        await _showUnavailableNotification(notification);
         return;
       }
 
@@ -305,7 +304,7 @@ class _MainScreenState
       }
       if (!mounted) return;
       if (memory == null) {
-        await _discardUnavailableNotification(notification);
+        await _showUnavailableNotification(notification);
         return;
       }
 
