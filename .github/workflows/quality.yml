@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ui/ben-design-system-v1
+      - benapp-connect-realtime-resilience
   workflow_dispatch:
 
 concurrency:
