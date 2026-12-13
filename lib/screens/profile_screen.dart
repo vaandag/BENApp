@@ -14,6 +14,7 @@ import '../features/identity/domain/identity_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
+import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../models/memory.dart';
@@ -22,6 +23,8 @@ import 'community_screen.dart';
 import 'memory_detail_screen.dart';
 import 'admin_moderation_screen.dart';
 import 'trust_safety_screen.dart';
+import 'coin_wallet_screen.dart';
+import 'creator_earnings_screen.dart';
 
 const _night = BenTokens.night;
 const _panel = BenTokens.panel;
@@ -52,6 +55,7 @@ class ProfileScreen extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
+  final EconomyRepositoryContract economyRepository;
 
   const ProfileScreen({
     super.key,
@@ -73,6 +77,7 @@ class ProfileScreen extends StatefulWidget {
     required this.mediaRepository,
     required this.connectRepository,
     required this.worldRepository,
+    required this.economyRepository,
   });
 
   @override
@@ -179,6 +184,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       mediaRepository: widget.mediaRepository,
       connectRepository: widget.connectRepository,
       worldRepository: widget.worldRepository,
+      economyRepository: widget.economyRepository,
       followers: followers,
       followingCount: followingCount,
       themeMode: widget.themeMode,
@@ -1333,6 +1339,47 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             _ProfileMetric('${widget.followingCount}', 'TAKİP'),
                           ],
                         ),
+
+                        const SizedBox(height: 18),
+                        _SectionHeading(
+                          title: 'BEN EKONOMİ',
+                          icon: Icons.account_balance_wallet_outlined,
+                          count: 'JETON',
+                        ),
+                        const SizedBox(height: 11),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _EconomyEntryCard(
+                                icon: Icons.account_balance_wallet_rounded,
+                                title: 'Jeton cüzdanı',
+                                subtitle: 'Bakiye ve işlemler',
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CoinWalletScreen(
+                                      economyRepository: widget.economyRepository,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _EconomyEntryCard(
+                                icon: Icons.auto_graph_rounded,
+                                title: 'Yayıncı kazançları',
+                                subtitle: 'Hediye kayıtların',
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CreatorEarningsScreen(
+                                      economyRepository: widget.economyRepository,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 23),
                         _SectionHeading(
                           title: 'Anı rotaları',
@@ -1427,6 +1474,65 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
           ),
         ],
       );
+  }
+}
+
+
+class _EconomyEntryCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _EconomyEntryCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: BenTokens.panel2.withValues(alpha: .88),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 104),
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _teal.withValues(alpha: .22)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: _teal, size: 22),
+              const SizedBox(height: 9),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: _muted, fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
