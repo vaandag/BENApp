@@ -315,3 +315,71 @@ function ben_get_creator_earnings(PDO $pdo, int $creatorId, int $limit = 30): ar
     'items' => $items->fetchAll(PDO::FETCH_ASSOC),
   ];
 }
+
+
+/**
+ * Store-owned consumable coin packages. The catalog is configured server-side
+ * so product IDs can match App Store Connect and Play Console exactly.
+ * Invalid or missing configuration fails closed with an empty catalog.
+ */
+function ben_coin_package_catalog(): array {
+  $raw = trim((string)ben_env('BEN_COIN_PRODUCTS_JSON', ''));
+  if ($raw === '') return [];
+  $decoded = json_decode($raw, true);
+  if (!is_array($decoded) || !array_is_list($decoded)) return [];
+
+  $packages = [];
+  $seen = [];
+  foreach ($decoded as $row) {
+    if (!is_array($row)) continue;
+    $productId = trim((string)($row['product_id'] ?? ''));
+    $coins = filter_var($row['coins'] ?? null, FILTER_VALIDATE_INT);
+    if (!preg_match('/^[A-Za-z0-9._-]{3,100}$/', $productId) ||
+        $coins === false || $coins < 1 || $coins > 1000000 ||
+        isset($seen[$productId])) {
+      continue;
+    }
+    $seen[$productId] = true;
+    $packages[] = [
+      'product_id' => $productId,
+      'coins' => (int)$coins,
+    ];
+  }
+  return $packages;
+}
+
+/** Read the signed-in user's wallet and recent purchase/transfer history. */
+function ben_get_coin_wallet(PDO $pdo, int $userId): array {
+  if ($userId <= 0) {
+    throw new DomainException('Geçerli kullanıcı hesabı gerekli.', 422);
+  }
+
+  $balance = $pdo->prepare('SELECT coins FROM users WHERE id=? LIMIT 1');
+  $balance->execute([$userId]);
+  $coins = $balance->fetchColumn();
+  if ($coins === false) {
+    throw new DomainException('Kullanıcı hesabı bulunamadı.', 404);
+  }
+
+  $transactions = $pdo->prepare(
+    "SELECT id,type,amount,created_at,
+       CASE WHEN from_user=? THEN 'outgoing' ELSE 'incoming' END AS direction,
+       CASE WHEN from_user=? THEN to_user ELSE from_user END AS counterparty_user_id
+     FROM coin_transactions
+     WHERE from_user=? OR to_user=?
+     ORDER BY id DESC LIMIT 30"
+  );
+  $transactions->execute([$userId, $userId, $userId, $userId]);
+
+  $purchases = $pdo->prepare(
+    'SELECT id,product_id,coin_amount,quantity,status,environment,created_at,verified_at
+     FROM coin_purchases WHERE user_id=? ORDER BY id DESC LIMIT 20'
+  );
+  $purchases->execute([$userId]);
+
+  return [
+    'available_coins' => (int)$coins,
+    'transactions' => $transactions->fetchAll(PDO::FETCH_ASSOC),
+    'purchases' => $purchases->fetchAll(PDO::FETCH_ASSOC),
+  ];
+}
