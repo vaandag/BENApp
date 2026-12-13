@@ -154,7 +154,27 @@ $checks = [
     (int)$liveGiftNotification['target_id'] === $liveId &&
     (int)$liveGiftNotification['actor_user_id'] === $sender,
 ];
+$wallet = ben_get_coin_wallet($pdo, $sender);
+$packagesBefore = getenv('BEN_COIN_PRODUCTS_JSON');
+putenv('BEN_COIN_PRODUCTS_JSON=[{"product_id":"ben_coins_100","coins":100},{"product_id":"ben_coins_500","coins":500},{"product_id":"ben_coins_100","coins":999999}]');
+$coinPackages = ben_coin_package_catalog();
+if ($packagesBefore === false) {
+  putenv('BEN_COIN_PRODUCTS_JSON');
+} else {
+  putenv('BEN_COIN_PRODUCTS_JSON=' . $packagesBefore);
+}
+$checks['wallet reads only the authenticated account balance and history'] =
+  $wallet['available_coins'] === 110 &&
+  count($wallet['transactions']) === 3 &&
+  $wallet['purchases'] === [];
+$checks['coin product catalog validates and deduplicates server configuration'] =
+  count($coinPackages) === 2 &&
+  $coinPackages[0]['product_id'] === 'ben_coins_100' &&
+  $coinPackages[0]['coins'] === 100 &&
+  $coinPackages[1]['product_id'] === 'ben_coins_500' &&
+  $coinPackages[1]['coins'] === 500;
+
 foreach ($checks as $name => $passed) {
   if (!$passed) throw new RuntimeException("Coin gift test failed: $name");
 }
-echo "Coin gifts and live gifts are atomic, logged and validated.\n";
+echo "Coin gifts, wallet and store package catalog are atomic, logged and validated.\n";
