@@ -93,6 +93,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   String _viewportQueryPostType = 'all';
   List<Memory> _viewportMemories = const <Memory>[];
   int _viewportMemoryCount = 0;
+  MemoryMapBounds? _viewportBounds;
+  int? _viewportNextCursor;
+  bool _viewportHasMore = false;
   bool _viewportQuerySucceeded = false;
   int _densityRequestId = 0;
   bool _densityQueryRunning = false;
@@ -104,6 +107,14 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
   bool _worldGalleryOpen = false;
   List<Memory> _worldGalleryMemories = const <Memory>[];
+  bool _worldGalleryOpening = false;
+  bool _worldGalleryLoadingMore = false;
+  bool _worldGalleryHasMore = false;
+  int _worldGalleryTotalCount = 0;
+  int? _worldGalleryNextCursor;
+  MemoryMapBounds? _worldGalleryBounds;
+  String _worldGalleryPostType = 'all';
+  int _worldGalleryRequestId = 0;
   bool _showMemoryLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
@@ -181,6 +192,11 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     setState(() {
       _contentFilter = filter;
       _selectedMemory = null;
+      _worldGalleryRequestId++;
+      _worldGalleryOpen = false;
+      _worldGalleryOpening = false;
+      _worldGalleryLoadingMore = false;
+      _worldGalleryHasMore = false;
       _worldTilePositions = const <_WorldTilePosition>[];
     });
     _worldTileProjectionRequest++;
@@ -286,6 +302,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       setState(() {
         _viewportMemories = byId.values.toList(growable: false);
         _viewportMemoryCount = totalCount;
+        _viewportBounds = bounds;
+        _viewportNextCursor = hasMore ? beforeId : null;
+        _viewportHasMore = hasMore;
         _viewportQueryPostType = postType;
         _viewportQuerySignature = signature;
         _viewportQuerySucceeded = true;
@@ -932,13 +951,17 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                 canPop: false,
                 onPopInvokedWithResult: (didPop, result) {
                   if (!didPop && mounted) {
-                    setState(() => _worldGalleryOpen = false);
+                    _closeWorldGallery();
                   }
                 },
                 child: _WorldMemoryGalleryOverlay(
                   mediaRepository: widget.mediaRepository,
                   memories: _worldGalleryMemories,
-                  onClose: () => setState(() => _worldGalleryOpen = false),
+                  totalCount: _worldGalleryTotalCount,
+                  hasMore: _worldGalleryHasMore,
+                  loadingMore: _worldGalleryLoadingMore,
+                  onLoadMore: _loadMoreWorldGalleryMemories,
+                  onClose: _closeWorldGallery,
                   onOpen: _openFullMemory,
                 ),
               ),
@@ -1076,12 +1099,15 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                         ? _WorldHint(
                             key: const ValueKey('world-hint'),
                             onTap: _flyToNearestMemory,
+                            onExploreAll: _openViewportGallery,
                             count: _currentViewportMemoryCount,
                           )
                         : _NearbyMemoriesShelf(
                             key: const ValueKey('nearby-memory-shelf'),
                             memories: _visibleDiscoveryMemories,
                             count: _visibleDiscoveryCount,
+                            openingAll: _worldGalleryOpening,
+                            onOpenAll: _openViewportGallery,
                             onSelect: (memory) => _selectMemory(memory.id),
                           ))
                     : _Memory3DCard(
@@ -1412,9 +1438,133 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!mounted || memories.isEmpty) return;
     final sorted = List<Memory>.of(memories)
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _worldGalleryRequestId++;
     setState(() {
       _worldGalleryMemories = sorted;
+      _worldGalleryTotalCount = sorted.length;
+      _worldGalleryNextCursor = null;
+      _worldGalleryHasMore = false;
+      _worldGalleryBounds = null;
+      _worldGalleryLoadingMore = false;
       _worldGalleryOpen = true;
+    });
+  }
+
+  Future<void> _openViewportGallery() async {
+    if (_worldGalleryOpening ||
+        !_showMemoryLayer ||
+        _memoryRepository is! MemoryMapRepositoryContract) {
+      return;
+    }
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    final requestId = ++_worldGalleryRequestId;
+    setState(() => _worldGalleryOpening = true);
+    try {
+      final visible = await controller.getVisibleRegion();
+      if (!mounted ||
+          requestId != _worldGalleryRequestId ||
+          !_isUsableController(controller)) {
+        return;
+      }
+      final bounds = MemoryMapBounds(
+        south: math.min(visible.southwest.latitude, visible.northeast.latitude).toDouble(),
+        west: visible.southwest.longitude,
+        north: math.max(visible.southwest.latitude, visible.northeast.latitude).toDouble(),
+        east: visible.northeast.longitude,
+      );
+      final postType = _currentMapPostType;
+      final repository = _memoryRepository as MemoryMapRepositoryContract;
+      final page = await repository.listMapPage(
+        bounds: bounds,
+        postType: postType,
+        limit: 100,
+      );
+      if (!mounted ||
+          requestId != _worldGalleryRequestId ||
+          !_isUsableController(controller) ||
+          !_showMemoryLayer ||
+          postType != _currentMapPostType) {
+        return;
+      }
+      setState(() {
+        _worldGalleryMemories = page.items;
+        _worldGalleryTotalCount = page.totalCount;
+        _worldGalleryBounds = bounds;
+        _worldGalleryPostType = postType;
+        _worldGalleryNextCursor = page.hasMore ? page.nextCursor : null;
+        _worldGalleryHasMore = page.hasMore;
+        _worldGalleryLoadingMore = false;
+        _worldGalleryOpen = page.items.isNotEmpty;
+      });
+      if (page.items.isEmpty && page.totalCount > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bu bölgedeki anılar şu anda görüntülenemiyor.')),
+        );
+      }
+    } catch (_) {
+      if (mounted && requestId == _worldGalleryRequestId) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bölge anıları yüklenemedi. Bağlantını kontrol edip tekrar dene.')),
+        );
+      }
+    } finally {
+      if (mounted && requestId == _worldGalleryRequestId) {
+        setState(() => _worldGalleryOpening = false);
+      }
+    }
+  }
+
+  Future<void> _loadMoreWorldGalleryMemories() async {
+    final bounds = _worldGalleryBounds;
+    final beforeId = _worldGalleryNextCursor;
+    if (!_worldGalleryOpen ||
+        !_worldGalleryHasMore ||
+        _worldGalleryLoadingMore ||
+        bounds == null ||
+        beforeId == null ||
+        _memoryRepository is! MemoryMapRepositoryContract) {
+      return;
+    }
+    final requestId = _worldGalleryRequestId;
+    setState(() => _worldGalleryLoadingMore = true);
+    try {
+      final page = await (_memoryRepository as MemoryMapRepositoryContract).listMapPage(
+        bounds: bounds,
+        postType: _worldGalleryPostType,
+        limit: 100,
+        beforeId: beforeId,
+      );
+      if (!mounted || requestId != _worldGalleryRequestId || !_worldGalleryOpen) return;
+
+      final knownIds = _worldGalleryMemories.map((memory) => memory.id).toSet();
+      final additions = page.items.where((memory) => !knownIds.contains(memory.id)).toList(growable: false);
+      setState(() {
+        _worldGalleryMemories = [..._worldGalleryMemories, ...additions];
+        _worldGalleryTotalCount = page.totalCount;
+        _worldGalleryHasMore = page.hasMore;
+        _worldGalleryNextCursor = page.hasMore ? page.nextCursor : null;
+      });
+    } catch (_) {
+      // Keep loaded pages and leave the manual retry action available.
+    } finally {
+      if (mounted && requestId == _worldGalleryRequestId && _worldGalleryOpen) {
+        setState(() => _worldGalleryLoadingMore = false);
+      }
+    }
+  }
+
+  void _closeWorldGallery() {
+    _worldGalleryRequestId++;
+    if (!mounted) return;
+    setState(() {
+      _worldGalleryOpen = false;
+      _worldGalleryLoadingMore = false;
+      _worldGalleryOpening = false;
+      _worldGalleryHasMore = false;
+      _worldGalleryNextCursor = null;
+      _worldGalleryBounds = null;
     });
   }
 
@@ -2387,12 +2537,20 @@ class _HexagonClipper extends CustomClipper<Path> {
 class _WorldMemoryGalleryOverlay extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final List<Memory> memories;
+  final int totalCount;
+  final bool hasMore;
+  final bool loadingMore;
+  final VoidCallback onLoadMore;
   final VoidCallback onClose;
   final ValueChanged<Memory> onOpen;
 
   const _WorldMemoryGalleryOverlay({
     required this.mediaRepository,
     required this.memories,
+    required this.totalCount,
+    required this.hasMore,
+    required this.loadingMore,
+    required this.onLoadMore,
     required this.onClose,
     required this.onOpen,
   });
@@ -2495,7 +2653,7 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                                 ),
                               ),
                               Text(
-                                '${_index + 1} / ${widget.memories.length}',
+                                '${_index + 1} / ${widget.totalCount > 0 ? widget.totalCount : widget.memories.length}',
                                 style: const TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.w800),
                               ),
                               const SizedBox(width: 6),
@@ -2516,7 +2674,14 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                             child: PageView.builder(
                               controller: _pageController,
                               itemCount: widget.memories.length,
-                              onPageChanged: (value) => setState(() => _index = value),
+                              onPageChanged: (value) {
+                                setState(() => _index = value);
+                                if (widget.hasMore &&
+                                    !widget.loadingMore &&
+                                    value >= widget.memories.length - 4) {
+                                  widget.onLoadMore();
+                                }
+                              },
                               itemBuilder: (context, index) {
                                 final memory = widget.memories[index];
                                 final title = memory.title?.trim().isNotEmpty == true ? memory.title!.trim() : 'İsimsiz anı';
@@ -2619,12 +2784,33 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                               },
                             ),
                           ),
-                          if (widget.memories.length > 1)
+                          if (widget.hasMore || widget.loadingMore)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Center(
+                                child: widget.loadingMore
+                                    ? const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 1.8, color: BenTokens.cyan)),
+                                          SizedBox(width: 8),
+                                          Text('Bölgedeki diğer anılar yükleniyor…', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                                        ],
+                                      )
+                                    : TextButton.icon(
+                                        onPressed: widget.onLoadMore,
+                                        icon: const Icon(Icons.expand_more_rounded, size: 16),
+                                        label: const Text('Daha fazla anı yükle'),
+                                        style: TextButton.styleFrom(foregroundColor: BenTokens.cyan, visualDensity: VisualDensity.compact),
+                                      ),
+                              ),
+                            )
+                          else if (widget.memories.length > 1)
                             const Padding(
                               padding: EdgeInsets.only(top: 4),
                               child: Center(
                                 child: Text(
-                                  'KAYDIRARAK DİĞER ANILARA BAK  •  AŞAĞI SÜRÜKLEYEREK HARİTAYA DÖN',
+                                  'TÜM ANILAR YÜKLENDİ  •  AŞAĞI SÜRÜKLEYEREK HARİTAYA DÖN',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: Colors.white54, fontSize: 8, letterSpacing: .7, fontWeight: FontWeight.w800),
                                 ),
@@ -2796,12 +2982,16 @@ class _WalkButton extends StatelessWidget {
 class _NearbyMemoriesShelf extends StatelessWidget {
   final List<Memory> memories;
   final int count;
+  final bool openingAll;
+  final VoidCallback onOpenAll;
   final ValueChanged<Memory> onSelect;
 
   const _NearbyMemoriesShelf({
     super.key,
     required this.memories,
     required this.count,
+    required this.openingAll,
+    required this.onOpenAll,
     required this.onSelect,
   });
 
@@ -2879,10 +3069,19 @@ class _NearbyMemoriesShelf extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(
-                    Icons.swipe_rounded,
-                    color: Colors.white.withValues(alpha: .48),
-                    size: 15,
+                  TextButton.icon(
+                    onPressed: openingAll ? null : onOpenAll,
+                    icon: openingAll
+                        ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.7, color: BenTokens.cyan))
+                        : const Icon(Icons.grid_view_rounded, size: 12),
+                    label: Text(openingAll ? 'Açılıyor' : 'Tümünü gör'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: BenTokens.cyan,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900),
+                    ),
                   ),
                 ],
               ),
@@ -2990,8 +3189,9 @@ class _NearbyMemoriesShelf extends StatelessWidget {
 
 class _WorldHint extends StatelessWidget {
   final VoidCallback onTap;
+  final VoidCallback? onExploreAll;
   final int count;
-  const _WorldHint({super.key, required this.onTap, required this.count});
+  const _WorldHint({super.key, required this.onTap, required this.count, this.onExploreAll});
 
   @override
   Widget build(BuildContext context) => Material(
@@ -2999,7 +3199,7 @@ class _WorldHint extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
-          onTap: onTap,
+          onTap: count > 0 && onExploreAll != null ? onExploreAll : onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Row(
@@ -3015,9 +3215,15 @@ class _WorldHint extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Bu bölgede henüz anı yok', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                      Text(
+                        count > 0 ? 'Bu bölgede $count anı var' : 'Bu bölgede henüz anı yok',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
+                      ),
                       const SizedBox(height: 3),
-                      Text('$count konumlu anı • en yakın anıyı keşfet', style: TextStyle(color: Colors.white.withValues(alpha: .60), fontSize: 10.5, fontWeight: FontWeight.w700)),
+                      Text(
+                        count > 0 ? 'Bölgedeki anıların tamamını keşfet' : 'En yakın anıyı keşfet',
+                        style: TextStyle(color: Colors.white.withValues(alpha: .60), fontSize: 10.5, fontWeight: FontWeight.w700),
+                      ),
                     ],
                   ),
                 ),

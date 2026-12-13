@@ -63,7 +63,8 @@ $density = ben_memory_map_density($pdo, $users['viewer'], $query);
 $counts = array_map(static fn(array $cell): int => $cell['count'], $density['cells']);
 rsort($counts);
 if ($density['total_count'] !== 5 || $counts !== [4, 1] ||
-    array_sum($counts) !== $density['total_count']) {
+    array_sum($counts) !== $density['total_count'] ||
+    (float)$density['cell_size'] !== 0.1) {
   throw new RuntimeException('Memory density aggregation exposed unauthorized rows or lost visible memory counts.');
 }
 
@@ -99,6 +100,33 @@ try {
 }
 if (!$invalidRejected) {
   throw new RuntimeException('Memory density accepted an invalid cell size.');
+}
+
+// A sparse viewport with more unique groups than the API limit must be
+// represented completely by progressively coarser cells.
+for ($i = 0; $i < 320; $i++) {
+  $lat = -70.0 + (int)floor($i / 20) * 0.5;
+  $lng = -160.0 + ($i % 20) * 0.5;
+  $add('stranger', 'Sparse point ' . $i, $lat, $lng);
+}
+$sparse = ben_memory_map_density(
+  $pdo,
+  $users['viewer'],
+  [
+    'south' => -90,
+    'west' => -180,
+    'north' => 90,
+    'east' => 180,
+    'cell_size' => 0.001,
+    'limit' => 20,
+  ]
+);
+$sparseCellTotal = array_sum(array_column($sparse['cells'], 'count'));
+if ($sparse['total_count'] !== 325 ||
+    count($sparse['cells']) > 20 ||
+    $sparseCellTotal !== $sparse['total_count'] ||
+    (float)$sparse['cell_size'] <= 0.001) {
+  throw new RuntimeException('Adaptive memory density dropped sparse cells or exceeded the response cap.');
 }
 
 echo "Memory map density aggregates only authorized, active memories by viewport cell.\n";
