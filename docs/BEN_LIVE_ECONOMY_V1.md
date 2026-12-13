@@ -165,3 +165,12 @@ This progress entry describes code committed to the development branch; it does 
 - The Live Studio header now displays the pending gift-coin total and opens a breakdown with a clear non-cash/non-withdrawable disclaimer.
 
 This is still an internal gift-coin reward ledger, not money owed in a fiat currency, and no withdrawal operation exists. Do not expose cash conversion or enable payout until business, legal, tax, identity and payout-provider work is complete.
+
+## Implementation progress — 13 December 2026 (profile economy access)
+
+- Added a BEN Economy section to the personal profile with direct navigation to the coin wallet and creator reward dashboard.
+- Injected the existing economy repository from the application dependency graph; screens do not create their own API clients.
+- Added a dedicated creator earnings screen showing total, pending, settled and legacy gift-coin amounts, the recent gift ledger, sender, quantity, status and date.
+- The screen explicitly states that these are virtual gift coins, not cash, and that cash withdrawal/conversion is disabled.
+- Added widget tests for populated history, an empty history and recoverable API errors.
+- This profile integration does not enable store purchases or cash payouts. The purchase verification endpoint remains closed until trusted Apple/Google server verification is configured.
