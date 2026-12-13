@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/messages/domain/live_peer_recovery_policy.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -27,6 +28,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   final Set<String> _remoteDescriptionReady = <String>{};
   final Set<String> _connectedPeers = <String>{};
   final Map<String, DateTime> _peerRetryAfter = <String, DateTime>{};
+  final Map<String, Timer> _peerDisconnectTimers = <String, Timer>{};
 
   MediaStream? _localStream;
   Timer? _pollTimer;
@@ -291,26 +293,49 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
       nextPc.onConnectionState = (state) {
         if (!mounted || !identical(_peers[viewerPeer], nextPc)) return;
-        final connection = state.toString().toLowerCase();
-        if (connection.contains('failed') ||
-            connection.contains('disconnected') ||
-            connection.contains('closed')) {
-          _connectedPeers.remove(viewerPeer);
-        } else if (connection.contains('connected')) {
-          _connectedPeers.add(viewerPeer);
+        final action = LivePeerRecoveryPolicy.classify(state);
+
+        switch (action) {
+          case LivePeerRecoveryAction.connected:
+            _peerDisconnectTimers.remove(viewerPeer)?.cancel();
+            _connectedPeers.add(viewerPeer);
+          case LivePeerRecoveryAction.waitForRecovery:
+            _connectedPeers.remove(viewerPeer);
+            _peerDisconnectTimers.putIfAbsent(
+              viewerPeer,
+              () => Timer(
+                LivePeerRecoveryPolicy.disconnectGracePeriod,
+                () {
+                  _peerDisconnectTimers.remove(viewerPeer);
+                  if (!mounted ||
+                      !_live ||
+                      !identical(_peers[viewerPeer], nextPc)) {
+                    return;
+                  }
+                  _peerRetryAfter[viewerPeer] =
+                      DateTime.now().add(LivePeerRecoveryPolicy.retryDelay);
+                  unawaited(_closePeer(viewerPeer));
+                },
+              ),
+            );
+          case LivePeerRecoveryAction.reconnect:
+            _connectedPeers.remove(viewerPeer);
+            _peerRetryAfter[viewerPeer] =
+                DateTime.now().add(LivePeerRecoveryPolicy.retryDelay);
+            unawaited(_closePeer(viewerPeer));
+          case LivePeerRecoveryAction.unchanged:
+            break;
         }
+
         if (mounted) {
           setState(() {
             _connectedViewerCount = _connectedPeers.length;
-            if (connection.contains('failed')) {
-              _status = 'Bir izleyiciye bağlantı kurulamadı; yeniden denenecek.';
+            if (action == LivePeerRecoveryAction.waitForRecovery) {
+              _status = 'İzleyici bağlantısı yeniden kuruluyor…';
+            } else if (action == LivePeerRecoveryAction.reconnect) {
+              _status = 'Bir izleyici bağlantısı yenilenecek.';
             }
           });
-        }
-        if (connection.contains('failed')) {
-          _peerRetryAfter[viewerPeer] =
-              DateTime.now().add(const Duration(seconds: 8));
-          unawaited(_closePeer(viewerPeer));
         }
       };
 
@@ -387,6 +412,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   }
 
   Future<void> _closePeer(String id) async {
+    _peerDisconnectTimers.remove(id)?.cancel();
     final pc = _peers.remove(id);
     if (pc != null) { try { await pc.close(); } catch (_) {} try { await pc.dispose(); } catch (_) {} }
     _pendingCandidates.remove(id);
@@ -414,6 +440,8 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
     _earningsTimer?.cancel();
+    for (final timer in _peerDisconnectTimers.values) { timer.cancel(); }
+    _peerDisconnectTimers.clear();
     for (final pc in _peers.values) { pc.close(); pc.dispose(); }
     for (final track in _localStream?.getTracks() ?? const <MediaStreamTrack>[]) { track.stop(); }
     _localStream?.dispose();
