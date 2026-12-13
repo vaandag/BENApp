@@ -131,6 +131,8 @@ function ben_delete_account_data(
     $pdo->prepare('DELETE FROM follows WHERE follower_id=? OR following_id=?')->execute([$userId, $userId]);
     $pdo->prepare('DELETE FROM regional_messages WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM lives WHERE user_id=?')->execute([$userId]);
+    $pdo->prepare('DELETE FROM coin_purchases WHERE user_id=?')->execute([$userId]);
+    $pdo->prepare('DELETE FROM coin_ledger WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM coin_transactions WHERE from_user=? OR to_user=?')->execute([$userId, $userId]);
     $pdo->prepare('DELETE FROM user_blocks WHERE blocker_id=? OR blocked_id=?')->execute([$userId, $userId]);
     $pdo->prepare('DELETE FROM sessions WHERE user_id=?')->execute([$userId]);
