@@ -58,7 +58,7 @@ APK/IPA creation and physical-device execution remain user-started.
 - Map search: short/invalid queries now invalidate any in-flight place-search request and clear the loading state. A late response from an older query cannot overwrite the current notice.
 - Map projection: pin projection requests are invalidated when the layer is hidden, and in-flight projections are marked stale when a newer camera projection is requested. The visible high-zoom candidate budget was increased from 144 to 240 before screen-space clustering.
 - Feed Story: tapping a Story avatar now uses the exact tapped account index. Added a regression widget test that taps the non-first account and verifies its Story content is opened.
-- iOS IPA workflow: the previous run failed before Flutter iOS compilation. The hosted macOS 26 arm64 runner crashed inside `xcodebuild -version` with a Foundation `NSConcreteFileHandle` exception (exit 134). The workflow now selects the installed Xcode via `xcode-select`, queries the iPhoneOS SDK via `xcrun`, and retries the metadata query once. This is a workflow robustness change; the new version still requires an actual macOS runner run to verify.
+- iOS IPA workflow: the previous run failed before Flutter iOS compilation. The hosted macOS 26 arm64 runner crashed inside `xcodebuild -version` with a Foundation `NSConcreteFileHandle` exception (exit 134). The workflow now selects the installed Xcode via `xcode-select` and verifies the iPhoneOS SDK via `xcrun`; it no longer invokes the crashing version-metadata command. This removes the known preflight failure path, but a successful unsigned IPA build still requires a macOS runner build.
 - Quality Gate #439 passed before the subsequent projection-budget change. The latest projection update and iOS workflow change are awaiting their own CI verification; no new IPA build has been reported as successful.
 
 
@@ -81,3 +81,16 @@ APK/IPA creation and physical-device execution remain user-started.
 - The same geographic bounds determine whether a cluster is effectively one location and should open its memory gallery directly.
 - Added regression coverage for date-line coordinates, ordinary coordinates, invalid coordinates and same-location clusters.
 - Quality Gate #458 passed on `d45cff5c5a69bec9a956affc647cd12e1517be84`: PHP syntax/backend tests, Flutter Analyze and the full Flutter test suite. Run: https://github.com/vaandag/BENApp/actions/runs/49151979063
+
+
+## Latest continuation — map decluttering, live recovery and media preflight (13 December 2026)
+
+- Map marker projection now runs a second, collision-aware declutter pass using the actual single-memory card and cluster tile footprints. Overlapping cards are merged into a count tile; the result is rechecked after merges and preserves every projected memory.
+- Map cards are placed only when their full footprint fits inside the map's safe content area. This avoids edge clamping that could move two otherwise separate cards onto the same screen position.
+- When a cluster reaches the terminal zoom level, its gallery now requests the complete current visible map region through the paginated map repository rather than opening only the local 240-item projection sample. Clusters representing one exact location continue to open their local memory group.
+- Live Studio no longer tears down a peer on the first transient `disconnected` state. It allows an eight-second recovery window; terminal `failed/closed` states are closed and retried after a short delay. Disconnect timers are canceled on recovery, peer teardown and screen disposal.
+- Added a separately tested `LivePeerRecoveryPolicy` for connected, transient disconnect, terminal failure and unknown WebRTC states.
+- Memory media uploads now reject empty files and preflight file-size limits before sending bytes: 15 MB for recognized image extensions, 25 MB for audio extensions, and 100 MB for other supported media (including video). Server-side MIME and size checks remain authoritative.
+- Added regression coverage for map card decluttering, live peer recovery decisions, empty uploads and oversized image/audio/video files.
+- Quality Gate #469 passed on `c152f91419d5f3040c845612a7e1e471499aaa8e`: PHP syntax and backend tests, Flutter Analyze and the full Flutter test suite. Run: https://github.com/vaandag/BENApp/actions/runs/49154139286
+- No production WSL deployment or physical-device verification was performed. The user retains control of APK/IPA builds and device tests.
