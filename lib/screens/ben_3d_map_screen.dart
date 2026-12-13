@@ -488,11 +488,75 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
+  double _placeDiscoveryZoom(WorldPlace place) {
+    final category = place.category.trim().toLowerCase();
+
+    // Large administrative areas should open at a city/region scale so the
+    // memory layer can reveal the wider area's stories and permanent memories.
+    if (const {
+      'country',
+      'state',
+      'province',
+      'region',
+    }.contains(category)) {
+      return 8.8;
+    }
+    if (const {
+      'city',
+      'administrative',
+      'municipality',
+      'county',
+    }.contains(category)) {
+      return 11.4;
+    }
+    if (const {
+      'district',
+      'borough',
+      'town',
+      'city_district',
+    }.contains(category)) {
+      return 12.7;
+    }
+    if (const {
+      'suburb',
+      'neighbourhood',
+      'neighborhood',
+      'quarter',
+      'village',
+      'hamlet',
+      'locality',
+    }.contains(category)) {
+      return 14.1;
+    }
+    if (const {
+      'road',
+      'street',
+      'residential',
+      'highway',
+      'attraction',
+      'museum',
+      'restaurant',
+      'building',
+    }.contains(category)) {
+      return 16.1;
+    }
+    return 13.2;
+  }
+
   Future<void> _selectPlace(WorldPlace place) async {
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
     final point = LatLng(place.latitude, place.longitude);
+    final targetZoom = _placeDiscoveryZoom(place);
+    final targetTilt = targetZoom <= 12
+        ? 36.0
+        : targetZoom <= 14
+            ? 46.0
+            : math.max(_tilt, 52).toDouble();
     setState(() {
+      _selectedMemory = null;
+      _worldGalleryOpen = false;
+      _worldGalleryMemories = const <Memory>[];
       _placeSearchResults = const <WorldPlace>[];
       _placeSearchNotice = null;
       _placeSearchPerformed = false;
@@ -503,13 +567,15 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         CameraUpdate.newCameraPosition(
           CameraPosition(
             target: point,
-            zoom: math.max(_zoom, 16.4).toDouble(),
-            tilt: math.max(_tilt, 52).toDouble(),
+            zoom: targetZoom,
+            tilt: targetTilt,
             bearing: _bearing,
           ),
         ),
-        duration: const Duration(milliseconds: 850),
+        duration: const Duration(milliseconds: 950),
       );
+      // onCameraIdle refreshes map pins, density clusters and the discovery
+      // shelf from the selected area's server-authorized viewport.
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -947,14 +1013,14 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
           if (!widget.profilePreview)
             Positioned(
               left: 14,
-              top: widget.embedded ? 10 : 74,
+              top: widget.embedded ? 112 : 74,
               child: _MapPinLegend(regionName: _currentRegionLabel),
             ),
           if (!widget.profilePreview)
             Positioned(
               left: 14,
               right: 68,
-              top: widget.embedded ? 104 : 166,
+              top: widget.embedded ? 64 : 166,
               child: SafeArea(
                 bottom: false,
                 child: _MapContentFilterBar(
@@ -967,7 +1033,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
             Positioned(
               left: 14,
               right: 68,
-              top: widget.embedded ? 52 : 118,
+              top: widget.embedded ? 8 : 118,
               child: SafeArea(
                 bottom: false,
                 child: _WorldPlaceSearchPanel(
@@ -1834,7 +1900,7 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Yer veya şehir ara',
+                    hintText: 'Şehir, ilçe veya yer ara • anıları keşfet',
                     hintStyle: TextStyle(
                       color: Colors.white.withValues(alpha: .48),
                       fontSize: 12,

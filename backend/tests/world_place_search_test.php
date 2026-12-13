@@ -26,6 +26,15 @@ $geocoder = static function (string $query, int $limit) use (&$calls): array {
       'class' => 'leisure',
     ],
     [
+      'name' => 'Kadıköy',
+      'display_name' => 'Kadıköy, İstanbul, Türkiye',
+      'lat' => '40.98',
+      'lon' => '29.05',
+      'type' => 'administrative',
+      'class' => 'boundary',
+      'addresstype' => 'suburb',
+    ],
+    [
       'display_name' => 'Invalid coordinate',
       'lat' => 'not-a-number',
       'lon' => '29',
@@ -54,11 +63,13 @@ $places = ben_world_search_places(
   $geocoder,
   $rateLimiter
 );
-if (count($places) !== 2 ||
+if (count($places) !== 3 ||
     $places[0]['name'] !== 'Galata Kulesi' ||
     $places[0]['lat'] !== 41.0256 ||
     $places[1]['name'] !== 'Sahil Parkı' ||
     $places[1]['category'] !== 'leisure' ||
+    $places[2]['name'] !== 'Kadıköy' ||
+    $places[2]['category'] !== 'suburb' ||
     $calls !== [['Galata Kulesi', 8]] ||
     $rateCalls !== [['world-nominatim-global', 1, 1]]) {
   throw new RuntimeException('World place search did not normalize provider results or apply its global provider limit.');

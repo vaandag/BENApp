@@ -251,7 +251,9 @@ function ben_world_search_places(
       $name = trim(explode(',', $displayName, 2)[0]);
     }
     if ($name === '') continue;
-    $category = trim((string)($item['type'] ?? $item['class'] ?? 'place'));
+    // Nominatim's addresstype distinguishes city, county, suburb and other
+    // administrative scopes more reliably than its generic OSM feature type.
+    $category = trim((string)($item['addresstype'] ?? $item['type'] ?? $item['class'] ?? 'place'));
     $places[] = [
       'name' => $name,
       'display_name' => $displayName,
