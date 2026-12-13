@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/messages/domain/notification_semantics.dart';
 import '../services/auth_service.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
@@ -252,11 +253,16 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   }
 
   IconData _icon(String type) {
+    if (NotificationSemantics.isLikeNotification(type)) {
+      return Icons.favorite_rounded;
+    }
+    if (NotificationSemantics.isCommentNotification(type)) {
+      return Icons.chat_bubble_rounded;
+    }
     return switch (type) {
-      'like' => Icons.favorite_rounded,
-      'comment' || 'comment_reply' || 'comment_like' => Icons.chat_bubble_rounded,
       'live_gift' => Icons.card_giftcard_rounded,
       'follow' => Icons.person_add_alt_1_rounded,
+      'message' => Icons.mail_rounded,
       'announcement' => Icons.campaign_rounded,
       _ => Icons.notifications_rounded,
     };
