@@ -76,6 +76,9 @@ class CommentsScreen extends StatefulWidget {
 
 class _CommentsScreenState extends State<CommentsScreen> {
   final TextEditingController _controller = TextEditingController();
+  final ScrollController _commentsScrollController = ScrollController();
+  final Map<int, GlobalKey> _commentKeys = <int, GlobalKey>{};
+  bool _initialTargetScrollScheduled = false;
   final FocusNode _commentFocusNode = FocusNode();
   late final SocialRepositoryContract _repository;
   final List<_Comment> _comments = <_Comment>[];
@@ -149,7 +152,27 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
     if (!mounted) return;
     setState(() => _loading = false);
+    _scheduleInitialTargetScroll();
     await _persistLocal();
+  }
+
+  void _scheduleInitialTargetScroll() {
+    final targetId = widget.initialCommentId;
+    if (_initialTargetScrollScheduled || targetId == null || targetId <= 0) return;
+    final targetExists = _comments.any((comment) => comment.id == targetId);
+    if (!targetExists) return;
+    _initialTargetScrollScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final targetContext = _commentKeys[targetId]?.currentContext;
+      if (targetContext == null) return;
+      await Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeInOutCubic,
+        alignment: .22,
+      );
+    });
   }
 
   Future<void> _persistLocal() async {
@@ -163,6 +186,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
   @override
   void dispose() {
     _controller.dispose();
+    _commentsScrollController.dispose();
     _commentFocusNode.dispose();
     super.dispose();
   }
@@ -468,6 +492,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
                 : _comments.isEmpty
                     ? _EmptyComments(dark: dark)
                     : ListView.builder(
+                        controller: _commentsScrollController,
                         physics: const BouncingScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
                         itemCount: _orderedComments.length,
@@ -475,9 +500,14 @@ class _CommentsScreenState extends State<CommentsScreen> {
                           final comment = _orderedComments[displayIndex];
                           final index = _comments.indexOf(comment);
                           final isReply = comment.parentCommentId != null;
-                          return Padding(
-                            padding: EdgeInsets.only(left: isReply ? 34 : 0),
-                            child: _CommentCard(
+                          final commentKey = comment.id == null
+                              ? null
+                              : _commentKeys.putIfAbsent(comment.id!, GlobalKey.new);
+                          return KeyedSubtree(
+                            key: commentKey,
+                            child: Padding(
+                              padding: EdgeInsets.only(left: isReply ? 34 : 0),
+                              child: _CommentCard(
                               comment: comment,
                               time: _time(comment.createdAt),
                               dark: dark,
@@ -485,8 +515,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
                               onMenu: () => _menu(index),
                               onLike: () => _toggleCommentLike(index),
                               onReply: () => _replyTo(index),
-                              highlighted: comment.id != null &&
-                                  comment.id == widget.initialCommentId,
+                                highlighted: comment.id != null &&
+                                    comment.id == widget.initialCommentId,
+                              ),
                             ),
                           );
                         },
