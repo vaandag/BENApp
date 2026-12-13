@@ -133,14 +133,24 @@ function ben_send_live_gift(
       $transaction = $existingTransaction->fetch(PDO::FETCH_ASSOC);
       if ($transaction) {
         $existingGift = $pdo->prepare(
-          'SELECT live_id,receiver_id,gift_key,amount,quantity
+          'SELECT id,live_id,receiver_id,gift_key,amount,quantity
            FROM live_gifts WHERE sender_id=? AND idempotency_key=? LIMIT 1'
         );
         $existingGift->execute([$senderId, $idempotencyKey]);
         $gift = $existingGift->fetch(PDO::FETCH_ASSOC);
+        $earning = null;
+        if ($gift) {
+          $earningStatement = $pdo->prepare(
+            'SELECT gross_coin_amount FROM creator_earnings_ledger WHERE live_gift_id=?'
+          );
+          $earningStatement->execute([(int)$gift['id']]);
+          $earning = $earningStatement->fetch(PDO::FETCH_ASSOC);
+        }
         if ($transaction['type'] !== 'live_gift' ||
             (int)$transaction['amount'] !== $amount ||
             !$gift ||
+            !$earning ||
+            (int)$earning['gross_coin_amount'] !== $amount ||
             (int)$gift['live_id'] !== $liveId ||
             (int)$gift['receiver_id'] !== (int)$transaction['to_user'] ||
             $gift['gift_key'] !== $giftKey ||
@@ -197,12 +207,6 @@ function ben_send_live_gift(
       throw new DomainException('Yetersiz coin bakiyesi.', 422);
     }
 
-    $credit = $pdo->prepare('UPDATE users SET coins=coins+? WHERE id=?');
-    $credit->execute([$amount, $receiverId]);
-    if ($credit->rowCount() !== 1) {
-      throw new DomainException('Yayıncı hesabı bulunamadı.', 404);
-    }
-
     $pdo->prepare(
       "INSERT INTO coin_transactions(from_user,to_user,amount,type,idempotency_key)
        VALUES(?,?,?,'live_gift',?)"
@@ -212,6 +216,23 @@ function ben_send_live_gift(
       'INSERT INTO live_gifts(live_id,sender_id,receiver_id,gift_key,amount,idempotency_key,quantity)
        VALUES(?,?,?,?,?,?,?)'
     )->execute([$liveId, $senderId, $receiverId, $giftKey, $amount, $idempotencyKey, $quantity]);
+    $liveGiftId = (int)$pdo->lastInsertId();
+
+    // Gift coins become creator rewards, not spendable viewer wallet coins.
+    // Conversion to cash and payout remain disabled until compliance is ready.
+    $pdo->prepare(
+      "INSERT INTO creator_earnings_ledger(
+         live_gift_id,creator_user_id,sender_user_id,live_id,gift_key,quantity,gross_coin_amount
+       ) VALUES(?,?,?,?,?,?,?)"
+    )->execute([
+      $liveGiftId,
+      $receiverId,
+      $senderId,
+      $liveId,
+      $giftKey,
+      $quantity,
+      $amount,
+    ]);
 
     $who = $pdo->prepare('SELECT username FROM users WHERE id=?');
     $who->execute([$senderId]);
@@ -246,4 +267,49 @@ function ben_send_live_gift(
     if ($pdo->inTransaction()) $pdo->rollBack();
     throw $error;
   }
+}
+
+
+/**
+ * Read creator reward coins separately from the spendable coin wallet.
+ * Pending rewards are denominated in gift coins and are not cash or withdrawable.
+ */
+function ben_get_creator_earnings(PDO $pdo, int $creatorId, int $limit = 30): array {
+  if ($creatorId <= 0) {
+    throw new DomainException('Geçerli yayıncı hesabı gerekli.', 422);
+  }
+  $limit = max(1, min(100, $limit));
+
+  $summary = $pdo->prepare(
+    "SELECT COUNT(*) AS gift_count,
+       COALESCE(SUM(gross_coin_amount),0) AS total_gift_coins,
+       COALESCE(SUM(CASE WHEN status='pending' THEN gross_coin_amount ELSE 0 END),0) AS pending_gift_coins,
+       COALESCE(SUM(CASE WHEN status='settled' THEN gross_coin_amount ELSE 0 END),0) AS settled_gift_coins
+     FROM creator_earnings_ledger WHERE creator_user_id=?"
+  );
+  $summary->execute([$creatorId]);
+  $totals = $summary->fetch(PDO::FETCH_ASSOC) ?: [];
+
+  $items = $pdo->prepare(
+    'SELECT e.id,e.live_gift_id,e.live_id,e.gift_key,e.quantity,
+            e.gross_coin_amount,e.status,e.created_at,u.username AS sender_username
+     FROM creator_earnings_ledger e
+     LEFT JOIN users u ON u.id=e.sender_user_id
+     WHERE e.creator_user_id=?
+     ORDER BY e.id DESC LIMIT ?'
+  );
+  $items->bindValue(1, $creatorId, PDO::PARAM_INT);
+  $items->bindValue(2, $limit, PDO::PARAM_INT);
+  $items->execute();
+
+  return [
+    'gift_count' => (int)($totals['gift_count'] ?? 0),
+    'total_gift_coins' => (int)($totals['total_gift_coins'] ?? 0),
+    'pending_gift_coins' => (int)($totals['pending_gift_coins'] ?? 0),
+    'settled_gift_coins' => (int)($totals['settled_gift_coins'] ?? 0),
+    'withdrawable_amount' => 0,
+    'cash_payout_enabled' => false,
+    'unit' => 'gift_coin',
+    'items' => $items->fetchAll(PDO::FETCH_ASSOC),
+  ];
 }
