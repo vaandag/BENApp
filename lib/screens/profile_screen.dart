@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/progression/domain/progression_preview.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/identity/domain/identity_repository_contract.dart';
@@ -1464,7 +1465,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           onTap: _showBadges,
                         ),
                         const SizedBox(height: 11),
-                        _BadgePreview(onTap: _showBadges),
+                        _BadgePreview(onTap: _showBadges, repository: widget.socialRepository),
                         const SizedBox(height: 18),
                         Align(
                           alignment: Alignment.center,
@@ -2220,24 +2221,73 @@ class _EmptyFeature extends StatelessWidget {
   }
 }
 
-class _BadgePreview extends StatelessWidget {
+class _BadgePreview extends StatefulWidget {
   final VoidCallback onTap;
-  const _BadgePreview({required this.onTap});
+  final SocialRepositoryContract repository;
 
-  static const _badges = [
-    ('İlk Anı', Icons.flag_rounded),
-    ('Gezgin', Icons.explore_rounded),
-    ('Fotoğrafçı', Icons.camera_alt_rounded),
-    ('Kaşif', Icons.travel_explore_rounded),
-  ];
+  const _BadgePreview({
+    required this.onTap,
+    required this.repository,
+  });
+
+  @override
+  State<_BadgePreview> createState() => _BadgePreviewState();
+}
+
+class _BadgePreviewState extends State<_BadgePreview> {
+  ProgressionPreview? _summary;
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProgression();
+  }
+
+  Future<void> _loadProgression() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final result = await widget.repository.getProgression();
+      if (!mounted) return;
+      setState(() {
+        _summary = ProgressionPreview.fromJson(result);
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _failed = true;
+        _loading = false;
+      });
+    }
+  }
+
+  IconData _iconForBadge(String id) => switch (id) {
+        'first_memory' => Icons.flag_rounded,
+        'memory_10' => Icons.collections_bookmark_rounded,
+        'memory_50' => Icons.auto_awesome_rounded,
+        'first_story' => Icons.bolt_rounded,
+        'first_comment' => Icons.forum_rounded,
+        'comment_25' => Icons.record_voice_over_rounded,
+        'local_voice' => Icons.campaign_rounded,
+        'first_live' => Icons.sensors_rounded,
+        'live_5' => Icons.videocam_rounded,
+        'explorer_10' => Icons.travel_explore_rounded,
+        _ => Icons.workspace_premium_rounded,
+      };
 
   @override
   Widget build(BuildContext context) {
+    final summary = _summary;
     return Material(
       color: BenTokens.panel,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
           padding: const EdgeInsets.all(12),
@@ -2245,35 +2295,132 @@ class _BadgePreview extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: _line),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final badge in _badges) ...[
-                Expanded(
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 39,
-                        height: 39,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _panelRaised,
-                          border: Border.all(color: _teal.withValues(alpha: .65)),
-                        ),
-                        child: Icon(badge.$2, color: _teal, size: 19),
+              if (_loading)
+                const Row(
+                  children: [
+                    SizedBox(
+                      width: 13,
+                      height: 13,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: _teal,
                       ),
-                      const SizedBox(height: 5),
-                      Text(
-                        badge.$1,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w800),
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'Başarıların yükleniyor…',
+                      style: TextStyle(color: _muted, fontSize: 11),
+                    ),
+                  ],
+                )
+              else if (_failed || summary == null)
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Rozet bilgisi şu an alınamıyor.',
+                        style: TextStyle(color: _muted, fontSize: 11),
                       ),
-                    ],
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Tekrar dene',
+                      onPressed: _loadProgression,
+                      icon: const Icon(Icons.refresh_rounded, color: _teal),
+                    ),
+                  ],
+                )
+              else ...[
+                Row(
+                  children: [
+                    Text(
+                      '${summary.xp} XP',
+                      style: const TextStyle(
+                        color: _white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Seviye ${summary.level}',
+                      style: const TextStyle(
+                        color: _tealSoft,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${summary.earnedBadges}/${summary.totalBadges} rozet',
+                      style: const TextStyle(
+                        color: _muted,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 10,
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: _tealSoft),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: summary.progress,
+                    minHeight: 4,
+                    backgroundColor: Colors.white.withValues(alpha: .10),
+                    valueColor: const AlwaysStoppedAnimation<Color>(_teal),
                   ),
                 ),
+                if (summary.badges.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      for (final badge in summary.badges.take(4))
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: badge.earned
+                                      ? _teal.withValues(alpha: .16)
+                                      : _panelRaised,
+                                  border: Border.all(
+                                    color: (badge.earned ? _teal : _muted)
+                                        .withValues(alpha: .55),
+                                  ),
+                                ),
+                                child: Icon(
+                                  _iconForBadge(badge.id),
+                                  color: badge.earned ? _teal : _muted,
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                badge.name,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: badge.earned ? _tealSoft : _muted,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
-              const Icon(Icons.chevron_right_rounded, color: _tealSoft),
             ],
           ),
         ),
