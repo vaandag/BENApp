@@ -308,7 +308,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   List<Memory> get _personalMemories => widget.memories
       .where((memory) =>
           memory.ownerId == null || memory.ownerId == widget.currentUserId)
-      .toList();
+      .toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   List<Memory> get _pins => _personalMemories.where((memory) {
     if (!memory.hasLocation ||
@@ -1861,38 +1862,58 @@ class _ProfileMapLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-      decoration: BoxDecoration(
-        color: BenTokens.ink,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _teal.withValues(alpha: .28)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: const BoxDecoration(color: _gold, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            'Kişisel $pinCount',
-            style: const TextStyle(color: _white, fontSize: 9, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 7,
-            height: 7,
-            decoration: const BoxDecoration(color: BenTokens.cyan, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          const Text(
-            'Keşif',
-            style: TextStyle(color: _white, fontSize: 9, fontWeight: FontWeight.w800),
-          ),
-        ],
+    return Semantics(
+      label: 'Kişisel harita, $pinCount konumlu anı',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: BenTokens.ink.withValues(alpha: .94),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: _gold.withValues(alpha: .38)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .24),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.person_pin_circle_rounded,
+              color: BenTokens.gold,
+              size: 15,
+            ),
+            const SizedBox(width: 7),
+            const Text(
+              'KİŞİSEL HARİTA',
+              style: TextStyle(
+                color: BenTokens.white,
+                fontSize: 9,
+                letterSpacing: .65,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: BenTokens.gold.withValues(alpha: .13),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                '$pinCount pin',
+                style: const TextStyle(
+                  color: BenTokens.goldBright,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -94,6 +94,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<Memory> _viewportMemories = const <Memory>[];
   int _viewportMemoryCount = 0;
   bool _viewportQuerySucceeded = false;
+  List<Memory> _profileOwnMemories = const <Memory>[];
+  bool _profileOwnMemoriesLoaded = false;
+  int _profileOwnMemoriesRequestId = 0;
   int _densityRequestId = 0;
   bool _densityQueryRunning = false;
   bool _densityQueryPending = false;
@@ -145,6 +148,24 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   late final AnimationController _pulseController;
 
   List<Memory> get _mapMemorySource {
+    final viewerId = AuthService.currentUser?.id;
+
+    if (widget.profilePreview) {
+      // The profile's map is the owner's personal memory world, not the
+      // public discovery feed. Keep local drafts alongside fetched memories.
+      final byId = <String, Memory>{
+        for (final memory in _profileOwnMemories)
+          if (!memory.isExpired) memory.id: memory,
+      };
+      for (final memory in widget.memories) {
+        if (!memory.isExpired &&
+            (memory.ownerId == null || memory.ownerId == viewerId)) {
+          byId.putIfAbsent(memory.id, () => memory);
+        }
+      }
+      return byId.values.toList(growable: false);
+    }
+
     if (!_viewportQuerySucceeded ||
         _viewportQueryPostType != _currentMapPostType) {
       return widget.memories;
@@ -153,7 +174,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     final byId = <String, Memory>{
       for (final memory in _viewportMemories) memory.id: memory,
     };
-    final viewerId = AuthService.currentUser?.id;
     if (viewerId != null) {
       // Keep this account's unsynced drafts visible without importing other
       // users' stale feed entries into the server-authorized viewport.
@@ -203,7 +223,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   Future<void> _refreshViewportMemories() async {
-    if (!_showMemoryLayer || !_styleReady || !mounted) return;
+    if (widget.profilePreview ||
+        !_showMemoryLayer ||
+        !_styleReady ||
+        !mounted) {
+      return;
+    }
     final controller = _controller;
     if (controller == null ||
         !_isUsableController(controller) ||
@@ -321,7 +346,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
 
   Future<void> _refreshMemoryDensity() async {
-    if (!_showMemoryLayer || !_styleReady || !mounted || _zoom > 13.5) {
+    if (widget.profilePreview ||
+        !_showMemoryLayer ||
+        !_styleReady ||
+        !mounted ||
+        _zoom > 13.5) {
       _densityRequestId++;
       _densityQueryPending = false;
       if (_densityPositions.isNotEmpty || _densityCells.isNotEmpty) {
@@ -763,6 +792,76 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       duration: const Duration(milliseconds: 1500),
     )..repeat(reverse: true);
     _prepareInitialCamera();
+    if (widget.profilePreview) {
+      unawaited(_loadProfileOwnMemories());
+    }
+  }
+
+  Future<void> _loadProfileOwnMemories() async {
+    final requestId = ++_profileOwnMemoriesRequestId;
+    final userId = AuthService.currentUser?.id;
+    if (userId == null || userId <= 0) {
+      if (!mounted || !widget.profilePreview) return;
+      setState(() {
+        _profileOwnMemories = widget.memories
+            .where((memory) =>
+                !memory.isExpired &&
+                (memory.ownerId == null || memory.ownerId == userId))
+            .toList(growable: false);
+        _profileOwnMemoriesLoaded = true;
+      });
+      _worldTileProjectionRequest++;
+      unawaited(_refreshWorldTilePositions());
+      return;
+    }
+
+    try {
+      final memories = await _memoryRepository.list(
+        scope: 'discover',
+        userId: userId,
+        limit: 100,
+      );
+      if (!mounted ||
+          !widget.profilePreview ||
+          requestId != _profileOwnMemoriesRequestId) {
+        return;
+      }
+
+      final byId = <String, Memory>{
+        for (final memory in memories)
+          if (!memory.isExpired) memory.id: memory,
+      };
+      for (final memory in widget.memories) {
+        if (!memory.isExpired &&
+            (memory.ownerId == null || memory.ownerId == userId)) {
+          byId.putIfAbsent(memory.id, () => memory);
+        }
+      }
+
+      setState(() {
+        _profileOwnMemories = byId.values.toList(growable: false)
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        _profileOwnMemoriesLoaded = true;
+      });
+      _worldTileProjectionRequest++;
+      unawaited(_refreshWorldTilePositions());
+    } catch (_) {
+      if (!mounted ||
+          !widget.profilePreview ||
+          requestId != _profileOwnMemoriesRequestId) {
+        return;
+      }
+      setState(() {
+        _profileOwnMemories = widget.memories
+            .where((memory) =>
+                !memory.isExpired &&
+                (memory.ownerId == null || memory.ownerId == userId))
+            .toList(growable: false);
+        _profileOwnMemoriesLoaded = true;
+      });
+      _worldTileProjectionRequest++;
+      unawaited(_refreshWorldTilePositions());
+    }
   }
 
   Future<void> _prepareInitialCamera() async {
@@ -822,6 +921,35 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   @override
   void didUpdateWidget(covariant Ben3DMapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    if (widget.profilePreview != oldWidget.profilePreview) {
+      _viewportQueryRequest++;
+      _densityRequestId++;
+      _discoveryRequestId++;
+      _viewportQueryPending = false;
+      _densityQueryPending = false;
+      _visibleDiscoveryMemories = const <Memory>[];
+      _visibleDiscoveryCount = 0;
+      _visibleDiscoverySignature = '';
+      if (widget.profilePreview) {
+        _profileOwnMemoriesLoaded = false;
+        _worldTilePositions = const <_WorldTilePosition>[];
+        _densityPositions = const <_MemoryDensityPosition>[];
+        _densityCells = const <MemoryMapDensityCell>[];
+        unawaited(_loadProfileOwnMemories());
+      } else {
+        _profileOwnMemoriesRequestId++;
+        _viewportQuerySignature = '';
+        _densityQuerySignature = '';
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || widget.profilePreview || !_styleReady) return;
+          unawaited(_refreshViewportMemories());
+          unawaited(_refreshMemoryDensity());
+          unawaited(_refreshVisibleDiscoveries());
+          unawaited(_refreshWorldTilePositions());
+        });
+      }
+    }
 
     final selectedId = _selectedMemory?.id;
     if (selectedId != null) {
@@ -1192,13 +1320,14 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             ),
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 14,
-            child: SafeArea(
-              top: false,
-              child: AnimatedSwitcher(
+          if (!widget.profilePreview)
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 14,
+              child: SafeArea(
+                top: false,
+                child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 280),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
@@ -1790,6 +1919,19 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   Future<void> _refreshVisibleDiscoveries() async {
+    if (widget.profilePreview) {
+      _discoveryRequestId++;
+      if (_visibleDiscoveryMemories.isNotEmpty ||
+          _visibleDiscoveryCount != 0 ||
+          _visibleDiscoverySignature.isNotEmpty) {
+        setState(() {
+          _visibleDiscoveryMemories = const <Memory>[];
+          _visibleDiscoveryCount = 0;
+          _visibleDiscoverySignature = '';
+        });
+      }
+      return;
+    }
     if (!_styleReady || !_showMemoryLayer || !mounted) return;
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
