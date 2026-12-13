@@ -106,4 +106,91 @@ if ($markedVisible !== 1 ||
   throw new RuntimeException('Bulk read did not preserve hidden notifications and update visible unread items only.');
 }
 
+
+// Legacy notifications without target IDs are resolved only when the original
+// event row has one unique actor/recipient/timestamp match.
+$pdo->exec("INSERT INTO users(id,username,email,password_hash) VALUES
+  (21,'legacy-owner','legacy-owner@example.test','hash'),
+  (22,'legacy-actor','legacy-actor@example.test','hash'),
+  (23,'legacy-memory-owner','legacy-memory-owner@example.test','hash')");
+$pdo->exec("INSERT INTO memories(id,user_id,title,body,privacy) VALUES
+  (901,21,'Legacy like','Body','public'),
+  (902,23,'Legacy reply','Body','public'),
+  (903,23,'Legacy comment like','Body','public')");
+$eventTime = '2026-12-13 14:00:00';
+$pdo->prepare(
+  'INSERT INTO memory_likes(memory_id,user_id,created_at) VALUES(?,?,?)'
+)->execute([901,22,$eventTime]);
+$pdo->prepare(
+  'INSERT INTO comments(id,memory_id,user_id,body,updated_at,parent_comment_id)
+   VALUES(?,?,?,?,?,?)'
+)->execute([910,901,22,'Legacy comment',$eventTime,null]);
+$pdo->prepare(
+  'INSERT INTO comments(id,memory_id,user_id,body,updated_at,parent_comment_id)
+   VALUES(?,?,?,?,?,?)'
+)->execute([911,902,21,'Parent',$eventTime,null]);
+$pdo->prepare(
+  'INSERT INTO comments(id,memory_id,user_id,body,updated_at,parent_comment_id)
+   VALUES(?,?,?,?,?,?)'
+)->execute([912,902,22,'Legacy reply',$eventTime,911]);
+$pdo->prepare(
+  'INSERT INTO comments(id,memory_id,user_id,body,updated_at,parent_comment_id)
+   VALUES(?,?,?,?,?,?)'
+)->execute([913,903,21,'Legacy comment-like target',$eventTime,null]);
+$pdo->prepare(
+  'INSERT INTO comment_likes(comment_id,user_id,created_at) VALUES(?,?,?)'
+)->execute([913,22,$eventTime]);
+
+$legacyInsert = $pdo->prepare(
+  'INSERT INTO notifications(user_id,type,text,is_read,created_at,actor_user_id)
+   VALUES(?,?,?,?,?,?)'
+);
+$legacyInsert->execute([21,'like','@legacy-actor anını beğendi.',0,$eventTime,22]);
+$legacyInsert->execute([21,'comment','@legacy-actor anına yorum yaptı.',0,$eventTime,22]);
+$legacyInsert->execute([21,'comment_reply','@legacy-actor yorumuna yanıt verdi.',0,$eventTime,22]);
+$legacyInsert->execute([21,'comment_like','@legacy-actor yorumunu beğendi.',0,$eventTime,22]);
+
+$legacyRows = $pdo->query(
+  "SELECT id,type,text,is_read,created_at,target_type,target_id,actor_user_id,target_comment_id
+   FROM notifications WHERE user_id=21 ORDER BY id"
+)->fetchAll(PDO::FETCH_ASSOC);
+$resolvedLegacyRows = ben_notification_resolve_legacy_targets($pdo, 21, $legacyRows);
+$resolvedByType = [];
+foreach ($resolvedLegacyRows as $legacyRow) {
+  if ((int)$legacyRow['id'] < 5) continue;
+  $resolvedByType[$legacyRow['type']] = $legacyRow;
+}
+if (($resolvedByType['like']['target_type'] ?? null) !== 'memory' ||
+    (int)($resolvedByType['like']['target_id'] ?? 0) !== 901 ||
+    ($resolvedByType['comment']['target_type'] ?? null) !== 'memory' ||
+    (int)($resolvedByType['comment']['target_id'] ?? 0) !== 901 ||
+    (int)($resolvedByType['comment']['target_comment_id'] ?? 0) !== 910 ||
+    ($resolvedByType['comment_reply']['target_type'] ?? null) !== 'memory' ||
+    (int)($resolvedByType['comment_reply']['target_id'] ?? 0) !== 902 ||
+    (int)($resolvedByType['comment_reply']['target_comment_id'] ?? 0) !== 912 ||
+    ($resolvedByType['comment_like']['target_type'] ?? null) !== 'memory' ||
+    (int)($resolvedByType['comment_like']['target_id'] ?? 0) !== 903 ||
+    (int)($resolvedByType['comment_like']['target_comment_id'] ?? 0) !== 913) {
+  throw new RuntimeException('Legacy notification destinations were not safely resolved from their exact source events.');
+}
+
+// Ambiguous same-second legacy activity is left unresolved instead of guessing.
+$pdo->prepare(
+  'INSERT INTO memory_likes(memory_id,user_id,created_at) VALUES(?,?,?)'
+)->execute([902,22,$eventTime]);
+$ambiguous = ben_notification_resolve_legacy_targets(
+  $pdo, 21,
+  [[
+    'id' => 999,
+    'type' => 'like',
+    'created_at' => $eventTime,
+    'actor_user_id' => 22,
+    'target_id' => null,
+    'target_type' => null,
+  ]]
+);
+if (($ambiguous[0]['target_id'] ?? null) !== null) {
+  throw new RuntimeException('Ambiguous legacy notification was resolved by guessing.');
+}
+
 echo "Notification counts, device registry and incremental feed are scoped and cursor-safe.\\n";
