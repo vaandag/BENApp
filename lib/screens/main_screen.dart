@@ -209,12 +209,40 @@ class _MainScreenState
   Future<void> _openNotificationDestination(
     Map<String, dynamic> notification,
   ) async {
-    final type = '${notification['type'] ?? ''}';
-    final targetType = '${notification['target_type'] ?? ''}';
-    final targetId = int.tryParse('${notification['target_id'] ?? ''}');
-    final actorId = int.tryParse('${notification['actor_user_id'] ?? ''}');
-    final targetCommentId =
-        int.tryParse('${notification['target_comment_id'] ?? ''}');
+    final type = '${notification['type'] ?? ''}'.trim().toLowerCase();
+    final rawTargetType =
+        '${notification['target_type'] ?? notification['targetType'] ?? ''}'
+            .trim()
+            .toLowerCase();
+    final targetType = switch (rawTargetType) {
+      'post' || 'story' || 'permanent_memory' => 'memory',
+      _ => rawTargetType,
+    };
+    int? readPositiveId(Iterable<Object?> values) {
+      for (final value in values) {
+        final parsed = int.tryParse('${value ?? ''}'.trim());
+        if (parsed != null && parsed > 0) return parsed;
+      }
+      return null;
+    }
+
+    final targetId = readPositiveId([
+      notification['target_id'],
+      notification['targetId'],
+      notification['memory_id'],
+      notification['post_id'],
+      notification['content_id'],
+      notification['entity_id'],
+    ]);
+    final actorId = readPositiveId([
+      notification['actor_user_id'],
+      notification['actorId'],
+    ]);
+    final targetCommentId = readPositiveId([
+      notification['target_comment_id'],
+      notification['comment_id'],
+      notification['targetCommentId'],
+    ]);
 
     if (type == 'announcement' || targetType == 'announcement') {
       await _openNotificationDetails(notification);
@@ -278,7 +306,11 @@ class _MainScreenState
 
     const memoryNotificationTypes = {
       'like',
+      'post_like',
+      'memory_like',
       'comment',
+      'new_comment',
+      'post_comment',
       'comment_reply',
       'comment_like',
     };
@@ -299,7 +331,14 @@ class _MainScreenState
         try {
           memory = await _phpRepository.getById(targetId);
         } catch (_) {
-          // The full-page fallback below explains unavailable content.
+          // Continue to the local cache before declaring the destination unavailable.
+        }
+      }
+      if (memory == null) {
+        try {
+          memory = await _repository.getById('$targetId');
+        } catch (_) {
+          // The full-page fallback below explains genuinely unavailable content.
         }
       }
       if (!mounted) return;
