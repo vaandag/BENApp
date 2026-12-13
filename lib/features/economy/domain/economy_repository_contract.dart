@@ -9,9 +9,12 @@ abstract interface class EconomyRepositoryContract {
     String? idempotencyKey,
   });
 
+  Future<List<Map<String, dynamic>>> getLiveGiftCatalog();
+
   Future<Map<String, dynamic>> sendLiveGift({
     required int liveId,
     required String giftKey,
+    int quantity = 1,
     String? idempotencyKey,
   });
 }
