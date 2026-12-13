@@ -394,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: InkWell(
               borderRadius: BorderRadius.circular(38),
               splashColor: BenTokens.cyan.withValues(alpha: .18),
-              onTap: () => _showStoryViewer(context, index - 1),
+              onTap: () => _showStoryViewer(context, index),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
