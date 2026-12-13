@@ -966,102 +966,15 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _panel,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: SizedBox(
-          height: MediaQuery.of(sheetContext).size.height * .62,
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-                child: Row(
-                  children: [
-                    const Icon(Icons.location_on_rounded, color: _teal),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          color: _white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
-                  itemCount: memories.length,
-                  separatorBuilder: (_, __) => Divider(
-                    color: Colors.white.withValues(alpha: .08),
-                    height: 1,
-                  ),
-                  itemBuilder: (_, index) {
-                    final memory = memories[index];
-                    final label = memory.title?.trim().isNotEmpty == true
-                        ? memory.title!.trim()
-                        : _memoryTypeLabel(memory.type);
-                    return ListTile(
-                      leading: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: _teal.withValues(alpha: .12),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: _teal.withValues(alpha: .30),
-                          ),
-                        ),
-                        child: Icon(
-                          _memoryTypeIcon(memory.type),
-                          color: _teal,
-                          size: 19,
-                        ),
-                      ),
-                      title: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _white,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      subtitle: Text(
-                        _formatDate(memory.createdAt),
-                        style: const TextStyle(color: _muted, fontSize: 11),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_right_rounded,
-                        color: _teal,
-                      ),
-                      onTap: () {
-                        Navigator.pop(sheetContext);
-                        _showMemory(memory);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _MemoryGroupSheet(
+        title: title,
+        memories: memories,
+        mediaRepository: widget.mediaRepository,
+        onOpen: (memory) {
+          Navigator.pop(sheetContext);
+          _showMemory(memory);
+        },
       ),
     );
   }
@@ -1986,6 +1899,474 @@ class _StatsPanel extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+
+class _MemoryGroupSheet extends StatefulWidget {
+  final String title;
+  final List<Memory> memories;
+  final MediaRepositoryContract mediaRepository;
+  final ValueChanged<Memory> onOpen;
+
+  const _MemoryGroupSheet({
+    required this.title,
+    required this.memories,
+    required this.mediaRepository,
+    required this.onOpen,
+  });
+
+  @override
+  State<_MemoryGroupSheet> createState() => _MemoryGroupSheetState();
+}
+
+class _MemoryGroupSheetState extends State<_MemoryGroupSheet> {
+  late final TextEditingController _searchController;
+  String _query = '';
+  bool _newestFirst = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Memory> get _filteredMemories {
+    final query = _query.trim().toLowerCase();
+    final result = widget.memories.where((memory) {
+      if (query.isEmpty) return true;
+      final searchable = [
+        memory.title ?? '',
+        memory.text ?? '',
+        memory.type.name,
+        memory.isStory ? 'story geçici' : 'kalıcı anı',
+      ].join(' ').toLowerCase();
+      return searchable.contains(query);
+    }).toList()
+      ..sort((a, b) => _newestFirst
+          ? b.createdAt.compareTo(a.createdAt)
+          : a.createdAt.compareTo(b.createdAt));
+    return result;
+  }
+
+  String _titleFor(Memory memory) {
+    final title = memory.title?.trim() ?? '';
+    if (title.isNotEmpty) return title;
+    if (memory.hasText && memory.text!.trim().isNotEmpty) {
+      final text = memory.text!.trim().replaceAll('\n', ' ');
+      return text.length > 48 ? '${text.substring(0, 45)}…' : text;
+    }
+    return switch (memory.type) {
+      MemoryType.photo => 'Fotoğraf anısı',
+      MemoryType.video => 'Video anısı',
+      MemoryType.text => 'Yazılı anı',
+      MemoryType.music => 'Müzik anısı',
+      MemoryType.location => 'Konum anısı',
+    };
+  }
+
+  String _subtitleFor(Memory memory) {
+    if (memory.hasText && memory.text!.trim().isNotEmpty) {
+      final text = memory.text!.trim().replaceAll('\n', ' ');
+      return text.length > 90 ? '${text.substring(0, 87)}…' : text;
+    }
+    return switch (memory.type) {
+      MemoryType.photo => 'Fotoğraf',
+      MemoryType.video => 'Video',
+      MemoryType.text => 'Yazılı anı',
+      MemoryType.music => 'Müzik',
+      MemoryType.location => 'Konum',
+    };
+  }
+
+  String _dateLabel(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    return '$day.$month.${date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final memories = _filteredMemories;
+    return SafeArea(
+      top: false,
+      child: Container(
+        height: MediaQuery.of(context).size.height * .82,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night],
+          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.white30,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: BenTokens.cyan.withValues(alpha: .12),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: BenTokens.cyan.withValues(alpha: .28),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_mosaic_rounded,
+                      color: BenTokens.cyan,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: BenTokens.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${memories.length} / ${widget.memories.length} anı',
+                          style: const TextStyle(
+                            color: BenTokens.muted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Arşivi kapat',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) => setState(() => _query = value),
+                textInputAction: TextInputAction.search,
+                style: const TextStyle(
+                  color: BenTokens.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Anılarında ara…',
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: BenTokens.cyan,
+                    size: 19,
+                  ),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Aramayı temizle',
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: BenTokens.muted,
+                            size: 17,
+                          ),
+                        ),
+                  filled: true,
+                  fillColor: BenTokens.ink.withValues(alpha: .58),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: BenTokens.cyan.withValues(alpha: .18),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: BenTokens.cyan.withValues(alpha: .18),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      memories.isEmpty
+                          ? 'Eşleşen anı yok'
+                          : '${memories.length} sonuç',
+                      style: const TextStyle(
+                        color: BenTokens.muted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        setState(() => _newestFirst = !_newestFirst),
+                    icon: Icon(
+                      _newestFirst
+                          ? Icons.south_rounded
+                          : Icons.north_rounded,
+                      size: 14,
+                    ),
+                    label: Text(_newestFirst ? 'En yeni' : 'En eski'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: BenTokens.cyan,
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      textStyle: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: memories.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.search_off_rounded,
+                              color: BenTokens.muted,
+                              size: 34,
+                            ),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Bu aramayla eşleşen anı bulunamadı.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: BenTokens.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                              child: const Text('Aramayı temizle'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 22),
+                      itemCount: memories.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 9),
+                      itemBuilder: (context, index) {
+                        final memory = memories[index];
+                        return _ArchiveMemoryCard(
+                          memory: memory,
+                          title: _titleFor(memory),
+                          subtitle: _subtitleFor(memory),
+                          dateLabel: _dateLabel(memory.createdAt),
+                          mediaRepository: widget.mediaRepository,
+                          onTap: () => widget.onOpen(memory),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ArchiveMemoryCard extends StatelessWidget {
+  final Memory memory;
+  final String title;
+  final String subtitle;
+  final String dateLabel;
+  final MediaRepositoryContract mediaRepository;
+  final VoidCallback onTap;
+
+  const _ArchiveMemoryCard({
+    required this.memory,
+    required this.title,
+    required this.subtitle,
+    required this.dateLabel,
+    required this.mediaRepository,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = memory.isStory ? BenTokens.cyan : BenTokens.gold;
+    final typeLabel = memory.isStory ? 'STORY' : 'KALICI';
+    final fallbackIcon = switch (memory.type) {
+      MemoryType.photo => Icons.photo_rounded,
+      MemoryType.video => Icons.play_circle_fill_rounded,
+      MemoryType.text => Icons.article_rounded,
+      MemoryType.music => Icons.music_note_rounded,
+      MemoryType.location => Icons.place_rounded,
+    };
+
+    return Material(
+      color: BenTokens.panel,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: accent.withValues(alpha: .20)),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 88,
+                height: 88,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _MemoryCover(
+                        memory: memory,
+                        mediaRepository: mediaRepository,
+                        fallback: _ScenicFallback(icon: fallbackIcon),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x08000000), Color(0x44000000)],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 5,
+                        top: 5,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xE6091117),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: accent.withValues(alpha: .52),
+                            ),
+                          ),
+                          child: Text(
+                            typeLabel,
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 7,
+                              letterSpacing: .35,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BenTokens.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BenTokens.muted,
+                        fontSize: 10,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      dateLabel,
+                      style: TextStyle(
+                        color: accent.withValues(alpha: .92),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 3),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: accent.withValues(alpha: .88),
+                size: 20,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
