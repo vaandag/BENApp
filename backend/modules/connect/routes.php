@@ -288,6 +288,7 @@ if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
       );
     } catch (DomainException $error) {
       $status = (int)$error->getCode();
+      if ($status === 404) ben_prune_stale_live_sessions($pdo);
       ben_error(
         $error->getMessage(),
         $status >= 400 && $status <= 599 ? $status : 422,
