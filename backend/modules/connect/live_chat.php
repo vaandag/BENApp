@@ -49,7 +49,7 @@ function ben_get_live_chat(PDO $pdo, int $liveId, int $userId): array {
   $messages->execute([$liveId, $userId, $userId]);
 
   $gifts = $pdo->prepare(
-    "SELECT g.id,g.gift_key,g.amount,g.created_at,g.sender_id,u.username
+    "SELECT g.id,g.gift_key,g.amount,g.quantity,g.created_at,g.sender_id,u.username
      FROM live_gifts g JOIN users u ON u.id=g.sender_id
      WHERE g.live_id=?
        AND NOT EXISTS (SELECT 1 FROM user_blocks b
