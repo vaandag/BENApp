@@ -22,6 +22,7 @@ class LiveStudioScreen extends StatefulWidget {
 class _LiveStudioScreenState extends State<LiveStudioScreen> {
   ConnectRepositoryContract get _connect => widget.connect;
   final RTCVideoRenderer _renderer = RTCVideoRenderer();
+  bool _rendererInitialized = false;
   final String _peerId = _randomId();
   final Map<String, RTCPeerConnection> _peers = <String, RTCPeerConnection>{};
   final Map<String, List<RTCIceCandidate>> _pendingCandidates = <String, List<RTCIceCandidate>>{};
@@ -43,6 +44,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   int _viewerCount = 0;
   int _connectedViewerCount = 0;
   bool _polling = false;
+  bool _stopping = false;
   bool _earningsLoading = false;
   int _giftCount = 0;
   int _totalGiftCoins = 0;
@@ -153,14 +155,35 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       );
 
   Future<void> _boot() async {
+    if (!mounted || _localStream != null) return;
+    if (!_starting) setState(() => _starting = true);
+    MediaStream? stream;
     try {
-      await _renderer.initialize();
-      final stream = await navigator.mediaDevices.getUserMedia({'audio': true, 'video': {'facingMode': 'user'}});
+      if (!_rendererInitialized) {
+        await _renderer.initialize();
+        _rendererInitialized = true;
+      }
+      if (!mounted) return;
+
+      stream = await navigator.mediaDevices.getUserMedia({
+        'audio': true,
+        'video': {'facingMode': 'user'},
+      });
+      if (!mounted) {
+        for (final track in stream.getTracks()) {
+          await track.stop();
+        }
+        await stream.dispose();
+        return;
+      }
+
       _localStream = stream;
       _renderer.srcObject = stream;
-      if (mounted) setState(() => _status = 'Yayın için hazır');
-    } catch (e) {
-      if (mounted) setState(() => _status = 'Kamera/mikrofon açılamadı: $e');
+      setState(() => _status = 'Yayın için hazır');
+    } catch (error) {
+      if (mounted) {
+        setState(() => _status = 'Kamera/mikrofon açılamadı: $error');
+      }
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -184,13 +207,30 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   }
 
   Future<void> _startLive() async {
-    if (_localStream == null || _live != false || _busy) return;
-    setState(() { _busy = true; _status = 'CANLI başlatılıyor…'; });
+    if (!mounted || _localStream == null || _live || _busy || _starting) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _status = 'CANLI başlatılıyor…';
+    });
     try {
       await _loadIceServers();
-      final result = await _connect.startLiveSession(title: _title.trim().isEmpty ? 'BEN CANLI' : _title.trim(), hostPeerId: _peerId);
+      if (!mounted) return;
+      final result = await _connect.startLiveSession(
+        title: _title.trim().isEmpty ? 'BEN CANLI' : _title.trim(),
+        hostPeerId: _peerId,
+      );
       final id = int.tryParse('${result['id'] ?? ''}');
-      if (id == null) throw const FormatException('Canlı yayın kimliği alınamadı.');
+      if (id == null) {
+        throw const FormatException('Canlı yayın kimliği alınamadı.');
+      }
+      if (!mounted) {
+        try {
+          await _connect.stopLiveSession(id);
+        } catch (_) {}
+        return;
+      }
       _liveId = id;
       _live = true;
       _status = 'CANLI • bağlantılar bekleniyor';
@@ -212,15 +252,22 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  bool _isActiveLive(int liveId) =>
+      mounted && _live && _liveId == liveId;
+
   Future<void> _pollSignalsAndPeers() async {
     final liveId = _liveId;
     if (!_live || liveId == null || !mounted || _polling) return;
     _polling = true;
     try {
       final peerResult = await _connect.getLivePeers(liveId);
-      final rawPeers = peerResult['peers'] is List ? peerResult['peers'] as List : const [];
+      if (!_isActiveLive(liveId)) return;
+      final rawPeers = peerResult['peers'] is List
+          ? peerResult['peers'] as List
+          : const [];
       final ids = <String>{};
       for (final item in rawPeers) {
+        if (!_isActiveLive(liveId)) return;
         if (item is! Map) continue;
         final id = item['peer_id']?.toString();
         if (id == null || id.isEmpty) continue;
@@ -229,6 +276,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
           final retryAfter = _peerRetryAfter[id];
           if (retryAfter == null || !retryAfter.isAfter(DateTime.now())) {
             await _createHostPeer(id);
+            if (!_isActiveLive(liveId)) return;
           }
         }
       }
@@ -237,11 +285,19 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       for (final id in stale) {
         await _closePeer(id);
         _peerRetryAfter.remove(id);
+        if (!_isActiveLive(liveId)) return;
       }
 
-      final signals = await _connect.getLiveSignals(liveId, peerId: _peerId);
-      final list = signals['signals'] is List ? signals['signals'] as List : const [];
+      final signals = await _connect.getLiveSignals(
+        liveId,
+        peerId: _peerId,
+      );
+      if (!_isActiveLive(liveId)) return;
+      final list = signals['signals'] is List
+          ? signals['signals'] as List
+          : const [];
       for (final item in list) {
+        if (!_isActiveLive(liveId)) return;
         if (item is! Map) continue;
         final fromPeer = item['from_peer']?.toString();
         final kind = item['kind']?.toString();
@@ -249,7 +305,16 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         if (fromPeer == null || kind == null || payload is! Map) continue;
         final pc = _peers[fromPeer];
         if (kind == 'answer' && pc != null) {
-          await pc.setRemoteDescription(RTCSessionDescription(payload['sdp']?.toString(), payload['type']?.toString()));
+          await pc.setRemoteDescription(
+            RTCSessionDescription(
+              payload['sdp']?.toString(),
+              payload['type']?.toString(),
+            ),
+          );
+          if (!_isActiveLive(liveId) ||
+              !identical(_peers[fromPeer], pc)) {
+            return;
+          }
           _remoteDescriptionReady.add(fromPeer);
           await _flushPending(fromPeer, pc);
         } else if (kind == 'candidate' && pc != null) {
@@ -281,13 +346,27 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   Future<void> _createHostPeer(String viewerPeer) async {
     final liveId = _liveId;
     final local = _localStream;
-    if (liveId == null || local == null || _peers.containsKey(viewerPeer)) return;
+    if (liveId == null ||
+        local == null ||
+        !_isActiveLive(liveId) ||
+        _peers.containsKey(viewerPeer)) {
+      return;
+    }
 
     try {
       final nextPc = await createPeerConnection({
         'iceServers': _iceServers,
         'sdpSemantics': 'unified-plan',
       });
+      if (!_isActiveLive(liveId) || _peers.containsKey(viewerPeer)) {
+        try {
+          await nextPc.close();
+        } catch (_) {}
+        try {
+          await nextPc.dispose();
+        } catch (_) {}
+        return;
+      }
       _peers[viewerPeer] = nextPc;
       _pendingCandidates[viewerPeer] = <RTCIceCandidate>[];
 
@@ -343,7 +422,12 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       };
 
       nextPc.onIceCandidate = (candidate) {
-        if (candidate.candidate == null || candidate.candidate!.isEmpty) return;
+        if (!_isActiveLive(liveId) ||
+            !identical(_peers[viewerPeer], nextPc) ||
+            candidate.candidate == null ||
+            candidate.candidate!.isEmpty) {
+          return;
+        }
         unawaited(
           _sendSignal(liveId, viewerPeer, 'candidate', candidate.toMap())
               .then((_) {}),
@@ -352,12 +436,20 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
       for (final track in local.getTracks()) {
         await nextPc.addTrack(track, local);
+        if (!_isActiveLive(liveId) ||
+            !identical(_peers[viewerPeer], nextPc)) {
+          return;
+        }
       }
       final offer = await nextPc.createOffer({
         'offerToReceiveAudio': false,
         'offerToReceiveVideo': false,
       });
       await nextPc.setLocalDescription(offer);
+      if (!_isActiveLive(liveId) ||
+          !identical(_peers[viewerPeer], nextPc)) {
+        return;
+      }
       final sent = await _sendSignal(
         liveId,
         viewerPeer,
@@ -381,9 +473,21 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     }
   }
 
-  Future<bool> _sendSignal(int liveId, String toPeer, String kind, Map<String, dynamic> payload) async {
+  Future<bool> _sendSignal(
+    int liveId,
+    String toPeer,
+    String kind,
+    Map<String, dynamic> payload,
+  ) async {
+    if (!_isActiveLive(liveId)) return false;
     try {
-      await _connect.sendLiveSignal(liveId, fromPeer: _peerId, toPeer: toPeer, kind: kind, payload: payload);
+      await _connect.sendLiveSignal(
+        liveId,
+        fromPeer: _peerId,
+        toPeer: toPeer,
+        kind: kind,
+        payload: payload,
+      );
       return true;
     } catch (_) {
       return false;
@@ -402,16 +506,36 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     try { await _connect.heartbeatLiveSession(id, peerId: _peerId); } catch (_) {}
   }
 
-  Future<void> _stopLive() async {
+  Future<void> _stopLive({bool closeScreen = true}) async {
+    if (_stopping) return;
+    _stopping = true;
     final id = _liveId;
-    if (id != null) { try { await _connect.stopLiveSession(id); } catch (_) {} }
-    _live = false;
+    if (mounted) {
+      setState(() {
+        _live = false;
+        _status = 'Yayın sonlandırılıyor…';
+      });
+    } else {
+      _live = false;
+    }
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
     _earningsTimer?.cancel();
+
+    if (id != null) {
+      try {
+        await _connect.stopLiveSession(id);
+      } catch (_) {
+        // The server's host heartbeat expiry remains the cleanup fallback.
+      }
+    }
     unawaited(_loadCreatorEarnings());
-    for (final id in _peers.keys.toList()) { await _closePeer(id); }
-    if (mounted) Navigator.pop(context);
+    for (final peerId in _peers.keys.toList()) {
+      await _closePeer(peerId);
+    }
+    _liveId = null;
+    _stopping = false;
+    if (closeScreen && mounted) Navigator.pop(context);
   }
 
   Future<void> _closePeer(String id) async {
@@ -455,22 +579,35 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      bottomNavigationBar: BENSecondaryBottomNav(
-        onSelect: (index) async {
-          if (_live) await _stopLive();
-          if (!mounted) return;
-          Navigator.of(context).popUntil((route) => route.isFirst);
-          BENNavigationBridge.select(index);
-        },
-        onCreate: () async {
-          if (_live) await _stopLive();
-          if (!mounted) return;
-          Navigator.of(context).popUntil((route) => route.isFirst);
-          BENNavigationBridge.openComposer();
-        },
-      ),
+    return PopScope(
+      canPop: !_busy && !_live,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Yayın başlatılırken veya yayındayken önce işlemi tamamla.'),
+            ),
+          );
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        bottomNavigationBar: BENSecondaryBottomNav(
+          onSelect: (index) async {
+            if (_busy) return;
+            if (_live) await _stopLive(closeScreen: false);
+            if (!mounted) return;
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            BENNavigationBridge.select(index);
+          },
+          onCreate: () async {
+            if (_busy) return;
+            if (_live) await _stopLive(closeScreen: false);
+            if (!mounted) return;
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            BENNavigationBridge.openComposer();
+          },
+        ),
       body: SizedBox.expand(
         child: Stack(
           fit: StackFit.expand,
@@ -517,10 +654,9 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
                   child: Row(
                     children: [
                       IconButton(
-                        onPressed: () {
-                          if (_live) return;
-                          Navigator.pop(context);
-                        },
+                        onPressed: (_live || _busy)
+                            ? null
+                            : () => Navigator.pop(context),
                         icon: const Icon(Icons.close_rounded, color: Colors.white),
                       ),
                       Expanded(
@@ -582,7 +718,9 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
                     title: _title,
                     status: _status,
                     busy: _busy,
+                    cameraReady: _localStream != null,
                     onTitle: (v) => setState(() => _title = v),
+                    onRetryMedia: _boot,
                     onStart: _startLive,
                   ),
                 ),
@@ -633,6 +771,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -643,9 +782,19 @@ class _StartPanel extends StatefulWidget {
   final String title;
   final String status;
   final bool busy;
+  final bool cameraReady;
   final ValueChanged<String> onTitle;
+  final VoidCallback onRetryMedia;
   final VoidCallback onStart;
-  const _StartPanel({required this.title, required this.status, required this.busy, required this.onTitle, required this.onStart});
+  const _StartPanel({
+    required this.title,
+    required this.status,
+    required this.busy,
+    required this.cameraReady,
+    required this.onTitle,
+    required this.onRetryMedia,
+    required this.onStart,
+  });
 
   @override
   State<_StartPanel> createState() => _StartPanelState();
@@ -682,7 +831,33 @@ class _StartPanelState extends State<_StartPanel> {
           TextField(controller: _controller, onChanged: widget.onTitle, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800), textInputAction: TextInputAction.done, decoration: const InputDecoration(labelText: 'Yayın başlığı', labelStyle: TextStyle(color: Colors.white70), hintText: 'BEN CANLI', hintStyle: TextStyle(color: Colors.white38), border: InputBorder.none)),
           Text(widget.status, style: TextStyle(color: Colors.white.withValues(alpha: .56), fontSize: 10, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: widget.busy ? null : widget.onStart, style: FilledButton.styleFrom(backgroundColor: BenTokens.cyan, foregroundColor: BenTokens.ink, padding: const EdgeInsets.symmetric(vertical: 14)), icon: const Icon(Icons.wifi_tethering_rounded), label: Text(widget.busy ? 'Açılıyor…' : 'CANLI YAYINI BAŞLAT'))),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: widget.busy
+                  ? null
+                  : widget.cameraReady
+                      ? widget.onStart
+                      : widget.onRetryMedia,
+              style: FilledButton.styleFrom(
+                backgroundColor: BenTokens.cyan,
+                foregroundColor: BenTokens.ink,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: Icon(
+                widget.cameraReady
+                    ? Icons.wifi_tethering_rounded
+                    : Icons.videocam_rounded,
+              ),
+              label: Text(
+                widget.busy
+                    ? 'Açılıyor…'
+                    : widget.cameraReady
+                        ? 'CANLI YAYINI BAŞLAT'
+                        : 'KAMERA VE MİKROFONU TEKRAR DENE',
+              ),
+            ),
+          ),
         ]),
       );
 }

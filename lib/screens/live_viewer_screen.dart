@@ -83,13 +83,29 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
     var peerRegistered = false;
     try {
       await _loadIceServers();
+      if (!mounted) return;
       if (!_rendererInitialized) {
         await _renderer.initialize();
         _rendererInitialized = true;
+        if (!mounted) return;
       }
-      final result = await _connect.joinLiveSession(widget.liveId, peerId: _peerId);
+      final joiningPeerId = _peerId;
+      final result = await _connect.joinLiveSession(
+        widget.liveId,
+        peerId: joiningPeerId,
+      );
       peerRegistered = true;
-      
+      if (!mounted || joiningPeerId != _peerId) {
+        try {
+          await _connect.leaveLiveSession(
+            widget.liveId,
+            peerId: joiningPeerId,
+          );
+        } catch (_) {}
+        peerRegistered = false;
+        return;
+      }
+
       _hostPeerId = result['host_peer_id']?.toString();
       if (_hostPeerId == null || _hostPeerId!.isEmpty) {
         throw const FormatException('Yayıncı bağlantı kimliği alınamadı.');
@@ -101,11 +117,36 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         'iceServers': _iceServers,
         'sdpSemantics': 'unified-plan',
       });
+      if (!mounted || joiningPeerId != _peerId) {
+        try {
+          await pc.close();
+        } catch (_) {}
+        try {
+          await pc.dispose();
+        } catch (_) {}
+        try {
+          await _connect.leaveLiveSession(
+            widget.liveId,
+            peerId: joiningPeerId,
+          );
+        } catch (_) {}
+        peerRegistered = false;
+        return;
+      }
       _pc = pc;
-      pc.onConnectionState = _updateConnectionStatus;
-      pc.onIceConnectionState = _updateConnectionStatus;
+      pc.onConnectionState = (state) {
+        if (!mounted || !_joined || !identical(_pc, pc)) return;
+        _updateConnectionStatus(state);
+      };
+      pc.onIceConnectionState = (state) {
+        if (!mounted || !_joined || !identical(_pc, pc)) return;
+        _updateConnectionStatus(state);
+      };
       pc.onIceCandidate = (candidate) {
-        if (candidate.candidate == null ||
+        if (!mounted ||
+            !identical(_pc, pc) ||
+            !_joined ||
+            candidate.candidate == null ||
             candidate.candidate!.isEmpty ||
             _hostPeerId == null) {
           return;
@@ -113,6 +154,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         unawaited(_sendSignal('candidate', candidate.toMap()).then((_) {}));
       };
       pc.onTrack = (event) {
+        if (!mounted || !identical(_pc, pc) || !_joined) return;
         if (event.streams.isNotEmpty) {
           _renderer.srcObject = event.streams.first;
           _connectionTimeoutTimer?.cancel();
@@ -226,10 +268,18 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   Future<void> _pollSignals() async {
     if (!_joined || !mounted || _polling) return;
     _polling = true;
+    final pollingPeerId = _peerId;
     try {
-      final result = await _connect.getLiveSignals(widget.liveId, peerId: _peerId);
-      final signals = result['signals'] is List ? result['signals'] as List : const [];
+      final result = await _connect.getLiveSignals(
+        widget.liveId,
+        peerId: pollingPeerId,
+      );
+      if (!mounted || !_joined || pollingPeerId != _peerId) return;
+      final signals = result['signals'] is List
+          ? result['signals'] as List
+          : const [];
       for (final item in signals) {
+        if (!mounted || !_joined || pollingPeerId != _peerId) return;
         if (item is! Map || item['payload'] is! Map) continue;
         final kind = item['kind']?.toString();
         final fromPeer = item['from_peer']?.toString();
@@ -239,7 +289,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
         if (kind == 'candidate') await _handleCandidate(payload);
       }
     } catch (error) {
-      if (error is AppException && error.statusCode == 404 && mounted) {
+      if (!mounted || !_joined || pollingPeerId != _peerId) return;
+      if (error is AppException && error.statusCode == 404) {
         setState(() => _status = 'Yayın sona erdi.');
         await _leave();
         if (mounted) Navigator.pop(context);
@@ -253,20 +304,42 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
 
   Future<void> _handleOffer(Map payload) async {
     final pc = _pc;
-    if (pc == null) return;
-    await pc.setRemoteDescription(RTCSessionDescription(payload['sdp']?.toString(), payload['type']?.toString()));
+    if (pc == null || !_joined || !mounted) return;
+    await pc.setRemoteDescription(
+      RTCSessionDescription(
+        payload['sdp']?.toString(),
+        payload['type']?.toString(),
+      ),
+    );
+    if (!mounted || !_joined || !identical(_pc, pc)) return;
     _remoteDescriptionReady = true;
-    for (final candidate in _pendingCandidates) { try { await pc.addCandidate(candidate); } catch (_) {} }
+    for (final candidate in _pendingCandidates) {
+      if (!mounted || !_joined || !identical(_pc, pc)) return;
+      try {
+        await pc.addCandidate(candidate);
+      } catch (_) {}
+    }
     _pendingCandidates.clear();
-    final answer = await pc.createAnswer({'offerToReceiveAudio': true, 'offerToReceiveVideo': true});
+
+    final answer = await pc.createAnswer({
+      'offerToReceiveAudio': true,
+      'offerToReceiveVideo': true,
+    });
+    if (!mounted || !_joined || !identical(_pc, pc)) return;
     await pc.setLocalDescription(answer);
-    if (_hostPeerId != null) await _sendSignal('answer', (await pc.getLocalDescription())?.toMap() ?? answer.toMap());
+    if (!mounted || !_joined || !identical(_pc, pc)) return;
+    if (_hostPeerId != null) {
+      await _sendSignal(
+        'answer',
+        (await pc.getLocalDescription())?.toMap() ?? answer.toMap(),
+      );
+    }
   }
 
   Future<void> _handleCandidate(Map payload) async {
     final candidate = RTCIceCandidate(payload['candidate']?.toString(), payload['sdpMid']?.toString(), int.tryParse('${payload['sdpMLineIndex'] ?? ''}'));
     final pc = _pc;
-    if (pc == null) return;
+    if (pc == null || !_joined || !mounted) return;
     if (!_remoteDescriptionReady) {
       _pendingCandidates.add(candidate);
       return;
@@ -286,11 +359,20 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
   }
 
   Future<void> _leave() async {
-    if (_joined) { try { await _connect.leaveLiveSession(widget.liveId, peerId: _peerId); } catch (_) {} }
+    final wasJoined = _joined;
+    final leavingPeerId = _peerId;
     _joined = false;
     _connectionTimeoutTimer?.cancel();
     _pollTimer?.cancel();
     _heartbeatTimer?.cancel();
+    if (wasJoined) {
+      try {
+        await _connect.leaveLiveSession(
+          widget.liveId,
+          peerId: leavingPeerId,
+        );
+      } catch (_) {}
+    }
     final pc = _pc;
     _pc = null;
     try { await pc?.close(); } catch (_) {}
