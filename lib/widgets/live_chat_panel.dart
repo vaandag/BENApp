@@ -47,6 +47,8 @@ class _LiveChatPanelState extends State<LiveChatPanel>
   Future<void>? _pendingGiftRestore;
   bool _polling = false;
   bool _rateLimitedPolling = false;
+  bool _connectionIssue = false;
+  int _networkFailures = 0;
 
   @override
   void initState() {
@@ -56,6 +58,14 @@ class _LiveChatPanelState extends State<LiveChatPanel>
     _load();
     _startChatPolling();
   }
+
+  Duration get _connectionRetryInterval => Duration(
+        seconds: _networkFailures == 1
+            ? 12
+            : _networkFailures == 2
+                ? 24
+                : 30,
+      );
 
   void _startChatPolling({
     Duration interval = LiveChatPollingPolicy.normalInterval,
@@ -97,16 +107,17 @@ class _LiveChatPanelState extends State<LiveChatPanel>
       if (!mounted) return;
       final rawMessages = result['messages'] is List ? result['messages'] as List : const [];
       final rawGifts = result['gifts'] is List ? result['gifts'] as List : const [];
+      final recovering = _networkFailures > 0 || _connectionIssue || _rateLimitedPolling;
+      _networkFailures = 0;
       setState(() {
         _messages = rawMessages.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
         _gifts = rawGifts.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
         _hostUserId = int.tryParse('${result['host_user_id'] ?? ''}');
         _loading = false;
+        _connectionIssue = false;
       });
-      if (_rateLimitedPolling) {
-        _rateLimitedPolling = false;
-        _startChatPolling();
-      }
+      if (_rateLimitedPolling) _rateLimitedPolling = false;
+      if (recovering) _startChatPolling();
       if (wasAtBottom && _scroll.hasClients) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scroll.hasClients) {
@@ -120,6 +131,10 @@ class _LiveChatPanelState extends State<LiveChatPanel>
         _startChatPolling(
           interval: LiveChatPollingPolicy.rateLimitedInterval,
         );
+      } else {
+        if (_networkFailures < 3) _networkFailures++;
+        if (mounted) setState(() => _connectionIssue = true);
+        _startChatPolling(interval: _connectionRetryInterval);
       }
       if (mounted && _loading) setState(() => _loading = false);
     } finally {
@@ -139,6 +154,9 @@ class _LiveChatPanelState extends State<LiveChatPanel>
       _input.clear();
       await _load();
     } catch (error) {
+      if (_networkFailures < 3) _networkFailures++;
+      if (mounted) setState(() => _connectionIssue = true);
+      _startChatPolling(interval: _connectionRetryInterval);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Yorum gönderilemedi: $error')),
@@ -694,6 +712,18 @@ class _LiveChatPanelState extends State<LiveChatPanel>
               const Expanded(
                 child: Text('CANLI SOHBET', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
               ),
+              if (_connectionIssue || _rateLimitedPolling)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    _connectionIssue ? 'BAĞLANTI…' : 'YAVAŞLATILDI',
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 8,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               Text('${_messages.length}', style: const TextStyle(color: Colors.white54, fontSize: 10)),
             ],
           ),
