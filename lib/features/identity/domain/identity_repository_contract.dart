@@ -24,5 +24,13 @@ abstract interface class IdentityRepositoryContract {
     required String newPassword,
   });
 
+  Future<void> requestPasswordRecovery({required String email});
+
+  Future<void> completePasswordRecovery({
+    required String email,
+    required String code,
+    required String newPassword,
+  });
+
   Future<void> updateCachedUser(BenUser user);
 }
