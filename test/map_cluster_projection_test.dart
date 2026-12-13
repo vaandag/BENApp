@@ -46,7 +46,7 @@ void main() {
       expect(clusters.expand((cluster) => cluster.values).toSet(), {1, 3});
     });
 
-    test('tightens cluster radius as the camera zooms in', () {
+    test('tightens cluster radius smoothly as the camera zooms in', () {
       expect(
         MapClusterProjection.radiusForZoom(12),
         greaterThan(MapClusterProjection.radiusForZoom(15)),
@@ -55,6 +55,19 @@ void main() {
         MapClusterProjection.radiusForZoom(15),
         greaterThan(MapClusterProjection.radiusForZoom(18)),
       );
+      expect(MapClusterProjection.radiusForZoom(13.999), closeTo(78, .02));
+      expect(MapClusterProjection.radiusForZoom(14), 78);
+      expect(MapClusterProjection.radiusForZoom(14.001), lessThan(78));
+      expect(MapClusterProjection.radiusForZoom(16), 62);
+      expect(MapClusterProjection.radiusForZoom(18), 46);
+
+      var previous = MapClusterProjection.radiusForZoom(12);
+      for (var step = 1; step <= 24; step++) {
+        final zoom = 12 + step * .25;
+        final radius = MapClusterProjection.radiusForZoom(zoom);
+        expect(radius, lessThanOrEqualTo(previous));
+        previous = radius;
+      }
     });
 
 
