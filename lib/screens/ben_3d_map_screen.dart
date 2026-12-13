@@ -460,15 +460,32 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   Future<void> _searchPlaces() async {
     final query = _placeSearchController.text.trim();
     if (query.length < 3) {
+      _discoveryRequestId++;
       setState(() {
+        _selectedPlaceBounds = null;
+        _selectedPlaceName = null;
         _placeSearchNotice = 'Arama için en az 3 karakter yaz.';
         _placeSearchResults = const <WorldPlace>[];
-        _placeSearchPerformed = false;
+        _placeSearchPerformed = true;
+        _visibleDiscoveryMemories = const <Memory>[];
+        _visibleDiscoveryCount = 0;
+        _visibleDiscoverySignature = '';
       });
+      unawaited(_refreshVisibleDiscoveries());
       return;
     }
     if (widget.worldRepository is! WorldPlaceSearchRepositoryContract) {
-      setState(() => _placeSearchNotice = 'Yer arama bu sunucuda etkin değil.');
+      _discoveryRequestId++;
+      setState(() {
+        _selectedPlaceBounds = null;
+        _selectedPlaceName = null;
+        _placeSearchNotice = 'Yer arama bu sunucuda etkin değil.';
+        _placeSearchResults = const <WorldPlace>[];
+        _visibleDiscoveryMemories = const <Memory>[];
+        _visibleDiscoveryCount = 0;
+        _visibleDiscoverySignature = '';
+      });
+      unawaited(_refreshVisibleDiscoveries());
       return;
     }
 
@@ -1116,13 +1133,14 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
                             key: const ValueKey('world-hint'),
                             onTap: _flyToNearestMemory,
                             onExploreAll: _openViewportGallery,
-                            count: _currentViewportMemoryCount,
+                            count: _visibleDiscoveryCount,
                           )
                         : _NearbyMemoriesShelf(
                             key: const ValueKey('nearby-memory-shelf'),
                             memories: _visibleDiscoveryMemories,
                             count: _visibleDiscoveryCount,
                             openingAll: _worldGalleryOpening,
+                            placeName: _selectedPlaceName,
                             onOpenAll: _openViewportGallery,
                             onSelect: (memory) => _selectMemory(memory.id),
                           ))
@@ -3053,6 +3071,7 @@ class _NearbyMemoriesShelf extends StatelessWidget {
   final List<Memory> memories;
   final int count;
   final bool openingAll;
+  final String? placeName;
   final VoidCallback onOpenAll;
   final ValueChanged<Memory> onSelect;
 
@@ -3061,6 +3080,7 @@ class _NearbyMemoriesShelf extends StatelessWidget {
     required this.memories,
     required this.count,
     required this.openingAll,
+    this.placeName,
     required this.onOpenAll,
     required this.onSelect,
   });
@@ -3120,9 +3140,13 @@ class _NearbyMemoriesShelf extends StatelessWidget {
                     size: 16,
                   ),
                   const SizedBox(width: 7),
-                  const Text(
-                    'BU BÖLGEDE KEŞFET',
-                    style: TextStyle(
+                  Text(
+                    placeName?.trim().isNotEmpty == true
+                        ? '${placeName!.toUpperCase()} / KEŞFET'
+                        : 'BU BÖLGEDE KEŞFET',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
