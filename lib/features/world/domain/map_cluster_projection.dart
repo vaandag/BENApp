@@ -125,3 +125,88 @@ final class MapClusterProjection {
     }).toList(growable: false);
   }
 }
+
+
+/// Geographic coordinate used when zooming into a screen-space memory cluster.
+final class MapClusterCoordinate {
+  const MapClusterCoordinate({
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final double latitude;
+  final double longitude;
+}
+
+/// Minimal wrapped-longitude bounds for a cluster camera target.
+///
+/// Longitudes are unwrapped relative to the first valid point before bounds
+/// are calculated, so nearby points on opposite sides of +/-180° stay nearby.
+final class MapClusterCameraTarget {
+  const MapClusterCameraTarget({
+    required this.latitude,
+    required this.longitude,
+    required this.latitudeSpan,
+    required this.longitudeSpan,
+  });
+
+  final double latitude;
+  final double longitude;
+  final double latitudeSpan;
+  final double longitudeSpan;
+
+  bool get isEffectivelySameLocation =>
+      latitudeSpan < 0.00002 && longitudeSpan < 0.00002;
+
+  static MapClusterCameraTarget? fromCoordinates(
+    Iterable<MapClusterCoordinate> input,
+  ) {
+    final coordinates = input.where((point) =>
+        point.latitude.isFinite &&
+        point.longitude.isFinite &&
+        point.latitude >= -90 &&
+        point.latitude <= 90 &&
+        point.longitude >= -180 &&
+        point.longitude <= 180).toList(growable: false);
+    if (coordinates.isEmpty) return null;
+
+    var minLatitude = coordinates.first.latitude;
+    var maxLatitude = coordinates.first.latitude;
+    final referenceLongitude = coordinates.first.longitude;
+    var minLongitude = 0.0;
+    var maxLongitude = 0.0;
+
+    for (var index = 0; index < coordinates.length; index++) {
+      final point = coordinates[index];
+      minLatitude = math.min(minLatitude, point.latitude).toDouble();
+      maxLatitude = math.max(maxLatitude, point.latitude).toDouble();
+
+      var unwrapped = point.longitude - referenceLongitude;
+      while (unwrapped > 180) {
+        unwrapped -= 360;
+      }
+      while (unwrapped < -180) {
+        unwrapped += 360;
+      }
+      if (index == 0) {
+        minLongitude = unwrapped;
+        maxLongitude = unwrapped;
+      } else {
+        minLongitude = math.min(minLongitude, unwrapped).toDouble();
+        maxLongitude = math.max(maxLongitude, unwrapped).toDouble();
+      }
+    }
+
+    final centerLongitude = referenceLongitude +
+        (minLongitude + maxLongitude) / 2;
+    final normalizedLongitude =
+        ((centerLongitude + 180) % 360 + 360) % 360 - 180;
+
+    return MapClusterCameraTarget(
+      latitude: (minLatitude + maxLatitude) / 2,
+      longitude: normalizedLongitude,
+      latitudeSpan: maxLatitude - minLatitude,
+      longitudeSpan: maxLongitude - minLongitude,
+    );
+  }
+}
