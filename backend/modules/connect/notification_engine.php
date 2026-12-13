@@ -61,6 +61,8 @@ function ben_notification_feed(PDO $pdo, int $userId, int $afterId, int $limit):
     unset($item['actor_visible']);
     $items[] = $item;
   }
+  $items = ben_notification_resolve_legacy_targets($pdo, $userId, $items);
+
   return [
     'items' => $items,
     'next_cursor' => $nextCursor,
