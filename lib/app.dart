@@ -80,7 +80,7 @@ class _BENAppState extends State<BENApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'BEN',
-      theme: AppTheme.light()
+      theme: AppTheme.dark()
           .copyWith(pageTransitionsTheme: BENPageTransitionsTheme.value),
       darkTheme: AppTheme.dark()
           .copyWith(pageTransitionsTheme: BENPageTransitionsTheme.value),
