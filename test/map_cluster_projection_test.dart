@@ -225,6 +225,46 @@ void main() {
       expect(target, isNull);
     });
 
+    test('builds a padded local query rectangle for a cluster in Istanbul', () {
+      final target = MapClusterCameraTarget.fromCoordinates(const [
+        MapClusterCoordinate(latitude: 41.0, longitude: 29.0),
+        MapClusterCoordinate(latitude: 41.001, longitude: 29.002),
+      ])!;
+
+      final bounds = target.paddedBounds;
+      expect(bounds.south, lessThan(41.0));
+      expect(bounds.north, greaterThan(41.001));
+      expect(bounds.west, lessThan(29.0));
+      expect(bounds.east, greaterThan(29.002));
+      expect(bounds.crossesAntimeridian, isFalse);
+    });
+
+    test('keeps a selected cluster query bounded across the antimeridian', () {
+      final target = MapClusterCameraTarget.fromCoordinates(const [
+        MapClusterCoordinate(latitude: 10.0, longitude: 179.999),
+        MapClusterCoordinate(latitude: 10.002, longitude: -179.999),
+      ])!;
+
+      final bounds = target.paddedBounds;
+      expect(bounds.west, greaterThan(179));
+      expect(bounds.east, lessThan(-179));
+      expect(bounds.crossesAntimeridian, isTrue);
+      expect(bounds.south, lessThan(10.0));
+      expect(bounds.north, greaterThan(10.002));
+    });
+
+    test('keeps the query box within valid latitude limits near the poles', () {
+      final target = MapClusterCameraTarget.fromCoordinates(const [
+        MapClusterCoordinate(latitude: 89.9998, longitude: 10.0),
+        MapClusterCoordinate(latitude: 89.9999, longitude: 10.001),
+      ])!;
+
+      final bounds = target.paddedBounds;
+      expect(bounds.south, greaterThanOrEqualTo(-90));
+      expect(bounds.north, lessThanOrEqualTo(90));
+      expect(bounds.south, lessThan(bounds.north));
+    });
+
     test('summarizes a mixed cluster without losing its Story and memory counts', () {
       final summary = MapClusterComposition.fromStoryFlags(
         const [true, false, true, false, false, true],

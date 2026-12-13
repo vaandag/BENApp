@@ -701,14 +701,20 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
     if (target == null) return;
 
-    if (target.isEffectivelySameLocation) {
-      _openWorldGallery(tile.memories);
-      return;
-    }
-    if (_zoom >= 18.2) {
-      // At the closest useful zoom, open only the memories represented by this
-      // selected cluster rather than the entire viewport's unrelated results.
-      _openWorldGallery(tile.memories);
+    if (target.isEffectivelySameLocation || _zoom >= 18.2) {
+      // Query the selected cluster's padded geographic bounds so the gallery
+      // is complete and paginated, not limited to the temporary screen sample.
+      final bounds = target.paddedBounds;
+      await _openViewportGallery(
+        boundsOverride: MemoryMapBounds(
+          south: bounds.south,
+          west: bounds.west,
+          north: bounds.north,
+          east: bounds.east,
+        ),
+        title: 'BEN WORLD / KÜME KEŞFİ',
+        fallbackMemories: tile.memories,
+      );
       return;
     }
 
@@ -1547,21 +1553,39 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
   }
 
-  Future<void> _openViewportGallery() async {
-    if (_worldGalleryOpening ||
-        !_showMemoryLayer ||
-        _memoryRepository is! MemoryMapRepositoryContract) {
+  Future<void> _openViewportGallery({
+    MemoryMapBounds? boundsOverride,
+    String? title,
+    List<Memory>? fallbackMemories,
+  }) async {
+    if (_worldGalleryOpening || !_showMemoryLayer) {
+      if (fallbackMemories != null && fallbackMemories.isNotEmpty) {
+        _openWorldGallery(fallbackMemories);
+      }
+      return;
+    }
+    if (_memoryRepository is! MemoryMapRepositoryContract) {
+      if (fallbackMemories != null && fallbackMemories.isNotEmpty) {
+        _openWorldGallery(fallbackMemories);
+      }
       return;
     }
     final controller = _controller;
-    if (controller == null || !_isUsableController(controller)) return;
+    if (controller == null || !_isUsableController(controller)) {
+      if (fallbackMemories != null && fallbackMemories.isNotEmpty) {
+        _openWorldGallery(fallbackMemories);
+      }
+      return;
+    }
 
     final requestId = ++_worldGalleryRequestId;
     setState(() => _worldGalleryOpening = true);
     try {
       final placeBounds = _selectedPlaceBounds;
       MemoryMapBounds bounds;
-      if (placeBounds != null) {
+      if (boundsOverride != null) {
+        bounds = boundsOverride;
+      } else if (placeBounds != null) {
         bounds = MemoryMapBounds(
           south: placeBounds.south,
           west: placeBounds.west,
@@ -1598,9 +1622,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
       setState(() {
         _worldGalleryMemories = page.items;
-        _worldGalleryTitle = _selectedPlaceName?.trim().isNotEmpty == true
-            ? '${_selectedPlaceName!.toUpperCase()} / ANI KEŞFİ'
-            : 'BEN WORLD / ANI KEŞFİ';
+        _worldGalleryTitle = title ??
+            (_selectedPlaceName?.trim().isNotEmpty == true
+                ? '${_selectedPlaceName!.toUpperCase()} / ANI KEŞFİ'
+                : 'BEN WORLD / ANI KEŞFİ');
         _worldGalleryTotalCount = page.totalCount;
         _worldGalleryBounds = bounds;
         _worldGalleryPostType = postType;
@@ -1610,15 +1635,23 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _worldGalleryOpen = page.items.isNotEmpty;
       });
       if (page.items.isEmpty && page.totalCount > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bu bölgedeki anılar şu anda görüntülenemiyor.')),
-        );
+        if (fallbackMemories != null && fallbackMemories.isNotEmpty) {
+          _openWorldGallery(fallbackMemories);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Bu bölgedeki anılar şu anda görüntülenemiyor.')),
+          );
+        }
       }
     } catch (_) {
       if (mounted && requestId == _worldGalleryRequestId) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bölge anıları yüklenemedi. Bağlantını kontrol edip tekrar dene.')),
-        );
+        if (fallbackMemories != null && fallbackMemories.isNotEmpty) {
+          _openWorldGallery(fallbackMemories);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Bölge anıları yüklenemedi. Bağlantını kontrol edip tekrar dene.')),
+          );
+        }
       }
     } finally {
       if (mounted && requestId == _worldGalleryRequestId) {

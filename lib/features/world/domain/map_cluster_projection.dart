@@ -294,6 +294,25 @@ final class MapClusterCoordinate {
 ///
 /// Longitudes are unwrapped relative to the first valid point before bounds
 /// are calculated, so nearby points on opposite sides of +/-180° stay nearby.
+/// Geographic search rectangle around a map cluster. west > east means
+/// the rectangle crosses the antimeridian, matching MemoryMapBounds semantics.
+final class MapClusterBounds {
+  const MapClusterBounds({
+    required this.south,
+    required this.west,
+    required this.north,
+    required this.east,
+  });
+
+  final double south;
+  final double west;
+  final double north;
+  final double east;
+
+  bool get crossesAntimeridian => west > east;
+}
+
+/// Geographic extent and camera target for a screen-space cluster.
 final class MapClusterCameraTarget {
   const MapClusterCameraTarget({
     required this.latitude,
@@ -309,6 +328,43 @@ final class MapClusterCameraTarget {
 
   bool get isEffectivelySameLocation =>
       latitudeSpan < 0.00002 && longitudeSpan < 0.00002;
+
+  /// Expands small clusters by roughly 25 metres and larger clusters by 12%.
+  /// This gives the server a bounded, paginatable area for the selected group.
+  /// Longitude padding is adjusted for latitude and wrapped at +/-180 degrees.
+  MapClusterBounds get paddedBounds {
+    const minimumLatitudePadding = 0.00025;
+    final latitudePadding = math.max(
+      latitudeSpan * .12,
+      minimumLatitudePadding,
+    ).toDouble();
+    final longitudeScale = math.cos(latitude * math.pi / 180)
+        .abs()
+        .clamp(.01, 1.0)
+        .toDouble();
+    final longitudePadding = math.max(
+      longitudeSpan * .12,
+      minimumLatitudePadding / longitudeScale,
+    ).toDouble();
+
+    double normalizeLongitude(double value) =>
+        ((value + 180) % 360 + 360) % 360 - 180;
+
+    return MapClusterBounds(
+      south: (latitude - latitudeSpan / 2 - latitudePadding)
+          .clamp(-90.0, 90.0)
+          .toDouble(),
+      west: normalizeLongitude(
+        longitude - longitudeSpan / 2 - longitudePadding,
+      ),
+      north: (latitude + latitudeSpan / 2 + latitudePadding)
+          .clamp(-90.0, 90.0)
+          .toDouble(),
+      east: normalizeLongitude(
+        longitude + longitudeSpan / 2 + longitudePadding,
+      ),
+    );
+  }
 
   static MapClusterCameraTarget? fromCoordinates(
     Iterable<MapClusterCoordinate> input,
