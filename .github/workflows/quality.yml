@@ -81,6 +81,8 @@ jobs:
         run: php backend/tests/schema_migration_test.php
       - name: PHP social search
         run: php backend/tests/social_search_test.php
+      - name: PHP social profile privacy
+        run: php backend/tests/social_profile_privacy_test.php
       - name: PHP World regions
         run: php backend/tests/world_region_test.php
       - name: PHP World place search
