@@ -1658,12 +1658,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
       return;
     }
+    final adsRepository = repository as WorldMapAdsRepositoryContract;
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
     final requestId = ++_mapAdsRequestId;
     try {
       final bounds = await controller.getVisibleRegion();
-      final ads = await repository.listMapAds(
+      final ads = await adsRepository.listMapAds(
         south: bounds.southwest.latitude,
         west: bounds.southwest.longitude,
         north: bounds.northeast.latitude,
