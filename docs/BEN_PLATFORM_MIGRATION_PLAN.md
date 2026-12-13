@@ -1,8 +1,8 @@
 # BEN Platform — Incremental Migration Plan
 
-**Current implementation:** V367 on `ui/ben-design-system-v1`  
-**Latest status:** `docs/BEN_PLATFORM_V367_STATUS.md`  
-**Latest verified quality gate:** V367 Quality Gate #344 (`49133939420`) passed PHP syntax, all configured backend behavior tests (including public profile privacy), Flutter Analyze and Flutter Tests.
+**Current implementation:** V368 on `ui/ben-design-system-v1`  
+**Latest status:** `docs/BEN_PLATFORM_V368_STATUS.md`  
+**Latest verified quality gate:** V368 Quality Gate #352 (`49134487042`) passed PHP syntax, all configured backend behavior tests (including profile privacy and live ICE configuration), Flutter Analyze and Flutter Tests.
 
 ## Stage 0 — Baseline and guardrails
 
@@ -149,3 +149,13 @@ Latest quality verification: V362 run #145 (47326393082) passed PHP syntax, API 
 - Live-stream release dependency: the API supports coturn REST credentials through `BEN_TURN_URLS` and `BEN_TURN_SHARED_SECRET`; without these it returns public STUN servers only, which can fail across some NAT/network combinations. Confirm production TURN configuration and two-device connectivity before launch.
 - Password recovery release dependency: configure `BEN_RESEND_API_KEY` and `BEN_MAIL_FROM` with a verified sender in the production PHP environment. Without them, recovery requests fail closed with HTTP 503 rather than pretending an email was sent.
 - Store distribution remains separate from SideStore testing: the current iOS workflow creates an unsigned IPA, and the Android workflow creates a debug APK. App Store / Google Play release builds need signing and store-specific configuration.
+
+
+## Latest implementation increments — V368
+
+- V368: Extracted live ICE configuration into a deterministic, testable server helper.
+- V368: Validates and de-duplicates configured `turn:`/`turns:` URLs, rejects malformed ports/schemes, retains public STUN fallback, and creates one-hour per-user coturn REST credentials.
+- V368: Shared TURN secret remains server-side; when URLs or secret are missing/invalid, the API safely returns STUN-only configuration and `turn_available=false`.
+- V368: Added `backend/tests/live_ice_config_test.php` for URL filtering, duplicate removal, time-scoped username, HMAC signature, missing secret, invalid URLs and secret non-disclosure.
+- V368: Quality Gate #352 (`49134487042`) passed PHP syntax, backend behavior tests, Flutter Analyze and Flutter Tests.
+- Production still needs a reachable TURN service and `BEN_TURN_URLS` / `BEN_TURN_SHARED_SECRET` configured in the PHP environment. Passing the configuration test does not prove relay connectivity; a two-device test across separate networks remains mandatory.
