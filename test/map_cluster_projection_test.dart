@@ -106,6 +106,41 @@ void main() {
       expect(reversedGroups, forwardGroups);
     });
 
+    test('keeps nearby cluster camera targets together across the date line', () {
+      final target = MapClusterCameraTarget.fromCoordinates(const [
+        MapClusterCoordinate(latitude: 10.0, longitude: 179.999),
+        MapClusterCoordinate(latitude: 10.002, longitude: -179.999),
+      ]);
+
+      expect(target, isNotNull);
+      expect(target!.latitude, closeTo(10.001, 0.000001));
+      expect(target.longitude.abs(), closeTo(180, 0.001));
+      expect(target.longitudeSpan, closeTo(0.002, 0.000001));
+      expect(target.isEffectivelySameLocation, isFalse);
+    });
+
+    test('normalizes ordinary cluster longitudes and detects a single location', () {
+      final target = MapClusterCameraTarget.fromCoordinates(const [
+        MapClusterCoordinate(latitude: 41.0, longitude: 29.0),
+        MapClusterCoordinate(latitude: 41.0, longitude: 29.0),
+      ]);
+
+      expect(target, isNotNull);
+      expect(target!.latitude, 41);
+      expect(target.longitude, 29);
+      expect(target.isEffectivelySameLocation, isTrue);
+    });
+
+    test('ignores invalid coordinates and returns null when none remain', () {
+      final target = MapClusterCameraTarget.fromCoordinates(const [
+        MapClusterCoordinate(latitude: double.nan, longitude: 29),
+        MapClusterCoordinate(latitude: 95, longitude: 29),
+        MapClusterCoordinate(latitude: 41, longitude: 190),
+      ]);
+
+      expect(target, isNull);
+    });
+
     test('rejects an invalid cluster radius', () {
       expect(
         () => MapClusterProjection.cluster<int>(const [], radius: 0),
