@@ -40,6 +40,117 @@ final class MapClusterProjection {
     return 104;
   }
 
+
+
+  /// Merges screen-space markers whose rendered cards would overlap.
+  ///
+  /// A single memory uses the larger preview-card footprint; any group uses
+  /// the compact cluster-tile footprint. Repeating after each merge accounts
+  /// for the fact that a merged group's new center may collide with another
+  /// marker even when its original members did not.
+  static List<MapProjectedCluster<T>> declutter<T>(
+    Iterable<MapProjectedCluster<T>> input, {
+    required double singleHalfWidth,
+    required double singleHalfHeight,
+    required double clusterHalfWidth,
+    required double clusterHalfHeight,
+    double spacing = 8,
+  }) {
+    final dimensions = [
+      singleHalfWidth,
+      singleHalfHeight,
+      clusterHalfWidth,
+      clusterHalfHeight,
+      spacing,
+    ];
+    if (dimensions.any((value) => !value.isFinite) ||
+        singleHalfWidth <= 0 ||
+        singleHalfHeight <= 0 ||
+        clusterHalfWidth <= 0 ||
+        clusterHalfHeight <= 0 ||
+        spacing < 0) {
+      throw ArgumentError('Kart ölçüleri ve boşluk değerleri geçerli olmalı.');
+    }
+
+    var clusters = input.toList(growable: false);
+    if (clusters.length < 2) return clusters;
+
+    while (true) {
+      final parents = List<int>.generate(clusters.length, (index) => index);
+      final ranks = List<int>.filled(clusters.length, 0);
+
+      int find(int value) {
+        var root = value;
+        while (parents[root] != root) {
+          root = parents[root];
+        }
+        while (parents[value] != value) {
+          final next = parents[value];
+          parents[value] = root;
+          value = next;
+        }
+        return root;
+      }
+
+      void union(int first, int second) {
+        var rootA = find(first);
+        var rootB = find(second);
+        if (rootA == rootB) return;
+        if (ranks[rootA] < ranks[rootB]) {
+          final swap = rootA;
+          rootA = rootB;
+          rootB = swap;
+        }
+        parents[rootB] = rootA;
+        if (ranks[rootA] == ranks[rootB]) ranks[rootA]++;
+      }
+
+      double halfWidth(MapProjectedCluster<T> cluster) =>
+          cluster.isCluster ? clusterHalfWidth : singleHalfWidth;
+      double halfHeight(MapProjectedCluster<T> cluster) =>
+          cluster.isCluster ? clusterHalfHeight : singleHalfHeight;
+
+      for (var first = 0; first < clusters.length; first++) {
+        final a = clusters[first];
+        for (var second = first + 1; second < clusters.length; second++) {
+          final b = clusters[second];
+          final overlapX = (a.centerX - b.centerX).abs() <
+              halfWidth(a) + halfWidth(b) + spacing;
+          final overlapY = (a.centerY - b.centerY).abs() <
+              halfHeight(a) + halfHeight(b) + spacing;
+          if (overlapX && overlapY) union(first, second);
+        }
+      }
+
+      final groups = <int, List<MapProjectedCluster<T>>>{};
+      for (var index = 0; index < clusters.length; index++) {
+        (groups[find(index)] ??= <MapProjectedCluster<T>>[]).add(clusters[index]);
+      }
+      if (groups.length == clusters.length) {
+        return List<MapProjectedCluster<T>>.unmodifiable(clusters);
+      }
+
+      clusters = groups.values.map((group) {
+        final values = <T>[];
+        var weightedX = 0.0;
+        var weightedY = 0.0;
+        var weightTotal = 0;
+        for (final cluster in group) {
+          values.addAll(cluster.values);
+          final weight = cluster.values.length;
+          weightedX += cluster.centerX * weight;
+          weightedY += cluster.centerY * weight;
+          weightTotal += weight;
+        }
+        return MapProjectedCluster<T>(
+          values: List<T>.unmodifiable(values),
+          centerX: weightedX / weightTotal,
+          centerY: weightedY / weightTotal,
+        );
+      }).toList(growable: false);
+    }
+  }
+
   /// Uses a screen-space spatial hash and connected components rather than
   /// first-anchor grouping. Nearby points cannot be split by iteration order.
   static List<MapProjectedCluster<T>> cluster<T>(
