@@ -89,7 +89,9 @@ class _LiveChatPanelState extends State<LiveChatPanel>
       _startChatPolling(
         interval: _rateLimitedPolling
             ? LiveChatPollingPolicy.rateLimitedInterval
-            : LiveChatPollingPolicy.normalInterval,
+            : (_networkFailures > 0
+                ? _connectionRetryInterval
+                : LiveChatPollingPolicy.normalInterval),
       );
     } else {
       _pollTimer?.cancel();
