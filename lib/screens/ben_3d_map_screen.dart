@@ -3185,6 +3185,7 @@ class _WorldMemoryTile extends StatelessWidget {
         : 'BEN anısı';
     final kind = memory.isStory ? 'Story' : 'Kalıcı anı';
     final owner = personal ? 'Kişisel' : 'Keşif';
+
     return Semantics(
       button: true,
       label: '$kind. $title. $owner harita anısı.',
@@ -3195,114 +3196,148 @@ class _WorldMemoryTile extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, .001)
-          ..rotateX(-.045)
-          ..rotateY(.035),
-        child: Container(
-          width: 92,
-          height: 106,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [accent.withValues(alpha: .95), BenTokens.panel, accent.withValues(alpha: .55)],
-            ),
-            boxShadow: [
-              BoxShadow(color: accent.withValues(alpha: .28), blurRadius: 18, spreadRadius: 1, offset: const Offset(0, 8)),
-              const BoxShadow(color: Colors.black87, blurRadius: 12, offset: Offset(0, 7)),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (memory.hasPhoto)
-                  Image.file(
-                    memory.photo!,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => _fallback(accent),
-                  )
-                else if (memory.type == MemoryType.photo &&
-                    memory.mediaUrl?.trim().isNotEmpty == true)
-                  Image.network(
-                    mediaRepository.resolveProtectedMedia(memory.mediaUrl!).uri.toString(),
-                    headers: mediaRepository.resolveProtectedMedia(memory.mediaUrl!).headers,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => _fallback(accent),
-                  )
-                else
-                  _fallback(accent),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x08000000), Color(0xE800080D)],
-                      stops: [.24, 1],
-                    ),
-                  ),
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, .001)
+              ..rotateX(-.045)
+              ..rotateY(.035),
+            child: Container(
+              width: 92,
+              height: 106,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    accent.withValues(alpha: .95),
+                    BenTokens.panel,
+                    accent.withValues(alpha: .55),
+                  ],
                 ),
-                Positioned(
-                  top: 6,
-                  left: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xD9071117),
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: accent.withValues(alpha: .65)),
-                    ),
-                    child: Text(
-                      memory.isStory ? 'STORY' : 'ANI',
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 7,
-                        letterSpacing: .35,
-                        fontWeight: FontWeight.w900,
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: .28),
+                    blurRadius: 18,
+                    spreadRadius: 1,
+                    offset: const Offset(0, 8),
+                  ),
+                  const BoxShadow(
+                    color: Colors.black87,
+                    blurRadius: 12,
+                    offset: Offset(0, 7),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (memory.hasPhoto)
+                      Image.file(
+                        memory.photo!,
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => _fallback(accent),
+                      )
+                    else if (memory.type == MemoryType.photo &&
+                        memory.mediaUrl?.trim().isNotEmpty == true)
+                      Image.network(
+                        mediaRepository
+                            .resolveProtectedMedia(memory.mediaUrl!)
+                            .uri
+                            .toString(),
+                        headers: mediaRepository
+                            .resolveProtectedMedia(memory.mediaUrl!)
+                            .headers,
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => _fallback(accent),
+                      )
+                    else
+                      _fallback(accent),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0x08000000),
+                            Color(0xE800080D),
+                          ],
+                          stops: [.24, 1],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                Positioned(
-                  top: 7,
-                  right: 7,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      shape: BoxShape.circle,
-                      boxShadow: [BoxShadow(color: accent.withValues(alpha: .8), blurRadius: 8)],
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xD9071117),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: accent.withValues(alpha: .65),
+                          ),
+                        ),
+                        child: Text(
+                          memory.isStory ? 'STORY' : 'ANI',
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 7,
+                            letterSpacing: .35,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                Positioned(
-                  left: 7,
-                  right: 7,
-                  bottom: 7,
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      height: 1.1,
-                      fontWeight: FontWeight.w900,
-                      shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
+                    Positioned(
+                      top: 7,
+                      right: 7,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withValues(alpha: .8),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      left: 7,
+                      right: 7,
+                      bottom: 7,
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          height: 1.1,
+                          fontWeight: FontWeight.w900,
+                          shadows: [
+                            Shadow(color: Colors.black87, blurRadius: 6),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
           ),
         ),
       ),
