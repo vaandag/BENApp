@@ -48,6 +48,36 @@ function ben_dispatch_economy_routes(
     ben_json(ben_get_creator_earnings($pdo, $uid, $limit));
   }
 
+  if ($path === 'coins/products' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'coin-products-user:'.$uid, 120, 3600);
+    ben_json([
+      'packages' => ben_coin_package_catalog(),
+      'purchases_enabled' => false,
+      'message' => 'Mağaza satın alma doğrulaması tamamlanana kadar jeton yükleme kapalıdır.',
+    ]);
+  }
+
+  if ($path === 'coins/wallet' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'coin-wallet-user:'.$uid, 120, 3600);
+    try {
+      ben_json(ben_get_coin_wallet($pdo, $uid));
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error($error->getMessage(), $status >= 400 && $status <= 599 ? $status : 422, 'WALLET_UNAVAILABLE');
+    }
+  }
+
+  if ($path === 'coins/purchases/verify' && $method === 'POST') {
+    ben_require_user_id($pdo);
+    ben_error(
+      'Mağaza satın alma doğrulaması henüz yapılandırılmadı. Jeton bakiyeniz değiştirilmedi.',
+      503,
+      'IAP_VERIFICATION_NOT_CONFIGURED'
+    );
+  }
+
   if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     ben_enforce_rate_limit($pdo, 'live-gift-user:'.$uid, 90, 3600);
