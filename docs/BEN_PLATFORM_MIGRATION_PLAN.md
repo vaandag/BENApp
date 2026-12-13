@@ -159,3 +159,6 @@ Latest quality verification: V362 run #145 (47326393082) passed PHP syntax, API 
 - V368: Added `backend/tests/live_ice_config_test.php` for URL filtering, duplicate removal, time-scoped username, HMAC signature, missing secret, invalid URLs and secret non-disclosure.
 - V368: Quality Gate #352 (`49134487042`) passed PHP syntax, backend behavior tests, Flutter Analyze and Flutter Tests.
 - Production still needs a reachable TURN service and `BEN_TURN_URLS` / `BEN_TURN_SHARED_SECRET` configured in the PHP environment. Passing the configuration test does not prove relay connectivity; a two-device test across separate networks remains mandatory.
+
+- V368 release audit: Android `targetSdk=36` is aligned with Google Play's current Android 16/API 36 requirement for new apps; iOS deployment target is 15.5 and usage descriptions are present. The iOS project bundle ID is still a placeholder (`com.example.mobile`) while Android uses `com.ben.app`; reserve the final Apple identifier before store submission.
+- V368: Added an iOS workflow preflight that requires Xcode 26+ and iOS 26 SDK+, matching Apple's current App Store Connect upload baseline. The workflow still emits an unsigned SideStore IPA and does not perform App Store signing.
