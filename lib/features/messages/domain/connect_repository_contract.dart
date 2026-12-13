@@ -96,6 +96,11 @@ abstract interface class ConnectRepositoryContract {
     int liveId, {
     required String peerId,
   });
+  Future<int> ackLiveSignals(
+    int liveId, {
+    required String peerId,
+    required List<int> signalIds,
+  });
   Future<void> sendLiveSignal(
     int liveId, {
     required String fromPeer,
