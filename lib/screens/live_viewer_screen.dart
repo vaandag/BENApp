@@ -190,6 +190,9 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> with WidgetsBinding
         if (event.streams.isNotEmpty) {
           _renderer.srcObject = event.streams.first;
           _connectionTimeoutTimer?.cancel();
+          _reconnectTimer?.cancel();
+          _reconnectTimer = null;
+          _reconnectAttempts = 0;
           if (mounted) {
             setState(() {
               _status = 'CANLI bağlantısı kuruldu';
@@ -355,7 +358,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> with WidgetsBinding
       await _join();
     } finally {
       _reconnecting = false;
-      if (mounted && _isForeground && !_joined && !_liveEnded) {
+      if (mounted && _isForeground && (!_joined || _failureMessage != null) && !_liveEnded) {
         _scheduleReconnect();
       }
     }
