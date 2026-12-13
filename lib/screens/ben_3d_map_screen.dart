@@ -66,7 +66,7 @@ class Ben3DMapScreen extends StatefulWidget {
   });
 
   @override
-  State<Ben3DMapScreen> createState() => _Ben3DMapScreenState();
+  State<Ben3DMapScreen> createState() => Ben3DMapScreenState();
 }
 
 class Ben3DMapScreenState extends State<Ben3DMapScreen>
@@ -614,6 +614,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _discoveryRequestId++;
     _worldGalleryRequestId++;
     setState(() {
+      _placeSearchExpanded = false;
       _selectedMemory = null;
       _selectedPlaceBounds = place.bounds;
       _selectedPlaceName = place.name;
@@ -1087,13 +1088,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             ),
-          if (!widget.profilePreview)
+          if (!widget.profilePreview && !_placeSearchExpanded)
             Positioned(
               left: 14,
               top: widget.embedded ? 112 : 74,
               child: _MapPinLegend(regionName: _currentRegionLabel),
             ),
-          if (!widget.profilePreview)
+          if (!widget.profilePreview && !_placeSearchExpanded)
             Positioned(
               left: 14,
               right: 68,
