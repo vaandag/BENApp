@@ -174,11 +174,6 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         _MapContentFilter.memories => 'memory',
       };
 
-  int get _currentViewportMemoryCount =>
-      _viewportQuerySucceeded && _viewportQueryPostType == _currentMapPostType
-          ? _viewportMemoryCount
-          : _locatedMemories.length;
-
   List<Memory> get _mapMemories => switch (_contentFilter) {
         _MapContentFilter.all => _locatedMemories,
         _MapContentFilter.stories =>
