@@ -7,15 +7,15 @@
 
 ## 1. Uygulamanın mevcut kapsamı
 
-Denetim anında dalda 489 dosya bulunuyordu. Bunların içinde:
+Güncel kaynak envanterinde 493 dosya bulunuyor. Denetimin ilk envanteri 489 dosyaydı; bu belge oluşturulduktan sonra denetim testleri ve bildirim hedef çözümleyicisi eklendi. Bunların içinde:
 
 | Alan | Kaynak envanteri |
 |---|---:|
 | Flutter ekran dosyası | 36 |
-| \`lib/features\` altındaki Dart dosyası | 37 |
+| \`lib/features\` altındaki Dart dosyası | 38 |
 | Backend modülü | 10 |
 | PHP test dosyası | 26 |
-| Flutter test dosyası | 33 |
+| Flutter test dosyası | 35 |
 
 Bu envanter dosya sayısıdır; tamamlanma yüzdesi veya her ekranın kabul testinden geçtiği anlamına gelmez.
 
@@ -72,8 +72,8 @@ Backend tarafında SQLite tabanlı şema/migrasyon sistemi ve modül testleri va
 
 Denetim başlangıç commit'i \`f755185\` için GitHub Actions Quality Gate çalışması \`49170231714\` başarılıydı. Çalışma; PHP sözdizimi ve seçilmiş PHP davranış testlerini, Flutter Analyze ve Flutter test paketini çalıştırır.
 
-- Başarılı çalışma: [GitHub Actions 49170231714](https://github.com/vaandag/BENApp/actions/runs/49170231714)
-- Test paketi, kaynak ağacındaki 26 PHP ve 33 Flutter test dosyasını kapsayacak şekilde yapılandırılmıştır.
+- En güncel başarılı çalışma: [GitHub Actions 49173500116](https://github.com/vaandag/BENApp/actions/runs/49173500116) — commit a899bf0.
+- Test paketi, kaynak ağacındaki 26 PHP ve 35 Flutter test dosyasını kapsayacak şekilde yapılandırılmıştır.
 - CI başarısı gerçek cihaz kamerası/mikrofonu, App Store imza/dağıtımı, TURN relay erişimi, üretim backend deploy'u veya performans yükünü kanıtlamaz.
 
 ## 4. Önemli tutarlılık ve kullanılabilirlik bulguları
@@ -104,11 +104,18 @@ Mevcut akış yönetici tarafından gerçek işletme koordinatı girilmesi, tasl
 
 ### P2 — Erişilebilirlik genel kabul testi tamamlanmış değil
 
-Klavye/ekran okuyucu, metin büyütme, kontrast, büyük dokunma hedefi ve harita üzerindeki özel etkileşimlerin tümü için bütün uygulamayı kapsayan bir erişilebilirlik kabul testi henüz yoktur. Bu denetimde ana ve ikincil navigasyonun seçili sekme/düğme semantiği ile harita anı/yoğunluk/reklam etiketleri iyileştirilmektedir; bu, tam WCAG veya mağaza erişilebilirlik onayı değildir.
+Bu dilimde ana ve ikincil navigasyona sekme adı/seçili durumu semantiği eklendi; yeni anı oluştur düğmesi ekran okuyucu adı ve eylemi aldı. Harita tekil anı pinleri, yoğunluk baloncukları ve sponsorlu işletme baloncukları da okunabilir ad/hint ve düğme eylemi taşıyor. Kümelerde bu semantik zaten vardı. test/ben_navigation_accessibility_test.dart alt menünün ad ve seçili durumunu doğrular.
 
-### P2 — Bildirim hedeflerinin uçtan uca kaynağı doğrulanmalı
+Klavye/ekran okuyucu, metin büyütme, kontrast, büyük dokunma hedefi ve harita dışındaki tüm özel kart/menü etkileşimlerini kapsayan bütün-uygulama kabul testi hâlâ gereklidir. Bu iyileştirmeler tam WCAG veya mağaza erişilebilirlik onayı değildir.
 
-İstemcide bildirim türleri bellek, kullanıcı, mesaj, canlı oda ve duyuru gibi hedeflere ayrılır. Bununla birlikte her bildirim üreticisinin \`target_type\` ve \`target_id\` alanlarını doğru doldurduğu, her kaynak türü için gerçek hesaplarla test edilmelidir.
+### P2 — Bildirimlerin kaynak-hedef sözleşmesi ve cihaz testi tamamlanmalı
+
+- NotificationDestination.fromNotification artık bildirim türü ve eski alan adlarını tek domain kuralında çözümler: beğeni, yorum, yorum yanıtı, yorum beğenisi, takip, mesaj, canlı hediye, duyuru ve eksik hedef.
+- test/notification_destination_test.dart bu hedef türlerini, eski alan adlarını ve eksik/bozuk kimlik fallback'ini doğrular.
+- Backend bildirim üreticileri incelendi: takip bildirimi kullanıcı hedefini, mesaj bildirimi gönderen hesabı, canlı hediye bildirimi canlı yayın kimliğini taşır; yorum üreticileri de anı ve yorum kimliğini kaydeder.
+- Backend'deki bildirim ve yorum testleri kaynak olayların target alanlarını doğrular.
+
+Kalan iş: her gerçek bildirim üreticisi → API feed → bildirim listesi → hedef ekran akışını iki hesapla uçtan uca çalıştırmak. Bu denetimde gerçek push teslimi veya fiziksel cihaz navigasyonu test edilmedi.
 
 ## 5. Yayın öncesi kabul listesi
 
@@ -137,7 +144,7 @@ Klavye/ekran okuyucu, metin büyütme, kontrast, büyük dokunma hedefi ve harit
 
 1. Koyu BEN görünümünü tek ve tutarlı tema olarak koru; tam açık tema ayrı bir tasarım projesi olarak ele alınmalı.
 2. Erişilebilirlik etiketlerini ana ekranın dışındaki tüm özel kartlara, menülere ve harita kontrollerine genişlet.
-3. Bildirim türleri için uçtan uca hedef navigasyon test matrisi ekle.
+3. Bildirim kaynaklarını iki gerçek hesapla uçtan uca hedef ekranlara bağlayıp cihaz kabul testlerini tamamla.
 4. Haritada ülke sınırları/merkezleri, şehir bounds ve yer/anı kümesi sıralamasını veri sağlayıcısının gerçek kapsamına göre iyileştir.
 5. Canlı yayın ve medya için iki cihazlı iOS/Android kabul testleri oluştur.
 6. Reklam için ticari doğrulama, bütçe/ödeme ve performans raporlamasını ayrı bir ürün alanı olarak tasarla.
