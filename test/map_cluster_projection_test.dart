@@ -106,6 +106,90 @@ void main() {
       expect(reversedGroups, forwardGroups);
     });
 
+    test('declutters preview cards using their rendered footprint', () {
+      final original = [
+        const MapProjectedCluster<String>(
+          values: ['A'],
+          centerX: 100,
+          centerY: 100,
+        ),
+        const MapProjectedCluster<String>(
+          values: ['B'],
+          centerX: 180,
+          centerY: 100,
+        ),
+        const MapProjectedCluster<String>(
+          values: ['C'],
+          centerX: 360,
+          centerY: 100,
+        ),
+      ];
+
+      final safe = MapClusterProjection.declutter(
+        original,
+        singleHalfWidth: 46,
+        singleHalfHeight: 53,
+        clusterHalfWidth: 35,
+        clusterHalfHeight: 35,
+        spacing: 8,
+      );
+
+      expect(safe, hasLength(2));
+      expect(safe.expand((cluster) => cluster.values).toSet(), {'A', 'B', 'C'});
+      final merged = safe.singleWhere((cluster) => cluster.isCluster);
+      expect(merged.values.toSet(), {'A', 'B'});
+      expect(merged.centerX, 140);
+      expect(merged.centerY, 100);
+    });
+
+    test('rechecks collisions after a merge moves the cluster center', () {
+      final input = [
+        const MapProjectedCluster<int>(values: [1], centerX: 0, centerY: 0),
+        const MapProjectedCluster<int>(values: [2], centerX: 80, centerY: 0),
+        const MapProjectedCluster<int>(values: [3], centerX: 155, centerY: 0),
+      ];
+
+      final safe = MapClusterProjection.declutter(
+        input,
+        singleHalfWidth: 46,
+        singleHalfHeight: 53,
+        clusterHalfWidth: 35,
+        clusterHalfHeight: 35,
+        spacing: 8,
+      );
+
+      expect(safe, hasLength(1));
+      expect(safe.single.values.toSet(), {1, 2, 3});
+    });
+
+    test('does not merge cards separated outside the vertical collision range', () {
+      final safe = MapClusterProjection.declutter(
+        const [
+          MapProjectedCluster<int>(values: [1], centerX: 100, centerY: 100),
+          MapProjectedCluster<int>(values: [2], centerX: 100, centerY: 230),
+        ],
+        singleHalfWidth: 46,
+        singleHalfHeight: 53,
+        clusterHalfWidth: 35,
+        clusterHalfHeight: 35,
+      );
+
+      expect(safe, hasLength(2));
+    });
+
+    test('rejects invalid declutter dimensions', () {
+      expect(
+        () => MapClusterProjection.declutter<int>(
+          const [],
+          singleHalfWidth: 0,
+          singleHalfHeight: 53,
+          clusterHalfWidth: 35,
+          clusterHalfHeight: 35,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('keeps nearby cluster camera targets together across the date line', () {
       final target = MapClusterCameraTarget.fromCoordinates(const [
         MapClusterCoordinate(latitude: 10.0, longitude: 179.999),
