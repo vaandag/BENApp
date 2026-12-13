@@ -94,3 +94,13 @@ APK/IPA creation and physical-device execution remain user-started.
 - Added regression coverage for map card decluttering, live peer recovery decisions, empty uploads and oversized image/audio/video files.
 - Quality Gate #469 passed on `c152f91419d5f3040c845612a7e1e471499aaa8e`: PHP syntax and backend tests, Flutter Analyze and the full Flutter test suite. Run: https://github.com/vaandag/BENApp/actions/runs/49154139286
 - No production WSL deployment or physical-device verification was performed. The user retains control of APK/IPA builds and device tests.
+
+
+## Map discoverability and cross-platform launcher identity — 13 December 2026
+
+- The map's place-search field is no longer permanently displayed inside the embedded map. The shared BEN top-bar search action now opens a compact, dismissible place-search panel; selecting a result closes the panel. The map's content filters and region legend are hidden while the search panel is expanded to prevent stacked controls from covering one another.
+- Density glows are suppressed where they collide with a projected memory card or cluster marker, reducing duplicate visual signals in dense areas.
+- Memory clusters retain zoom-aware screen-space grouping and now use a clearer circular/hexagonal count marker with a 70 dp touch target, semantic button label/hint, and tooltip for accessibility.
+- Android launcher density resources now use the exact same source image blob as iOS `Icon-App-1024x1024@1x.png` (`59296adf13b927f73023545eab4eec8cb59faea0`). This aligns the underlying brand artwork; Android launchers may still apply their platform-specific icon mask.
+- Quality Gate #475 passed on `980df24014970baa640853712385a2bfc39e4429`: PHP syntax/backend tests, Flutter Analyze and the full Flutter test suite. Run: https://github.com/vaandag/BENApp/actions/runs/49157084325
+- The Android launcher icon has been aligned in source but still needs the user-controlled Android build and home-screen check. No APK was built in this work.
