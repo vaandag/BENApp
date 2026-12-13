@@ -28,6 +28,47 @@ final class MapProjectedCluster<T> {
   bool get isCluster => values.length > 1;
 }
 
+/// A compact, testable summary of Story and permanent-memory content in a
+/// visible map cluster. It describes the existing memories; it never changes
+/// ownership, visibility or the canonical Memory records.
+final class MapClusterComposition {
+  const MapClusterComposition({
+    required this.storyCount,
+    required this.permanentMemoryCount,
+  });
+
+  final int storyCount;
+  final int permanentMemoryCount;
+
+  int get totalCount => storyCount + permanentMemoryCount;
+  bool get isMixed => storyCount > 0 && permanentMemoryCount > 0;
+
+  String get accessibilityLabel {
+    if (isMixed) {
+      return '$totalCount anı: $storyCount Story ve $permanentMemoryCount Kalıcı Anı';
+    }
+    if (storyCount > 0) return '$totalCount Story';
+    if (permanentMemoryCount > 0) return '$totalCount Kalıcı Anı';
+    return 'Boş harita kümesi';
+  }
+
+  static MapClusterComposition fromStoryFlags(Iterable<bool> storyFlags) {
+    var stories = 0;
+    var permanent = 0;
+    for (final isStory in storyFlags) {
+      if (isStory) {
+        stories++;
+      } else {
+        permanent++;
+      }
+    }
+    return MapClusterComposition(
+      storyCount: stories,
+      permanentMemoryCount: permanent,
+    );
+  }
+}
+
 /// Zoom-aware spatial grouping for dense BEN memory markers.
 final class MapClusterProjection {
   const MapClusterProjection._();

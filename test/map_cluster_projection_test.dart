@@ -225,6 +225,42 @@ void main() {
       expect(target, isNull);
     });
 
+    test('summarizes a mixed cluster without losing its Story and memory counts', () {
+      final summary = MapClusterComposition.fromStoryFlags(
+        const [true, false, true, false, false, true],
+      );
+
+      expect(summary.totalCount, 6);
+      expect(summary.storyCount, 3);
+      expect(summary.permanentMemoryCount, 3);
+      expect(summary.isMixed, isTrue);
+      expect(
+        summary.accessibilityLabel,
+        '6 anı: 3 Story ve 3 Kalıcı Anı',
+      );
+    });
+
+    test('identifies single-kind clusters for clear map labels', () {
+      final stories = MapClusterComposition.fromStoryFlags(
+        const [true, true, true],
+      );
+      final memories = MapClusterComposition.fromStoryFlags(
+        const [false, false],
+      );
+
+      expect(stories.isMixed, isFalse);
+      expect(stories.accessibilityLabel, '3 Story');
+      expect(memories.isMixed, isFalse);
+      expect(memories.accessibilityLabel, '2 Kalıcı Anı');
+    });
+
+    test('handles an empty cluster summary safely', () {
+      final summary = MapClusterComposition.fromStoryFlags(const []);
+
+      expect(summary.totalCount, 0);
+      expect(summary.accessibilityLabel, 'Boş harita kümesi');
+    });
+
     test('rejects an invalid cluster radius', () {
       expect(
         () => MapClusterProjection.cluster<int>(const [], radius: 0),

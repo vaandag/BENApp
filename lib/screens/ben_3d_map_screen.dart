@@ -706,11 +706,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
     if (_zoom >= 18.2) {
-      if (_memoryRepository is MemoryMapRepositoryContract) {
-        await _openViewportGallery();
-      } else {
-        _openWorldGallery(tile.memories);
-      }
+      // At the closest useful zoom, open only the memories represented by this
+      // selected cluster rather than the entire viewport's unrelated results.
+      _openWorldGallery(tile.memories);
       return;
     }
 
@@ -1003,6 +1001,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             child: tile.isCluster
                                 ? _WorldMemoryClusterTile(
                                     count: tile.memories.length,
+                                    composition: MapClusterComposition.fromStoryFlags(
+                                      tile.memories.map((memory) => memory.isStory),
+                                    ),
                                     onTap: () => _handleWorldTileTap(tile),
                                   )
                                 : _WorldMemoryTile(
@@ -2608,96 +2609,165 @@ class _WorldMemoryTile extends StatelessWidget {
 
 class _WorldMemoryClusterTile extends StatelessWidget {
   final int count;
+  final MapClusterComposition composition;
   final VoidCallback onTap;
-  const _WorldMemoryClusterTile({required this.count, required this.onTap});
+
+  const _WorldMemoryClusterTile({
+    required this.count,
+    required this.composition,
+    required this.onTap,
+  });
 
   String get _countLabel => count > 999
       ? '${(count / 1000).toStringAsFixed(count >= 10000 ? 0 : 1)}K'
       : '$count';
 
+  String _compactCount(int value) {
+    if (value > 999) {
+      return '${(value / 1000).toStringAsFixed(value >= 10000 ? 0 : 1)}K';
+    }
+    return '$value';
+  }
+
+  Widget _kindSummary() {
+    if (composition.isMixed) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.bolt_rounded, color: BenTokens.cyan, size: 9),
+            const SizedBox(width: 1),
+            Text(
+              _compactCount(composition.storyCount),
+              style: const TextStyle(
+                color: BenTokens.cyan,
+                fontSize: 8,
+                fontWeight: FontWeight.w900,
+                height: 1,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.bookmark_rounded, color: BenTokens.gold, size: 8),
+            const SizedBox(width: 1),
+            Text(
+              _compactCount(composition.permanentMemoryCount),
+              style: const TextStyle(
+                color: BenTokens.gold,
+                fontSize: 8,
+                fontWeight: FontWeight.w900,
+                height: 1,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          composition.storyCount > 0
+              ? Icons.bolt_rounded
+              : Icons.bookmark_rounded,
+          color: composition.storyCount > 0 ? BenTokens.cyan : BenTokens.gold,
+          size: 9,
+        ),
+        const SizedBox(width: 2),
+        Text(
+          composition.storyCount > 0 ? 'STORY' : 'KALICI',
+          style: TextStyle(
+            color: composition.storyCount > 0 ? BenTokens.cyan : BenTokens.gold,
+            fontSize: 7,
+            letterSpacing: .35,
+            fontWeight: FontWeight.w900,
+            height: 1,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: '$count anı içeren harita kümesi',
-        hint: 'Yakınlaştırmak ve anıları keşfetmek için dokun',
-        child: Tooltip(
-          message: '$count anı • Yakınlaştır ve keşfet',
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              customBorder: const CircleBorder(),
-              child: SizedBox(
-                width: 70,
-                height: 70,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 68,
-                      height: 68,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: BenTokens.cyan.withValues(alpha: .08),
-                        border: Border.all(
-                          color: BenTokens.cyan.withValues(alpha: .28),
-                          width: 1,
+  Widget build(BuildContext context) {
+    final label = composition.accessibilityLabel;
+    return Semantics(
+      button: true,
+      label: label,
+      hint: 'Kümeyi yakınlaştırmak veya içindeki anıları açmak için dokun',
+      child: Tooltip(
+        message: '$label • Keşfet',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 70,
+              height: 70,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: BenTokens.cyan.withValues(alpha: .08),
+                      border: Border.all(
+                        color: BenTokens.cyan.withValues(alpha: .28),
+                        width: 1,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: BenTokens.cyanGlow,
+                          blurRadius: 20,
+                          spreadRadius: 1,
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: BenTokens.cyanGlow,
-                            blurRadius: 20,
-                            spreadRadius: 1,
+                      ],
+                    ),
+                  ),
+                  ClipPath(
+                    clipper: _HexagonClipper(),
+                    child: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [BenTokens.panel2, BenTokens.night2],
+                        ),
+                        border: Border.all(color: BenTokens.cyan, width: 2),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _countLabel,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              height: 1,
+                            ),
                           ),
+                          const SizedBox(height: 4),
+                          _kindSummary(),
                         ],
                       ),
                     ),
-                    ClipPath(
-                      clipper: _HexagonClipper(),
-                      child: Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [BenTokens.panel2, BenTokens.night2],
-                          ),
-                          border: Border.all(color: BenTokens.cyan, width: 2),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              _countLabel,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                height: 1,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            const Text(
-                              'ANI',
-                              style: TextStyle(
-                                color: BenTokens.cyan,
-                                fontSize: 7,
-                                letterSpacing: 1.2,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _HexagonClipper extends CustomClipper<Path> {
