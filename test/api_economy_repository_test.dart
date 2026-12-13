@@ -32,11 +32,44 @@ void main() {
     }
   });
 
+  test('live gift catalog is read from the server', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/live/gifts/catalog');
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'gifts': [
+            {
+              'key': 'rose',
+              'name': 'Gül',
+              'emoji': '🌹',
+              'coin_price': 10,
+              'category': 'popular',
+              'effect': 'small',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final gifts = await ApiEconomyRepository(api).getLiveGiftCatalog();
+      expect(gifts, hasLength(1));
+      expect(gifts.single['key'], 'rose');
+      expect(gifts.single['coin_price'], 10);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('live gift maps the existing route and returns the sender balance', () async {
     final client = MockClient((request) async {
       expect(request.method, 'POST');
       expect(request.url.path, '/api/live/17/gift');
-      expect(jsonDecode(request.body), {'gift_key': 'rose', 'idempotency_key': 'live-gift-test-request-0001'});
+      expect(jsonDecode(request.body), {'gift_key': 'rose', 'quantity': 3, 'idempotency_key': 'live-gift-test-request-0001'});
       return http.Response(
         jsonEncode({
           'ok': true,
@@ -54,6 +87,7 @@ void main() {
       final receipt = await ApiEconomyRepository(api).sendLiveGift(
         liveId: 17,
         giftKey: ' rose ',
+        quantity: 3,
         idempotencyKey: 'live-gift-test-request-0001',
       );
       expect(receipt['gift_key'], 'rose');
@@ -86,6 +120,14 @@ void main() {
           liveId: 17,
           giftKey: 'rose',
           idempotencyKey: 'short',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.sendLiveGift(
+          liveId: 17,
+          giftKey: 'rose',
+          quantity: 100,
         ),
         throwsArgumentError,
       );
