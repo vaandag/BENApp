@@ -31,6 +31,13 @@ Commit: `7c3b0243cf23cd81a1b9eea1e072e5d91e25b0c6`
 
 These manual checks cover the exercised flows only, not every device or notification type.
 
+## Store-build checks
+
+- Android `targetSdk=36`, matching Google Play's current Android 16 (API 36) new-app requirement.
+- iOS deployment target is 15.5. Camera, microphone, photo-library and location usage descriptions are present; Android camera, microphone, location and internet permissions are declared.
+- The iOS project still uses the placeholder bundle identifier `com.example.mobile`; Android uses `com.ben.app`. Select and reserve the final Apple bundle identifier before App Store submission. It has intentionally not been changed while the SideStore test identity is still in use.
+- The manual iOS workflow now checks Xcode 26+ and the iOS 26 SDK before building. This guards the Apple SDK upload requirement; it does not add App Store signing.
+
 ## Remaining release dependencies
 
 1. Configure a publicly reachable coturn-compatible TURN service and set `BEN_TURN_URLS` plus `BEN_TURN_SHARED_SECRET` in the PHP production environment. Then test a host and viewer on two separate devices and networks. The unit test validates credential generation, not relay reachability.
