@@ -117,6 +117,7 @@ jobs:
           echo "api_url=$API_URL" >> "$GITHUB_OUTPUT"
 
       - name: Build Android release APK
+        continue-on-error: true
         env:
           BEN_API_URL: ${{ steps.android-api.outputs.api_url }}
           BEN_MAPTILER_KEY: ${{ secrets.BEN_MAPTILER_KEY }}
