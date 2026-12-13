@@ -1335,8 +1335,19 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         ],
                         _StatsPanel(
                           items: [
-                            _ProfileMetric('${_personalMemories.length}', 'ANILAR'),
-                            _ProfileMetric('${pins.length}', 'KONUM'),
+                            _ProfileMetric(
+                              '${_personalMemories.length}',
+                              'ANILAR',
+                              onTap: () => _showMemoryGroup(
+                                'Tüm anılarım',
+                                _personalMemories,
+                              ),
+                            ),
+                            _ProfileMetric(
+                              '${pins.length}',
+                              'KONUM',
+                              onTap: widget.onOpenMap,
+                            ),
                             _ProfileMetric('${widget.followers}', 'TAKİPÇİ'),
                             _ProfileMetric('${widget.followingCount}', 'TAKİP'),
                           ],
@@ -1774,7 +1785,8 @@ class _ProfileMapLegend extends StatelessWidget {
 class _ProfileMetric {
   final String value;
   final String label;
-  const _ProfileMetric(this.value, this.label);
+  final VoidCallback? onTap;
+  const _ProfileMetric(this.value, this.label, {this.onTap});
 }
 
 class _StatsPanel extends StatelessWidget {
@@ -1796,29 +1808,39 @@ class _StatsPanel extends StatelessWidget {
             if (i > 0)
               Container(width: 1, height: 38, color: _line),
             Expanded(
-              child: Column(
-                children: [
-                  Text(
-                    items[i].value,
-                    style: const TextStyle(
-                      color: _teal,
-                      fontSize: 23,
-                      height: 1.1,
-                      fontWeight: FontWeight.w900,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: items[i].onTap,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Column(
+                      children: [
+                        Text(
+                          items[i].value,
+                          style: const TextStyle(
+                            color: _teal,
+                            fontSize: 23,
+                            height: 1.1,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          items[i].label,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: _tealSoft,
+                            fontSize: 8,
+                            letterSpacing: .75,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    items[i].label,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: _tealSoft,
-                      fontSize: 8,
-                      letterSpacing: .75,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
