@@ -79,6 +79,9 @@ $catalogHasNewTiers = in_array('rocket', $catalogKeys, true) && in_array('galaxy
 $liveGiftCount = (int)$pdo->query('SELECT COUNT(*) FROM live_gifts')->fetchColumn();
 $liveGiftLedgerCount = (int)$pdo->query("SELECT COUNT(*) FROM coin_transactions WHERE type='live_gift'")->fetchColumn();
 $liveGiftNotificationCount = (int)$pdo->query("SELECT COUNT(*) FROM notifications WHERE type='live_gift'")->fetchColumn();
+$creatorEarningCount = (int)$pdo->query('SELECT COUNT(*) FROM creator_earnings_ledger')->fetchColumn();
+$creatorEarningRow = $pdo->query('SELECT * FROM creator_earnings_ledger ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+$creatorEarnings = ben_get_creator_earnings($pdo, $recipient);
 $balances->execute([$sender]);
 $senderAfterLiveGift = (int)$balances->fetchColumn();
 $balances->execute([$recipient]);
@@ -103,12 +106,12 @@ $checks = [
   'failed transfers leave balances untouched' =>
     $senderAfterFailures === 140 && $recipientAfterFailures === 85,
   'live gift atomically transfers catalog coins only once on retry' =>
-    $senderAfterLiveGift === 110 && $recipientAfterLiveGift === 115 &&
+    $senderAfterLiveGift === 110 && $recipientAfterLiveGift === 85 &&
     ($liveGift['amount'] ?? 0) === 30 && ($liveGift['unit_amount'] ?? 0) === 10 &&
     ($liveGift['quantity'] ?? 0) === 3 && ($liveGift['sender_balance'] ?? -1) === 110 &&
     ($liveGiftRetry['sender_balance'] ?? -1) === 110 &&
     $liveGiftCount === 1 && $liveGiftLedgerCount === 1 &&
-    $liveGiftNotificationCount === 1,
+    $liveGiftNotificationCount === 1 && $creatorEarningCount === 1,
   'live gift idempotency key rejects a different gift payload' =>
     $liveGiftKeyConflictRejected,
   'live gift idempotency key rejects a different quantity' =>
@@ -127,6 +130,23 @@ $checks = [
     (int)$liveGiftTransaction['to_user'] === $recipient &&
     (int)$liveGiftTransaction['amount'] === 30 &&
     $liveGiftTransaction['type'] === 'live_gift',
+  'live gift records creator reward coins without crediting spendable wallet' =>
+    (int)$creatorEarningRow['creator_user_id'] === $recipient &&
+    (int)$creatorEarningRow['sender_user_id'] === $sender &&
+    (int)$creatorEarningRow['live_id'] === $liveId &&
+    $creatorEarningRow['gift_key'] === 'rose' &&
+    (int)$creatorEarningRow['quantity'] === 3 &&
+    (int)$creatorEarningRow['gross_coin_amount'] === 30 &&
+    $creatorEarningRow['status'] === 'pending' &&
+    $recipientAfterLiveGift === 85,
+  'creator earnings summary is coin-denominated and not withdrawable' =>
+    $creatorEarnings['gift_count'] === 1 &&
+    $creatorEarnings['total_gift_coins'] === 30 &&
+    $creatorEarnings['pending_gift_coins'] === 30 &&
+    $creatorEarnings['settled_gift_coins'] === 0 &&
+    $creatorEarnings['withdrawable_amount'] === 0 &&
+    $creatorEarnings['cash_payout_enabled'] === false &&
+    count($creatorEarnings['items']) === 1,
   'live gift notifies the host with a live destination' =>
     (int)$liveGiftNotification['user_id'] === $recipient &&
     $liveGiftNotification['target_type'] === 'live' &&
