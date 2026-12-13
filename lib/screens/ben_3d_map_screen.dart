@@ -657,36 +657,25 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       _openWorldGallery(tile.memories);
       return;
     }
-    final latitudes = tile.memories.map((memory) => memory.latitude!).toList();
-    final longitudes = tile.memories.map((memory) => memory.longitude!).toList();
-    final latitudeMin =
-        latitudes.fold<double>(latitudes.first, (min, value) => math.min(min, value).toDouble());
-    final latitudeMax =
-        latitudes.fold<double>(latitudes.first, (max, value) => math.max(max, value).toDouble());
-    final longitudeMin =
-        longitudes.fold<double>(longitudes.first, (min, value) => math.min(min, value).toDouble());
-    final longitudeMax =
-        longitudes.fold<double>(longitudes.first, (max, value) => math.max(max, value).toDouble());
-    final latitudeSpan = latitudeMax - latitudeMin;
-    final longitudeSpan = longitudeMax - longitudeMin;
-    if (_zoom >= 18.2 ||
-        (latitudeSpan < 0.00002 && longitudeSpan < 0.00002)) {
+    final target = MapClusterCameraTarget.fromCoordinates(
+      tile.memories.map((memory) => MapClusterCoordinate(
+        latitude: memory.latitude!,
+        longitude: memory.longitude!,
+      )),
+    );
+    if (target == null) return;
+
+    if (_zoom >= 18.2 || target.isEffectivelySameLocation) {
       _openWorldGallery(tile.memories);
       return;
     }
 
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
-    final latitude =
-        latitudes.fold<double>(0, (sum, value) => sum + value) /
-            latitudes.length;
-    final longitude =
-        longitudes.fold<double>(0, (sum, value) => sum + value) /
-            longitudes.length;
     await controller.animateCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(
-          target: LatLng(latitude, longitude),
+          target: LatLng(target.latitude, target.longitude),
           zoom: math.min(20, _zoom + 2.4).toDouble(),
           tilt: math.max(_tilt, 58).toDouble(),
           bearing: _bearing,
