@@ -464,6 +464,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         _selectedPlaceName = null;
         _placeSearchNotice = 'Arama için en az 3 karakter yaz.';
         _placeSearchResults = const <WorldPlace>[];
+        _placeSearchRunning = false;
         _placeSearchPerformed = true;
         _visibleDiscoveryMemories = const <Memory>[];
         _visibleDiscoveryCount = 0;
@@ -480,6 +481,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
         _selectedPlaceName = null;
         _placeSearchNotice = 'Yer arama bu sunucuda etkin değil.';
         _placeSearchResults = const <WorldPlace>[];
+        _placeSearchRunning = false;
         _visibleDiscoveryMemories = const <Memory>[];
         _visibleDiscoveryCount = 0;
         _visibleDiscoverySignature = '';
