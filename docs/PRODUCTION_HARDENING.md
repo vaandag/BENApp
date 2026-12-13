@@ -84,3 +84,8 @@ The PHP rate limiter uses `REMOTE_ADDR`. When running behind a reverse proxy or 
 - Replace every bracketed placeholder in the public privacy policy and terms with the real operator, support, retention, hosting and subprocessors information. Obtain legal review before publication.
 - Test login, upload, privacy/blocked-media access, Story expiry, search, comments/replies, messaging, notifications and MapLibre 3D pins on physical iPhone and Android devices.
 - iOS unsigned IPA is for sideload testing; App Store submission requires Apple signing. Android Play release requires a private upload keystore and signing configuration; never commit those secrets.
+
+
+## Account password recovery
+
+The Identity module sends one-time recovery codes through Resend. Set `BEN_RESEND_API_KEY` and `BEN_MAIL_FROM` in the production PHP environment and verify the sender domain with the provider. Do not add API keys to GitHub source, Flutter assets, Dart defines or app preferences. Codes are stored as password hashes, expire after 15 minutes and allow five failed attempts. A successful reset consumes the code and revokes all existing sessions. Keep the host clock synchronized so expiry checks remain reliable.
