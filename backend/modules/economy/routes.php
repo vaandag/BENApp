@@ -13,7 +13,7 @@ function ben_dispatch_economy_routes(
   array $input,
   array $query
 ): void {
-if ($path === 'coins/gift' && $method === 'POST') {
+  if ($path === 'coins/gift' && $method === 'POST') {
     $from = ben_require_user_id($pdo);
     ben_enforce_rate_limit($pdo, 'coin-gift-user:'.$from, 60, 3600);
     $to = (int)($input['to_user'] ?? 0);
@@ -35,12 +35,23 @@ if ($path === 'coins/gift' && $method === 'POST') {
     ben_ok();
   }
 
-if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
+  if ($path === 'live/gifts/catalog' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
-    ben_enforce_rate_limit($pdo, 'live-gift-user:'.$uid, 30, 3600);
+    ben_enforce_rate_limit($pdo, 'live-gift-catalog-user:'.$uid, 300, 3600);
+    ben_json(['gifts' => ben_live_gift_catalog()]);
+  }
+
+  if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'live-gift-user:'.$uid, 90, 3600);
     $idempotencyKey = $input['idempotency_key'] ?? null;
     if ($idempotencyKey !== null && !is_string($idempotencyKey)) {
       ben_error('İşlem anahtarı geçersiz.', 422, 'INVALID_IDEMPOTENCY_KEY');
+    }
+    $rawQuantity = $input['quantity'] ?? 1;
+    if (!is_int($rawQuantity) &&
+        !(is_string($rawQuantity) && ctype_digit($rawQuantity))) {
+      ben_error('Hediye adedi geçersiz.', 422, 'INVALID_GIFT_QUANTITY');
     }
     try {
       $result = ben_send_live_gift(
@@ -48,11 +59,16 @@ if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
         $uid,
         (int)$m[1],
         trim((string)($input['gift_key'] ?? '')),
-        $idempotencyKey
+        $idempotencyKey,
+        (int)$rawQuantity
       );
     } catch (DomainException $error) {
       $status = (int)$error->getCode();
-      ben_error($error->getMessage(), $status >= 400 && $status <= 599 ? $status : 422, 'LIVE_GIFT_FAILED');
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        'LIVE_GIFT_FAILED'
+      );
     }
     ben_json(['ok'=>true] + $result);
   }
