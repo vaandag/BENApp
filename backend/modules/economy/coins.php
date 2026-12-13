@@ -10,6 +10,25 @@ function ben_economy_idempotency_key(?string $key): ?string {
   return $key;
 }
 
+/**
+ * Server-owned live gift catalogue. Prices are coin units, never client input.
+ *
+ * @return array<int, array{key:string,name:string,emoji:string,coin_price:int,category:string,effect:string}>
+ */
+function ben_live_gift_catalog(): array {
+  return [
+    ['key' => 'rose', 'name' => 'Gül', 'emoji' => '🌹', 'coin_price' => 10, 'category' => 'popular', 'effect' => 'small'],
+    ['key' => 'heart', 'name' => 'Kalp', 'emoji' => '💗', 'coin_price' => 15, 'category' => 'popular', 'effect' => 'small'],
+    ['key' => 'star', 'name' => 'Yıldız', 'emoji' => '⭐', 'coin_price' => 25, 'category' => 'popular', 'effect' => 'small'],
+    ['key' => 'coffee', 'name' => 'Kahve', 'emoji' => '☕', 'coin_price' => 50, 'category' => 'basic', 'effect' => 'medium'],
+    ['key' => 'crown', 'name' => 'Taç', 'emoji' => '👑', 'coin_price' => 100, 'category' => 'premium', 'effect' => 'medium'],
+    ['key' => 'diamond', 'name' => 'Elmas', 'emoji' => '💎', 'coin_price' => 100, 'category' => 'premium', 'effect' => 'large'],
+    ['key' => 'rocket', 'name' => 'Roket', 'emoji' => '🚀', 'coin_price' => 500, 'category' => 'special', 'effect' => 'large'],
+    ['key' => 'fireworks', 'name' => 'Havai Fişek', 'emoji' => '🎆', 'coin_price' => 1000, 'category' => 'special', 'effect' => 'fullscreen'],
+    ['key' => 'galaxy', 'name' => 'Galaksi', 'emoji' => '🌌', 'coin_price' => 5000, 'category' => 'legendary', 'effect' => 'fullscreen'],
+  ];
+}
+
 /** Transfer coins atomically. Repeated idempotency keys cannot debit twice. */
 function ben_send_coin_gift(
   PDO $pdo,
@@ -76,26 +95,32 @@ function ben_send_coin_gift(
 
 /**
  * Live gift debit, credit, ledger, gift event and notification are atomic.
- * A retry with the same request key returns the prior success without charging
- * the sender again, even if the live room has since ended.
+ * Replaying the same request key cannot charge again. Gift price and identity
+ * always come from the server-owned catalogue.
  */
 function ben_send_live_gift(
   PDO $pdo,
   int $senderId,
   int $liveId,
   string $giftKey,
-  ?string $idempotencyKey = null
+  ?string $idempotencyKey = null,
+  int $quantity = 1
 ): array {
-  $catalog = [
-    'rose' => ['name' => 'Gül', 'amount' => 10],
-    'star' => ['name' => 'Yıldız', 'amount' => 25],
-    'diamond' => ['name' => 'Elmas', 'amount' => 100],
-  ];
-  if ($senderId <= 0 || $liveId <= 0 || !isset($catalog[$giftKey])) {
-    throw new DomainException('Geçerli canlı hediyesi gerekli.', 422);
+  $catalog = [];
+  foreach (ben_live_gift_catalog() as $gift) {
+    $catalog[$gift['key']] = $gift;
   }
+  if ($senderId <= 0 || $liveId <= 0 || !isset($catalog[$giftKey]) ||
+      $quantity < 1 || $quantity > 99) {
+    throw new DomainException('Geçerli canlı hediyesi ve adet bilgisi gerekli.', 422);
+  }
+
   $idempotencyKey = ben_economy_idempotency_key($idempotencyKey);
-  $amount = (int)$catalog[$giftKey]['amount'];
+  $unitAmount = (int)$catalog[$giftKey]['coin_price'];
+  $amount = $unitAmount * $quantity;
+  if ($amount <= 0 || $amount > 100000) {
+    throw new DomainException('Hediye toplam jeton sınırını aşıyor.', 422);
+  }
 
   $pdo->beginTransaction();
   try {
@@ -108,7 +133,7 @@ function ben_send_live_gift(
       $transaction = $existingTransaction->fetch(PDO::FETCH_ASSOC);
       if ($transaction) {
         $existingGift = $pdo->prepare(
-          'SELECT live_id,receiver_id,gift_key,amount
+          'SELECT live_id,receiver_id,gift_key,amount,quantity
            FROM live_gifts WHERE sender_id=? AND idempotency_key=? LIMIT 1'
         );
         $existingGift->execute([$senderId, $idempotencyKey]);
@@ -119,7 +144,8 @@ function ben_send_live_gift(
             (int)$gift['live_id'] !== $liveId ||
             (int)$gift['receiver_id'] !== (int)$transaction['to_user'] ||
             $gift['gift_key'] !== $giftKey ||
-            (int)$gift['amount'] !== $amount) {
+            (int)$gift['amount'] !== $amount ||
+            (int)$gift['quantity'] !== $quantity) {
           throw new DomainException('İşlem anahtarı farklı bir coin işlemi için kullanılmış.', 409);
         }
 
@@ -130,6 +156,8 @@ function ben_send_live_gift(
         return [
           'gift' => $catalog[$giftKey]['name'],
           'gift_key' => $giftKey,
+          'quantity' => $quantity,
+          'unit_amount' => $unitAmount,
           'amount' => $amount,
           'sender_balance' => $senderBalance,
         ];
@@ -181,20 +209,21 @@ function ben_send_live_gift(
     )->execute([$senderId, $receiverId, $amount, $idempotencyKey]);
 
     $pdo->prepare(
-      'INSERT INTO live_gifts(live_id,sender_id,receiver_id,gift_key,amount,idempotency_key)
-       VALUES(?,?,?,?,?,?)'
-    )->execute([$liveId, $senderId, $receiverId, $giftKey, $amount, $idempotencyKey]);
+      'INSERT INTO live_gifts(live_id,sender_id,receiver_id,gift_key,amount,idempotency_key,quantity)
+       VALUES(?,?,?,?,?,?,?)'
+    )->execute([$liveId, $senderId, $receiverId, $giftKey, $amount, $idempotencyKey, $quantity]);
 
     $who = $pdo->prepare('SELECT username FROM users WHERE id=?');
     $who->execute([$senderId]);
     $senderName = (string)$who->fetchColumn();
+    $giftLabel = $catalog[$giftKey]['name'] . ($quantity > 1 ? ' x' . $quantity : '');
     $pdo->prepare(
       'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
        VALUES(?,?,?,?,?,?)'
     )->execute([
       $receiverId,
       'live_gift',
-      '@' . $senderName . ' canlı yayınında ' . $catalog[$giftKey]['name'] . ' gönderdi.',
+      '@' . $senderName . ' canlı yayınında ' . $giftLabel . ' gönderdi.',
       'live',
       $liveId,
       $senderId,
@@ -208,6 +237,8 @@ function ben_send_live_gift(
     return [
       'gift' => $catalog[$giftKey]['name'],
       'gift_key' => $giftKey,
+      'quantity' => $quantity,
+      'unit_amount' => $unitAmount,
       'amount' => $amount,
       'sender_balance' => $senderBalance,
     ];
