@@ -57,6 +57,17 @@ Fiziksel cihazda bilgisayarın yerel ağ IP adresini kullan. Üretim derlemesind
 - Anı detay ekranı korumalı medya URL'sini kimlik doğrulama başlıklarıyla açar; oynat/duraklat ve zaman çizgisi kontrollerini sunar.
 - Uçtan uca kod yolu mevcuttur; iOS ve Android cihazlarında dosya seçme, yükleme/yeniden deneme ve oynatma kabul testleri yayın öncesi tamamlanmalıdır.
 
+## Canlı yayın ICE/TURN yapılandırması
+
+Canlı yayın uç noktası her oturumda STUN adreslerini sunar. Üretimde farklı mobil/Wi-Fi ağları arasında medya aktarımını güçlendirmek için erişilebilir bir coturn uyumlu TURN servisi yapılandırılmalıdır:
+
+- `BEN_TURN_URLS`: virgülle ayrılmış `turn:`/`turns:` adresleri; ör. `turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp`.
+- `BEN_TURN_SHARED_SECRET`: coturn REST API ile aynı paylaşılan anahtar; yalnızca PHP sunucusunda tutulur.
+- API, bir saat geçerli ve oturum açmış kullanıcıya özel TURN kimlik bilgilerini üretir. Gizli anahtar istemciye gönderilmez.
+- Değerler yoksa istemci STUN ile denemeye devam eder; bazı NAT/operatör ağlarında bu bağlantı için yeterli olmayabilir.
+
+Yayın öncesi yayıncı ve izleyiciyi farklı ağlardaki iki fiziksel cihazda test et. CI'daki ICE testi yapılandırma ve imza üretimini doğrular; gerçek UDP/TCP relay erişimini doğrulamaz.
+
 ## CI ve iOS testi
 
 `.github/workflows/ios.yml` iş akışı PHP testleri, Flutter analiz/test, Android debug APK ve iOS imzasız IPA üretimini kapsar. iOS IPA, SideStore gibi yan yükleme akışlarıyla cihaz testi içindir; App Store dağıtım paketi değildir.
