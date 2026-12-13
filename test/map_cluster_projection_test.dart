@@ -278,6 +278,30 @@ void main() {
       expect(bounds.south, lessThan(bounds.north));
     });
 
+    test('falls back to the selected cluster when the server page is empty', () {
+      expect(
+        MapClusterGalleryPolicy.shouldUseLocalFallback(
+          serverItemCount: 0,
+          localItemCount: 4,
+        ),
+        isTrue,
+      );
+      expect(
+        MapClusterGalleryPolicy.shouldUseLocalFallback(
+          serverItemCount: 2,
+          localItemCount: 4,
+        ),
+        isFalse,
+      );
+      expect(
+        MapClusterGalleryPolicy.shouldUseLocalFallback(
+          serverItemCount: 0,
+          localItemCount: 0,
+        ),
+        isFalse,
+      );
+    });
+
     test('summarizes a mixed cluster without losing its Story and memory counts', () {
       final summary = MapClusterComposition.fromStoryFlags(
         const [true, false, true, false, false, true],

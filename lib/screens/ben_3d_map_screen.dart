@@ -693,30 +693,42 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _openWorldGallery(tile.memories);
       return;
     }
+
+    // One tap opens this cluster's contents. Long-press is reserved for
+    // camera navigation, so a cluster never feels like a dead tap target.
     final target = MapClusterCameraTarget.fromCoordinates(
       tile.memories.map((memory) => MapClusterCoordinate(
         latitude: memory.latitude!,
         longitude: memory.longitude!,
       )),
     );
-    if (target == null) return;
-
-    if (target.isEffectivelySameLocation || _zoom >= 18.2) {
-      // Query the selected cluster's padded geographic bounds so the gallery
-      // is complete and paginated, not limited to the temporary screen sample.
-      final bounds = target.paddedBounds;
-      await _openViewportGallery(
-        boundsOverride: MemoryMapBounds(
-          south: bounds.south,
-          west: bounds.west,
-          north: bounds.north,
-          east: bounds.east,
-        ),
-        title: 'BEN WORLD / KÜME KEŞFİ',
-        fallbackMemories: tile.memories,
-      );
+    if (target == null) {
+      _openWorldGallery(tile.memories, title: 'BEN WORLD / KÜME KEŞFİ');
       return;
     }
+
+    final bounds = target.paddedBounds;
+    await _openViewportGallery(
+      boundsOverride: MemoryMapBounds(
+        south: bounds.south,
+        west: bounds.west,
+        north: bounds.north,
+        east: bounds.east,
+      ),
+      title: 'BEN WORLD / KÜME KEŞFİ',
+      fallbackMemories: tile.memories,
+    );
+  }
+
+  Future<void> _zoomToWorldTileCluster(_WorldTilePosition tile) async {
+    if (!tile.isCluster) return;
+    final target = MapClusterCameraTarget.fromCoordinates(
+      tile.memories.map((memory) => MapClusterCoordinate(
+        latitude: memory.latitude!,
+        longitude: memory.longitude!,
+      )),
+    );
+    if (target == null || target.isEffectivelySameLocation) return;
 
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
@@ -1011,6 +1023,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                                       tile.memories.map((memory) => memory.isStory),
                                     ),
                                     onTap: () => _handleWorldTileTap(tile),
+                                    onLongPress: () => _zoomToWorldTileCluster(tile),
                                   )
                                 : _WorldMemoryTile(
                                     mediaRepository: widget.mediaRepository,
@@ -1642,14 +1655,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _worldGalleryLoadingMore = false;
         _worldGalleryOpen = page.items.isNotEmpty;
       });
-      if (page.items.isEmpty && page.totalCount > 0) {
-        if (fallbackMemories != null && fallbackMemories.isNotEmpty) {
-          showLocalFallback();
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Bu bölgedeki anılar şu anda görüntülenemiyor.')),
-          );
-        }
+      if (MapClusterGalleryPolicy.shouldUseLocalFallback(
+        serverItemCount: page.items.length,
+        localItemCount: fallbackMemories?.length ?? 0,
+      )) {
+        showLocalFallback();
+      } else if (page.items.isEmpty && page.totalCount > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bu bölgedeki anılar şu anda görüntülenemiyor.')),
+        );
       }
     } catch (_) {
       if (mounted && requestId == _worldGalleryRequestId) {
@@ -2518,6 +2532,7 @@ class _WorldMemoryTile extends StatelessWidget {
         ? memory.title!.trim()
         : 'BEN anısı';
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Transform(
         alignment: Alignment.center,
@@ -2652,11 +2667,13 @@ class _WorldMemoryClusterTile extends StatelessWidget {
   final int count;
   final MapClusterComposition composition;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   const _WorldMemoryClusterTile({
     required this.count,
     required this.composition,
     required this.onTap,
+    required this.onLongPress,
   });
 
   String get _countLabel => count > 999
@@ -2737,13 +2754,14 @@ class _WorldMemoryClusterTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      hint: 'Kümeyi yakınlaştırmak veya içindeki anıları açmak için dokun',
+      hint: 'Anıları açmak için dokun; haritada yakınlaştırmak için basılı tut.',
       child: Tooltip(
-        message: '$label • Keşfet',
+        message: '$label • Dokun: aç | Basılı tut: yakınlaştır',
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
+            onLongPress: onLongPress,
             customBorder: const CircleBorder(),
             child: SizedBox(
               width: 70,

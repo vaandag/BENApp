@@ -286,6 +286,18 @@ final class MapClusterProjection {
 }
 
 
+/// Determines when already-authorized local cluster items must be shown
+/// instead of leaving the user with an empty gallery after a server response.
+final class MapClusterGalleryPolicy {
+  const MapClusterGalleryPolicy._();
+
+  static bool shouldUseLocalFallback({
+    required int serverItemCount,
+    required int localItemCount,
+  }) =>
+      serverItemCount == 0 && localItemCount > 0;
+}
+
 /// Geographic coordinate used when zooming into a screen-space memory cluster.
 final class MapClusterCoordinate {
   const MapClusterCoordinate({
