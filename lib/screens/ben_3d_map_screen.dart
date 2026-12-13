@@ -455,6 +455,9 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
   Future<void> _searchPlaces() async {
     final query = _placeSearchController.text.trim();
     if (query.length < 3) {
+      // Invalidate any older network response so it cannot replace this
+      // short-query notice after the user has already changed the input.
+      _placeSearchRequestId++;
       _discoveryRequestId++;
       setState(() {
         _selectedPlaceBounds = null;
@@ -470,6 +473,7 @@ class _Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
     if (widget.worldRepository is! WorldPlaceSearchRepositoryContract) {
+      _placeSearchRequestId++;
       _discoveryRequestId++;
       setState(() {
         _selectedPlaceBounds = null;
