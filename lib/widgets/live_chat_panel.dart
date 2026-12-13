@@ -72,7 +72,11 @@ class _LiveChatPanelState extends State<LiveChatPanel>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_load());
-      _startChatPolling();
+      _startChatPolling(
+        interval: _rateLimitedPolling
+            ? LiveChatPollingPolicy.rateLimitedInterval
+            : LiveChatPollingPolicy.normalInterval,
+      );
     } else {
       _pollTimer?.cancel();
       _pollTimer = null;
