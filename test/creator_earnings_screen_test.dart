@@ -124,10 +124,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, -700));
-    await tester.pumpAndSettle();
 
     expect(find.textContaining('Yayıncı kazançları alınamadı'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
     expect(find.text('Henüz hediye kaydın yok'), findsOneWidget);
     expect(find.byTooltip('Tekrar dene'), findsOneWidget);
   });
