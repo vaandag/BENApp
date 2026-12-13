@@ -57,7 +57,8 @@ class _LiveChatPanelState extends State<LiveChatPanel>
 
   void _startChatPolling() {
     _pollTimer?.cancel();
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+    if (!mounted ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       _pollTimer = null;
       return;
     }

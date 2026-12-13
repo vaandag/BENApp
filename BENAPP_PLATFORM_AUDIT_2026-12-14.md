@@ -90,6 +90,11 @@ Quality Gate PHP kodunu test eder; backend dosyalarını üretim hosting hesabı
 
 Kaynakta WebRTC ve ICE yapılandırması bulunur. TURN adresleri ve paylaşılan gizli anahtar sunucuda yapılandırılmadığında istemci STUN ile denemeye devam edebilir; bazı operatör/NAT kombinasyonlarında bu yeterli olmaz. CI ICE kimlik bilgisi üretimini test etse de gerçek relay erişimini kanıtlamaz.
 
+
+### P2 — Canlı sohbetin okuma kotası ile istemci aralığı eşleştirildi
+
+Canlı sohbet API'si kullanıcı başına saatte 900 okuma ile sınırlandırılmışken istemci eski durumda her 2 saniyede bir sorgu yapıyordu (yaklaşık 1.800 okuma/saat). Bu, tek bir açık yayında bile yaklaşık yarım saat sonra 429 yanıtlarına yol açabilirdi. İstemci sorgusu 6 saniyeye (yaklaşık 600/saat) indirildi; 429 durumunda 20 saniyelik geçici geri çekilme uygulanıyor. Bu davranış `LiveChatPollingPolicy` testleriyle sabitlendi.
+
 ### P2 — Tema sistemi kararının netleştirilmesi
 
 BEN'in harita, profil ve ana akışta aynı koyu/turkuaz görsel dilini sürdürmesi mevcut ürün yönüyle uyumludur. Bu nedenle açık tema ya bütün uygulamada eksiksiz uygulanmalı ya da gerçek bir özellik olana kadar ayarlardaki seçenek olarak sunulmamalıdır.
