@@ -105,7 +105,7 @@ $checks = [
   'failed transfers do not write ledger rows' => $txCountAfterFailures === 2,
   'failed transfers leave balances untouched' =>
     $senderAfterFailures === 140 && $recipientAfterFailures === 85,
-  'live gift atomically transfers catalog coins only once on retry' =>
+  'live gift debits the viewer and creates creator reward exactly once on retry' =>
     $senderAfterLiveGift === 110 && $recipientAfterLiveGift === 85 &&
     ($liveGift['amount'] ?? 0) === 30 && ($liveGift['unit_amount'] ?? 0) === 10 &&
     ($liveGift['quantity'] ?? 0) === 3 && ($liveGift['sender_balance'] ?? -1) === 110 &&
@@ -144,6 +144,7 @@ $checks = [
     $creatorEarnings['total_gift_coins'] === 30 &&
     $creatorEarnings['pending_gift_coins'] === 30 &&
     $creatorEarnings['settled_gift_coins'] === 0 &&
+    $creatorEarnings['legacy_gift_coins'] === 0 &&
     $creatorEarnings['withdrawable_amount'] === 0 &&
     $creatorEarnings['cash_payout_enabled'] === false &&
     count($creatorEarnings['items']) === 1,
