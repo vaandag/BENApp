@@ -73,3 +73,11 @@ APK/IPA creation and physical-device execution remain user-started.
 - Quality Gate #450 passed after the iOS workflow preflight change: https://github.com/vaandag/BENApp/actions/runs/49150197615
 - Quality Gate #454 passed on `8c4e3a61df4d95ce45a1d5f0ec7e6049014b34a4`: PHP syntax and backend tests, Flutter Analyze, and the complete Flutter test suite. Run: https://github.com/vaandag/BENApp/actions/runs/49150565208
 - No unsigned IPA artifact has been built or verified by this work. The user retains control of manual APK/IPA builds and physical-device tests.
+
+
+## Latest map cluster correction — 13 December 2026
+
+- Cluster taps now calculate the camera target from the shortest wrapped longitude interval. Nearby memories on opposite sides of the international date line no longer average toward longitude zero.
+- The same geographic bounds determine whether a cluster is effectively one location and should open its memory gallery directly.
+- Added regression coverage for date-line coordinates, ordinary coordinates, invalid coordinates and same-location clusters.
+- Quality Gate #458 passed on `d45cff5c5a69bec9a956affc647cd12e1517be84`: PHP syntax/backend tests, Flutter Analyze and the full Flutter test suite. Run: https://github.com/vaandag/BENApp/actions/runs/49151979063
