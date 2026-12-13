@@ -1461,9 +1461,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           (a, b) => _distanceFromCamera(a).compareTo(_distanceFromCamera(b)),
         );
 
-      // Project a broader candidate set, then prefer memories nearest the
-      // camera center. Screen-space clustering reduces these to visible tiles.
-      const projectionLimit = 240;
+      // Match the viewport repository's 300-memory client cap so visible
+      // clusters do not silently omit the last 60 authorized viewport records.
+      // Larger regions remain discoverable through the complete paginated gallery.
+      const projectionLimit = 300;
       final selected = candidates.take(projectionLimit).toList(growable: false);
       final projected = await Future.wait(selected.map((memory) async {
         try {
