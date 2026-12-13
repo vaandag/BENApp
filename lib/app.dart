@@ -17,7 +17,6 @@ class BENApp extends StatefulWidget {
 
 class _BENAppState extends State<BENApp> {
   late final AppDependencies _deps;
-  ThemeMode _themeMode = ThemeMode.dark;
   bool _authenticated = false;
   BenUser? _user;
   bool _booting = true;
@@ -72,12 +71,8 @@ class _BENAppState extends State<BENApp> {
       );
     } else {
       home = MainScreen(
-        themeMode: _themeMode,
         currentUser: _user,
         onLogout: _logout,
-        onThemeChanged: (mode) {
-          if (mounted) setState(() => _themeMode = mode);
-        },
         dependencies: _deps,
       );
     }
@@ -89,7 +84,7 @@ class _BENAppState extends State<BENApp> {
           .copyWith(pageTransitionsTheme: BENPageTransitionsTheme.value),
       darkTheme: AppTheme.dark()
           .copyWith(pageTransitionsTheme: BENPageTransitionsTheme.value),
-      themeMode: _themeMode,
+      themeMode: ThemeMode.dark,
       home: (_booting || !_splashFinished)
           ? BENParticleSplashScreen(
               isReady: !_booting,

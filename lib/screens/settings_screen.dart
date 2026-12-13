@@ -9,16 +9,12 @@ import '../features/identity/domain/identity_repository_contract.dart';
 import 'trust_safety_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
-  final ThemeMode themeMode;
-  final ValueChanged<ThemeMode> onThemeChanged;
   final TrustRepositoryContract trustRepository;
   final ConnectRepositoryContract connectRepository;
   final IdentityRepositoryContract identityRepository;
 
   const SettingsScreen({
     super.key,
-    required this.themeMode,
-    required this.onThemeChanged,
     required this.trustRepository,
     required this.connectRepository,
     required this.identityRepository,
@@ -178,35 +174,53 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
-          Text(
+          const Text(
             'Görünüm',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w900,
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .55),
+              color: BenTokens.muted,
             ),
           ),
           const SizedBox(height: 10),
-          _ThemeChoice(
-            icon: Icons.wb_sunny_outlined,
-            title: 'Açık tema',
-            subtitle: 'BEN\'i açık ve ferah görünümde kullan',
-            selected: themeMode == ThemeMode.light,
-            onTap: () { onThemeChanged(ThemeMode.light); Navigator.pop(context); },
-          ),
-          _ThemeChoice(
-            icon: Icons.dark_mode_outlined,
-            title: 'Koyu tema',
-            subtitle: 'BEN\'i gece görünümünde kullan',
-            selected: themeMode == ThemeMode.dark,
-            onTap: () { onThemeChanged(ThemeMode.dark); Navigator.pop(context); },
-          ),
-          _ThemeChoice(
-            icon: Icons.settings_suggest_outlined,
-            title: 'Sistem',
-            subtitle: 'Telefonun tema ayarını kullan',
-            selected: themeMode == ThemeMode.system,
-            onTap: () { onThemeChanged(ThemeMode.system); Navigator.pop(context); },
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: BenTokens.panel,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.dark_mode_rounded, color: BenTokens.cyan, size: 22),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Koyu BEN görünümü',
+                        style: TextStyle(
+                          color: BenTokens.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Harita, profil ve tüm ekranlarda tek tutarlı tema kullanılır.',
+                        style: TextStyle(
+                          color: BenTokens.muted,
+                          fontSize: 11,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.check_circle_rounded, color: BenTokens.cyan, size: 18),
+              ],
+            ),
           ),
           const SizedBox(height: 22),
           Container(
@@ -288,110 +302,6 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class _ThemeChoice extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ThemeChoice({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: selected
-                    ? BenTokens.cyan
-                    : Theme.of(context).dividerColor.withValues(alpha: .28),
-                width: selected ? 1.6 : 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 45,
-                  height: 45,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? BenTokens.cyan
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    color: BenTokens.ink,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .55),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 25,
-                  height: 25,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected
-                          ? BenTokens.cyan
-                          : (dark ? Colors.white38 : Colors.black26),
-                      width: 2,
-                    ),
-                  ),
-                  child: selected
-                      ? Center(
-                          child: Container(
-                            width: 11,
-                            height: 11,
-                            decoration: const BoxDecoration(
-                              color: BenTokens.cyan,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        )
-                      : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SettingTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -413,7 +323,9 @@ class _SettingTile extends StatelessWidget {
       leading: Icon(icon),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right_rounded),
+      trailing: onTap == null
+          ? const Icon(Icons.info_outline_rounded, color: BenTokens.muted, size: 18)
+          : const Icon(Icons.chevron_right_rounded),
     );
   }
 }

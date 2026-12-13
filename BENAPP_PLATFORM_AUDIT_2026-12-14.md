@@ -135,7 +135,7 @@ Klavye/ekran okuyucu, metin büyütme, kontrast, büyük dokunma hedefi ve harit
 
 ## 7. Önerilen geliştirme sırası
 
-1. Tema modu kararını tamamla; ya tek koyu tema olarak sadeleştir ya da tam açık tema kabul testini uygula.
+1. Koyu BEN görünümünü tek ve tutarlı tema olarak koru; tam açık tema ayrı bir tasarım projesi olarak ele alınmalı.
 2. Erişilebilirlik etiketlerini ana ekranın dışındaki tüm özel kartlara, menülere ve harita kontrollerine genişlet.
 3. Bildirim türleri için uçtan uca hedef navigasyon test matrisi ekle.
 4. Haritada ülke sınırları/merkezleri, şehir bounds ve yer/anı kümesi sıralamasını veri sağlayıcısının gerçek kapsamına göre iyileştir.

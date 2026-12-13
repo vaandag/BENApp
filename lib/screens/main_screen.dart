@@ -33,16 +33,12 @@ import 'global_search_screen.dart';
 import 'trust_safety_screen.dart';
 
 class MainScreen extends StatefulWidget {
-  final ThemeMode themeMode;
-  final ValueChanged<ThemeMode> onThemeChanged;
   final VoidCallback onLogout;
   final BenUser? currentUser;
   final AppDependencies dependencies;
 
   const MainScreen({
     super.key,
-    required this.themeMode,
-    required this.onThemeChanged,
     required this.onLogout,
     this.currentUser,
     required this.dependencies,
@@ -911,8 +907,6 @@ class _MainScreenState
       connectRepository: widget.dependencies.connect,
       worldRepository: widget.dependencies.world,
       economyRepository: widget.dependencies.economy,
-      themeMode: widget.themeMode,
-      onThemeChanged: widget.onThemeChanged,
       onLogout: widget.onLogout,
       onOpenMap: () {
         setState(() {
@@ -1237,8 +1231,6 @@ class _MainScreenState
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Ayarlar'), onTap: () { Navigator.pop(sheetContext); Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(
-                      themeMode: widget.themeMode,
-                      onThemeChanged: widget.onThemeChanged,
                       trustRepository: widget.dependencies.trust,
                       connectRepository: widget.dependencies.connect,
                       identityRepository: widget.dependencies.auth,

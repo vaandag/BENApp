@@ -41,8 +41,6 @@ const _muted = BenTokens.muted;
 
 class ProfileScreen extends StatefulWidget {
   final List<Memory> memories;
-  final ThemeMode themeMode;
-  final ValueChanged<ThemeMode> onThemeChanged;
   final VoidCallback onLogout;
   final BenUser? currentUser;
   final VoidCallback onOpenMap;
@@ -63,8 +61,6 @@ class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     required this.memories,
-    required this.themeMode,
-    required this.onThemeChanged,
     required this.onLogout,
     this.currentUser,
     required this.onOpenMap,
@@ -190,8 +186,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       economyRepository: widget.economyRepository,
       followers: followers,
       followingCount: followingCount,
-      themeMode: widget.themeMode,
-      onThemeChanged: widget.onThemeChanged,
       onLogout: widget.onLogout,
       username: widget.currentUser?.username ??
           AuthService.currentUser?.username ??
@@ -219,8 +213,6 @@ class _ProfileExperience extends StatefulWidget {
   final EconomyRepositoryContract economyRepository;
   final int followers;
   final int followingCount;
-  final ThemeMode themeMode;
-  final ValueChanged<ThemeMode> onThemeChanged;
   final VoidCallback onLogout;
   final String username;
   final int? currentUserId;
@@ -243,8 +235,6 @@ class _ProfileExperience extends StatefulWidget {
     required this.economyRepository,
     required this.followers,
     required this.followingCount,
-    required this.themeMode,
-    required this.onThemeChanged,
     required this.onLogout,
     required this.username,
     required this.currentUserId,
@@ -685,34 +675,41 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   ),
                 ),
               ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  _ThemeChip(
-                    label: 'Sistem',
-                    selected: widget.themeMode == ThemeMode.system,
-                    onTap: () {
-                      widget.onThemeChanged(ThemeMode.system);
-                      Navigator.pop(sheetContext);
-                    },
-                  ),
-                  _ThemeChip(
-                    label: 'Açık',
-                    selected: widget.themeMode == ThemeMode.light,
-                    onTap: () {
-                      widget.onThemeChanged(ThemeMode.light);
-                      Navigator.pop(sheetContext);
-                    },
-                  ),
-                  _ThemeChip(
-                    label: 'Koyu',
-                    selected: widget.themeMode == ThemeMode.dark,
-                    onTap: () {
-                      widget.onThemeChanged(ThemeMode.dark);
-                      Navigator.pop(sheetContext);
-                    },
-                  ),
-                ],
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0x99142629),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: _teal.withValues(alpha: .14)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.dark_mode_rounded, color: _teal, size: 19),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Koyu BEN görünümü',
+                            style: TextStyle(
+                              color: _white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                            ),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Harita, profil ve tüm ekranlarda tek tutarlı tema.',
+                            style: TextStyle(color: _muted, fontSize: 10),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.check_circle_rounded, color: _teal, size: 17),
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
               ListTile(
@@ -3243,34 +3240,6 @@ class _ProfileEditPanel extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ThemeChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ThemeChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      selectedColor: _teal.withValues(alpha: .17),
-      backgroundColor: BenTokens.panel,
-      labelStyle: TextStyle(
-        color: selected ? _teal : _white,
-        fontWeight: FontWeight.w800,
-      ),
-      side: BorderSide(color: selected ? _teal : _line),
     );
   }
 }

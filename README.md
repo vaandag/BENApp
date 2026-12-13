@@ -5,6 +5,7 @@ BENApp; insanları, yerleri, zamanları ve anıları bir araya getiren Flutter t
 ## Ürün omurgası
 
 - Ana navigasyon: **BEN | Harita | + | Mesajlar | Profil**
+- Görsel dil: tek tutarlı koyu/turkuaz BEN teması; tam açık tema tüm ekranlar için ayrı tasarım ve kabul testi gerektirir.
 - BEN akışı: herkese açık anıların keşfi.
 - Bağlar: takip edilen hesapların paylaşımları.
 - Story ve kalıcı anı birbirinden ayrı içerik türleridir.
