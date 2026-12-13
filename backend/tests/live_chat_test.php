@@ -23,13 +23,15 @@ $pdo->exec("INSERT INTO live_peers(peer_id,live_id,user_id,role) VALUES
 $pdo->exec("INSERT INTO live_chat_messages(live_id,user_id,body) VALUES
   (10,1,'Merhaba'),
   (10,3,'Engelli kullanıcı mesajı')");
-$pdo->exec("INSERT INTO live_gifts(live_id,sender_id,receiver_id,gift_key,amount) VALUES
-  (10,2,1,'rose',10),
-  (10,3,1,'star',25)");
+$pdo->exec("INSERT INTO live_gifts(live_id,sender_id,receiver_id,gift_key,amount,quantity) VALUES
+  (10,2,1,'rose',30,3),
+  (10,3,1,'star',25,1)");
 
 $chat = ben_get_live_chat($pdo, 10, 2);
 if (count($chat['messages']) !== 2 || count($chat['gifts']) !== 2 ||
-    (int)$chat['host_user_id'] !== 1) {
+    (int)$chat['host_user_id'] !== 1 ||
+    (int)$chat['gifts'][0]['quantity'] !== 3 ||
+    (int)$chat['gifts'][0]['amount'] !== 30) {
   throw new RuntimeException('Active participant could not load live chat and gifts.');
 }
 
