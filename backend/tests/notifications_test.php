@@ -116,7 +116,8 @@ $pdo->exec("INSERT INTO users(id,username,email,password_hash) VALUES
 $pdo->exec("INSERT INTO memories(id,user_id,title,body,privacy) VALUES
   (901,21,'Legacy like','Body','public'),
   (902,23,'Legacy reply','Body','public'),
-  (903,23,'Legacy comment like','Body','public')");
+  (903,23,'Legacy comment like','Body','public'),
+  (904,21,'Second legacy like','Body','public')");
 $eventTime = '2026-12-13 14:00:00';
 $pdo->prepare(
   'INSERT INTO memory_likes(memory_id,user_id,created_at) VALUES(?,?,?)'
@@ -177,7 +178,7 @@ if (($resolvedByType['like']['target_type'] ?? null) !== 'memory' ||
 // Ambiguous same-second legacy activity is left unresolved instead of guessing.
 $pdo->prepare(
   'INSERT INTO memory_likes(memory_id,user_id,created_at) VALUES(?,?,?)'
-)->execute([902,22,$eventTime]);
+)->execute([904,22,$eventTime]);
 $ambiguous = ben_notification_resolve_legacy_targets(
   $pdo, 21,
   [[
