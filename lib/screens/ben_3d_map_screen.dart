@@ -694,21 +694,21 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
 
-    // One tap opens this cluster's contents. Long-press is reserved for
-    // camera navigation, so a cluster never feels like a dead tap target.
+    // Open the selected cluster immediately from its on-screen records.
+    // The complete server-backed page is fetched in the background and replaces
+    // the preview when ready, so latency never makes a tap appear unresponsive.
+    _openWorldGallery(tile.memories, title: 'BEN WORLD / KÜME KEŞFİ');
+
     final target = MapClusterCameraTarget.fromCoordinates(
       tile.memories.map((memory) => MapClusterCoordinate(
         latitude: memory.latitude!,
         longitude: memory.longitude!,
       )),
     );
-    if (target == null) {
-      _openWorldGallery(tile.memories, title: 'BEN WORLD / KÜME KEŞFİ');
-      return;
-    }
+    if (target == null) return;
 
     final bounds = target.paddedBounds;
-    await _openViewportGallery(
+    unawaited(_openViewportGallery(
       boundsOverride: MemoryMapBounds(
         south: bounds.south,
         west: bounds.west,
@@ -717,7 +717,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       ),
       title: 'BEN WORLD / KÜME KEŞFİ',
       fallbackMemories: tile.memories,
-    );
+    ));
   }
 
   Future<void> _zoomToWorldTileCluster(_WorldTilePosition tile) async {
@@ -1736,7 +1736,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   void _openFullMemory(Memory memory) {
     if (!mounted) return;
-    setState(() => _worldGalleryOpen = false);
+    // Ignore a background cluster-page response after the user has opened
+    // one of the visible memories in the full-screen viewer.
+    _worldGalleryRequestId++;
+    setState(() {
+      _worldGalleryOpen = false;
+      _worldGalleryOpening = false;
+    });
     Navigator.push(
       context,
       MaterialPageRoute(
