@@ -76,8 +76,10 @@ final class MapClusterProjection {
   static double radiusForZoom(double zoom) {
     if (!zoom.isFinite) return 82;
 
-    double interpolate(double start, double end, double progress) =>
-        start + (end - start) * progress.clamp(0.0, 1.0);
+    double interpolate(double start, double end, double progress) {
+      final normalizedProgress = progress.clamp(0.0, 1.0).toDouble();
+      return start + (end - start) * normalizedProgress;
+    }
 
     if (zoom <= 12) return 104;
     if (zoom < 14) return interpolate(104, 78, (zoom - 12) / 2);
