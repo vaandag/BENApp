@@ -173,3 +173,5 @@ Latest quality verification: V362 run #145 (47326393082) passed PHP syntax, API 
 - V369: Added `test/trust_safety_actions_test.dart` for the live-report action.
 - V369: Quality Gate #367 (`49135991909`) passed PHP syntax, all backend tests, Flutter Analyze and Flutter Tests.
 - Remaining release blockers are operational and legal rather than this code set: production TURN service/configuration and two-device network test; verified password-recovery email provider; finalize App Store Bundle ID and legal/operator information; complete media/map/moderation device acceptance; store-signed builds; deploy V367–V369 backend changes after code freeze.
+
+- V369 release scope note: in-app notification list/badge use foreground polling; APNs/FCM token registration and server-side remote push delivery are not wired. Treat remote push as a separate launch dependency unless the initial store release is explicitly in-app notifications only.
