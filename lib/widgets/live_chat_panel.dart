@@ -10,6 +10,7 @@ import '../features/economy/domain/economy_repository_contract.dart';
 import '../features/economy/data/pending_live_gift_store.dart';
 import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
+import '../screens/coin_wallet_screen.dart';
 
 class LiveChatPanel extends StatefulWidget {
   final int liveId;
@@ -267,6 +268,35 @@ class _LiveChatPanelState extends State<LiveChatPanel>
                                   color: BenTokens.gold,
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            TextButton.icon(
+                              onPressed: () async {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => CoinWalletScreen(
+                                      economyRepository: widget.economyRepository,
+                                    ),
+                                  ),
+                                );
+                                if (context.mounted) setSheetState(() {});
+                              },
+                              style: TextButton.styleFrom(
+                                foregroundColor: BenTokens.cyan,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              icon: const Icon(Icons.add_circle_outline_rounded, size: 15),
+                              label: const Text(
+                                'YÜKLE',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
                             ),
