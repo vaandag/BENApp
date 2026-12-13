@@ -11,6 +11,8 @@ abstract interface class EconomyRepositoryContract {
 
   Future<List<Map<String, dynamic>>> getLiveGiftCatalog();
 
+  Future<Map<String, dynamic>> getCreatorEarnings({int limit = 30});
+
   Future<Map<String, dynamic>> sendLiveGift({
     required int liveId,
     required String giftKey,
