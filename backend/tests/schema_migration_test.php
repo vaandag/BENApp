@@ -23,6 +23,7 @@ $expectedVersions = [
   '016_privacy_settings',
   '017_password_recovery',
   '018_live_gift_quantity',
+  '019_creator_earnings_ledger',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -68,6 +69,8 @@ $checks = [
   'coin transaction idempotency column' => ben_schema_column_exists($pdo, 'coin_transactions', 'idempotency_key'),
   'live gift idempotency column' => ben_schema_column_exists($pdo, 'live_gifts', 'idempotency_key'),
   'live gift quantity column' => ben_schema_column_exists($pdo, 'live_gifts', 'quantity'),
+  'creator earnings ledger table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='creator_earnings_ledger'")->fetchColumn(),
+  'creator earnings account index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_creator_earnings_creator_created'")->fetchColumn(),
   'coin transaction idempotency index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_coin_transactions_sender_request'")->fetchColumn(),
   'live gift idempotency index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_live_gifts_sender_request'")->fetchColumn(),
 ];
