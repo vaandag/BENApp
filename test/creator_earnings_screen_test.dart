@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:mobile/features/economy/domain/economy_repository_contract.dart';
-import 'package:mobile/screens/creator_earnings_screen.dart';
+import 'package:benapp/features/economy/domain/economy_repository_contract.dart';
+import 'package:benapp/screens/creator_earnings_screen.dart';
 
 class _FakeEconomyRepository implements EconomyRepositoryContract {
   Map<String, dynamic> earnings = <String, dynamic>{
