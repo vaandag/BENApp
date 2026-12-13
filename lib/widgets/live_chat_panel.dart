@@ -191,46 +191,336 @@ class _LiveChatPanelState extends State<LiveChatPanel>
         );
       }
 
-      final giftKey = await showModalBottomSheet<String>(
+      final gifts = await widget.economyRepository.getLiveGiftCatalog();
+      if (!mounted) return;
+      if (gifts.isEmpty) {
+        throw StateError('Şu anda gönderilebilecek hediye bulunmuyor.');
+      }
+
+      final selection = await showModalBottomSheet<Map<String, dynamic>>(
         context: context,
         backgroundColor: const Color(0xFF10231F),
         showDragHandle: true,
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('CANLI HEDİYESİ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        isScrollControlled: true,
+        builder: (sheetContext) {
+          var selectedGiftKey = gifts.first['key']?.toString() ?? '';
+          var selectedCategory = 'all';
+          var quantity = 1;
+          final categories = <Map<String, String>>[
+            {'key': 'all', 'label': 'Tümü'},
+            {'key': 'popular', 'label': 'Popüler'},
+            {'key': 'basic', 'label': 'Temel'},
+            {'key': 'premium', 'label': 'Premium'},
+            {'key': 'special', 'label': 'Özel'},
+            {'key': 'legendary', 'label': 'Efsanevi'},
+          ];
+
+          return StatefulBuilder(
+            builder: (context, setSheetState) {
+              final filteredGifts = gifts.where((gift) {
+                return selectedCategory == 'all' ||
+                    gift['category']?.toString() == selectedCategory;
+              }).toList(growable: false);
+              final selectedGift = gifts.firstWhere(
+                (gift) => gift['key']?.toString() == selectedGiftKey,
+                orElse: () => gifts.first,
+              );
+              final unitPrice =
+                  int.tryParse('${selectedGift['coin_price'] ?? 0}') ?? 0;
+              final totalPrice = unitPrice * quantity;
+              final balance = AuthService.currentUser?.coins ?? 0;
+              final canAfford = totalPrice > 0 && balance >= totalPrice;
+
+              return SafeArea(
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height * .76,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'CANLI HEDİYELERİ',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: .8,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .08),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '🪙 $balance',
+                                style: const TextStyle(
+                                  color: BenTokens.gold,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final category in categories)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 7),
+                                  child: ChoiceChip(
+                                    label: Text(category['label']!),
+                                    selected:
+                                        selectedCategory == category['key'],
+                                    onSelected: (_) {
+                                      setSheetState(() {
+                                        selectedCategory = category['key']!;
+                                        if (!filteredGifts.any((gift) =>
+                                            gift['key']?.toString() ==
+                                            selectedGiftKey)) {
+                                          final next = gifts.firstWhere(
+                                            (gift) =>
+                                                selectedCategory == 'all' ||
+                                                gift['category']?.toString() ==
+                                                    selectedCategory,
+                                            orElse: () => gifts.first,
+                                          );
+                                          selectedGiftKey =
+                                              next['key']?.toString() ?? '';
+                                        }
+                                      });
+                                    },
+                                    selectedColor: BenTokens.cyan
+                                        .withValues(alpha: .22),
+                                    backgroundColor:
+                                        Colors.white.withValues(alpha: .06),
+                                    labelStyle: TextStyle(
+                                      color: selectedCategory == category['key']
+                                          ? BenTokens.cyan
+                                          : Colors.white70,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11,
+                                    ),
+                                    side: BorderSide(
+                                      color: selectedCategory == category['key']
+                                          ? BenTokens.cyan
+                                          : Colors.white12,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: GridView.builder(
+                            itemCount: filteredGifts.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              crossAxisSpacing: 9,
+                              mainAxisSpacing: 9,
+                              childAspectRatio: .92,
+                            ),
+                            itemBuilder: (context, index) {
+                              final gift = filteredGifts[index];
+                              final key = gift['key']?.toString() ?? '';
+                              final selected = key == selectedGiftKey;
+                              final price =
+                                  int.tryParse('${gift['coin_price'] ?? 0}') ??
+                                      0;
+                              return Material(
+                                color: selected
+                                    ? BenTokens.cyan.withValues(alpha: .16)
+                                    : Colors.white.withValues(alpha: .055),
+                                borderRadius: BorderRadius.circular(15),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(15),
+                                  onTap: () => setSheetState(() {
+                                    selectedGiftKey = key;
+                                  }),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(15),
+                                      border: Border.all(
+                                        color: selected
+                                            ? BenTokens.cyan
+                                            : Colors.white12,
+                                        width: selected ? 1.4 : .8,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          gift['emoji']?.toString() ?? '🎁',
+                                          style: const TextStyle(fontSize: 29),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          gift['name']?.toString() ?? 'Hediye',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          '$price jeton',
+                                          style: const TextStyle(
+                                            color: BenTokens.gold,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const Divider(color: Colors.white12, height: 18),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Gönderim adedi',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            IconButton.filledTonal(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: quantity <= 1
+                                  ? null
+                                  : () => setSheetState(() => quantity--),
+                              icon: const Icon(Icons.remove_rounded, size: 17),
+                            ),
+                            SizedBox(
+                              width: 34,
+                              child: Text(
+                                '$quantity',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            IconButton.filledTonal(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: quantity >= 99 ||
+                                      totalPrice + unitPrice > 100000
+                                  ? null
+                                  : () => setSheetState(() => quantity++),
+                              icon: const Icon(Icons.add_rounded, size: 17),
+                            ),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Toplam tutar',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '$totalPrice jeton',
+                              style: const TextStyle(
+                                color: BenTokens.gold,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
+                          onPressed: canAfford
+                              ? () => Navigator.of(context).pop({
+                                    'gift_key': selectedGiftKey,
+                                    'quantity': quantity,
+                                  })
+                              : null,
+                          icon: const Icon(Icons.card_giftcard_rounded),
+                          label: Text(
+                            canAfford
+                                ? 'HEDİYE GÖNDER'
+                                : 'JETON BAKİYESİ YETERSİZ',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: BenTokens.cyan,
+                            foregroundColor: const Color(0xFF071311),
+                            disabledBackgroundColor: Colors.white12,
+                            disabledForegroundColor: Colors.white38,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: .4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                _giftChoice(sheetContext, 'rose', '🌹', 'Gül', '10 coin'),
-                _giftChoice(sheetContext, 'star', '⭐', 'Yıldız', '25 coin'),
-                _giftChoice(sheetContext, 'diamond', '💎', 'Elmas', '100 coin'),
-              ],
-            ),
-          ),
-        ),
+              );
+            },
+          );
+        },
       );
-      if (giftKey == null || !mounted) return;
-      if (_pendingGiftKey != null && _pendingGiftKey != giftKey) {
+      if (selection == null || !mounted) return;
+      final giftKey = selection['gift_key']?.toString() ?? '';
+      final quantity = int.tryParse('${selection['quantity'] ?? 1}') ?? 1;
+      if (giftKey.isEmpty || quantity < 1 || quantity > 99) {
+        throw StateError('Hediye seçimi geçersiz.');
+      }
+      final pendingPayloadKey = '$giftKey:$quantity';
+      if (_pendingGiftKey != null &&
+          _pendingGiftKey != pendingPayloadKey) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Önceki hediyenin sonucu belirsiz. Çift ücret alınmaması için aynı hediyeyi tekrar seç.',
+              'Önceki hediyenin sonucu belirsiz. Çift ücret alınmaması için aynı hediye ve adetle tekrar dene.',
             ),
           ),
         );
         return;
       }
 
-      final requestId = _pendingGiftKey == giftKey &&
+      final requestId = _pendingGiftKey == pendingPayloadKey &&
               _pendingGiftRequestId != null
           ? _pendingGiftRequestId!
           : _newGiftRequestId();
-      _pendingGiftKey = giftKey;
+      _pendingGiftKey = pendingPayloadKey;
       _pendingGiftRequestId = requestId;
       _pendingGiftAccountId = accountId;
       await _persistPendingGift();
@@ -238,6 +528,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
       final receipt = await widget.economyRepository.sendLiveGift(
         liveId: widget.liveId,
         giftKey: giftKey,
+        quantity: quantity,
         idempotencyKey: requestId,
       );
       final senderBalance = int.tryParse('${receipt['sender_balance'] ?? ''}');
@@ -257,7 +548,13 @@ class _LiveChatPanelState extends State<LiveChatPanel>
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hediyen canlı yayına gönderildi.')),
+          SnackBar(
+            content: Text(
+              quantity > 1
+                  ? '$quantity adet hediye canlı yayına gönderildi.'
+                  : 'Hediyen canlı yayına gönderildi.',
+            ),
+          ),
         );
       }
     } catch (error) {
@@ -288,15 +585,31 @@ class _LiveChatPanelState extends State<LiveChatPanel>
     return 'live-gift-${widget.liveId}-$timestamp-$random';
   }
 
-  Widget _giftChoice(BuildContext context, String key, String emoji, String name, String price) {
-    return ListTile(
-      leading: Text(emoji, style: const TextStyle(fontSize: 25)),
-      title: Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-      subtitle: Text(price, style: const TextStyle(color: Colors.white60)),
-      trailing: const Icon(Icons.chevron_right_rounded, color: BenTokens.cyan),
-      onTap: () => Navigator.pop(context, key),
-    );
-  }
+  String _giftName(String? key) => switch (key) {
+        'rose' => 'Gül',
+        'heart' => 'Kalp',
+        'star' => 'Yıldız',
+        'coffee' => 'Kahve',
+        'crown' => 'Taç',
+        'diamond' => 'Elmas',
+        'rocket' => 'Roket',
+        'fireworks' => 'Havai Fişek',
+        'galaxy' => 'Galaksi',
+        _ => 'Hediye',
+      };
+
+  String _giftEmoji(String? key) => switch (key) {
+        'rose' => '🌹',
+        'heart' => '💗',
+        'star' => '⭐',
+        'coffee' => '☕',
+        'crown' => '👑',
+        'diamond' => '💎',
+        'rocket' => '🚀',
+        'fireworks' => '🎆',
+        'galaxy' => '🌌',
+        _ => '🎁',
+      };
 
   @override
   void dispose() {
@@ -340,7 +653,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Text(
-                            '🎁 ${gift['username'] ?? 'BEN'} • ${gift['gift_key'] == 'rose' ? 'Gül' : gift['gift_key'] == 'star' ? 'Yıldız' : 'Elmas'} (${gift['amount'] ?? 0} coin)',
+                            '🎁 ${gift['username'] ?? 'BEN'} • ${_giftEmoji(gift['gift_key']?.toString())} ${_giftName(gift['gift_key']?.toString())}${(int.tryParse('${gift['quantity'] ?? 1}') ?? 1) > 1 ? ' x${gift['quantity']}' : ''} (${gift['amount'] ?? 0} jeton)',
                             style: const TextStyle(color: BenTokens.gold, fontSize: 10, fontWeight: FontWeight.w800),
                           ),
                         ),
