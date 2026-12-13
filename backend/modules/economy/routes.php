@@ -41,6 +41,13 @@ function ben_dispatch_economy_routes(
     ben_json(['gifts' => ben_live_gift_catalog()]);
   }
 
+  if ($path === 'creator/earnings' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'creator-earnings-user:'.$uid, 120, 3600);
+    $limit = max(1, min(100, (int)($query['limit'] ?? 30)));
+    ben_json(ben_get_creator_earnings($pdo, $uid, $limit));
+  }
+
   if (preg_match('#^live/(\\d+)/gift$#', $path, $m) && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     ben_enforce_rate_limit($pdo, 'live-gift-user:'.$uid, 90, 3600);
