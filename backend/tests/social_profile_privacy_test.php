@@ -65,4 +65,13 @@ if (array_key_exists('coins', $anonymousProfile) ||
   throw new RuntimeException('Anonymous profile response exposed private account fields.');
 }
 
+$authenticatedSearch = ben_social_search_users($pdo, 'profile-owner', $viewerId);
+$anonymousSearch = ben_social_search_users($pdo, 'profile-owner', 0);
+if (count($authenticatedSearch) !== 1 ||
+    count($anonymousSearch) !== 1 ||
+    array_key_exists('coins', $authenticatedSearch[0]) ||
+    array_key_exists('coins', $anonymousSearch[0])) {
+  throw new RuntimeException('User search exposed a private wallet balance.');
+}
+
 echo "Public profiles expose public XP but never wallet balances; email remains owner-only.\\n";
