@@ -60,7 +60,7 @@
 - [x] Add server-backed Trust search-visibility preference and enforce it in authenticated and anonymous Social search.
 - [ ] Extend privacy filtering and authorization checks before introducing ranking/recommendation behavior.
 - [x] Add authenticated password change with current-password verification and other-session revocation.
-- [ ] Add email-verified account recovery after a production mail provider is configured.
+- [x] Implement email-verified account recovery with hashed one-time codes, expiry and attempt limits (V363); [ ] configure the verified Resend sender and API key in the production PHP environment.
 
 ## Stage 5 — Client expansion
 
