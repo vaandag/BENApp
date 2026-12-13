@@ -19,7 +19,17 @@ Without TURN, some mobile carrier, corporate, and restrictive NAT paths will fai
 
 ## Session lifecycle
 
-The host sends heartbeats every 12 seconds. The API now ends live rooms after 45 seconds without a fresh host heartbeat, removes expired peers after 90 seconds, and clears orphaned signaling records during live discovery, joins, and viewer polling. This is a recovery mechanism, not a substitute for an SFU or push delivery.
+The host sends heartbeats every 12 seconds. The API ends live rooms after 75 seconds without a fresh host heartbeat, removes expired peers after 90 seconds, and clears orphaned signaling records during live discovery, joins, and viewer polling. The longer host lease tolerates short mobile-network and app-resume gaps; it does not keep a genuinely abandoned room alive indefinitely.
+
+## Reliable signaling and viewer recovery
+
+New Flutter clients request `live/{id}/signals?peer_id=...&ack_mode=1`. In this mode, the API retains offer, answer and ICE-candidate rows until the receiving peer posts their IDs to `live/{id}/signals/ack`. The client acknowledges only after it has applied the description/candidate or safely queued it locally. A failed acknowledgement causes at-least-once redelivery; clients keep recently processed IDs so an HTTP retry does not apply the same SDP/ICE event twice.
+
+Older clients that omit `ack_mode=1` retain the historical read-and-delete behavior. This keeps the endpoint compatible during staged mobile rollouts. Acknowledgements are scoped to the authenticated user, live room and receiving peer; a peer cannot delete another peer's signals.
+
+The viewer now pauses polling while the app is backgrounded, rejoins with a fresh peer ID on resume, and retries transient media/signal failures with bounded backoff. A short `disconnected` state gets an eight-second grace period before rejoining. Host signaling also resumes immediately when the app returns to the foreground. These client retries do not restart a broadcast after the server has ended its room.
+
+Direct messages and live chat still use foreground-aware HTTP polling (rather than WebSockets): conversations poll every five seconds, the inbox every twelve seconds, and live chat every six seconds with a slower interval after HTTP 429. This is near-real-time polling, not instantaneous push delivery. Push notifications remain a separate wake-up/alert channel and should not be treated as the message transport.
 
 ## Production checks
 
