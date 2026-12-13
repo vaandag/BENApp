@@ -6,6 +6,8 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../core/errors/app_exception.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
+import '../services/trust_safety_actions.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/live_chat_panel.dart';
@@ -14,7 +16,8 @@ class LiveViewerScreen extends StatefulWidget {
   final int liveId;
   final ConnectRepositoryContract connect;
   final EconomyRepositoryContract economy;
-  const LiveViewerScreen({super.key, required this.liveId, required this.connect, required this.economy});
+  final TrustRepositoryContract trustRepository;
+  const LiveViewerScreen({super.key, required this.liveId, required this.connect, required this.economy, required this.trustRepository});
   @override
   State<LiveViewerScreen> createState() => _LiveViewerScreenState();
 }
@@ -463,6 +466,16 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> {
                             Text('$_viewerCount', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
                           ],
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'Canlı yayını şikâyet et',
+                        onPressed: () => TrustSafetyActions.report(
+                          context,
+                          targetType: 'live',
+                          targetId: widget.liveId,
+                          repository: widget.trustRepository,
+                        ),
+                        icon: const Icon(Icons.flag_outlined, color: Colors.white),
                       ),
                     ],
                   ),
