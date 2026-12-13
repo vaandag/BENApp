@@ -135,6 +135,85 @@ class AuthService implements IdentityRepositoryContract {
   }
 
   @override
+  Future<void> requestPasswordRecovery({required String email}) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail.contains('@')) {
+      throw const ApiException('Geçerli bir e-posta adresi gir.');
+    }
+    final result = await api.post(
+      'auth/password/recovery/request',
+      body: {'email': normalizedEmail},
+    );
+    if (result is! Map || result['accepted'] != true) {
+      throw const ApiException('Şifre kurtarma isteği tamamlanamadı.');
+    }
+  }
+
+  @override
+  Future<void> completePasswordRecovery({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail.contains('@')) {
+      throw const ApiException('Geçerli bir e-posta adresi gir.');
+    }
+    if (!RegExp(r'^\\d{8}
+    final normalized = password;
+    if (normalized.isEmpty) {
+      throw const ApiException('Hesap silme için şifre gerekli.');
+    }
+    await api.post('account/delete', body: {'password': normalized});
+    await clearSession();
+  }
+
+  Future<void> updateCachedUser(BenUser user) async {
+    currentUser = user;
+    await _persistUser();
+  }
+
+  Future<void> _persistUser() async {
+    final user = currentUser;
+    if (user == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_userKey, jsonEncode(user.toJson()));
+  }
+
+  static Future<void> persistCurrentUser() async {
+    final user = currentUser;
+    if (user == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_userKey, jsonEncode(user.toJson()));
+  }
+
+  Future<void> clearSession() async {
+    currentUser = null;
+    await api.setToken(null);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_userKey);
+  }
+}
+).hasMatch(code.trim())) {
+      throw const ApiException('E-postana gelen 8 haneli kodu gir.');
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      throw const ApiException('Yeni şifre 8-72 karakter arasında olmalı.');
+    }
+    final result = await api.post(
+      'auth/password/recovery/complete',
+      body: {
+        'email': normalizedEmail,
+        'code': code.trim(),
+        'new_password': newPassword,
+      },
+    );
+    if (result is! Map || result['password_reset'] != true) {
+      throw const ApiException('Şifre yenileme tamamlanamadı.');
+    }
+  }
+
+  @override
   Future<void> deleteAccount({required String password}) async {
     final normalized = password;
     if (normalized.isEmpty) {
