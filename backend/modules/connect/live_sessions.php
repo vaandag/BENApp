@@ -72,7 +72,7 @@ function ben_live_ice_server_configuration(int $userId, ?int $now = null): array
 
 /**
  * End live rooms whose host heartbeat has expired and remove orphaned peers/signals.
- * Host heartbeats arrive every 12 seconds; 45 seconds tolerates short network gaps.
+ * Host heartbeats arrive every 12 seconds; 75 seconds tolerates brief mobile-network gaps.
  */
 function ben_prune_stale_live_sessions(PDO $pdo): int {
   $pdo->beginTransaction();
@@ -83,7 +83,7 @@ function ben_prune_stale_live_sessions(PDO $pdo): int {
          AND NOT EXISTS (
            SELECT 1 FROM live_peers host
            WHERE host.live_id=lives.id AND host.role='host'
-             AND host.last_seen_at > datetime('now','-45 seconds')
+             AND host.last_seen_at > datetime('now','-75 seconds')
          )"
     );
     $ended = (int)$pdo->query('SELECT changes()')->fetchColumn();
@@ -152,11 +152,123 @@ function ben_live_has_active_host(PDO $pdo, int $liveId): bool {
     "SELECT 1 FROM lives l
      JOIN live_peers host ON host.live_id=l.id AND host.role='host'
      WHERE l.id=? AND l.status='live'
-       AND host.last_seen_at > datetime('now','-45 seconds')
+       AND host.last_seen_at > datetime('now','-75 seconds')
      LIMIT 1"
   );
   $statement->execute([$liveId]);
   return $statement->fetchColumn() !== false;
+}
+
+
+/**
+ * Read a peer's signaling queue. New clients retain rows until they explicitly
+ * acknowledge successful local processing; legacy clients keep destructive
+ * read semantics for backwards compatibility.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function ben_get_live_signals(
+  PDO $pdo,
+  int $liveId,
+  string $peerId,
+  int $userId,
+  bool $retainForAck = false
+): array {
+  if ($liveId <= 0 || $peerId === '' || $userId <= 0) {
+    throw new DomainException('Geçerli canlı bağlantı bilgisi gerekli.', 422);
+  }
+  if (!ben_live_has_active_host($pdo, $liveId)) {
+    throw new DomainException('Canlı yayın sona erdi veya yayıncı bağlantısı kesildi.', 404);
+  }
+
+  $peer = $pdo->prepare(
+    'SELECT 1 FROM live_peers WHERE peer_id=? AND live_id=? AND user_id=?'
+  );
+  $peer->execute([$peerId, $liveId, $userId]);
+  if (!$peer->fetchColumn()) {
+    throw new DomainException('Canlı bağlantı kimliği doğrulanamadı.', 403);
+  }
+
+  $statement = $pdo->prepare(
+    'SELECT s.id,s.from_peer,s.to_peer,s.kind,s.payload,s.created_at
+     FROM live_signals s
+     JOIN live_peers sender
+       ON sender.peer_id=s.from_peer AND sender.live_id=s.live_id
+     WHERE s.live_id=? AND s.to_peer=?
+       AND NOT EXISTS (
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=? AND b.blocked_id=sender.user_id)
+            OR (b.blocker_id=sender.user_id AND b.blocked_id=?)
+       )
+     ORDER BY s.id
+     LIMIT 100'
+  );
+  $statement->execute([$liveId, $peerId, $userId, $userId]);
+  $signals = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+  if (!$retainForAck && $signals !== []) {
+    $ids = array_map(
+      static fn(array $signal): int => (int)$signal['id'],
+      $signals
+    );
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $pdo->prepare(
+      "DELETE FROM live_signals WHERE live_id=? AND to_peer=? AND id IN ($placeholders)"
+    )->execute([$liveId, $peerId, ...$ids]);
+  }
+
+  foreach ($signals as &$signal) {
+    $signal['payload'] = json_decode((string)$signal['payload'], true) ?? [];
+  }
+  unset($signal);
+
+  return $signals;
+}
+
+/**
+ * Acknowledge only signaling rows addressed to the authenticated peer.
+ * Repeated acknowledgements are safe and return zero once already deleted.
+ */
+function ben_ack_live_signals(
+  PDO $pdo,
+  int $liveId,
+  string $peerId,
+  int $userId,
+  array $signalIds
+): int {
+  if ($liveId <= 0 || $peerId === '' || $userId <= 0 || count($signalIds) > 100) {
+    throw new DomainException('Geçerli canlı sinyal onayı gerekli.', 422);
+  }
+
+  $ids = [];
+  foreach ($signalIds as $rawId) {
+    if ((!is_int($rawId) && !(is_string($rawId) && ctype_digit($rawId))) ||
+        (int)$rawId <= 0) {
+      throw new DomainException('Sinyal kimlikleri pozitif tam sayı olmalı.', 422);
+    }
+    $ids[] = (int)$rawId;
+  }
+  $ids = array_values(array_unique($ids));
+  if ($ids === []) return 0;
+
+  $peer = $pdo->prepare(
+    "SELECT 1 FROM live_peers p
+     JOIN lives l ON l.id=p.live_id AND l.status='live'
+     WHERE p.peer_id=? AND p.live_id=? AND p.user_id=?"
+  );
+  $peer->execute([$peerId, $liveId, $userId]);
+  if (!$peer->fetchColumn()) {
+    throw new DomainException('Canlı bağlantı kimliği doğrulanamadı.', 403);
+  }
+
+  $placeholders = implode(',', array_fill(0, count($ids), '?'));
+  $delete = $pdo->prepare(
+    "DELETE FROM live_signals
+     WHERE live_id=? AND to_peer=? AND id IN ($placeholders)"
+  );
+  $delete->execute([$liveId, $peerId, ...$ids]);
+
+  return $delete->rowCount();
 }
 
 
