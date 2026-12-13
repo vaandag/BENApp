@@ -32,6 +32,121 @@ function ben_notification_register_device(PDO $pdo, int $userId, string $deviceI
   return ['registered' => true, 'platform' => $platform];
 }
 
+/**
+ * Recover destination IDs for older notifications only when the originating
+ * event can be matched uniquely by actor, recipient and its stored event time.
+ *
+ * Older app/server versions inserted notification rows before target IDs were
+ * added. We never guess from message text or choose among multiple candidates.
+ */
+function ben_notification_resolve_legacy_targets(
+  PDO $pdo,
+  int $userId,
+  array $items
+): array {
+  if ($userId <= 0 || $items === []) return $items;
+
+  foreach ($items as $index => $item) {
+    if ((int)($item['target_id'] ?? 0) > 0) continue;
+
+    $type = strtolower(trim((string)($item['type'] ?? '')));
+    $actorId = (int)($item['actor_user_id'] ?? 0);
+    $createdAt = trim((string)($item['created_at'] ?? ''));
+    if ($actorId <= 0 || $createdAt === '') continue;
+
+    $sql = null;
+    $params = [];
+
+    if (in_array($type, ['like', 'post_like', 'memory_like'], true)) {
+      $sql = 'SELECT DISTINCT m.id AS memory_id, NULL AS comment_id
+              FROM memory_likes l
+              JOIN memories m ON m.id=l.memory_id
+              WHERE l.user_id=? AND m.user_id=? AND l.created_at=?
+                AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP)';
+      $params = [$actorId, $userId, $createdAt];
+    } elseif ($type === 'comment') {
+      $sql = 'SELECT c.memory_id AS memory_id, c.id AS comment_id
+              FROM comments c
+              JOIN memories m ON m.id=c.memory_id
+              WHERE c.user_id=? AND m.user_id=?
+                AND c.parent_comment_id IS NULL AND c.updated_at=?
+                AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP)';
+      $params = [$actorId, $userId, $createdAt];
+    } elseif ($type === 'comment_reply') {
+      $sql = 'SELECT c.memory_id AS memory_id, c.id AS comment_id
+              FROM comments c
+              JOIN comments parent ON parent.id=c.parent_comment_id
+              JOIN memories m ON m.id=c.memory_id
+              WHERE c.user_id=? AND parent.user_id=?
+                AND c.parent_comment_id IS NOT NULL AND c.updated_at=?
+                AND (m.privacy=? OR m.user_id=? OR
+                  (m.privacy=? AND EXISTS(
+                    SELECT 1 FROM follows f
+                    WHERE f.follower_id=? AND f.following_id=m.user_id
+                  )))
+                AND NOT EXISTS(
+                  SELECT 1 FROM user_blocks b
+                  WHERE (b.blocker_id=? AND b.blocked_id=m.user_id)
+                     OR (b.blocker_id=m.user_id AND b.blocked_id=?)
+                )
+                AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP)';
+      $params = [$actorId, $userId, $createdAt, 'public', $userId,
+                 'followers', $userId, $userId, $userId];
+    } elseif ($type === 'comment_like') {
+      $sql = 'SELECT c.memory_id AS memory_id, c.id AS comment_id
+              FROM comment_likes cl
+              JOIN comments c ON c.id=cl.comment_id
+              JOIN memories m ON m.id=c.memory_id
+              WHERE cl.user_id=? AND c.user_id=? AND cl.created_at=?
+                AND (m.privacy=? OR m.user_id=? OR
+                  (m.privacy=? AND EXISTS(
+                    SELECT 1 FROM follows f
+                    WHERE f.follower_id=? AND f.following_id=m.user_id
+                  )))
+                AND NOT EXISTS(
+                  SELECT 1 FROM user_blocks b
+                  WHERE (b.blocker_id=? AND b.blocked_id=m.user_id)
+                     OR (b.blocker_id=m.user_id AND b.blocked_id=?)
+                )
+                AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP)';
+      $params = [$actorId, $userId, $createdAt, 'public', $userId,
+                 'followers', $userId, $userId, $userId];
+    }
+
+    if ($sql === null) continue;
+
+    try {
+      $statement = $pdo->prepare($sql);
+      $statement->execute($params);
+      $candidates = $statement->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $error) {
+      continue;
+    }
+
+    if ($candidates === []) continue;
+    $memoryIds = array_values(array_unique(array_filter(
+      array_map(static fn($row) => (int)($row['memory_id'] ?? 0), $candidates),
+      static fn($id) => $id > 0
+    )));
+    if (count($memoryIds) !== 1) continue;
+
+    $item['target_type'] = 'memory';
+    $item['target_id'] = $memoryIds[0];
+
+    $commentIds = array_values(array_unique(array_filter(
+      array_map(static fn($row) => (int)($row['comment_id'] ?? 0), $candidates),
+      static fn($id) => $id > 0
+    )));
+    if (count($commentIds) === 1) {
+      $item['target_comment_id'] = $commentIds[0];
+    }
+
+    $items[$index] = $item;
+  }
+
+  return $items;
+}
+
 function ben_notification_feed(PDO $pdo, int $userId, int $afterId, int $limit): array {
   // Fetch the raw page before filtering actors. The cursor must advance over
   // hidden notifications too, otherwise an all-hidden page can trap clients
