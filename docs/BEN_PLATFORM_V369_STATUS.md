@@ -52,3 +52,11 @@ These are the specific exercised flows, not a substitute for full device accepta
 7. **Production deployment:** V367–V369 backend code changes have not yet been deployed to the user's WSL server. Before deployment, back up the SQLite database and preserve media/storage and environment files.
 
 APK/IPA creation and physical-device execution remain user-started.
+
+## Latest work — 13 December 2026 (map, feed and iOS CI)
+
+- Map search: short/invalid queries now invalidate any in-flight place-search request and clear the loading state. A late response from an older query cannot overwrite the current notice.
+- Map projection: pin projection requests are invalidated when the layer is hidden, and in-flight projections are marked stale when a newer camera projection is requested. The visible high-zoom candidate budget was increased from 144 to 240 before screen-space clustering.
+- Feed Story: tapping a Story avatar now uses the exact tapped account index. Added a regression widget test that taps the non-first account and verifies its Story content is opened.
+- iOS IPA workflow: the previous run failed before Flutter iOS compilation. The hosted macOS 26 arm64 runner crashed inside `xcodebuild -version` with a Foundation `NSConcreteFileHandle` exception (exit 134). The workflow now selects the installed Xcode via `xcode-select`, queries the iPhoneOS SDK via `xcrun`, and retries the metadata query once. This is a workflow robustness change; the new version still requires an actual macOS runner run to verify.
+- Quality Gate #439 passed before the subsequent projection-budget change. The latest projection update and iOS workflow change are awaiting their own CI verification; no new IPA build has been reported as successful.
