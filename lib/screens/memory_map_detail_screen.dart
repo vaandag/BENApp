@@ -102,7 +102,9 @@ class _MemoryMapDetailScreenState
       });
       await previous?.dispose();
 
-      // The preview widget is now attached before playback starts.
+      // Wait until the preview is rendered before starting native playback.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !identical(_videoController, controller)) return;
       await controller.play();
     } catch (_) {
       await createdController?.dispose();
@@ -724,13 +726,20 @@ class _Preview
                       color: Color(0xFF087F70),
                     );
                   }
-                  if (!value.isPlaying) {
-                    return IconButton.filled(
-                      onPressed: () => videoController!.play(),
-                      icon: const Icon(Icons.play_arrow_rounded),
-                    );
-                  }
-                  return const SizedBox.shrink();
+                  return IconButton.filled(
+                    onPressed: () async {
+                      if (value.isPlaying) {
+                        await videoController!.pause();
+                      } else {
+                        await videoController!.play();
+                      }
+                    },
+                    icon: Icon(
+                      value.isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                    ),
+                  );
                 },
               ),
             ],
