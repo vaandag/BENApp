@@ -54,6 +54,22 @@ if ($summary['id'] !== $clanId ||
   throw new RuntimeException('Clan summary did not return the expected ownership, membership and request data.');
 }
 
+$allForOwner = ben_clan_list($pdo, $ownerId);
+if (count($allForOwner) !== 1 ||
+    $allForOwner[0]['id'] !== $clanId ||
+    $allForOwner[0]['membership_role'] !== 'owner') {
+  throw new RuntimeException('Clan discovery did not return membership-aware owner data.');
+}
+$mineForPending = ben_clan_list($pdo, $pendingId, '', 'mine');
+if (count($mineForPending) !== 1 ||
+    $mineForPending[0]['membership_status'] !== 'pending') {
+  throw new RuntimeException('My clans filter did not include a pending join request.');
+}
+$searchMiss = ben_clan_list($pdo, $ownerId, 'not-a-clan');
+if ($searchMiss !== []) {
+  throw new RuntimeException('Clan search returned an unrelated clan.');
+}
+
 $pendingSummary = ben_clan_summary($pdo, $clanId, $pendingId);
 if ($pendingSummary['membership_status'] !== 'pending' ||
     $pendingSummary['membership_role'] !== 'member' ||
