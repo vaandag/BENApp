@@ -407,8 +407,10 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           _optionTile(
             Icons.location_on_rounded,
             _contentSpec.requiresLocation ? 'Konum (gerekli)' : 'Konum ekle',
-            _hasValidLocation
-                ? 'Konum hazır • ${_latLng!.latitude.toStringAsFixed(5)}, ${_latLng!.longitude.toStringAsFixed(5)}'
+            _locationLoading
+                ? 'Konum alınıyor…'
+                : _hasValidLocation
+                    ? 'Konum hazır • ${_latLng!.latitude.toStringAsFixed(5)}, ${_latLng!.longitude.toStringAsFixed(5)}'
                 : _contentSpec.requiresLocation
                     ? 'Bu paylaşım için geçerli bir konum alınmalı.'
                     : 'İstersen bu anıyı haritada da gösterebilirsin.',
