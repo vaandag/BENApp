@@ -5,6 +5,11 @@ import 'package:benapp/widgets/memory_menu.dart';
 
 void main() {
   testWidgets('share menu keeps Yazı inside An and Anı and hides Günlük', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     MemoryMenuSelection? selected;
 
     await tester.pumpWidget(
