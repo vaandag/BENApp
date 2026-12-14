@@ -21,31 +21,17 @@ class BENTextShareCard extends StatelessWidget {
 
     return BENTextCardFrame(
       backgroundColor: style.background,
-      padding: const EdgeInsets.fromLTRB(28, 28, 24, 86),
+      authorLabel: memory.ownerUsername?.trim().isNotEmpty == true
+          ? memory.ownerUsername!.trim()
+          : 'BEN',
+      padding: const EdgeInsets.fromLTRB(28, 19, 24, 88),
       constraints: const BoxConstraints(minHeight: 350),
-      borderRadius: 20,
-      stampSize: 60,
-      logoSize: 50,
+      stampSize: 66,
+      logoSize: 64,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Icon(Icons.format_quote_rounded, color: style.accent, size: 22),
-              const SizedBox(width: 9),
-              Text(
-                'BEN  ·  YAZI',
-                style: TextStyle(
-                  color: style.accent,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.35,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 28),
           if (title.isNotEmpty) ...[
             Text(
               title,
