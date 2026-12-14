@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import '../models/memory.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/memories/domain/text_card_style.dart';
+import 'ben_text_card_frame.dart';
 
 class MemoryCard extends StatelessWidget {
   final Memory memory;
@@ -765,14 +766,10 @@ class _TextMemoryPreview extends StatelessWidget {
     final title = memory.title?.trim() ?? '';
     final body = (memory.text ?? '').trim();
 
-    return Container(
-      width: double.infinity,
+    return BENTextCardFrame(
+      backgroundColor: style.background,
       constraints: const BoxConstraints(minHeight: 190),
-      padding: const EdgeInsets.fromLTRB(19, 17, 19, 19),
-      decoration: BoxDecoration(
-        color: style.background,
-        border: Border.all(color: style.divider),
-      ),
+      padding: const EdgeInsets.fromLTRB(19, 17, 19, 67),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -833,7 +830,7 @@ class _TextMemoryPreview extends StatelessWidget {
           Container(height: 1, color: style.divider),
           const SizedBox(height: 8),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: Alignment.centerLeft,
             child: Text(
               style.label.toUpperCase(),
               style: TextStyle(
