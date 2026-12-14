@@ -34,7 +34,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Ensure profile, collection, feed, and map cards all open the same canonical memory viewer.
 
 ### Content and memory
-- Implementing BEN JOURNAL as a private long-form entry format, isolated from feeds and maps; archive UI and device verification remain.
+- BEN JOURNAL now has a private long-form entry format, dedicated archive/reader/editor, local+server persistence and feed/map isolation. Offline, account-switch and real-device privacy verification remain.
 - Add further card layout controls only after theme persistence and PNG export pass CI and device testing.
 - Improve music metadata/cover presentation without assuming access to unlicensed music catalogs.
 - Model place identity and visit context separately from raw coordinates and memory text.

@@ -96,8 +96,19 @@ void main() {
             'media_url': '/api/media/audio.mp3',
             'post_type': 'memory',
             'text_card_style': 'rose',
-            'entry_format': 'journal',
             'created_at': '2026-01-04 10:00:00',
+          },
+          {
+            'id': 14,
+            'user_id': 2,
+            'title': 'Günlük kaydı',
+            'body': 'Uzun bir düşünce.',
+            'media_type': 'text',
+            'media_url': '',
+            'privacy': 'private',
+            'post_type': 'memory',
+            'entry_format': 'journal',
+            'created_at': '2026-01-05 10:00:00',
           },
         ]),
         200,
@@ -113,7 +124,7 @@ void main() {
     try {
       final memories = await PhpMemoryRepository(api).list();
 
-      expect(memories, hasLength(4));
+      expect(memories, hasLength(5));
       expect(memories[0].type, MemoryType.photo);
       expect(memories[0].mediaUrl, '/api/media/old_photo.jpg');
       expect(memories[0].tags, ['istanbul', 'sahil']);
@@ -124,8 +135,11 @@ void main() {
       expect(memories[3].music, '/api/media/audio.mp3');
       expect(memories[3].mediaUrl, '/api/media/audio.mp3');
       expect(memories[3].textCardStyle, 'rose');
-      expect(memories[3].entryFormat, 'journal');
-      expect(memories[3].isJournalEntry, isTrue);
+      expect(memories[3].entryFormat, 'post');
+      expect(memories[4].type, MemoryType.text);
+      expect(memories[4].privacy, 'private');
+      expect(memories[4].entryFormat, 'journal');
+      expect(memories[4].isJournalEntry, isTrue);
     } finally {
       await api.close();
     }
@@ -393,6 +407,24 @@ void main() {
         throwsArgumentError,
       );
       expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+  test('Journal list requests use the isolated journal scope', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.queryParameters['scope'], 'journal');
+      expect(request.url.queryParameters['user_id'], '7');
+      return http.Response(
+        '[]',
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      await PhpMemoryRepository(api).list(scope: 'journal', userId: 7);
     } finally {
       await api.close();
     }

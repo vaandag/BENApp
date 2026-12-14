@@ -82,8 +82,10 @@ class _JournalScreenState extends State<JournalScreen> {
     final entry = await widget.onCreateEntry();
     if (!mounted) return;
     if (entry != null) {
+      await _loadEntries();
+      if (!mounted || _entries.any((item) => item.createdAt.isAtSameMomentAs(entry.createdAt))) return;
       setState(() {
-        _entries = [entry, ..._entries.where((item) => item.id != entry.id)]
+        _entries = [entry, ..._entries]
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       });
     } else {
@@ -92,11 +94,21 @@ class _JournalScreenState extends State<JournalScreen> {
   }
 
   Future<void> _open(Memory entry) async {
+    final localEntries = await widget.localRepository.getAll();
+    Memory? resolvedEntry;
+    for (final candidate in localEntries) {
+      if (candidate.ownerId == widget.userId && candidate.isJournalEntry &&
+          candidate.createdAt.isAtSameMomentAs(entry.createdAt)) {
+        resolvedEntry = candidate;
+        break;
+      }
+    }
+    final selectedEntry = resolvedEntry ?? entry;
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => JournalEntryReaderScreen(
-          memory: entry,
+          memory: selectedEntry,
           onEdit: widget.onEditEntry,
           onDelete: widget.onDeleteEntry,
         ),
@@ -279,7 +291,7 @@ class _JournalEntryReaderScreenState extends State<JournalEntryReaderScreen> {
 
   Future<void> _edit() async {
     final updated = await widget.onEdit(_memory);
-    if (updated != null && mounted) setState(() => _memory = updated);
+    if (updated != null && mounted) Navigator.pop(context, true);
   }
 
   Future<void> _delete() async {

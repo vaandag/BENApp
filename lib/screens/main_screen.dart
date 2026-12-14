@@ -749,7 +749,15 @@ class _MainScreenState
     await _repository.remove(owned.id);
     await _repository.add(owned);
     await _pendingMemorySync.add(owned.id, userId: userId);
-    unawaited(_syncPendingMemories(feedbackId: owned.id));
+    await _syncPendingMemories(feedbackId: owned.id);
+    if (!mounted || _activeUserId != userId) return null;
+    final refreshed = await _repository.getAll();
+    for (final saved in refreshed) {
+      if (saved.ownerId == userId && saved.isJournalEntry &&
+          saved.createdAt.isAtSameMomentAs(owned.createdAt)) {
+        return saved;
+      }
+    }
     return owned;
   }
 
