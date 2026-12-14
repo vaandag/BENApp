@@ -166,7 +166,9 @@ class _JournalScreenState extends State<JournalScreen> {
                         child: const Icon(Icons.menu_book_rounded, color: BenTokens.cyan, size: 42),
                       ),
                       const SizedBox(height: 22),
-                      const Text('Kendine ait bir alan.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
+                      const Text('KENDİNE AYIRDIĞIN SAYFALAR', textAlign: TextAlign.center, style: TextStyle(color: BenTokens.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 2.2)),
+                      const SizedBox(height: 9),
+                      const Text('Kendine ait bir alan.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFFFF4DF), fontSize: 25, fontFamily: 'serif', height: 1.15, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 8),
                       const Text(
                         'Düşüncelerini, gün içinde yaşadıklarını ve saklamak istediğin hikâyeleri burada biriktir. Bu kayıtlar yalnızca sana özeldir.',
@@ -182,16 +184,18 @@ class _JournalScreenState extends State<JournalScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 110),
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 17),
                         decoration: BoxDecoration(
-                          color: BenTokens.cyan.withValues(alpha: .08),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+                          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF202B34), Color(0xFF111B24)]),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: BenTokens.gold.withValues(alpha: .24)),
                         ),
-                        child: const Row(children: [
-                          Icon(Icons.lock_rounded, color: BenTokens.cyan, size: 18),
-                          SizedBox(width: 9),
-                          Expanded(child: Text('Günlüğün sana özeldir. Paylaşımlarda, profilde ve haritada görünmez.', style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.35, fontWeight: FontWeight.w700))),
+                        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [Icon(Icons.lock_outline_rounded, color: BenTokens.gold, size: 16), SizedBox(width: 8), Text('YALNIZCA SANA AİT', style: TextStyle(color: BenTokens.gold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.6))]),
+                          SizedBox(height: 9),
+                          Text('Burada hayatının küçük izleri birikir.', style: TextStyle(color: Color(0xFFFFF4DF), fontFamily: 'serif', fontSize: 20, height: 1.18, fontWeight: FontWeight.w700)),
+                          SizedBox(height: 6),
+                          Text('Günlük kayıtların paylaşımlarda, profilinde ve haritada görünmez.', style: TextStyle(color: Color(0xFFB9C2C5), fontSize: 11, height: 1.45)),
                         ]),
                       ),
                       if (_offline) ...[
@@ -226,16 +230,16 @@ class _JournalEntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final preview = (memory.text ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
     return Material(
-      color: const Color(0xFF10232B),
-      borderRadius: BorderRadius.circular(20),
+      color: const Color(0xFFF0E8D8),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: BenTokens.cyan.withValues(alpha: .16)),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFD6C8AE)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,23 +247,23 @@ class _JournalEntryTile extends StatelessWidget {
               Container(
                 width: 42,
                 height: 42,
-                decoration: BoxDecoration(color: BenTokens.cyan.withValues(alpha: .12), shape: BoxShape.circle),
-                child: const Icon(Icons.menu_book_rounded, color: BenTokens.cyan),
+                decoration: const BoxDecoration(color: Color(0xFFE1D3B8), shape: BoxShape.circle),
+                child: const Icon(Icons.menu_book_rounded, color: Color(0xFF66543A)),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(dateLabel, style: const TextStyle(color: BenTokens.cyan, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                    Text(dateLabel, style: const TextStyle(color: Color(0xFF8B7048), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
                     const SizedBox(height: 5),
-                    Text(memory.title?.trim().isNotEmpty == true ? memory.title!.trim() : 'Başlıksız kayıt', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+                    Text(memory.title?.trim().isNotEmpty == true ? memory.title!.trim() : 'Başlıksız kayıt', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF28251F), fontFamily: 'serif', fontSize: 18, height: 1.15, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 5),
-                    Text(preview.isEmpty ? 'Henüz metin yok.' : preview, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
+                    Text(preview.isEmpty ? 'Henüz metin yok.' : preview, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF6D675D), fontSize: 12, height: 1.5)),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: BenTokens.muted),
+              const Icon(Icons.arrow_outward_rounded, color: Color(0xFF8B7048), size: 17),
             ],
           ),
         ),
@@ -338,18 +342,29 @@ class _JournalEntryReaderScreenState extends State<JournalEntryReaderScreen> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
         children: [
           Row(children: [
-            const Icon(Icons.lock_rounded, color: BenTokens.cyan, size: 15),
+            const Icon(Icons.lock_rounded, color: BenTokens.gold, size: 15),
             const SizedBox(width: 7),
-            const Text('SADECE SENİN GÜNLÜĞÜN', style: TextStyle(color: BenTokens.cyan, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+            const Text('KİŞİSEL ARŞİV · SADECE SEN', style: TextStyle(color: BenTokens.gold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.25)),
             const Spacer(),
             Text(date, style: const TextStyle(color: BenTokens.muted, fontSize: 10, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 20),
-          Text(_memory.title?.trim().isNotEmpty == true ? _memory.title!.trim() : 'Başlıksız kayıt', style: const TextStyle(color: Colors.white, fontSize: 28, height: 1.15, fontWeight: FontWeight.w900, letterSpacing: -.6)),
-          const SizedBox(height: 20),
-          Container(height: 1, color: BenTokens.cyan.withValues(alpha: .18)),
-          const SizedBox(height: 20),
-          SelectableText(_memory.text ?? '', style: const TextStyle(color: Color(0xFFE7F0F0), fontSize: 16, height: 1.75)),
+          Container(
+            padding: const EdgeInsets.fromLTRB(22, 25, 22, 30),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF2EBDD),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFD8C9AF)),
+              boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 24, offset: Offset(0, 12))],
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_memory.title?.trim().isNotEmpty == true ? _memory.title!.trim() : 'Başlıksız kayıt', style: const TextStyle(color: Color(0xFF28251F), fontFamily: 'serif', fontSize: 30, height: 1.12, fontWeight: FontWeight.w700, letterSpacing: -.4)),
+              const SizedBox(height: 18),
+              Container(height: 1, color: const Color(0xFFD5C5A8)),
+              const SizedBox(height: 19),
+              SelectableText(_memory.text ?? '', style: const TextStyle(color: Color(0xFF38342D), fontFamily: 'serif', fontSize: 17, height: 1.85)),
+            ]),
+          ),
         ],
       ),
     );
