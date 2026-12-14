@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io';
+import 'dart:ui' as ui;
 import '../services/auth_service.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:video_player/video_player.dart';
 import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
+import '../widgets/ben_text_share_card.dart';
+import '../widgets/ben_text_card_frame.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -694,7 +698,31 @@ class _HomeScreenState extends State<HomeScreen>
                 );
               },
             ),
-            ListTile(leading: const Icon(Icons.ios_share_rounded), title: const Text('Diğer uygulamalar'), subtitle: const Text('WhatsApp ve diğer paylaşım seçenekleri'), onTap: () async { Navigator.pop(sheetContext); await SharePlus.instance.share(ShareParams(text: 'BEN’de bir anı: ${item.text}\n${item.place}')); }),
+            ListTile(
+              leading: const Icon(Icons.ios_share_rounded),
+              title: const Text('Diğer uygulamalar'),
+              subtitle: Text(
+                memory.type == MemoryType.text
+                    ? 'BEN imzalı Yazı kartını görsel olarak paylaş'
+                    : 'WhatsApp ve diğer paylaşım seçenekleri',
+              ),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                if (memory.type == MemoryType.text) {
+                  await Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => _TextMemoryShareScreen(memory: memory),
+                    ),
+                  );
+                } else {
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      text: 'BEN’de bir anı: ${item.text}\n${item.place}',
+                    ),
+                  );
+                }
+              },
+            ),
           ]),
         ),
       ),
@@ -1995,9 +2023,10 @@ class _FeedTextArtwork extends StatelessWidget {
     final style = MemoryTextCardStyle.fromKey(memory.textCardStyle);
     final title = memory.title?.trim() ?? '';
     final body = (memory.text ?? '').trim();
-    return Container(
-      color: style.background,
-      padding: const EdgeInsets.fromLTRB(23, 86, 23, 28),
+    return BENTextCardFrame(
+      backgroundColor: style.background,
+      padding: const EdgeInsets.fromLTRB(23, 86, 23, 70),
+      borderRadius: 22,
       child: Stack(
         children: [
           Positioned(
@@ -2066,7 +2095,7 @@ class _FeedTextArtwork extends StatelessWidget {
               Container(height: 1, color: style.divider),
               const SizedBox(height: 11),
               Align(
-                alignment: Alignment.centerRight,
+                alignment: Alignment.centerLeft,
                 child: Text(
                   style.label.toUpperCase(),
                   style: TextStyle(
@@ -2596,6 +2625,129 @@ class _ActionButton extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _TextMemoryShareScreen extends StatefulWidget {
+  const _TextMemoryShareScreen({required this.memory});
+
+  final Memory memory;
+
+  @override
+  State<_TextMemoryShareScreen> createState() => _TextMemoryShareScreenState();
+}
+
+class _TextMemoryShareScreenState extends State<_TextMemoryShareScreen> {
+  final GlobalKey _cardKey = GlobalKey();
+  bool _sharing = false;
+
+  Future<void> _shareImage() async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+
+    Directory? tempDirectory;
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      final boundaryContext = _cardKey.currentContext;
+      final renderObject = boundaryContext?.findRenderObject();
+      if (renderObject is! RenderRepaintBoundary) {
+        throw StateError('Paylaşım görseli hazırlanamadı.');
+      }
+
+      final image = await renderObject.toImage(pixelRatio: 3);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (byteData == null) {
+        throw StateError('Paylaşım görseli oluşturulamadı.');
+      }
+
+      tempDirectory = await Directory.systemTemp.createTemp('ben-yazi-share-');
+      final imageFile = File(
+        '${tempDirectory.path}/ben-yazi-${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+      await imageFile.writeAsBytes(
+        byteData.buffer.asUint8List(),
+        flush: true,
+      );
+
+      final title = widget.memory.title?.trim();
+      final body = (widget.memory.text ?? '').trim();
+      final caption = title?.isNotEmpty == true ? title! : body;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(imageFile.path, mimeType: 'image/png')],
+          text: 'BEN’de bir yazı: $caption',
+          subject: 'BEN · Yazı',
+        ),
+      );
+
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _sharing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error.toString().replaceFirst('StateError: ', ''),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (tempDirectory != null && await tempDirectory.exists()) {
+        await tempDirectory.delete(recursive: true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF091216),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF091216),
+        surfaceTintColor: Colors.transparent,
+        title: const Text(
+          'Paylaşım önizlemesi',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 28),
+        child: Center(
+          child: RepaintBoundary(
+            key: _cardKey,
+            child: SizedBox(
+              width: 360,
+              child: Material(
+                color: Colors.transparent,
+                child: BENTextShareCard(memory: widget.memory),
+              ),
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+        child: FilledButton.icon(
+          onPressed: _sharing ? null : _shareImage,
+          icon: _sharing
+              ? const SizedBox(
+                  width: 17,
+                  height: 17,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.ios_share_rounded),
+          label: Text(_sharing ? 'Hazırlanıyor…' : 'BEN logolu görseli paylaş'),
+          style: FilledButton.styleFrom(
+            backgroundColor: BenTokens.cyan,
+            foregroundColor: BenTokens.ink,
+            padding: const EdgeInsets.symmetric(vertical: 15),
           ),
         ),
       ),
