@@ -71,6 +71,8 @@ class _MessagesScreenState extends State<MessagesScreen>
   Timer? _peopleSearchDebounce;
   int _peopleSearchGeneration = 0;
   bool _chatIsOpen = false;
+  bool _connectionIssue = false;
+  int _inboxPollFailures = 0;
 
   @override
   void initState() {
@@ -99,13 +101,21 @@ class _MessagesScreenState extends State<MessagesScreen>
     if (mounted && _isForeground) unawaited(_load());
   }
 
-  void _startInboxPolling() {
+  Duration get _inboxRetryInterval => Duration(
+        seconds: _inboxPollFailures == 1
+            ? 24
+            : _inboxPollFailures == 2
+                ? 36
+                : 60,
+      );
+
+  void _startInboxPolling({Duration? interval}) {
     _inboxPollTimer?.cancel();
     if (!_isForeground || _chatIsOpen) {
       _inboxPollTimer = null;
       return;
     }
-    _inboxPollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+    _inboxPollTimer = Timer.periodic(interval ?? (_inboxPollFailures > 0 ? _inboxRetryInterval : const Duration(seconds: 12)), (_) {
       if (!mounted || !_isForeground || _query.trim().isNotEmpty || _refreshing) {
         return;
       }
@@ -160,11 +170,20 @@ class _MessagesScreenState extends State<MessagesScreen>
           .where((c) => c.id > 0)
           .toList();
 
+      final recovering = _inboxPollFailures > 0 || _connectionIssue;
+      _inboxPollFailures = 0;
       if (mounted) {
-        setState(() => _chats = chats);
+        setState(() {
+          _chats = chats;
+          _connectionIssue = false;
+        });
       }
+      if (recovering) _startInboxPolling();
     } catch (_) {
       // Preserve the previously loaded conversation list during brief outages.
+      if (_inboxPollFailures < 3) _inboxPollFailures++;
+      if (mounted) setState(() => _connectionIssue = true);
+      _startInboxPolling(interval: _inboxRetryInterval);
     } finally {
       _refreshing = false;
       if (mounted && _loading) {
@@ -357,6 +376,28 @@ class _MessagesScreenState extends State<MessagesScreen>
               ),
             ),
           ),
+          if (_connectionIssue)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.sync_rounded, size: 14, color: BenTokens.cyan),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'Bağlantı yenileniyor. Mevcut konuşmaların korunuyor.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .68),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
@@ -399,7 +440,7 @@ class _MessagesScreenState extends State<MessagesScreen>
               child: Center(
                 child: Text(
                   _query.isEmpty
-                      ? 'Henüz bir konuşman yok.'
+                      ? (_connectionIssue ? 'Bağlantı kurulunca konuşmaların yenilenecek.' : 'Henüz bir konuşman yok.')
                       : 'Kişi bulunamadı.',
                 ),
               ),
@@ -628,6 +669,8 @@ class _ChatScreenState extends State<_ChatScreen>
   bool _sending = false;
   bool _polling = false;
   bool _isForeground = false;
+  bool _connectionIssue = false;
+  int _pollFailures = 0;
 
   @override
   void initState() {
@@ -640,14 +683,22 @@ class _ChatScreenState extends State<_ChatScreen>
     _startPolling();
   }
 
-  void _startPolling() {
+  Duration get _threadRetryInterval => Duration(
+        seconds: _pollFailures == 1
+            ? 10
+            : _pollFailures == 2
+                ? 20
+                : 30,
+      );
+
+  void _startPolling({Duration? interval}) {
     _pollTimer?.cancel();
     if (!_isForeground) {
       _pollTimer = null;
       return;
     }
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 5),
+      interval ?? (_pollFailures > 0 ? _threadRetryInterval : const Duration(seconds: 5)),
       (_) => _pollMessages(),
     );
   }
@@ -706,16 +757,28 @@ class _ChatScreenState extends State<_ChatScreen>
           }
         }
       }
-      if (changed) {
-        setState(() => _messages = loaded);
-        _scrollToLatest();
+      final recovering = _pollFailures > 0 || _connectionIssue;
+      _pollFailures = 0;
+      if (changed || _connectionIssue) {
+        setState(() {
+          _messages = loaded;
+          _connectionIssue = false;
+        });
+        if (changed) _scrollToLatest();
       }
+
+      if (recovering) _startPolling();
 
       if (hasUnreadIncoming && mounted && _isForeground) {
         await _repository.markConversationRead(widget.chat.id);
       }
     } catch (_) {
-      // A temporary network failure must not interrupt the open conversation.
+      // Keep the last messages visible and slow down retries while the network recovers.
+      if (_pollFailures < 3) _pollFailures++;
+      if (mounted && !_connectionIssue) {
+        setState(() => _connectionIssue = true);
+      }
+      _startPolling(interval: _threadRetryInterval);
     } finally {
       _polling = false;
     }
@@ -763,7 +826,11 @@ class _ChatScreenState extends State<_ChatScreen>
       if (mounted && _isForeground) {
         await _repository.markConversationRead(widget.chat.id);
       }
-    } catch (_) {}
+    } catch (_) {
+      if (_pollFailures < 3) _pollFailures++;
+      if (mounted) setState(() => _connectionIssue = true);
+      _startPolling(interval: _threadRetryInterval);
+    }
 
     if (mounted) {
       setState(() => _loading = false);
@@ -808,6 +875,9 @@ class _ChatScreenState extends State<_ChatScreen>
         _scrollToLatest();
       }
     } catch (e) {
+      if (_pollFailures < 3) _pollFailures++;
+      if (mounted) setState(() => _connectionIssue = true);
+      _startPolling(interval: _threadRetryInterval);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -980,12 +1050,32 @@ class _ChatScreenState extends State<_ChatScreen>
             top: false,
             child: Column(
               children: [
+                if (_connectionIssue)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 88, 18, 6),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.sync_rounded, size: 14, color: BenTokens.cyan),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            'Bağlantı yenileniyor. Mesajların cihazda görünmeye devam edecek.',
+                            style: TextStyle(
+                              color: Theme.of(c).colorScheme.onSurface.withValues(alpha: .68),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 Expanded(
                   child: _loading
                       ? const Center(child: CircularProgressIndicator())
                       : ListView.builder(
                           controller: _scrollController,
-                          padding: const EdgeInsets.fromLTRB(18, 88, 18, 18),
+                          padding: EdgeInsets.fromLTRB(18, _connectionIssue ? 8 : 88, 18, 18),
                           itemCount: _messages.length,
                           itemBuilder: (_, i) {
                             final m = _messages[i];

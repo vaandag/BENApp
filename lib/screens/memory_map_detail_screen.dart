@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -45,6 +46,8 @@ class _MemoryMapDetailScreenState
   late Memory _memory;
 
   VideoPlayerController? _videoController;
+  bool _videoLoading = false;
+  bool _videoFailed = false;
 
 
   @override
@@ -65,32 +68,54 @@ class _MemoryMapDetailScreenState
   }
 
   Future<void> _prepareVideo() async {
-    if (_memory.video == null ||
-        _memory.video!.isEmpty) {
+    if (_videoLoading) return;
+    final videoPath = (_memory.video ?? _memory.mediaUrl)?.trim();
+    if (_memory.type != MemoryType.video ||
+        videoPath == null ||
+        videoPath.isEmpty) {
       return;
     }
 
+    setState(() {
+      _videoLoading = true;
+      _videoFailed = false;
+    });
+    VideoPlayerController? createdController;
     try {
-      final videoPath = _memory.video!;
       final file = File(videoPath);
-      final controller = file.existsSync()
+      final controller = await file.exists()
           ? VideoPlayerController.file(file)
           : _networkVideoController(videoPath);
+      createdController = controller;
 
       await controller.initialize();
-
+      await controller.setLooping(true);
       if (!mounted) {
-        controller.dispose();
+        await controller.dispose();
         return;
       }
 
+      final previous = _videoController;
       setState(() {
-        _videoController =
-            controller;
+        _videoController = controller;
+        _videoLoading = false;
+        _videoFailed = false;
       });
+      await previous?.dispose();
+
+      // Wait until the preview is rendered before starting native playback.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !identical(_videoController, controller)) return;
+      await controller.play();
     } catch (_) {
-      // Video yüklenemezse harita ve
-      // anı ekranı çalışmaya devam eder.
+      await createdController?.dispose();
+      if (mounted) {
+        setState(() {
+          _videoController = null;
+          _videoLoading = false;
+          _videoFailed = true;
+        });
+      }
     }
   }
 
@@ -155,9 +180,24 @@ class _MemoryMapDetailScreenState
       17.5,
     );
 
+    final previousVideoPath = _memory.video ?? _memory.mediaUrl;
+    final nextVideoPath = memory.video ?? memory.mediaUrl;
+    final videoChanged = previousVideoPath != nextVideoPath;
+    final previousController = _videoController;
     setState(() {
       _memory = memory;
+      if (videoChanged) {
+        _videoController = null;
+        _videoLoading = false;
+        _videoFailed = false;
+      }
     });
+    if (videoChanged) {
+      unawaited(previousController?.dispose());
+      if (memory.type == MemoryType.video) {
+        unawaited(_prepareVideo());
+      }
+    }
   }
 
   @override
@@ -336,8 +376,10 @@ class _MemoryMapDetailScreenState
               top: false,
               child: _MemoryBottomSheet(
                 memory: _memory,
-                videoController:
-                    _videoController,
+                videoController: _videoController,
+                videoLoading: _videoLoading,
+                videoFailed: _videoFailed,
+                onRetryVideo: _prepareVideo,
                 onFavorite:
                     _toggleFavorite,
                 onPinned:
@@ -468,8 +510,10 @@ class _MemoryMapMarker
 class _MemoryBottomSheet
     extends StatelessWidget {
   final Memory memory;
-  final VideoPlayerController?
-      videoController;
+  final VideoPlayerController? videoController;
+  final bool videoLoading;
+  final bool videoFailed;
+  final VoidCallback onRetryVideo;
   final VoidCallback onFavorite;
   final VoidCallback onPinned;
   final VoidCallback onComments;
@@ -477,6 +521,9 @@ class _MemoryBottomSheet
   const _MemoryBottomSheet({
     required this.memory,
     required this.videoController,
+    required this.videoLoading,
+    required this.videoFailed,
+    required this.onRetryVideo,
     required this.onFavorite,
     required this.onPinned,
     required this.onComments,
@@ -510,8 +557,10 @@ class _MemoryBottomSheet
         children: [
           _Preview(
             memory: memory,
-            videoController:
-                videoController,
+            videoController: videoController,
+            videoLoading: videoLoading,
+            videoFailed: videoFailed,
+            onRetryVideo: onRetryVideo,
           ),
           const SizedBox(height: 12),
           Row(
@@ -622,12 +671,17 @@ class _MemoryBottomSheet
 class _Preview
     extends StatelessWidget {
   final Memory memory;
-  final VideoPlayerController?
-      videoController;
+  final VideoPlayerController? videoController;
+  final bool videoLoading;
+  final bool videoFailed;
+  final VoidCallback onRetryVideo;
 
   const _Preview({
     required this.memory,
     required this.videoController,
+    required this.videoLoading,
+    required this.videoFailed,
+    required this.onRetryVideo,
   });
 
   @override
@@ -647,37 +701,76 @@ class _Preview
     }
 
     if (videoController != null &&
-        videoController!
-            .value
-            .isInitialized) {
+        videoController!.value.isInitialized) {
       return ClipRRect(
-        borderRadius:
-            BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(18),
         child: AspectRatio(
-          aspectRatio: videoController!
-              .value.aspectRatio,
-          child: VideoPlayer(
-            videoController!,
+          aspectRatio: videoController!.value.aspectRatio > 0
+              ? videoController!.value.aspectRatio
+              : 16 / 9,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              VideoPlayer(videoController!),
+              ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: videoController!,
+                builder: (context, value, _) {
+                  if (value.hasError) {
+                    return _VideoPreviewMessage(
+                      message: 'Video oynatılamadı.',
+                      actionLabel: 'Tekrar dene',
+                      onTap: onRetryVideo,
+                    );
+                  }
+                  if (value.isBuffering) {
+                    return const CircularProgressIndicator(
+                      color: Color(0xFF087F70),
+                    );
+                  }
+                  return IconButton.filled(
+                    onPressed: () async {
+                      if (value.isPlaying) {
+                        await videoController!.pause();
+                      } else {
+                        await videoController!.play();
+                      }
+                    },
+                    icon: Icon(
+                      value.isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
         ),
       );
     }
 
     return Container(
-      height: 92,
+      height: 120,
       decoration: BoxDecoration(
-        color:
-            const Color(0xFFF1F6F3),
-        borderRadius:
-            BorderRadius.circular(18),
+        color: const Color(0xFFF1F6F3),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Center(
-        child: Icon(
-          _typeIcon(memory.type),
-          size: 34,
-          color:
-              const Color(0xFF142D28),
-        ),
+        child: videoFailed
+            ? _VideoPreviewMessage(
+                message: 'Video yüklenemedi.',
+                actionLabel: 'Tekrar dene',
+                onTap: onRetryVideo,
+              )
+            : videoLoading
+                ? const CircularProgressIndicator(
+                    color: Color(0xFF087F70),
+                  )
+                : Icon(
+                    _typeIcon(memory.type),
+                    size: 34,
+                    color: const Color(0xFF142D28),
+                  ),
       ),
     );
   }
@@ -698,6 +791,37 @@ class _Preview
         return Icons.location_on_rounded;
     }
   }
+}
+
+class _VideoPreviewMessage extends StatelessWidget {
+  final String message;
+  final String actionLabel;
+  final VoidCallback onTap;
+
+  const _VideoPreviewMessage({
+    required this.message,
+    required this.actionLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: Colors.black54,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              style: const TextStyle(color: Colors.white, fontSize: 11),
+            ),
+            TextButton(
+              onPressed: onTap,
+              child: Text(actionLabel),
+            ),
+          ],
+        ),
+      );
 }
 
 class _ActionButton extends StatelessWidget {

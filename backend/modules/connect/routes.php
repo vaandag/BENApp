@@ -250,20 +250,55 @@ if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
     $q=$pdo->prepare("SELECT p.peer_id,p.user_id,p.joined_at FROM live_peers p WHERE p.live_id=? AND p.role='viewer' AND p.last_seen_at > datetime('now','-30 seconds') AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY p.joined_at");$q->execute([$liveId,$uid,$uid]);
     echo json_encode(['ok'=>true,'peers'=>$q->fetchAll(),'host_peer_id'=>$row['host_peer_id']]); exit;
   }
-  if (preg_match('#^live/(\d+)/signals$#',$path,$m) && $method==='GET') {
-    $uid=ben_require_user_id($pdo); $liveId=(int)$m[1]; $peerId=trim((string)($query['peer_id']??''));
-    ben_enforce_rate_limit($pdo, 'live-poll-user:'.$uid, 6000, 3600);
-    if (!ben_live_has_active_host($pdo, $liveId)) {
-      ben_prune_stale_live_sessions($pdo);
-      ben_error('Canlı yayın sona erdi veya yayıncı bağlantısı kesildi.', 404, 'LIVE_ENDED');
+  if (preg_match('#^live/(\\d+)/signals/ack$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    $liveId = (int)$m[1];
+    $peerId = trim((string)($input['peer_id'] ?? ''));
+    $signalIds = $input['signal_ids'] ?? null;
+    ben_enforce_rate_limit($pdo, 'live-signal-ack-user:'.$uid, 6000, 3600);
+    if (!is_array($signalIds)) {
+      ben_error('Sinyal kimlik listesi gerekli.', 422, 'INVALID_SIGNAL_ACK');
     }
-    if($peerId===''){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Peer gerekli.']);exit;}
-    $check=$pdo->prepare('SELECT 1 FROM live_peers WHERE peer_id=? AND live_id=? AND user_id=?');$check->execute([$peerId,$liveId,$uid]);if(!$check->fetchColumn()){http_response_code(403);echo json_encode(['ok'=>false,'message'=>'Peer doğrulanamadı.']);exit;}
-    $q=$pdo->prepare('SELECT s.id,s.from_peer,s.to_peer,s.kind,s.payload,s.created_at FROM live_signals s JOIN live_peers sender ON sender.peer_id=s.from_peer AND sender.live_id=s.live_id WHERE s.live_id=? AND s.to_peer=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=sender.user_id) OR (b.blocker_id=sender.user_id AND b.blocked_id=?)) ORDER BY s.id LIMIT 100');$q->execute([$liveId,$peerId,$uid,$uid]);$signals=$q->fetchAll();
-    if($signals){$ids=array_column($signals,'id');$placeholders=implode(',',array_fill(0,count($ids),'?'));$pdo->prepare("DELETE FROM live_signals WHERE id IN ($placeholders)")->execute($ids);}
-    foreach($signals as &$signal){$signal['payload']=json_decode((string)$signal['payload'],true)??[];} unset($signal);
-    echo json_encode(['ok'=>true,'signals'=>$signals]); exit;
+    try {
+      $acked = ben_ack_live_signals($pdo, $liveId, $peerId, $uid, $signalIds);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        $status === 403 ? 'LIVE_PEER_INVALID' : 'INVALID_SIGNAL_ACK'
+      );
+    }
+    ben_json(['ok' => true, 'acked' => $acked]);
   }
+
+  if (preg_match('#^live/(\\d+)/signals$#', $path, $m) && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    $liveId = (int)$m[1];
+    $peerId = trim((string)($query['peer_id'] ?? ''));
+    $retainForAck = (string)($query['ack_mode'] ?? '') === '1';
+    ben_enforce_rate_limit($pdo, 'live-poll-user:'.$uid, 6000, 3600);
+    try {
+      $signals = ben_get_live_signals(
+        $pdo,
+        $liveId,
+        $peerId,
+        $uid,
+        $retainForAck
+      );
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      if ($status === 404) ben_prune_stale_live_sessions($pdo);
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        $status === 404 ? 'LIVE_ENDED' :
+          ($status === 403 ? 'LIVE_PEER_INVALID' : 'INVALID_LIVE_SIGNAL')
+      );
+    }
+    ben_json(['ok' => true, 'signals' => $signals]);
+  }
+
   if (preg_match('#^live/(\d+)/signal$#',$path,$m) && $method==='POST') {
     $uid=ben_require_user_id($pdo); $liveId=(int)$m[1]; $fromPeer=trim((string)($input['from_peer']??''));
     ben_enforce_rate_limit($pdo, 'live-signal-user:'.$uid, 3600, 3600); $toPeer=trim((string)($input['to_peer']??'')); $kind=trim((string)($input['kind']??'')); $payload=$input['payload']??[];

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ui/ben-design-system-v1
+      - benapp-connect-realtime-resilience
   workflow_dispatch:
 
 concurrency:
@@ -61,6 +62,8 @@ jobs:
         run: php backend/tests/live_chat_test.php
       - name: PHP live sessions
         run: php backend/tests/live_sessions_test.php
+      - name: PHP live signal delivery
+        run: php backend/tests/live_signal_delivery_test.php
       - name: PHP live ICE configuration
         run: php backend/tests/live_ice_config_test.php
       - name: PHP media access

@@ -19,15 +19,17 @@ class LiveStudioScreen extends StatefulWidget {
   State<LiveStudioScreen> createState() => _LiveStudioScreenState();
 }
 
-class _LiveStudioScreenState extends State<LiveStudioScreen> {
+class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBindingObserver {
   ConnectRepositoryContract get _connect => widget.connect;
   final RTCVideoRenderer _renderer = RTCVideoRenderer();
   bool _rendererInitialized = false;
   final String _peerId = _randomId();
   final Map<String, RTCPeerConnection> _peers = <String, RTCPeerConnection>{};
   final Map<String, List<RTCIceCandidate>> _pendingCandidates = <String, List<RTCIceCandidate>>{};
+  final Map<String, List<Map<String, dynamic>>> _pendingOutboundCandidates = <String, List<Map<String, dynamic>>>{};
   final Set<String> _remoteDescriptionReady = <String>{};
   final Set<String> _connectedPeers = <String>{};
+  final Set<int> _processedSignalIds = <int>{};
   final Map<String, DateTime> _peerRetryAfter = <String, DateTime>{};
   final Map<String, Timer> _peerDisconnectTimers = <String, Timer>{};
 
@@ -44,6 +46,8 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   int _viewerCount = 0;
   int _connectedViewerCount = 0;
   bool _polling = false;
+  bool _heartbeatInFlight = false;
+  int _pollFailures = 0;
   bool _stopping = false;
   bool _earningsLoading = false;
   int _giftCount = 0;
@@ -59,8 +63,16 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _boot();
     unawaited(_loadCreatorEarnings());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted || !_live) return;
+    unawaited(_heartbeat());
+    unawaited(_pollSignalsAndPeers());
   }
 
   Future<void> _loadCreatorEarnings() async {
@@ -234,7 +246,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       _liveId = id;
       _live = true;
       _status = 'CANLI • bağlantılar bekleniyor';
-      _pollTimer = Timer.periodic(const Duration(milliseconds: 1100), (_) => _pollSignalsAndPeers());
+      _startHostPolling();
       _heartbeatTimer = Timer.periodic(const Duration(seconds: 12), (_) => _heartbeat());
       _earningsTimer?.cancel();
       _earningsTimer = Timer.periodic(
@@ -254,6 +266,26 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   bool _isActiveLive(int liveId) =>
       mounted && _live && _liveId == liveId;
+
+  Duration get _hostRetryInterval => Duration(
+        seconds: _pollFailures == 1
+            ? 2
+            : _pollFailures == 2
+                ? 5
+                : 10,
+      );
+
+  void _startHostPolling({Duration? interval}) {
+    _pollTimer?.cancel();
+    if (!mounted || !_live) {
+      _pollTimer = null;
+      return;
+    }
+    _pollTimer = Timer.periodic(
+      interval ?? (_pollFailures > 0 ? _hostRetryInterval : const Duration(milliseconds: 1100)),
+      (_) => _pollSignalsAndPeers(),
+    );
+  }
 
   Future<void> _pollSignalsAndPeers() async {
     final liveId = _liveId;
@@ -281,6 +313,10 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         }
       }
       _viewerCount = ids.length;
+      for (final id in ids) {
+        await _flushOutboundCandidates(liveId, id);
+        if (!_isActiveLive(liveId)) return;
+      }
       final stale = _peers.keys.where((id) => !ids.contains(id)).toList();
       for (final id in stale) {
         await _closePeer(id);
@@ -296,15 +332,29 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       final list = signals['signals'] is List
           ? signals['signals'] as List
           : const [];
+      final acknowledgements = <int>[];
       for (final item in list) {
         if (!_isActiveLive(liveId)) return;
         if (item is! Map) continue;
+        final signalId = int.tryParse('${item['id'] ?? ''}');
+        if (signalId == null || signalId <= 0) continue;
+        if (_processedSignalIds.contains(signalId)) {
+          acknowledgements.add(signalId);
+          continue;
+        }
+
         final fromPeer = item['from_peer']?.toString();
         final kind = item['kind']?.toString();
         final payload = item['payload'];
-        if (fromPeer == null || kind == null || payload is! Map) continue;
+        if (fromPeer == null || fromPeer.isEmpty || payload is! Map) {
+          _processedSignalIds.add(signalId);
+          acknowledgements.add(signalId);
+          continue;
+        }
+
         final pc = _peers[fromPeer];
-        if (kind == 'answer' && pc != null) {
+        if (kind == 'answer') {
+          if (pc == null) continue;
           await pc.setRemoteDescription(
             RTCSessionDescription(
               payload['sdp']?.toString(),
@@ -317,15 +367,45 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
           }
           _remoteDescriptionReady.add(fromPeer);
           await _flushPending(fromPeer, pc);
-        } else if (kind == 'candidate' && pc != null) {
-          final candidate = RTCIceCandidate(payload['candidate']?.toString(), payload['sdpMid']?.toString(), int.tryParse('${payload['sdpMLineIndex'] ?? ''}'));
+        } else if (kind == 'candidate') {
+          if (pc == null) continue;
+          final candidate = RTCIceCandidate(
+            payload['candidate']?.toString(),
+            payload['sdpMid']?.toString(),
+            int.tryParse('${payload['sdpMLineIndex'] ?? ''}'),
+          );
           if (!_remoteDescriptionReady.contains(fromPeer)) {
             _pendingCandidates.putIfAbsent(fromPeer, () => []).add(candidate);
           } else {
-            try { await pc.addCandidate(candidate); } catch (_) { _pendingCandidates.putIfAbsent(fromPeer, () => []).add(candidate); }
+            try {
+              await pc.addCandidate(candidate);
+            } catch (_) {
+              _pendingCandidates.putIfAbsent(fromPeer, () => []).add(candidate);
+            }
           }
         }
+        // Unknown signal types are discarded deliberately so one malformed
+        // row cannot block the rest of a peer's queue.
+        _processedSignalIds.add(signalId);
+        acknowledgements.add(signalId);
       }
+
+      if (acknowledgements.isNotEmpty) {
+        try {
+          await _connect.ackLiveSignals(
+            liveId,
+            peerId: _peerId,
+            signalIds: acknowledgements,
+          );
+          _processedSignalIds.removeAll(acknowledgements);
+        } catch (_) {
+          // The next poll receives the same rows; processed IDs are not applied
+          // twice and will be acknowledged again when the API is reachable.
+        }
+      }
+      final recovering = _pollFailures > 0;
+      _pollFailures = 0;
+      if (recovering) _startHostPolling();
       if (mounted) {
         setState(() {
           _connectedViewerCount = _connectedPeers.length;
@@ -335,6 +415,8 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         });
       }
     } catch (_) {
+      if (_pollFailures < 3) _pollFailures++;
+      _startHostPolling(interval: _hostRetryInterval);
       if (mounted && _live) {
         setState(() => _status = 'Bağlantı yenileniyor…');
       }
@@ -428,10 +510,16 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
             candidate.candidate!.isEmpty) {
           return;
         }
-        unawaited(
-          _sendSignal(liveId, viewerPeer, 'candidate', candidate.toMap())
-              .then((_) {}),
-        );
+        final payload = candidate.toMap();
+        unawaited(_sendSignal(liveId, viewerPeer, 'candidate', payload).then((sent) {
+          if (!sent &&
+              _isActiveLive(liveId) &&
+              identical(_peers[viewerPeer], nextPc)) {
+            _pendingOutboundCandidates
+                .putIfAbsent(viewerPeer, () => <Map<String, dynamic>>[])
+                .add(payload);
+          }
+        }));
       };
 
       for (final track in local.getTracks()) {
@@ -480,18 +568,23 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     Map<String, dynamic> payload,
   ) async {
     if (!_isActiveLive(liveId)) return false;
-    try {
-      await _connect.sendLiveSignal(
-        liveId,
-        fromPeer: _peerId,
-        toPeer: toPeer,
-        kind: kind,
-        payload: payload,
-      );
-      return true;
-    } catch (_) {
-      return false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await _connect.sendLiveSignal(
+          liveId,
+          fromPeer: _peerId,
+          toPeer: toPeer,
+          kind: kind,
+          payload: payload,
+        );
+        return true;
+      } catch (_) {
+        if (attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        }
+      }
     }
+    return false;
   }
 
   Future<void> _flushPending(String peerId, RTCPeerConnection pc) async {
@@ -500,10 +593,34 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     _pendingCandidates[peerId] = <RTCIceCandidate>[];
   }
 
+  Future<void> _flushOutboundCandidates(int liveId, String peerId) async {
+    final queue = _pendingOutboundCandidates[peerId];
+    if (queue == null || queue.isEmpty || !_isActiveLive(liveId)) return;
+    final delivered = <Map<String, dynamic>>[];
+    for (final payload in List<Map<String, dynamic>>.of(queue)) {
+      final sent = await _sendSignal(liveId, peerId, 'candidate', payload);
+      if (!sent) break;
+      delivered.add(payload);
+      if (!_isActiveLive(liveId) || !_peers.containsKey(peerId)) break;
+    }
+    queue.removeWhere(delivered.contains);
+    if (queue.isEmpty) _pendingOutboundCandidates.remove(peerId);
+  }
+
+
   Future<void> _heartbeat() async {
     final id = _liveId;
-    if (!_live || id == null) return;
-    try { await _connect.heartbeatLiveSession(id, peerId: _peerId); } catch (_) {}
+    if (!_live || id == null || _heartbeatInFlight) return;
+    _heartbeatInFlight = true;
+    try {
+      await _connect.heartbeatLiveSession(id, peerId: _peerId);
+    } catch (_) {
+      if (mounted && _isActiveLive(id)) {
+        setState(() => _status = 'Sunucu bağlantısı yenileniyor…');
+      }
+    } finally {
+      _heartbeatInFlight = false;
+    }
   }
 
   Future<void> _stopLive({bool closeScreen = true}) async {
@@ -534,6 +651,9 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       await _closePeer(peerId);
     }
     _liveId = null;
+    _processedSignalIds.clear();
+    _pendingOutboundCandidates.clear();
+    _pollFailures = 0;
     _stopping = false;
     if (closeScreen && mounted) Navigator.pop(context);
   }
@@ -543,6 +663,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     final pc = _peers.remove(id);
     if (pc != null) { try { await pc.close(); } catch (_) {} try { await pc.dispose(); } catch (_) {} }
     _pendingCandidates.remove(id);
+    _pendingOutboundCandidates.remove(id);
     _remoteDescriptionReady.remove(id);
     final wasConnected = _connectedPeers.remove(id);
     if (wasConnected && mounted) {
@@ -560,6 +681,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final activeLiveId = _live ? _liveId : null;
     if (activeLiveId != null) {
       unawaited(_stopLiveOnDispose(activeLiveId));
@@ -569,6 +691,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     _earningsTimer?.cancel();
     for (final timer in _peerDisconnectTimers.values) { timer.cancel(); }
     _peerDisconnectTimers.clear();
+    _pendingOutboundCandidates.clear();
     for (final pc in _peers.values) { pc.close(); pc.dispose(); }
     for (final track in _localStream?.getTracks() ?? const <MediaStreamTrack>[]) { track.stop(); }
     _localStream?.dispose();

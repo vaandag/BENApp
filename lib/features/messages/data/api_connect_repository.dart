@@ -361,9 +361,35 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
     required String peerId,
   }) async =>
       _asMap(
-        await _api.get('live/$liveId/signals', query: {'peer_id': peerId}),
+        await _api.get(
+          'live/$liveId/signals',
+          query: {'peer_id': peerId, 'ack_mode': '1'},
+        ),
         'Canlı sinyal yanıtı geçersiz.',
       );
+
+  @override
+  Future<int> ackLiveSignals(
+    int liveId, {
+    required String peerId,
+    required List<int> signalIds,
+  }) async {
+    if (liveId <= 0 ||
+        peerId.trim().isEmpty ||
+        signalIds.length > 100 ||
+        signalIds.any((id) => id <= 0)) {
+      throw ArgumentError('Canlı sinyal onay bilgileri geçersiz.');
+    }
+    if (signalIds.isEmpty) return 0;
+    final result = _asMap(
+      await _api.post('live/$liveId/signals/ack', body: {
+        'peer_id': peerId,
+        'signal_ids': signalIds,
+      }),
+      'Canlı sinyal onay yanıtı geçersiz.',
+    );
+    return int.tryParse('${result['acked'] ?? ''}') ?? 0;
+  }
 
   @override
   Future<void> sendLiveSignal(
