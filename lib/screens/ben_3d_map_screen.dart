@@ -93,6 +93,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   int _viewportQueryRequest = 0;
   String _viewportQuerySignature = '';
   String _viewportQueryPostType = 'all';
+  String _viewportQueryMediaType = 'all';
   List<Memory> _viewportMemories = const <Memory>[];
   int _viewportMemoryCount = 0;
   bool _viewportQuerySucceeded = false;
@@ -118,11 +119,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   int? _worldGalleryNextCursor;
   MemoryMapBounds? _worldGalleryBounds;
   String _worldGalleryPostType = 'all';
+  String _worldGalleryMediaType = 'all';
   int _worldGalleryRequestId = 0;
   bool _showMemoryLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
   _MapContentFilter _contentFilter = _MapContentFilter.all;
+  _MapMediaFilter _mediaFilter = _MapMediaFilter.all;
   Memory? _selectedMemory;
   LatLng? _initialCenter;
   bool _initialCenterReady = false;
@@ -154,10 +157,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   List<Memory> get _mapMemorySource {
     final viewerId = AuthService.currentUser?.id;
+    List<Memory> source;
 
     if (widget.profilePreview) {
-      // The profile's map is the owner's personal memory world, not the
-      // public discovery feed. Keep local drafts alongside fetched memories.
+      // Profile is a personal memory world; it never inherits public discovery filters.
       final byId = <String, Memory>{
         for (final memory in _profileOwnMemories)
           if (!memory.isExpired &&
@@ -170,27 +173,34 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           byId.putIfAbsent(memory.id, () => memory);
         }
       }
-      return byId.values.toList(growable: false);
-    }
-
-    if (!_viewportQuerySucceeded ||
-        _viewportQueryPostType != _currentMapPostType) {
-      return widget.memories;
-    }
-
-    final byId = <String, Memory>{
-      for (final memory in _viewportMemories) memory.id: memory,
-    };
-    if (viewerId != null) {
-      // Keep this account's unsynced drafts visible without importing other
-      // users' stale feed entries into the server-authorized viewport.
-      for (final memory in widget.memories) {
-        if (memory.ownerId == viewerId) {
-          byId.putIfAbsent(memory.id, () => memory);
+      source = byId.values.toList(growable: false);
+    } else if (!_viewportQuerySucceeded ||
+        _viewportQueryPostType != _currentMapPostType ||
+        _viewportQueryMediaType != _currentMapMediaType) {
+      // Local feed remains a responsive fallback while the filtered request refreshes.
+      source = widget.memories;
+    } else {
+      final byId = <String, Memory>{
+        for (final memory in _viewportMemories) memory.id: memory,
+      };
+      if (viewerId != null) {
+        // Keep this account's unsynced drafts without importing another user's
+        // stale feed rows into the server-authorized viewport.
+        for (final memory in widget.memories) {
+          if (memory.ownerId == viewerId) {
+            byId.putIfAbsent(memory.id, () => memory);
+          }
         }
       }
+      source = byId.values.toList(growable: false);
     }
-    return byId.values.toList(growable: false);
+
+    if (widget.profilePreview || _mediaFilter == _MapMediaFilter.all) {
+      return source;
+    }
+    return source
+        .where((memory) => memory.type.name == _currentMapMediaType)
+        .toList(growable: false);
   }
 
   List<Memory> get _locatedMemories =>
@@ -200,6 +210,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _MapContentFilter.all => 'all',
         _MapContentFilter.stories => 'story',
         _MapContentFilter.memories => 'memory',
+      };
+
+  String get _currentMapMediaType => switch (_mediaFilter) {
+        _MapMediaFilter.all => 'all',
+        _MapMediaFilter.photo => 'photo',
+        _MapMediaFilter.video => 'video',
+        _MapMediaFilter.music => 'music',
+        _MapMediaFilter.location => 'location',
+        _MapMediaFilter.text => 'text',
       };
 
   List<Memory> get _mapMemories => widget.profilePreview
@@ -223,6 +242,28 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _worldGalleryLoadingMore = false;
       _worldGalleryHasMore = false;
       _worldTilePositions = const <_WorldTilePosition>[];
+    });
+    _worldTileProjectionRequest++;
+    unawaited(_refreshViewportMemories());
+    unawaited(_refreshMemoryDensity());
+    unawaited(_refreshWorldTilePositions());
+    unawaited(_refreshVisibleDiscoveries());
+  }
+
+  void _setMediaFilter(_MapMediaFilter filter) {
+    if (_mediaFilter == filter || !mounted) return;
+    setState(() {
+      _mediaFilter = filter;
+      _selectedMemory = null;
+      _worldGalleryRequestId++;
+      _worldGalleryOpen = false;
+      _worldGalleryOpening = false;
+      _worldGalleryLoadingMore = false;
+      _worldGalleryHasMore = false;
+      _worldGalleryNextCursor = null;
+      _worldTilePositions = const <_WorldTilePosition>[];
+      _viewportQuerySignature = '';
+      _densityQuerySignature = '';
     });
     _worldTileProjectionRequest++;
     unawaited(_refreshViewportMemories());
@@ -281,7 +322,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         east: visible.northeast.longitude,
       );
       final postType = _currentMapPostType;
-      final signature = '${bounds.signature}:$postType';
+      final mediaType = _currentMapMediaType;
+      final signature = '${bounds.signature}:$postType:$mediaType';
       if (_viewportQuerySucceeded && signature == _viewportQuerySignature) {
         return;
       }
@@ -296,6 +338,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         final page = await mapRepository.listMapPage(
           bounds: bounds,
           postType: postType,
+          mediaType: mediaType,
           limit: 100,
           beforeId: beforeId,
         );
@@ -333,6 +376,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _viewportMemories = byId.values.toList(growable: false);
         _viewportMemoryCount = totalCount;
         _viewportQueryPostType = postType;
+        _viewportQueryMediaType = mediaType;
         _viewportQuerySignature = signature;
         _viewportQuerySucceeded = true;
       });
@@ -490,11 +534,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         east: visible.northeast.longitude,
       );
       final postType = _currentMapPostType;
+      final mediaType = _currentMapMediaType;
       final cellSize = (0.025 * math.pow(2, (12 - _zoom) / 2))
           .clamp(0.006, 1.0)
           .toDouble();
       final signature =
-          '${bounds.signature}:$postType:${cellSize.toStringAsFixed(4)}';
+          '${bounds.signature}:$postType:$mediaType:${cellSize.toStringAsFixed(4)}';
       if (_densityQuerySucceeded && signature == _densityQuerySignature) {
         await _projectMemoryDensity(controller, requestId);
         return;
@@ -505,6 +550,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       final density = await mapRepository.listDensity(
         bounds: bounds,
         postType: postType,
+        mediaType: mediaType,
         cellSize: cellSize,
         limit: 240,
       );
@@ -1408,6 +1454,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 child: _MapContentFilterBar(
                   selected: _contentFilter,
                   onSelected: _setContentFilter,
+                  mediaSelected: _mediaFilter,
+                  onMediaSelected: _setMediaFilter,
                 ),
               ),
             ),
@@ -1942,9 +1990,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     List<Memory>? fallbackMemories,
   }) async {
     void showLocalFallback() {
-      if (fallbackMemories != null && fallbackMemories.isNotEmpty) {
+      final candidates = fallbackMemories
+          ?.where((memory) => _mediaFilter == _MapMediaFilter.all || memory.type.name == _currentMapMediaType)
+          .toList(growable: false);
+      if (candidates != null && candidates.isNotEmpty) {
         _openWorldGallery(
-          fallbackMemories,
+          candidates,
           title: title ?? 'BEN WORLD / KÜME KEŞFİ',
         );
       }
@@ -1995,17 +2046,20 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         );
       }
       final postType = _currentMapPostType;
+      final mediaType = _currentMapMediaType;
       final repository = _memoryRepository as MemoryMapRepositoryContract;
       final page = await repository.listMapPage(
         bounds: bounds,
         postType: postType,
+        mediaType: mediaType,
         limit: 100,
       );
       if (!mounted ||
           requestId != _worldGalleryRequestId ||
           !_isUsableController(controller) ||
           !_showMemoryLayer ||
-          postType != _currentMapPostType) {
+          postType != _currentMapPostType ||
+          mediaType != _currentMapMediaType) {
         return;
       }
       setState(() {
@@ -2017,6 +2071,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _worldGalleryTotalCount = page.totalCount;
         _worldGalleryBounds = bounds;
         _worldGalleryPostType = postType;
+        _worldGalleryMediaType = mediaType;
         _worldGalleryNextCursor = page.hasMore ? page.nextCursor : null;
         _worldGalleryHasMore = page.hasMore;
         _worldGalleryLoadingMore = false;
@@ -2066,6 +2121,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       final page = await (_memoryRepository as MemoryMapRepositoryContract).listMapPage(
         bounds: bounds,
         postType: _worldGalleryPostType,
+        mediaType: _worldGalleryMediaType,
         limit: 100,
         beforeId: beforeId,
       );
@@ -2174,22 +2230,25 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           east: placeBounds.east,
         );
         final postType = _currentMapPostType;
+        final mediaType = _currentMapMediaType;
         final page = await (_memoryRepository as MemoryMapRepositoryContract)
             .listMapPage(
           bounds: bounds,
           postType: postType,
+          mediaType: mediaType,
           limit: 8,
         );
         if (!mounted ||
             !_isUsableController(controller) ||
             requestId != _discoveryRequestId ||
             placeBounds != _selectedPlaceBounds ||
-            postType != _currentMapPostType) {
+            postType != _currentMapPostType ||
+            mediaType != _currentMapMediaType) {
           return;
         }
         final cards = page.items.take(8).toList(growable: false);
         final signature =
-            'place:${_selectedPlaceName ?? ''}:$postType:${page.totalCount}:${cards.map((memory) => memory.id).join('|')}';
+            'place:${_selectedPlaceName ?? ''}:$postType:$mediaType:${page.totalCount}:${cards.map((memory) => memory.id).join('|')}';
         if (signature == _visibleDiscoverySignature) return;
         setState(() {
           _visibleDiscoveryMemories = cards;
@@ -2218,7 +2277,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       final cards = localVisible.take(8).toList(growable: false);
       final count = _viewportQuerySucceeded &&
-              _viewportQueryPostType == _currentMapPostType
+              _viewportQueryPostType == _currentMapPostType &&
+              _viewportQueryMediaType == _currentMapMediaType
           ? _viewportMemoryCount
           : localVisible.length;
       final signature =
@@ -3088,15 +3148,29 @@ class _WorldTilePosition {
 
 
 enum _MapContentFilter { all, stories, memories }
+enum _MapMediaFilter { all, photo, video, music, location, text }
 
 class _MapContentFilterBar extends StatelessWidget {
   final _MapContentFilter selected;
   final ValueChanged<_MapContentFilter> onSelected;
+  final _MapMediaFilter mediaSelected;
+  final ValueChanged<_MapMediaFilter> onMediaSelected;
 
   const _MapContentFilterBar({
     required this.selected,
     required this.onSelected,
+    required this.mediaSelected,
+    required this.onMediaSelected,
   });
+
+  static String _mediaLabel(_MapMediaFilter filter) => switch (filter) {
+        _MapMediaFilter.all => 'İçerik türü',
+        _MapMediaFilter.photo => 'Fotoğraf',
+        _MapMediaFilter.video => 'Video',
+        _MapMediaFilter.music => 'Müzik',
+        _MapMediaFilter.location => 'Konum',
+        _MapMediaFilter.text => 'Yazı',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -3114,9 +3188,7 @@ class _MapContentFilterBar extends StatelessWidget {
           for (final option in options) ...[
             if (option != options.first) const SizedBox(width: 7),
             Material(
-              color: selected == option.$1
-                  ? BenTokens.cyan
-                  : const Color(0xE609171D),
+              color: selected == option.$1 ? BenTokens.cyan : const Color(0xE609171D),
               borderRadius: BorderRadius.circular(99),
               child: InkWell(
                 borderRadius: BorderRadius.circular(99),
@@ -3126,38 +3198,66 @@ class _MapContentFilterBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(99),
                     border: Border.all(
-                      color: selected == option.$1
-                          ? BenTokens.cyan
-                          : BenTokens.cyan.withValues(alpha: .22),
+                      color: selected == option.$1 ? BenTokens.cyan : BenTokens.cyan.withValues(alpha: .22),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        option.$3,
-                        size: 14,
-                        color: selected == option.$1
-                            ? BenTokens.ink
-                            : BenTokens.cyan,
-                      ),
+                      Icon(option.$3, size: 14, color: selected == option.$1 ? BenTokens.ink : BenTokens.cyan),
                       const SizedBox(width: 6),
-                      Text(
-                        option.$2,
-                        style: TextStyle(
-                          color: selected == option.$1
-                              ? BenTokens.ink
-                              : BenTokens.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
+                      Text(option.$2, style: TextStyle(
+                        color: selected == option.$1 ? BenTokens.ink : BenTokens.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      )),
                     ],
                   ),
                 ),
               ),
             ),
           ],
+          const SizedBox(width: 7),
+          PopupMenuButton<_MapMediaFilter>(
+            tooltip: 'İçerik türünü filtrele',
+            initialValue: mediaSelected,
+            onSelected: onMediaSelected,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: _MapMediaFilter.all, child: Text('Tüm içerikler')),
+              PopupMenuItem(value: _MapMediaFilter.photo, child: Text('Fotoğraf')),
+              PopupMenuItem(value: _MapMediaFilter.video, child: Text('Video')),
+              PopupMenuItem(value: _MapMediaFilter.music, child: Text('Müzik')),
+              PopupMenuItem(value: _MapMediaFilter.location, child: Text('Konum')),
+              PopupMenuItem(value: _MapMediaFilter.text, child: Text('Yazı kartları')),
+            ],
+            child: Material(
+              color: mediaSelected == _MapMediaFilter.all ? const Color(0xE609171D) : BenTokens.cyan,
+              borderRadius: BorderRadius.circular(99),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(
+                    color: mediaSelected == _MapMediaFilter.all ? BenTokens.cyan.withValues(alpha: .22) : BenTokens.cyan,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.filter_alt_rounded, size: 14, color: mediaSelected == _MapMediaFilter.all ? BenTokens.cyan : BenTokens.ink),
+                    const SizedBox(width: 5),
+                    Text(_mediaLabel(mediaSelected), style: TextStyle(
+                      color: mediaSelected == _MapMediaFilter.all ? BenTokens.white : BenTokens.ink,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    )),
+                    const SizedBox(width: 3),
+                    Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: mediaSelected == _MapMediaFilter.all ? BenTokens.white : BenTokens.ink),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

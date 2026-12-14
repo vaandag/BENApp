@@ -65,6 +65,14 @@ function ben_memory_map_discover(
   if (!in_array($postType, ['all', 'story', 'memory'], true)) {
     throw new DomainException('Harita anı filtresi geçersiz.', 422);
   }
+  $mediaType = trim((string)($query['media_type'] ?? 'all'));
+  if (!in_array($mediaType, ['all', 'photo', 'video', 'music', 'location', 'text'], true)) {
+    throw new DomainException('Harita içerik türü filtresi geçersiz.', 422);
+  }
+  $mediaType = trim((string)($query['media_type'] ?? 'all'));
+  if (!in_array($mediaType, ['all', 'photo', 'video', 'music', 'location', 'text'], true)) {
+    throw new DomainException('Harita içerik türü filtresi geçersiz.', 422);
+  }
 
   $conditions = [
     '(m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)',
@@ -107,6 +115,10 @@ function ben_memory_map_discover(
   if ($postType !== 'all') {
     $conditions[] = 'm.post_type = ?';
     $params[] = $postType;
+  }
+  if ($mediaType !== 'all') {
+    $conditions[] = 'm.media_type = ?';
+    $params[] = $mediaType;
   }
 
   $whereSql = implode(' AND ', $conditions);
@@ -247,6 +259,10 @@ function ben_memory_map_density(PDO $pdo, int $viewerId, array $query): array {
   if ($postType !== 'all') {
     $conditions[] = 'm.post_type = ?';
     $params[] = $postType;
+  }
+  if ($mediaType !== 'all') {
+    $conditions[] = 'm.media_type = ?';
+    $params[] = $mediaType;
   }
 
   $whereSql = implode(' AND ', $conditions);

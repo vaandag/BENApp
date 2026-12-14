@@ -32,10 +32,11 @@ $add = static function (
   float $lng,
   string $privacy = 'public',
   string $postType = 'memory',
-  ?string $expiresAt = null
+  ?string $expiresAt = null,
+  string $mediaType = 'text'
 ) use ($insert, $users): void {
   $insert->execute([
-    $users[$owner], $title, '', $lat, $lng, 'text', $privacy, $postType, $expiresAt,
+    $users[$owner], $title, '', $lat, $lng, $mediaType, $privacy, $postType, $expiresAt,
   ]);
 };
 
@@ -144,6 +145,12 @@ $singleCell = ben_memory_map_density(
 if (count($singleCell['cells']) !== 1 ||
     array_sum(array_column($singleCell['cells'], 'count')) !== 325) {
   throw new RuntimeException('Adaptive memory density failed to converge for a one-cell response cap.');
+}
+
+$add('stranger', 'Photo density point', 41.10, 29.20, 'public', 'memory', null, 'photo');
+$photoDensity = ben_memory_map_density($pdo, $users['viewer'], $query + ['media_type' => 'photo']);
+if ($photoDensity['total_count'] !== 1 || count($photoDensity['cells']) !== 1 || $photoDensity['cells'][0]['count'] !== 1) {
+  throw new RuntimeException('Density filter did not isolate photo memories independently of Story/Kalıcı.');
 }
 
 echo "Memory map density aggregates only authorized, active memories by viewport cell.\n";

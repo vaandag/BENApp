@@ -268,6 +268,7 @@ void main() {
         'north': '41.200000',
         'east': '29.200000',
         'post_type': 'story',
+        'media_type': 'photo',
         'limit': '100',
         'before_id': '50',
       });
@@ -304,6 +305,7 @@ void main() {
           east: 29.2,
         ),
         postType: 'story',
+        mediaType: 'photo',
         limit: 100,
         beforeId: 50,
       );
@@ -327,6 +329,7 @@ void main() {
         'north': '41.200000',
         'east': '29.200000',
         'post_type': 'memory',
+        'media_type': 'video',
         'cell_size': '0.025000',
         'limit': '240',
       });
@@ -353,6 +356,7 @@ void main() {
           east: 29.2,
         ),
         postType: 'memory',
+        mediaType: 'video',
         cellSize: 0.025,
         limit: 240,
       );

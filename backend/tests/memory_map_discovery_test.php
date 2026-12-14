@@ -33,7 +33,8 @@ $add = static function (
   ?float $lng,
   string $privacy = 'public',
   string $postType = 'memory',
-  ?string $expiresAt = null
+  ?string $expiresAt = null,
+  string $mediaType = 'text'
 ) use ($pdo, $insertMemory, $users): int {
   $insertMemory->execute([
     $users[$owner],
@@ -41,7 +42,7 @@ $add = static function (
     '',
     $lat,
     $lng,
-    'text',
+    $mediaType,
     $privacy,
     $postType,
     $expiresAt,
@@ -112,6 +113,12 @@ if (count(array_unique($combined)) !== 4 ||
     $nextPage['has_more'] !== false ||
     $nextPage['total_count'] !== 4) {
   throw new RuntimeException('Viewport pagination duplicated or skipped visible memory records.');
+}
+
+$photoId = $add('stranger', 'Photo viewport', 41.09, 29.09, 'public', 'memory', null, 'photo');
+$photos = ben_memory_map_discover($pdo, $users['viewer'], $bounds + ['media_type' => 'photo']);
+if ($photos['total_count'] !== 1 || (int)$photos['items'][0]['id'] !== $photoId) {
+  throw new RuntimeException('Viewport discovery did not filter photo memories independently of Story/Kalıcı.');
 }
 
 $add('stranger', 'East of dateline', 0.0, 179.5);

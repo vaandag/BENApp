@@ -68,7 +68,8 @@ class PhpMemoryRepository
     if (limit < 1 ||
         limit > 100 ||
         (beforeId != null && beforeId < 1) ||
-        !const {'all', 'story', 'memory'}.contains(postType)) {
+        !const {'all', 'story', 'memory'}.contains(postType) ||
+        !const {'all', 'photo', 'video', 'music', 'location', 'text'}.contains(mediaType)) {
       throw ArgumentError('Harita anı sorgusu parametreleri geçersiz.');
     }
 
@@ -77,6 +78,7 @@ class PhpMemoryRepository
       query: {
         ...bounds.toQueryParameters(),
         'post_type': postType,
+        'media_type': mediaType,
         'limit': '$limit',
         if (beforeId != null) 'before_id': '$beforeId',
       },
@@ -115,7 +117,8 @@ class PhpMemoryRepository
         cellSize > 1.0 ||
         limit < 1 ||
         limit > 300 ||
-        !const {'all', 'story', 'memory'}.contains(postType)) {
+        !const {'all', 'story', 'memory'}.contains(postType) ||
+        !const {'all', 'photo', 'video', 'music', 'location', 'text'}.contains(mediaType)) {
       throw ArgumentError('Harita yoğunluk sorgusu parametreleri geçersiz.');
     }
     final result = await _api.get(
@@ -123,6 +126,7 @@ class PhpMemoryRepository
       query: {
         ...bounds.toQueryParameters(),
         'post_type': postType,
+        'media_type': mediaType,
         'cell_size': cellSize.toStringAsFixed(6),
         'limit': '$limit',
       },

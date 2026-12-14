@@ -6,6 +6,7 @@ abstract interface class MemoryMapRepositoryContract {
   Future<MemoryMapPage> listMapPage({
     required MemoryMapBounds bounds,
     String postType = 'all',
+    String mediaType = 'all',
     int limit = 100,
     int? beforeId,
   });
@@ -13,6 +14,7 @@ abstract interface class MemoryMapRepositoryContract {
   Future<MemoryMapDensity> listDensity({
     required MemoryMapBounds bounds,
     String postType = 'all',
+    String mediaType = 'all',
     required double cellSize,
     int limit = 240,
   });
