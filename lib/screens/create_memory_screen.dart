@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/theme/app_tokens.dart';
+import '../services/auth_service.dart';
 import '../widgets/ben_button.dart';
 import '../widgets/ben_text_card_frame.dart';
 import '../models/memory.dart';
@@ -516,7 +517,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           const SizedBox(height: 12),
           BENTextCardFrame(
             backgroundColor: style.background,
-            authorLabel: 'kullanıcı_adı',
+            authorLabel: AuthService.currentUser?.username ?? 'kullanıcı_adı',
             padding: const EdgeInsets.fromLTRB(19, 16, 19, 82),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
