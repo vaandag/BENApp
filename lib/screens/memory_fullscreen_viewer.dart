@@ -10,6 +10,7 @@ import '../core/navigation/ben_routes.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
+import '../features/memories/domain/memory_content_spec.dart';
 import '../services/auth_service.dart';
 import '../services/memory_repository.dart';
 import '../services/trust_safety_actions.dart';
@@ -396,6 +397,9 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
 
   Widget _media() {
     final memory = _memory;
+    if (memory.type == MemoryType.location) {
+      return _locationMemory();
+    }
     if (memory.photo != null && memory.photo!.existsSync()) {
       return InteractiveViewer(
         minScale: .75,
@@ -560,6 +564,99 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     );
   }
 
+  Widget _locationMemory() {
+    final memory = _memory;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(28, 110, 28, 190),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+          decoration: BoxDecoration(
+            color: const Color(0xE90A171D),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: BenTokens.cyan.withValues(alpha: .28),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x66000000),
+                blurRadius: 28,
+                offset: Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: BenTokens.cyan.withValues(alpha: .12),
+                  border: Border.all(
+                    color: BenTokens.cyan.withValues(alpha: .30),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.location_on_rounded,
+                  color: BenTokens.cyan,
+                  size: 48,
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'KAYDEDİLEN KONUM',
+                style: TextStyle(
+                  color: BenTokens.cyan,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                memory.title?.trim().isNotEmpty == true
+                    ? memory.title!.trim()
+                    : 'Konum anısı',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              if (memory.hasLocation) ...[
+                const SizedBox(height: 14),
+                Text(
+                  '${memory.latitude!.toStringAsFixed(5)}, ${memory.longitude!.toStringAsFixed(5)}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .35,
+                  ),
+                ),
+              ],
+              if (memory.locationAccuracy != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Konum doğruluğu ±${memory.locationAccuracy!.round()} m',
+                  style: const TextStyle(
+                    color: Colors.white54,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _textMemory() {
     final text = _memory.text ?? _memory.description ?? 'Bu anıda medya yok.';
     return Center(
@@ -590,6 +687,15 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(memory.ownerUsername ?? AuthService.currentUser?.username ?? 'BEN', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                     Text(
+                       MemoryContentSpec.forType(memory.type).name.toUpperCase(),
+                       style: const TextStyle(
+                         color: BenTokens.cyan,
+                         fontSize: 8,
+                         fontWeight: FontWeight.w900,
+                         letterSpacing: .9,
+                       ),
+                     ),
                     if (memory.title?.isNotEmpty == true) Text(memory.title!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
                   ])),
                   if (_canManageMemory || int.tryParse(memory.id) != null)
