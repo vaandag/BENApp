@@ -437,12 +437,31 @@ class _MessagesScreenState extends State<MessagesScreen>
           else if (list.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(
-                child: Text(
-                  _query.isEmpty
-                      ? (_connectionIssue ? 'Bağlantı kurulunca konuşmaların yenilenecek.' : 'Henüz bir konuşman yok.')
-                      : 'Kişi bulunamadı.',
-                ),
+              child: _MessagesEmptyState(
+                icon: _query.isEmpty ? Icons.forum_outlined : Icons.person_search_rounded,
+                title: _query.isEmpty
+                    ? (_connectionIssue ? 'Bağlantı bekleniyor' : 'Henüz bir konuşman yok')
+                    : 'Kişi bulunamadı',
+                description: _query.isEmpty
+                    ? (_connectionIssue
+                        ? 'Bağlantı sağlandığında konuşmaların otomatik yenilenecek.'
+                        : 'Bir kişiyi arayarak ilk BEN konuşmanı başlatabilirsin.')
+                    : '“$_query” aramasıyla eşleşen bir kullanıcı bulamadık. Başka bir isim deneyebilirsin.',
+                actionLabel: _query.isEmpty ? 'Kişi bul' : 'Aramayı temizle',
+                onAction: () {
+                  if (_query.isEmpty) {
+                    _searchFocus.requestFocus();
+                  } else {
+                    _peopleSearchDebounce?.cancel();
+                    _peopleSearchGeneration++;
+                    _search.clear();
+                    setState(() {
+                      _query = '';
+                      _people = [];
+                      _searchingPeople = false;
+                    });
+                  }
+                },
               ),
             )
           else
@@ -481,6 +500,96 @@ class _MessagesScreenState extends State<MessagesScreen>
 
   String _shareText(Memory m) {
     return 'BEN anısı: ${m.title ?? m.text ?? 'Bir anı'}';
+  }
+}
+
+class _MessagesEmptyState extends StatelessWidget {
+  const _MessagesEmptyState({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(34, 24, 34, 70),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    BenTokens.cyan.withValues(alpha: .18),
+                    BenTokens.panel2,
+                  ],
+                ),
+                border: Border.all(
+                  color: BenTokens.cyan.withValues(alpha: .24),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: BenTokens.cyan.withValues(alpha: .08),
+                    blurRadius: 22,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
+              child: Icon(icon, color: BenTokens.cyan, size: 31),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: BenTokens.white,
+                fontSize: 18,
+                height: 1.15,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: BenTokens.muted,
+                fontSize: 12,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 18),
+            TextButton.icon(
+              onPressed: onAction,
+              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+              label: Text(actionLabel),
+              style: TextButton.styleFrom(
+                foregroundColor: BenTokens.cyan,
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -563,10 +672,36 @@ class _ChatTile extends StatelessWidget {
               ),
             ),
           if (chat.unread > 0)
-            const Text(
-              '●',
-              style: TextStyle(
-                color: BenTokens.cyan,
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                constraints: const BoxConstraints(minWidth: 21, minHeight: 21),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [BenTokens.cyanBright, BenTokens.cyan],
+                  ),
+                  borderRadius: BorderRadius.circular(99),
+                  boxShadow: [
+                    BoxShadow(
+                      color: BenTokens.cyan.withValues(alpha: .18),
+                      blurRadius: 9,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Text(
+                    chat.unread > 99 ? '99+' : '${chat.unread}',
+                    style: const TextStyle(
+                      color: BenTokens.ink,
+                      fontSize: 10,
+                      height: 1.2,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
