@@ -82,8 +82,12 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     }
     $requestedUserId=(int)($query['user_id']??0);
     if($requestedUserId>0){$where.=" AND m.user_id=$requestedUserId";}
-    $includeJournalEntries = $scope === 'mine' && $requestedUserId > 0 && $requestedUserId === $uid;
-    if(!$includeJournalEntries){$where .= " AND m.entry_format='post'";}
+    if($scope==='journal'){
+      if($requestedUserId<=0 || $requestedUserId!==$uid){ben_error('Günlük kayıtlarına erişim yetkin yok.',403,'JOURNAL_FORBIDDEN');}
+      $where .= " AND m.entry_format='journal'";
+    } else {
+      $where .= " AND m.entry_format='post'";
+    }
     $searchQuery=trim((string)($query['q']??''));
     if(strlen($searchQuery)>80){$searchQuery=substr($searchQuery,0,80);}
     $tagSearchQuery=ltrim($searchQuery,'#');

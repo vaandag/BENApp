@@ -544,18 +544,22 @@ class _MainScreenState
           await _repository.add(storedMemory);
 
           if (!mounted) continue;
-          setState(() {
-            _memories = [
-              storedMemory,
-              ..._memories.where(
-                (existing) =>
-                    existing.id != memory.id &&
-                    existing.id != storedMemory.id,
-              ),
-            ];
-          });
+          if (!storedMemory.isJournalEntry) {
+            setState(() {
+              _memories = [
+                storedMemory,
+                ..._memories.where(
+                  (existing) =>
+                      existing.id != memory.id &&
+                      existing.id != storedMemory.id,
+                ),
+              ];
+            });
+          }
           if (id == feedbackId) {
-            _showMessage('Anın BEN dünyasına bırakıldı.');
+            _showMessage(storedMemory.isJournalEntry
+                ? 'Günlük kaydın güvenli şekilde eşitlendi.'
+                : 'Anın BEN dünyasına bırakıldı.');
           }
         } catch (error) {
           // Keep the ID in its original account queue and show the actual failure.

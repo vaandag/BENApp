@@ -49,7 +49,7 @@ class _JournalScreenState extends State<JournalScreen> {
     var offline = false;
     try {
       remote = await widget.memoryRepository.list(
-        scope: 'mine',
+        scope: 'journal',
         userId: widget.userId,
         limit: 100,
       );
