@@ -22,6 +22,45 @@ abstract interface class SocialRepositoryContract {
 
   Future<Map<String, dynamic>> getProgression();
 
+  Future<List<Map<String, dynamic>>> listClans({
+    String query = '',
+    String scope = 'all',
+  });
+
+  Future<Map<String, dynamic>> createClan({
+    required String name,
+    required String description,
+    required String category,
+    required String joinPolicy,
+  });
+
+  Future<Map<String, dynamic>> getClan(int clanId);
+
+  Future<Map<String, dynamic>> joinClan(int clanId);
+
+  Future<void> leaveClan(int clanId);
+
+  Future<List<Map<String, dynamic>>> listClanMessages(int clanId);
+
+  Future<int> sendClanMessage({
+    required int clanId,
+    required String body,
+  });
+
+  Future<List<Map<String, dynamic>>> listClanRequests(int clanId);
+
+  Future<void> reviewClanRequest({
+    required int clanId,
+    required int userId,
+    required String decision,
+  });
+
+  Future<void> removeClanMember({
+    required int clanId,
+    required int userId,
+  });
+
+
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId);
 
   Future<int> createComment({
