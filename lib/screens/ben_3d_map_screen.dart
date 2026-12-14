@@ -2521,54 +2521,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (place != null) await _selectPlace(place);
   }
 
-  Future<void> _openWorldOverview() async {
-    final controller = _controller;
-    if (controller == null || !_isUsableController(controller)) return;
-
-    _discoveryRequestId++;
-    _worldGalleryRequestId++;
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      _selectedMemory = null;
-      _selectedPlaceBounds = null;
-      _selectedPlaceName = null;
-      _activeWorldPlace = null;
-      _worldGalleryOpen = false;
-      _worldGalleryOpening = false;
-      _worldGalleryLoadingMore = false;
-      _worldGalleryHasMore = false;
-      _worldGalleryMemories = const <Memory>[];
-      _visibleDiscoveryMemories = const <Memory>[];
-      _visibleDiscoveryCount = 0;
-      _visibleDiscoverySignature = '';
-      _placeSearchExpanded = false;
-      _placeSearchResults = const <WorldPlace>[];
-      _placeSearchNotice = null;
-      _placeSearchPerformed = false;
-    });
-
-    try {
-      await controller.animateCamera(
-        CameraUpdate.newCameraPosition(
-          const CameraPosition(
-            target: LatLng(18, 0),
-            zoom: 3.2,
-            tilt: 0,
-            bearing: 0,
-          ),
-        ),
-        duration: const Duration(milliseconds: 900),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Dünya görünümü şu anda açılamadı. Tekrar dene.'),
-        ),
-      );
-    }
-  }
-
   Future<void> _flyToNearestMemory() async {
     final memories = _locatedMemories;
     if (memories.isEmpty) return;
@@ -4299,15 +4251,7 @@ class _WorldHint extends StatelessWidget {
                     color: BenTokens.cyan,
                   )
                 else
-                  IconButton(
-                    tooltip: 'Dünya görünümü',
-                    onPressed: onExploreWorld,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.public_rounded,
-                      color: BenTokens.cyan,
-                    ),
-                  ),
+                  const Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan),
               ],
             ),
           ),
