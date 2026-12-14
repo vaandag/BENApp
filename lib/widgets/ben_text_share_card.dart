@@ -15,10 +15,6 @@ class BENTextShareCard extends StatelessWidget {
     final style = MemoryTextCardStyle.fromKey(memory.textCardStyle);
     final title = memory.title?.trim() ?? '';
     final body = (memory.text ?? '').trim();
-    final created = memory.createdAt.toLocal();
-    final date =
-        '${created.day.toString().padLeft(2, '0')}.${created.month.toString().padLeft(2, '0')}.${created.year}';
-
     return BENTextCardFrame(
       backgroundColor: style.background,
       authorLabel: memory.ownerUsername?.trim().isNotEmpty == true
@@ -53,32 +49,6 @@ class BENTextShareCard extends StatelessWidget {
               height: 1.58,
               fontWeight: FontWeight.w500,
             ),
-          ),
-          const SizedBox(height: 30),
-          Container(height: 1, color: style.divider),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'İNSAN  ·  ZAMAN  ·  YER  ·  ANI',
-                  style: TextStyle(
-                    color: style.accent,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: .9,
-                  ),
-                ),
-              ),
-              Text(
-                date,
-                style: TextStyle(
-                  color: style.foreground.withValues(alpha: .58),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
           ),
         ],
       ),
