@@ -32,6 +32,27 @@ void main() {
       expect(mainCluster.centerY, 10);
     });
 
+    test('groups points exactly on the radius boundary, including negative coordinates', () {
+      final clusters = MapClusterProjection.cluster<String>(
+        const [
+          MapProjectedPoint(value: 'west', x: -55, y: -10),
+          MapProjectedPoint(value: 'east', x: 0, y: -10),
+          MapProjectedPoint(value: 'far', x: 0.001, y: -10),
+        ],
+        radius: 55,
+      );
+
+      expect(clusters, hasLength(2));
+      expect(
+        clusters.expand((cluster) => cluster.values).toSet(),
+        {'west', 'east', 'far'},
+      );
+      expect(
+        clusters.singleWhere((cluster) => cluster.isCluster).values,
+        containsAll(['west', 'east']),
+      );
+    });
+
     test('filters non-finite screen projections without changing valid values', () {
       final clusters = MapClusterProjection.cluster<int>(
         const [
