@@ -1279,14 +1279,14 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
   String get _key =>
       'ben_comments_memory_${widget.item.id}_user_${AuthService.currentUser?.id ?? 0}';
 
-  bool _canResolveMedia(String? source) {
-    if (source == null || source.trim().isEmpty) return false;
-    if (File(source).existsSync()) return true;
+  ProtectedMediaRequest? _resolveMedia(String? source) {
+    if (source == null || source.trim().isEmpty || File(source).existsSync()) {
+      return null;
+    }
     try {
-      widget.mediaRepository.resolveProtectedMedia(source);
-      return true;
+      return widget.mediaRepository.resolveProtectedMedia(source);
     } catch (_) {
-      return false;
+      return null;
     }
   }
   String get _name => AuthService.currentUser?.username.trim().isNotEmpty == true ? AuthService.currentUser!.username : 'BEN';
@@ -1447,6 +1447,9 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
         (memory.type == MemoryType.text ||
             memory.type == MemoryType.music ||
             memory.type == MemoryType.location);
+    final photoRequest = memory?.type == MemoryType.photo
+        ? _resolveMedia(memory?.mediaUrl)
+        : null;
     return Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
@@ -1483,10 +1486,10 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                         painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon),
                       ),
                     )
-                  else if (memory?.type == MemoryType.photo && _canResolveMedia(memory?.mediaUrl))
+                  else if (photoRequest != null)
                     Image.network(
-                      widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).uri.toString(),
-                      headers: widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).headers,
+                      photoRequest.uri.toString(),
+                      headers: photoRequest.headers,
                       fit: BoxFit.cover,
                       loadingBuilder: (context, child, progress) {
                         if (progress == null) return child;
