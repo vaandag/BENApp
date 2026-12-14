@@ -169,7 +169,7 @@ class MemoryCard extends StatelessWidget {
       );
     }
 
-    if (memory.hasMusic) return Container(width: double.infinity, height: 190, color: BenTokens.panel2, child: const Center(child: Icon(Icons.music_note_rounded, size: 64, color: BenTokens.cyan)));
+    if (memory.hasMusic) return _MusicMemoryPreview(memory: memory);
 
     if (memory.hasText) {
       return _TextMemoryPreview(
@@ -528,6 +528,228 @@ class _VideoPreviewState
   }
 }
 
+
+// ======================================================
+// MUSIC PREVIEW
+// ======================================================
+
+class _MusicMemoryPreview extends StatelessWidget {
+  const _MusicMemoryPreview({required this.memory});
+
+  final Memory memory;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = memory.title?.trim().isNotEmpty == true
+        ? memory.title!.trim()
+        : 'Bir sesin hikâyesi';
+    final description = (memory.text ?? memory.description ?? '').trim();
+
+    return Container(
+      width: double.infinity,
+      height: 190,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF102C39),
+            Color(0xFF101C31),
+            Color(0xFF17172C),
+          ],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -20,
+            top: -36,
+            child: Container(
+              width: 180,
+              height: 180,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    BenTokens.cyan.withValues(alpha: .16),
+                    const Color(0xFF5578DB).withValues(alpha: .08),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 22,
+            top: 28,
+            child: _MusicRecordDisc(),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(19, 17, 112, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.graphic_eq_rounded,
+                      color: BenTokens.cyan,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'BEN MUSIC',
+                      style: TextStyle(
+                        color: BenTokens.cyan.withValues(alpha: .94),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    height: 1.13,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -.3,
+                  ),
+                ),
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFFB7C8D3),
+                      fontSize: 10,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                const SizedBox(
+                  width: 100,
+                  height: 19,
+                  child: CustomPaint(
+                    painter: _MusicWaveformPainter(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 12,
+            bottom: 11,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: .24),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: BenTokens.cyan.withValues(alpha: .24)),
+              ),
+              child: const Text(
+                'MÜZİK ANI',
+                style: TextStyle(
+                  color: Color(0xFFB8F6F0),
+                  fontSize: 8,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .8,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MusicRecordDisc extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 116,
+      height: 116,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(
+          colors: [
+            Color(0xFF33465D),
+            Color(0xFF10151F),
+            Color(0xFF070B12),
+          ],
+          stops: [0, .52, 1],
+        ),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .34), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: BenTokens.cyan.withValues(alpha: .16),
+            blurRadius: 22,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: Center(
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [BenTokens.cyan, Color(0xFF347BD5)],
+            ),
+            border: Border.all(color: Colors.white.withValues(alpha: .48)),
+          ),
+          child: const Icon(Icons.music_note_rounded, color: BenTokens.ink, size: 19),
+        ),
+      ),
+    );
+  }
+}
+
+class _MusicWaveformPainter extends CustomPainter {
+  const _MusicWaveformPainter();
+
+  static const _levels = <double>[
+    .30, .52, .78, .43, .92, .62, .35, .72, .98, .54,
+    .31, .66, .84, .42, .70, .94, .50, .34, .76, .56,
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = BenTokens.cyan.withValues(alpha: .82)
+      ..style = PaintingStyle.fill;
+    const gap = 3.0;
+    final barWidth = (size.width - gap * (_levels.length - 1)) / _levels.length;
+    for (var i = 0; i < _levels.length; i++) {
+      final barHeight = size.height * _levels[i];
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          i * (barWidth + gap),
+          (size.height - barHeight) / 2,
+          barWidth,
+          barHeight,
+        ),
+        const Radius.circular(2),
+      );
+      canvas.drawRRect(rect, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MusicWaveformPainter oldDelegate) => false;
+}
 
 // ======================================================
 // TEXT PREVIEW
