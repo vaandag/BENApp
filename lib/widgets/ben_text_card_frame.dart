@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'ben_mark.dart';
+
 
 /// A consistent BEN signature for shareable text memories.
 ///
@@ -15,8 +15,8 @@ class BENTextCardFrame extends StatelessWidget {
     this.constraints,
     this.borderRadius = 18,
     this.borderWidth = 1.7,
-    this.stampSize = 46,
-    this.logoSize = 29,
+    this.stampSize = 54,
+    this.logoSize = 44,
   });
 
   final Color backgroundColor;
@@ -58,7 +58,16 @@ class BENTextCardFrame extends StatelessWidget {
               border: Border.all(color: frameColor, width: borderWidth),
             ),
             alignment: Alignment.center,
-            child: BENMark(size: logoSize, glow: false),
+            child: ClipOval(
+              child: Image.asset(
+                'assets/branding/benapp_wordmark_clean.png',
+                width: logoSize,
+                height: logoSize,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                semanticLabel: 'BEN tam logosu',
+              ),
+            ),
           ),
         ),
       ],
