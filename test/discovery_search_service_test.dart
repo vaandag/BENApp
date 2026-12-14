@@ -42,6 +42,67 @@ final class _FakeSocialRepository implements SocialRepositoryContract {
   Future<Map<String, dynamic>> getProgression() async => {'xp': 0, 'level': 1};
 
   @override
+  Future<List<Map<String, dynamic>>> listClans({
+    String query = '',
+    String scope = 'all',
+  }) async => const [];
+
+  @override
+  Future<Map<String, dynamic>> createClan({
+    required String name,
+    required String description,
+    required String category,
+    required String joinPolicy,
+  }) async => {'id': 1, 'name': name};
+
+  @override
+  Future<Map<String, dynamic>> getClan(int clanId) async => {'id': clanId};
+
+  @override
+  Future<Map<String, dynamic>> joinClan(int clanId) async =>
+      {'status': 'active'};
+
+  @override
+  Future<void> leaveClan(int clanId) async {}
+
+  @override
+  Future<void> closeClan(int clanId) async {}
+
+  @override
+  Future<List<Map<String, dynamic>>> listClanMessages(int clanId) async =>
+      const [];
+
+  @override
+  Future<int> sendClanMessage({
+    required int clanId,
+    required String body,
+  }) async => 1;
+
+  @override
+  Future<List<Map<String, dynamic>>> listClanRequests(int clanId) async =>
+      const [];
+
+  @override
+  Future<void> reviewClanRequest({
+    required int clanId,
+    required int userId,
+    required String decision,
+  }) async {}
+
+  @override
+  Future<void> removeClanMember({
+    required int clanId,
+    required int userId,
+  }) async {}
+
+  @override
+  Future<void> setClanMemberRole({
+    required int clanId,
+    required int userId,
+    required String role,
+  }) async {}
+
+  @override
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId) async => const [];
 
   @override
