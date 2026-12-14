@@ -70,6 +70,148 @@ final class ApiSocialRepository implements SocialRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listClans({
+    String query = '',
+    String scope = 'all',
+  }) async {
+    final result = await _api.get('clans', query: {
+      'q': query.trim(),
+      'scope': scope,
+    });
+    if (result is! List) return const <Map<String, dynamic>>[];
+    return result
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<Map<String, dynamic>> createClan({
+    required String name,
+    required String description,
+    required String category,
+    required String joinPolicy,
+  }) async {
+    final normalizedName = name.trim();
+    final normalizedDescription = description.trim();
+    if (normalizedName.runes.length < 3 || normalizedName.runes.length > 40) {
+      throw ArgumentError('Klan adı 3-40 karakter arasında olmalı.');
+    }
+    if (normalizedDescription.runes.length > 300) {
+      throw ArgumentError('Klan açıklaması en fazla 300 karakter olmalı.');
+    }
+    if (!const ['open', 'approval'].contains(joinPolicy)) {
+      throw ArgumentError('Klan katılım ayarı geçersiz.');
+    }
+    final result = await _api.post('clans', body: {
+      'name': normalizedName,
+      'description': normalizedDescription,
+      'category': category.trim(),
+      'join_policy': joinPolicy,
+    });
+    if (result is! Map || result['clan'] is! Map) {
+      throw const FormatException('Klan oluşturma sonucu doğrulanamadı.');
+    }
+    return Map<String, dynamic>.from(result['clan'] as Map);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getClan(int clanId) async {
+    if (clanId <= 0) throw ArgumentError('Geçerli klan kimliği gerekli.');
+    final result = await _api.get('clans/$clanId');
+    if (result is! Map || result['clan'] is! Map) {
+      throw const FormatException('Klan bilgisi geçersiz biçimde döndü.');
+    }
+    return Map<String, dynamic>.from(result['clan'] as Map);
+  }
+
+  @override
+  Future<Map<String, dynamic>> joinClan(int clanId) async {
+    if (clanId <= 0) throw ArgumentError('Geçerli klan kimliği gerekli.');
+    final result = await _api.post('clans/$clanId/join');
+    if (result is! Map || result['status'] is! String) {
+      throw const FormatException('Klan katılım sonucu doğrulanamadı.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
+  Future<void> leaveClan(int clanId) async {
+    if (clanId <= 0) throw ArgumentError('Geçerli klan kimliği gerekli.');
+    await _api.post('clans/$clanId/leave');
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listClanMessages(int clanId) async {
+    if (clanId <= 0) throw ArgumentError('Geçerli klan kimliği gerekli.');
+    final result = await _api.get('clans/$clanId/messages');
+    if (result is! List) return const <Map<String, dynamic>>[];
+    return result
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<int> sendClanMessage({
+    required int clanId,
+    required String body,
+  }) async {
+    final normalizedBody = body.trim();
+    if (clanId <= 0 || normalizedBody.isEmpty ||
+        normalizedBody.runes.length > 1000) {
+      throw ArgumentError('Klan mesajı 1-1000 karakter arasında olmalı.');
+    }
+    final result = await _api.post(
+      'clans/$clanId/messages',
+      body: {'body': normalizedBody},
+    );
+    final id = result is Map ? int.tryParse('${result['id'] ?? ''}') : null;
+    if (id == null || id <= 0) {
+      throw const FormatException('Klan mesajı kaydedilemedi.');
+    }
+    return id;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listClanRequests(int clanId) async {
+    if (clanId <= 0) throw ArgumentError('Geçerli klan kimliği gerekli.');
+    final result = await _api.get('clans/$clanId/requests');
+    if (result is! List) return const <Map<String, dynamic>>[];
+    return result
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> reviewClanRequest({
+    required int clanId,
+    required int userId,
+    required String decision,
+  }) async {
+    if (clanId <= 0 || userId <= 0 ||
+        !const ['approve', 'reject'].contains(decision)) {
+      throw ArgumentError('Katılım isteği geçersiz.');
+    }
+    await _api.post(
+      'clans/$clanId/requests/$userId',
+      body: {'decision': decision},
+    );
+  }
+
+  @override
+  Future<void> removeClanMember({
+    required int clanId,
+    required int userId,
+  }) async {
+    if (clanId <= 0 || userId <= 0) {
+      throw ArgumentError('Geçerli klan ve üye kimliği gerekli.');
+    }
+    await _api.post('clans/$clanId/members/$userId/remove');
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId) async {
     if (memoryId <= 0) throw ArgumentError('Geçerli anı kimliği gerekli.');
     final result = await _api.get('memories/$memoryId/comments');
