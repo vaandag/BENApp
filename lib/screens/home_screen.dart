@@ -348,6 +348,7 @@ class _HomeScreenState extends State<HomeScreen>
                                     child: _LiveMemoryCard(
                                       key: ValueKey<String>('live-memory-${item.id}'),
                                       item: item,
+                                      isActive: index == _page,
                                       liked: _liked.contains(item.id),
                                       saved: _saved.contains(item.id),
                                       onLike: () => _toggleRemote(item, like: true),
@@ -857,18 +858,27 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
     return person.stories[_storyIndex.clamp(0, person.stories.length - 1)];
   }
 
+  bool _canResolveStoryMedia(String? source) {
+    if (source == null || source.trim().isEmpty) return false;
+    if (File(source).existsSync()) return true;
+    try {
+      widget.mediaRepository.resolveProtectedMedia(source);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   bool get _currentStoryNeedsMedia {
     final memory = _story?.memory;
     if (memory == null) return false;
     if (memory.type == MemoryType.photo) {
       return (memory.photo?.existsSync() ?? false) ||
-          (memory.mediaUrl?.contains('/media/') ?? false);
+          _canResolveStoryMedia(memory.mediaUrl);
     }
     if (memory.type == MemoryType.video) {
       final source = memory.video ?? memory.mediaUrl;
-      return source != null &&
-          source.isNotEmpty &&
-          (File(source).existsSync() || source.contains('/media/'));
+      return _canResolveStoryMedia(source);
     }
     return false;
   }
@@ -1040,7 +1050,7 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                                   );
                                 },
                               )
-                            : story.memory?.type == MemoryType.photo && story.memory?.mediaUrl?.contains('/media/') == true
+                            : story.memory?.type == MemoryType.photo && _canResolveStoryMedia(story.memory?.mediaUrl)
                                 ? Image.network(
                                     widget.mediaRepository.resolveProtectedMedia(story.memory!.mediaUrl!).uri.toString(),
                                     headers: widget.mediaRepository.resolveProtectedMedia(story.memory!.mediaUrl!).headers,
@@ -1061,9 +1071,11 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                                     },
                                   )
                                 : story.memory?.type == MemoryType.video &&
-                                        (story.memory!.video != null || story.memory!.mediaUrl?.contains('/media/') == true)
+                                        _canResolveStoryMedia(story.memory!.video ?? story.memory!.mediaUrl)
                                     ? _LocalVideoPreview(
+                                        key: ValueKey('story-video-${story.memory!.id}'),
                                         mediaRepository: widget.mediaRepository,
+                                        enabled: index == _personIndex,
                                         path: story.memory!.video ?? story.memory!.mediaUrl!,
                                         fallbackColor: BenTokens.panel,
                                         icon: story.icon,
@@ -1086,6 +1098,10 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
                                       ),
                       ),
                     ),
+                    if (story.memory?.type == MemoryType.video)
+                      const Positioned.fill(
+                        child: IgnorePointer(child: Center(child: _PlayOrb())),
+                      ),
                     Positioned(
                       top: 18, left: 20, right: 20,
                       child: Row(
@@ -1216,6 +1232,7 @@ class _FeedMemory {
 
 class _LiveMemoryCard extends StatefulWidget {
   final _FeedMemory item;
+  final bool isActive;
   final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final bool liked;
@@ -1232,6 +1249,7 @@ class _LiveMemoryCard extends StatefulWidget {
   const _LiveMemoryCard({
     super.key,
     required this.item,
+    this.isActive = false,
     required this.mediaRepository,
     required this.socialRepository,
     required this.liked,
@@ -1260,6 +1278,17 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
 
   String get _key =>
       'ben_comments_memory_${widget.item.id}_user_${AuthService.currentUser?.id ?? 0}';
+
+  bool _canResolveMedia(String? source) {
+    if (source == null || source.trim().isEmpty) return false;
+    if (File(source).existsSync()) return true;
+    try {
+      widget.mediaRepository.resolveProtectedMedia(source);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
   String get _name => AuthService.currentUser?.username.trim().isNotEmpty == true ? AuthService.currentUser!.username : 'BEN';
 
   @override
@@ -1454,7 +1483,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                         painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon),
                       ),
                     )
-                  else if (memory?.mediaUrl?.contains('/media/') == true && memory!.type == MemoryType.photo)
+                  else if (memory?.type == MemoryType.photo && _canResolveMedia(memory?.mediaUrl))
                     Image.network(
                       widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).uri.toString(),
                       headers: widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).headers,
@@ -1478,6 +1507,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                     _LocalVideoPreview(
                       mediaRepository: widget.mediaRepository,
                       path: memory.video!,
+                      enabled: widget.isActive,
                       fallbackColor: widget.item.visualColor,
                       icon: widget.item.visualIcon,
                     )
@@ -1725,13 +1755,16 @@ class _InlineComment {
 class _LocalVideoPreview extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final String path;
+  final bool enabled;
   final Color fallbackColor;
   final IconData icon;
   final VoidCallback? onSettled;
 
   const _LocalVideoPreview({
+    super.key,
     required this.mediaRepository,
     required this.path,
+    this.enabled = true,
     required this.fallbackColor,
     required this.icon,
     this.onSettled,
@@ -1744,62 +1777,77 @@ class _LocalVideoPreview extends StatefulWidget {
 class _LocalVideoPreviewState extends State<_LocalVideoPreview> {
   VideoPlayerController? _controller;
   bool _loading = true;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    _init();
+    _loading = widget.enabled;
+    if (widget.enabled) unawaited(_init());
+  }
+
+  @override
+  void didUpdateWidget(covariant _LocalVideoPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path == widget.path && oldWidget.enabled == widget.enabled) return;
+    _loadGeneration++;
+    final previous = _controller;
+    _controller = null;
+    _loading = widget.enabled;
+    unawaited(previous?.dispose());
+    if (widget.enabled) unawaited(_init());
   }
 
   Future<void> _init() async {
+    if (!widget.enabled) return;
+    final generation = ++_loadGeneration;
     final file = File(widget.path);
-    final isLocalFile = file.existsSync();
-    if (!isLocalFile && !widget.path.contains('/media/')) {
-      if (mounted) setState(() => _loading = false);
-      widget.onSettled?.call();
-      return;
-    }
+    final isLocalFile = await file.exists();
+    if (!mounted || generation != _loadGeneration || !widget.enabled) return;
 
-    VideoPlayerController? controller;
+    VideoPlayerController? created;
     try {
-      final protectedMedia = isLocalFile
+      final request = isLocalFile
           ? null
           : widget.mediaRepository.resolveProtectedMedia(widget.path);
-      final nextController = isLocalFile
+      final next = isLocalFile
           ? VideoPlayerController.file(file)
           : VideoPlayerController.networkUrl(
-              protectedMedia!.uri,
-              httpHeaders: protectedMedia.headers,
+              request!.uri,
+              httpHeaders: request.headers,
             );
-      controller = nextController;
-      await nextController.initialize();
-      await nextController.setVolume(0);
-      if (!mounted) {
-        await nextController.dispose();
+      created = next;
+      await next.initialize();
+      await next.setVolume(0);
+      if (!mounted || generation != _loadGeneration || !widget.enabled) {
+        await next.dispose();
         return;
       }
       setState(() {
-        _controller = nextController;
+        _controller = next;
         _loading = false;
       });
       widget.onSettled?.call();
     } catch (_) {
-      await controller?.dispose();
-      if (mounted) setState(() => _loading = false);
-      widget.onSettled?.call();
+      await created?.dispose();
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+        widget.onSettled?.call();
+      }
     }
   }
 
   @override
   void dispose() {
+    _loadGeneration++;
     _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = _controller;
-    if (c == null || !c.value.isInitialized) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) {
       if (_loading) {
         return ColoredBox(
           color: widget.fallbackColor,
@@ -1818,9 +1866,9 @@ class _LocalVideoPreviewState extends State<_LocalVideoPreview> {
     return FittedBox(
       fit: BoxFit.cover,
       child: SizedBox(
-        width: c.value.size.width,
-        height: c.value.size.height,
-        child: VideoPlayer(c),
+        width: controller.value.size.width,
+        height: controller.value.size.height,
+        child: VideoPlayer(controller),
       ),
     );
   }
