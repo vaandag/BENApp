@@ -797,7 +797,9 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
             Tab(icon: Icon(Icons.groups_outlined), text: 'Üyeler'),
           ];
 
-    return Scaffold(
+    return DefaultTabController(
+      length: tabs.length,
+      child: Scaffold(
       backgroundColor: BenTokens.night,
       appBar: AppBar(
         backgroundColor: BenTokens.night,
@@ -838,6 +840,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
           : _error != null
               ? _ClanLoadError(message: _error!, onRetry: _loadClan)
               : _buildDetails(clan!, members, isMember, isManager, status, tabs.length),
+      ),
     );
   }
 
@@ -855,34 +858,16 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         children: [
           header,
           Expanded(
-            child: DefaultTabController(
-              length: 2,
-              child: Column(
-                children: [
-                  const TabBar(
-                    tabs: [
-                      Tab(text: 'Hakkında'),
-                      Tab(text: 'Üyeler'),
-                    ],
-                    indicatorColor: BenTokens.cyan,
-                    labelColor: BenTokens.cyan,
-                    unselectedLabelColor: Colors.white60,
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        _ClanAboutPanel(clan: clan),
-                        _ClanMembersPanel(
-                          members: members,
-                          manager: false,
-                          currentUserId: AuthService.currentUser?.id ?? 0,
-                          onRemove: null,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            child: TabBarView(
+              children: [
+                _ClanAboutPanel(clan: clan),
+                _ClanMembersPanel(
+                  members: members,
+                  manager: false,
+                  currentUserId: AuthService.currentUser?.id ?? 0,
+                  onRemove: null,
+                ),
+              ],
             ),
           ),
           _ClanJoinFooter(
@@ -899,34 +884,25 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       children: [
         header,
         Expanded(
-          child: DefaultTabController(
-            length: tabCount,
-            child: Column(
-              children: [
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      ClanChatPanel(
-                        repository: widget.repository,
-                        clanId: widget.clanId,
-                      ),
-                      _ClanMembersPanel(
-                        members: members,
-                        manager: isManager,
-                        currentUserId: AuthService.currentUser?.id ?? 0,
-                        onRemove: _removeMember,
-                      ),
-                      if (isManager)
-                        _ClanRequestsPanel(
-                          repository: widget.repository,
-                          clanId: widget.clanId,
-                          initialCount: _asInt(clan['pending_count']),
-                        ),
-                    ],
-                  ),
+          child: TabBarView(
+            children: [
+              ClanChatPanel(
+                repository: widget.repository,
+                clanId: widget.clanId,
+              ),
+              _ClanMembersPanel(
+                members: members,
+                manager: isManager,
+                currentUserId: AuthService.currentUser?.id ?? 0,
+                onRemove: _removeMember,
+              ),
+              if (isManager)
+                _ClanRequestsPanel(
+                  repository: widget.repository,
+                  clanId: widget.clanId,
+                  initialCount: _asInt(clan['pending_count']),
                 ),
-              ],
-            ),
+            ],
           ),
         ),
       ],
