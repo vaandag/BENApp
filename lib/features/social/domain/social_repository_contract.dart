@@ -68,7 +68,15 @@ abstract interface class SocialRepositoryContract {
 
 
 
-  Future<Map<String, dynamic>> getClanActivities(int clanId);
+  Future<Map<String, dynamic>> getClanActivities(int clanId);\n
+  Future<List<Map<String, dynamic>>> listClanMapEvents({
+    required double south,
+    required double west,
+    required double north,
+    required double east,
+  });
+
+
 
   Future<int> createClanEvent({
     required int clanId,

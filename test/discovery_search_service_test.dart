@@ -103,6 +103,15 @@ final class _FakeSocialRepository implements SocialRepositoryContract {
   }) async {}
 
 
+
+  @override
+  Future<List<Map<String, dynamic>>> listClanMapEvents({
+    required double south,
+    required double west,
+    required double north,
+    required double east,
+  }) async => const [];
+
   @override
   Future<Map<String, dynamic>> getClanActivities(int clanId) async =>
       {'events': <Map<String, dynamic>>[], 'missions': <Map<String, dynamic>>[]};

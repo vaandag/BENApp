@@ -406,7 +406,87 @@ function ben_clan_cancel_mission(PDO $pdo, int $clanId, int $missionId, int $use
   }
 }
 
-function ben_dispatch_clan_activity_routes(PDO $pdo, string $path, string $method, array $input): void {
+
+/**
+ * Map discovery projection. Public clans expose their upcoming events;
+ * private/approval clans expose events only to their active members.
+ *
+ * @return list<array<string,mixed>>
+ */
+function ben_clan_map_event_list(PDO $pdo, int $viewerId, array $query): array {
+  if ($viewerId <= 0) {
+    throw new DomainException('Harita etkinlikleri için oturum açmalısın.', 401);
+  }
+  foreach (['south','west','north','east'] as $key) {
+    if (!array_key_exists($key, $query) || !is_numeric($query[$key])) {
+      throw new DomainException('Harita alanı geçersiz.', 422);
+    }
+  }
+  $south = (float)$query['south'];
+  $west = (float)$query['west'];
+  $north = (float)$query['north'];
+  $east = (float)$query['east'];
+  if (!is_finite($south) || !is_finite($west) || !is_finite($north) || !is_finite($east) ||
+      $south < -90 || $north > 90 || $south >= $north ||
+      $west < -180 || $west > 180 || $east < -180 || $east > 180) {
+    throw new DomainException('Harita koordinatları geçersiz.', 422);
+  }
+
+  $longitudePredicate = $west <= $east
+    ? 'e.longitude BETWEEN ? AND ?'
+    : '(e.longitude>=? OR e.longitude<=?)';
+  $statement = $pdo->prepare(
+    "SELECT e.id AS event_id,e.clan_id,e.title,e.description,e.location_name,
+            e.latitude,e.longitude,e.starts_at,e.ends_at,e.capacity,
+            c.name AS clan_name,c.category AS clan_category,c.join_policy,
+            (SELECT COUNT(*) FROM clan_members cm
+             WHERE cm.clan_id=e.clan_id AND cm.status='active') AS member_count,
+            (SELECT COUNT(*) FROM clan_event_attendees a
+             WHERE a.event_id=e.id AND a.status IN ('going','attended')) AS going_count,
+            (SELECT cm.status FROM clan_members cm
+             WHERE cm.clan_id=e.clan_id AND cm.user_id=?) AS membership_status,
+            (SELECT a.status FROM clan_event_attendees a
+             WHERE a.event_id=e.id AND a.user_id=?) AS viewer_status
+     FROM clan_events e
+     JOIN clans c ON c.id=e.clan_id
+     WHERE c.status='active' AND e.status='active'
+       AND e.ends_at>=CURRENT_TIMESTAMP
+       AND (c.join_policy='open' OR EXISTS(
+         SELECT 1 FROM clan_members own
+         WHERE own.clan_id=e.clan_id AND own.user_id=? AND own.status='active'
+       ))
+       AND e.latitude BETWEEN ? AND ?
+       AND $longitudePredicate
+     ORDER BY e.starts_at ASC,e.id ASC LIMIT 120"
+  );
+  $statement->execute([
+    $viewerId,$viewerId,$viewerId,$south,$north,$west,$east,
+  ]);
+  $events = $statement->fetchAll(PDO::FETCH_ASSOC);
+  foreach ($events as &$event) {
+    foreach (['event_id','clan_id','member_count','going_count'] as $key) {
+      $event[$key] = (int)$event[$key];
+    }
+    $event['latitude'] = (float)$event['latitude'];
+    $event['longitude'] = (float)$event['longitude'];
+    $event['capacity'] = $event['capacity'] === null ? null : (int)$event['capacity'];
+  }
+  unset($event);
+  return $events;
+}
+
+function ben_dispatch_clan_activity_routes(PDO $pdo, string $path, string $method, array $input, array $query = []): void {
+  if ($path === 'map/clan-events' && $method === 'GET') {
+    $userId = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'clan-map-events:' . $userId, 120, 60);
+    try {
+      ben_json(['events' => ben_clan_map_event_list($pdo, $userId, $query)]);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error($error->getMessage(), $status, 'INVALID_CLAN_MAP_QUERY');
+    }
+  }
   if (preg_match('#^clans/(\d+)/activities$#', $path, $match) && $method === 'GET') {
     $clanId = (int)$match[1];
     $userId = ben_require_user_id($pdo);

@@ -29,6 +29,7 @@ import '../features/media/domain/media_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
+import 'clan_hub_screen.dart';
 
 /// BEN WORLD V191 — Premium spatial memory explorer.
 ///
@@ -109,6 +110,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
   List<_MapAdPosition> _mapAdPositions = const <_MapAdPosition>[];
   int _mapAdsRequestId = 0;
+  List<_ClanEventMapGroup> _clanEventGroups = const <_ClanEventMapGroup>[];
+  int _clanEventRequestId = 0;
+  String _clanEventQuerySignature = '';
+  Timer? _clanEventRefreshTimer;
   bool _worldGalleryOpen = false;
   List<Memory> _worldGalleryMemories = const <Memory>[];
   String _worldGalleryTitle = 'BEN WORLD / ANI KEŞFİ';
@@ -1077,6 +1082,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     super.didUpdateWidget(oldWidget);
 
     if (widget.profilePreview != oldWidget.profilePreview) {
+      _clanEventRefreshTimer?.cancel();
+      _clanEventRequestId++;
+      _clanEventQuerySignature = '';
+      _clanEventGroups = const <_ClanEventMapGroup>[];
       _viewportQueryRequest++;
       _densityRequestId++;
       _discoveryRequestId++;
@@ -1100,6 +1109,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           unawaited(_refreshMemoryDensity());
           unawaited(_refreshVisibleDiscoveries());
           unawaited(_refreshWorldTilePositions());
+          _scheduleClanEventRefresh();
         });
       }
     }
@@ -1165,6 +1175,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _pulseController.dispose();
     _placeSearchRequestId++;
     _densityRequestId++;
+    _clanEventRequestId++;
+    _clanEventRefreshTimer?.cancel();
     _placeSearchController.dispose();
     super.dispose();
   }
@@ -1331,6 +1343,35 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                                     personal: tile.isPersonal,
                                     onTap: () => _openWorldGallery(tile.memories),
                                   ),
+                          ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          if (!widget.profilePreview && !_worldGalleryOpen && _clanEventGroups.isNotEmpty)
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final height = constraints.maxHeight;
+                  final safeTop = widget.embedded ? 116.0 : 212.0;
+                  const safeBottom = 154.0;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final group in _clanEventGroups)
+                        if (group.center.dx >= 28 &&
+                            group.center.dx <= width - 28 &&
+                            group.center.dy >= safeTop + 28 &&
+                            group.center.dy <= height - safeBottom - 20)
+                          Positioned(
+                            left: group.center.dx - 28,
+                            top: _clanEventBadgeTop(group, safeTop, height, safeBottom),
+                            child: _ClanEventMapBadge(
+                              count: group.events.length,
+                              onTap: () => _showClanEventGroup(group),
+                            ),
                           ),
                     ],
                   );
@@ -1642,6 +1683,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
 
       unawaited(_refreshVisibleDiscoveries());
+      if (!widget.profilePreview) unawaited(_refreshClanEventPositions());
 
       if (!buildingsReady && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1770,6 +1812,367 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
+
+  void _scheduleClanEventRefresh() {
+    _clanEventRefreshTimer?.cancel();
+    _clanEventRefreshTimer = Timer(
+      const Duration(milliseconds: 280),
+      () => unawaited(_refreshClanEventPositions()),
+    );
+  }
+
+  Future<void> _refreshClanEventPositions() async {
+    if (widget.profilePreview || !_styleReady || _zoom < 6.5 || !mounted) {
+      _clanEventRequestId++;
+      _clanEventQuerySignature = '';
+      if (_clanEventGroups.isNotEmpty && mounted) {
+        setState(() => _clanEventGroups = const <_ClanEventMapGroup>[]);
+      }
+      return;
+    }
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    final requestId = ++_clanEventRequestId;
+    try {
+      final bounds = await controller.getVisibleRegion();
+      final signature = [
+        bounds.southwest.latitude.toStringAsFixed(3),
+        bounds.southwest.longitude.toStringAsFixed(3),
+        bounds.northeast.latitude.toStringAsFixed(3),
+        bounds.northeast.longitude.toStringAsFixed(3),
+      ].join(':');
+      if (signature == _clanEventQuerySignature) return;
+      final events = await widget.socialRepository.listClanMapEvents(
+        south: math.min(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
+        west: bounds.southwest.longitude,
+        north: math.max(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
+        east: bounds.northeast.longitude,
+      );
+      if (!mounted || requestId != _clanEventRequestId ||
+          !_isUsableController(controller)) return;
+
+      final projected = await Future.wait(events.map((event) async {
+        final latitude = double.tryParse('${event['latitude'] ?? ''}');
+        final longitude = double.tryParse('${event['longitude'] ?? ''}');
+        final eventId = int.tryParse('${event['event_id'] ?? ''}') ?? 0;
+        final clanId = int.tryParse('${event['clan_id'] ?? ''}') ?? 0;
+        if (eventId <= 0 || clanId <= 0 ||
+            latitude == null || longitude == null ||
+            !latitude.isFinite || !longitude.isFinite ||
+            latitude < -90 || latitude > 90 ||
+            longitude < -180 || longitude > 180) {
+          return null;
+        }
+        try {
+          final point = await controller.toScreenLocation(
+            LatLng(latitude, longitude),
+          );
+          return _ClanEventMapPosition(
+            data: event,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
+        } catch (_) {
+          return null;
+        }
+      }));
+
+      if (!mounted || requestId != _clanEventRequestId ||
+          !_isUsableController(controller)) return;
+
+      final positions = projected.whereType<_ClanEventMapPosition>()
+          .where((position) =>
+              position.center.dx.isFinite &&
+              position.center.dy.isFinite &&
+              position.center.dx >= -80 &&
+              position.center.dx <= 2000 &&
+              position.center.dy >= -120 &&
+              position.center.dy <= 3000)
+          .toList(growable: false)
+        ..sort((a, b) {
+          final y = a.center.dy.compareTo(b.center.dy);
+          return y != 0 ? y : a.center.dx.compareTo(b.center.dx);
+        });
+
+      // Events in the same small screen area share one map marker instead of
+      // piling up and hiding nearby memory pins.
+      final groups = <_ClanEventMapGroup>[];
+      for (final position in positions) {
+        _ClanEventMapGroup? nearest;
+        var nearestDistance = 68.0;
+        for (final group in groups) {
+          final dx = group.anchor.dx - position.center.dx;
+          final dy = group.anchor.dy - position.center.dy;
+          final distance = math.sqrt(dx * dx + dy * dy);
+          if (distance < nearestDistance) {
+            nearest = group;
+            nearestDistance = distance;
+          }
+        }
+        if (nearest == null) {
+          groups.add(_ClanEventMapGroup(position));
+        } else {
+          nearest.events.add(position);
+        }
+      }
+      if (!mounted || requestId != _clanEventRequestId) return;
+      _clanEventQuerySignature = signature;
+      setState(() => _clanEventGroups = groups);
+    } catch (_) {
+      // Community event discovery must never block map gestures or memories.
+    }
+  }
+
+  double _clanEventBadgeTop(
+    _ClanEventMapGroup group,
+    double safeTop,
+    double height,
+    double safeBottom,
+  ) {
+    final crowded = _worldTilePositions.any((tile) {
+      final dx = tile.center.dx - group.center.dx;
+      final dy = tile.center.dy - group.center.dy;
+      return dx.abs() < 64 && dy.abs() < 70;
+    }) || _mapAdPositions.any((ad) {
+      final dx = ad.center.dx - group.center.dx;
+      final dy = ad.center.dy - group.center.dy;
+      return dx.abs() < 58 && dy.abs() < 58;
+    });
+    final preferred = group.center.dy - 30 - (crowded ? 64 : 0);
+    return preferred
+        .clamp(safeTop, math.max(safeTop, height - safeBottom - 62))
+        .toDouble();
+  }
+
+  void _showClanEventGroup(_ClanEventMapGroup group) {
+    if (group.events.length == 1) {
+      _showClanEventDetails(group.events.single.data);
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Container(
+          height: math.min(MediaQuery.sizeOf(sheetContext).height * .72, 560).toDouble(),
+          decoration: const BoxDecoration(
+            color: BenTokens.night,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: Color(0x5538D9D0))),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 15, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+              const SizedBox(height: 14),
+              Text(group.events.length.toString() + ' etkinlik bu bölgede', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: group.events.length,
+                  itemBuilder: (context, index) {
+                    final item = group.events[index];
+                    final clanName = item.data['clan_name']?.toString() ?? 'BEN Klanı';
+                    final location = item.data['location_name']?.toString() ?? '';
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0x2238D9D0),
+                        child: Icon(Icons.event_available_rounded, color: BenTokens.cyan, size: 19),
+                      ),
+                      title: Text(item.data['title']?.toString() ?? 'Klan etkinliği', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                      subtitle: Text(clanName + ' · ' + location, style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _showClanEventDetails(item.data);
+                        });
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  void _showClanEventDetails(Map<String, dynamic> event) {
+    final startsAt = _parseClanEventDate(event['starts_at']);
+    final going = int.tryParse('${event['going_count'] ?? ''}') ?? 0;
+    final capacity = event['capacity'] == null
+        ? null
+        : int.tryParse('${event['capacity']}');
+    final clanId = int.tryParse('${event['clan_id'] ?? ''}') ?? 0;
+    final latitude = double.tryParse('${event['latitude'] ?? ''}');
+    final longitude = double.tryParse('${event['longitude'] ?? ''}');
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Container(
+          decoration: const BoxDecoration(
+            color: BenTokens.night,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: Color(0x5538D9D0))),
+          ),
+          padding: const EdgeInsets.fromLTRB(18, 15, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+              const SizedBox(height: 15),
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: BenTokens.cyan.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.event_available_rounded, color: BenTokens.cyan),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('BEN TOPLULUK ETKİNLİĞİ', style: TextStyle(color: BenTokens.cyan, fontSize: 8, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 3),
+                        Text(event['clan_name']?.toString() ?? 'BEN Klanı', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(event['title']?.toString() ?? 'Klan etkinliği', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+              if ((event['description']?.toString() ?? '').trim().isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(event['description'].toString(), style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.45)),
+              ],
+              const SizedBox(height: 12),
+              _ClanEventDetailLine(
+                icon: Icons.place_outlined,
+                label: event['location_name']?.toString() ?? 'Buluşma noktası',
+              ),
+              const SizedBox(height: 7),
+              _ClanEventDetailLine(
+                icon: Icons.calendar_month_outlined,
+                label: startsAt == null ? 'Tarih belirtilmemiş' : _formatClanEventDate(startsAt),
+              ),
+              const SizedBox(height: 7),
+              _ClanEventDetailLine(
+                icon: Icons.people_alt_outlined,
+                label: capacity == null ? '${going} katılımcı' : '${going} / ${capacity} kişi',
+              ),
+              const SizedBox(height: 15),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: latitude == null || longitude == null
+                          ? null
+                          : () {
+                              Navigator.pop(sheetContext);
+                              unawaited(_exploreClanEventMemories(latitude, longitude, event['location_name']?.toString() ?? 'Etkinlik noktası'));
+                            },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: BenTokens.cyan,
+                        side: BorderSide(color: BenTokens.cyan.withValues(alpha: .35)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: const Icon(Icons.auto_awesome_mosaic_outlined, size: 16),
+                      label: const Text('Yakındaki anılar', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: clanId <= 0
+                          ? null
+                          : () {
+                              Navigator.pop(sheetContext);
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) unawaited(_openClanFromMap(clanId));
+                              });
+                            },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: BenTokens.cyan,
+                        foregroundColor: BenTokens.night,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: const Icon(Icons.groups_2_outlined, size: 16),
+                      label: const Text('Klana git', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openClanFromMap(int clanId) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ClanDetailScreen(
+          repository: widget.socialRepository,
+          clanId: clanId,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    _clanEventQuerySignature = '';
+    _scheduleClanEventRefresh();
+  }
+
+  Future<void> _exploreClanEventMemories(
+    double latitude,
+    double longitude,
+    String placeName,
+  ) async {
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    try {
+      _selectedPlaceBounds = null;
+      _activeWorldPlace = null;
+      _selectedPlaceName = placeName;
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: LatLng(latitude, longitude),
+            zoom: math.max(_zoom, 15.6).toDouble(),
+            tilt: _tilt,
+            bearing: _bearing,
+          ),
+        ),
+        duration: const Duration(milliseconds: 650),
+      );
+      if (!mounted || !_isUsableController(controller)) return;
+      await _refreshViewportMemories();
+      await _refreshMemoryDensity();
+      await _refreshVisibleDiscoveries();
+      await _openViewportGallery(
+        title: '${placeName.toUpperCase()} / YAKINDAKİ ANILAR',
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bu etkinliğin çevresindeki anılar açılamadı.')),
+        );
+      }
+    }
+  }
+
   void _onCameraIdle() {
     _regionResolver.onCameraIdle(
       latitude: _target.latitude,
@@ -1777,7 +2180,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
     _scheduleWorldTileProjection(idle: true);
     if (!_styleReady || !mounted) return;
-    if (!widget.profilePreview) unawaited(_refreshMapAds());
+    if (!widget.profilePreview) {
+      unawaited(_refreshMapAds());
+      _scheduleClanEventRefresh();
+    }
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
 
@@ -2887,6 +3293,135 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
     );
   }
 }
+
+
+class _ClanEventMapPosition {
+  const _ClanEventMapPosition({required this.data, required this.center});
+  final Map<String, dynamic> data;
+  final Offset center;
+}
+
+class _ClanEventMapGroup {
+  _ClanEventMapGroup(_ClanEventMapPosition first)
+      : events = <_ClanEventMapPosition>[first];
+
+  final List<_ClanEventMapPosition> events;
+
+  Offset get anchor => events.first.center;
+
+  Offset get center {
+    final x = events.fold<double>(0, (sum, item) => sum + item.center.dx) / events.length;
+    final y = events.fold<double>(0, (sum, item) => sum + item.center.dy) / events.length;
+    return Offset(x, y);
+  }
+}
+
+class _ClanEventMapBadge extends StatelessWidget {
+  const _ClanEventMapBadge({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: count == 1 ? 'Klan etkinliği' : '$count klan etkinliği',
+        hint: 'Etkinlik ayrıntılarını açar.',
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            onTap: onTap,
+            child: SizedBox(
+              width: 58,
+              height: 62,
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: BenTokens.night.withValues(alpha: .96),
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: BenTokens.cyan, width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: BenTokens.cyan.withValues(alpha: .24),
+                          blurRadius: 15,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(Icons.event_available_rounded, color: BenTokens.cyan, size: 20),
+                  ),
+                  Positioned(
+                    top: 35,
+                    child: Transform.rotate(
+                      angle: math.pi / 4,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: BenTokens.cyan,
+                          borderRadius: BorderRadius.circular(1),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (count > 1)
+                    Positioned(
+                      top: -1,
+                      right: 2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: BenTokens.cyan,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: BenTokens.night, width: 1),
+                        ),
+                        child: Text('$count', style: const TextStyle(color: BenTokens.night, fontSize: 8, fontWeight: FontWeight.w900)),
+                      ),
+                    ),
+                  const Positioned(
+                    bottom: 0,
+                    child: Text('ETKİNLİK', style: TextStyle(color: BenTokens.cyan, fontSize: 7, letterSpacing: .55, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black, blurRadius: 5)])),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _ClanEventDetailLine extends StatelessWidget {
+  const _ClanEventDetailLine({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Icon(icon, color: BenTokens.cyan, size: 16),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))),
+        ],
+      );
+}
+
+DateTime? _parseClanEventDate(dynamic value) {
+  if (value is! String || value.trim().isEmpty) return null;
+  var raw = value.trim().replaceFirst(' ', 'T');
+  if (!raw.endsWith('Z') && raw.length == 19) raw = raw + 'Z';
+  return DateTime.tryParse(raw)?.toLocal();
+}
+
+String _formatClanEventDate(DateTime date) =>
+    date.day.toString().padLeft(2, '0') + '.' +
+    date.month.toString().padLeft(2, '0') + '.' +
+    date.year.toString() + ' · ' +
+    date.hour.toString().padLeft(2, '0') + ':' +
+    date.minute.toString().padLeft(2, '0');
 
 class _MapAdPosition {
   const _MapAdPosition({required this.data, required this.center});

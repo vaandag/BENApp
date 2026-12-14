@@ -244,6 +244,35 @@ final class ApiSocialRepository implements SocialRepositoryContract {
     return Map<String, dynamic>.from(result);
   }
 
+
+  @override
+  Future<List<Map<String, dynamic>>> listClanMapEvents({
+    required double south,
+    required double west,
+    required double north,
+    required double east,
+  }) async {
+    final coordinates = [south, west, north, east];
+    if (coordinates.any((value) => !value.isFinite) ||
+        south < -90 || north > 90 || south >= north ||
+        west < -180 || west > 180 || east < -180 || east > 180) {
+      throw ArgumentError('Harita etkinlik alanı geçersiz.');
+    }
+    final result = await _api.get('map/clan-events', query: {
+      'south': '$south',
+      'west': '$west',
+      'north': '$north',
+      'east': '$east',
+    });
+    if (result is! Map || result['events'] is! List) {
+      throw const FormatException('Harita etkinlikleri geçersiz biçimde döndü.');
+    }
+    return (result['events'] as List)
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
   @override
   Future<int> createClanEvent({
     required int clanId,

@@ -62,6 +62,14 @@ $eventId = ben_clan_create_event($pdo, $clanId, $ownerId, [
   'capacity' => 2,
 ]);
 expect_activity($eventId > 0, 'A valid clan event was not created.');
+
+$mapBounds = ['south'=>40.9,'west'=>29.0,'north'=>41.0,'east'=>29.1];
+$publicMapEvents = ben_clan_map_event_list($pdo,$ownerId,$mapBounds);
+expect_activity(count($publicMapEvents) === 1, 'Open clan event did not appear in map discovery.');
+expect_activity($publicMapEvents[0]['event_id'] === $eventId, 'Map discovery returned a different event.');
+expect_activity($publicMapEvents[0]['clan_name'] === 'İstanbul Kaşifleri', 'Map event omitted its clan context.');
+expect_activity($publicMapEvents[0]['latitude'] === 40.9841, 'Map event coordinates were not preserved.');
+
 expect_activity(!ben_schema_column_exists($pdo,'clan_mission_contributions','latitude') && !ben_schema_column_exists($pdo,'clan_mission_contributions','longitude'), 'Precise participant coordinates must not be stored for mission verification.');
 expect_activity(
   ben_clan_event_list($pdo,$clanId,$ownerId)[0]['location_name'] === 'Moda sahili',
@@ -94,6 +102,22 @@ ben_clan_event_mark_attended($pdo,$clanId,$eventId,$adminId,$memberOneId);
 $events = ben_clan_event_list($pdo,$clanId,$ownerId);
 expect_activity($events[0]['attended_count'] === 1, 'Manager attendance confirmation was not counted.');
 expect_activity($events[0]['viewer_status'] === 'going', 'Attendance projection lost the viewer status.');
+
+$pdo->prepare("UPDATE clans SET join_policy='approval' WHERE id=?")->execute([$clanId]);
+expect_activity(
+  count(ben_clan_map_event_list($pdo,$ownerId,$mapBounds)) === 1,
+  'An active member lost access to a private clan event on the map.'
+);
+expect_activity(
+  count(ben_clan_map_event_list($pdo,999,$mapBounds)) === 0,
+  'A non-member discovered a private clan event.'
+);
+expect_activity_error(
+  fn() => ben_clan_map_event_list($pdo,$ownerId,['south'=>91,'west'=>29,'north'=>92,'east'=>30]),
+  422,
+  'Invalid map bounds were accepted for clan event discovery.'
+);
+
 
 expect_activity_error(
   fn() => ben_clan_create_event($pdo,$clanId,$memberOneId,[

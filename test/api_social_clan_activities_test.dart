@@ -11,6 +11,29 @@ void main() {
     final calls = <String>[];
     final client = MockClient((request) async {
       calls.add('${request.method} ${request.url.path}');
+
+      if (request.url.path == '/api/map/clan-events') {
+        expect(request.url.queryParameters, {
+          'south': '40.9',
+          'west': '29.0',
+          'north': '41.0',
+          'east': '29.1',
+        });
+        return http.Response(
+          jsonEncode({
+            'events': [{
+              'event_id': 8,
+              'clan_id': 3,
+              'clan_name': 'İstanbul Kaşifleri',
+              'latitude': 40.9841,
+              'longitude': 29.0252,
+            }],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
       if (request.url.path == '/api/clans/3/activities') {
         return http.Response(
           jsonEncode({
@@ -90,6 +113,15 @@ void main() {
     try {
       final repository = ApiSocialRepository(api);
       final activities = await repository.getClanActivities(3);
+
+      final mapEvents = await repository.listClanMapEvents(
+        south: 40.9,
+        west: 29.0,
+        north: 41.0,
+        east: 29.1,
+      );
+      expect(mapEvents.single['clan_name'], 'İstanbul Kaşifleri');
+
       expect((activities['events'] as List).single['location_name'], 'Moda sahili');
       expect((activities['missions'] as List).single['progress_count'], 2);
 
@@ -138,6 +170,7 @@ void main() {
 
       expect(calls, [
         'GET /api/clans/3/activities',
+        'GET /api/map/clan-events',
         'POST /api/clans/3/events',
         'POST /api/clans/3/events/8/rsvp',
         'POST /api/clans/3/events/8/cancel',
@@ -171,6 +204,17 @@ void main() {
         ),
         throwsArgumentError,
       );
+
+      await expectLater(
+        repository.listClanMapEvents(
+          south: 91,
+          west: 29,
+          north: 92,
+          east: 30,
+        ),
+        throwsArgumentError,
+      );
+
       await expectLater(
         repository.createClanMission(
           clanId: 3,
