@@ -387,11 +387,18 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
             minLines: _type == MemoryActionType.text ? 6 : 3,
             maxLines: 10,
             textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) {
+              if (mounted) setState(() {});
+            },
             decoration: InputDecoration(
               labelText: _contentSpec.bodyLabel,
               hintText: _contentSpec.bodyHint,
             ),
           ),
+          if (_type == MemoryActionType.text) ...[
+            const SizedBox(height: 14),
+            _textCardPreview(),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: _tags,
@@ -434,6 +441,117 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                 style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4),
               )),
             ]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _textCardPreview() {
+    final title = _title.text.trim();
+    final body = _body.text.trim();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF05090C),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan, size: 17),
+              SizedBox(width: 7),
+              Text(
+                'YAZI KARTI ÖNİZLEMESİ',
+                style: TextStyle(
+                  color: BenTokens.cyan,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8F8F6),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF12343B),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.bubble_chart_rounded, color: BenTokens.cyan, size: 17),
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'BEN · YAZI',
+                        style: TextStyle(
+                          color: Color(0xFF263238),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: .5,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.more_horiz_rounded, color: Color(0xFF68747A)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (title.isNotEmpty) ...[
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Color(0xFF172126),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Text(
+                  body.isEmpty ? 'Yazdığın metin burada kart olarak görünecek.' : body,
+                  style: TextStyle(
+                    color: body.isEmpty ? const Color(0xFF9AA3A6) : const Color(0xFF20292D),
+                    fontSize: 16,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Divider(height: 1, color: Color(0xFFE2E6E5)),
+                const SizedBox(height: 10),
+                const Row(
+                  children: [
+                    Icon(Icons.favorite_border_rounded, color: Color(0xFF59666B), size: 17),
+                    SizedBox(width: 18),
+                    Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF59666B), size: 17),
+                    SizedBox(width: 18),
+                    Icon(Icons.ios_share_rounded, color: Color(0xFF59666B), size: 17),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Yayınlandığında Story veya Kalıcı Anı olarak bu kart görünümünde açılır.',
+            style: TextStyle(color: Colors.white60, fontSize: 10, height: 1.35),
           ),
         ],
       ),
