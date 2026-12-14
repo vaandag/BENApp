@@ -2065,18 +2065,18 @@ class _FeedTextArtwork extends StatelessWidget {
               ),
               Container(height: 1, color: style.divider),
               const SizedBox(height: 11),
-              Row(children: [
-                Icon(Icons.favorite_border_rounded, size: 17, color: style.foreground.withValues(alpha: .72)),
-                const SizedBox(width: 17),
-                Icon(Icons.chat_bubble_outline_rounded, size: 17, color: style.foreground.withValues(alpha: .72)),
-                const SizedBox(width: 17),
-                Icon(Icons.ios_share_rounded, size: 17, color: style.foreground.withValues(alpha: .72)),
-                const Spacer(),
-                Text(
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
                   style.label.toUpperCase(),
-                  style: TextStyle(color: style.accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8),
+                  style: TextStyle(
+                    color: style.accent,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .8,
+                  ),
                 ),
-              ]),
+              ),
             ],
           ),
         ],

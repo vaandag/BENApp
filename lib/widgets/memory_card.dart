@@ -832,24 +832,17 @@ class _TextMemoryPreview extends StatelessWidget {
           const SizedBox(height: 14),
           Container(height: 1, color: style.divider),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.favorite_border_rounded, color: style.foreground.withValues(alpha: .62), size: 15),
-              const SizedBox(width: 13),
-              Icon(Icons.chat_bubble_outline_rounded, color: style.foreground.withValues(alpha: .62), size: 15),
-              const SizedBox(width: 13),
-              Icon(Icons.ios_share_rounded, color: style.foreground.withValues(alpha: .62), size: 15),
-              const Spacer(),
-              Text(
-                style.label.toUpperCase(),
-                style: TextStyle(
-                  color: style.accent,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: .65,
-                ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              style.label.toUpperCase(),
+              style: TextStyle(
+                color: style.accent,
+                fontSize: 8,
+                fontWeight: FontWeight.w900,
+                letterSpacing: .65,
               ),
-            ],
+            ),
           ),
         ],
       ),

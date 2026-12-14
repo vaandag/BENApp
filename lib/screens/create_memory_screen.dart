@@ -542,13 +542,18 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                 const SizedBox(height: 18),
                 Divider(height: 1, color: style.divider),
                 const SizedBox(height: 10),
-                Row(children: [
-                  Icon(Icons.favorite_border_rounded, color: style.foreground.withValues(alpha: .72), size: 17),
-                  const SizedBox(width: 18),
-                  Icon(Icons.chat_bubble_outline_rounded, color: style.foreground.withValues(alpha: .72), size: 17),
-                  const SizedBox(width: 18),
-                  Icon(Icons.ios_share_rounded, color: style.foreground.withValues(alpha: .72), size: 17),
-                ]),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    style.label.toUpperCase(),
+                    style: TextStyle(
+                      color: style.accent,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .7,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

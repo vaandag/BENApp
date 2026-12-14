@@ -87,8 +87,6 @@ class _MemoryMenuSheetState extends State<_MemoryMenuSheet> {
               const SizedBox(height: 10),
               _CategoryCard(icon: Icons.bookmark_rounded, title: 'Anı', subtitle: 'Profilinde ve BEN haritanda kalıcı iz', accent: BenTokens.gold, onTap: () => setState(() => _category = 'memory')),
               const SizedBox(height: 10),
-              _CategoryCard(icon: Icons.menu_book_rounded, title: 'Günlük', subtitle: 'Yalnızca senin görebildiğin uzun yazılar', accent: BenTokens.cyanBright, onTap: () => _choose(MemoryAction.journal)),
-              const SizedBox(height: 10),
               _CategoryCard(icon: Icons.sensors_rounded, title: 'Canlı', subtitle: 'Şimdi canlı yayın başlat', accent: BenTokens.cyan, onTap: () => _choose(MemoryAction.live)),
             ] else
               LayoutBuilder(builder: (context, constraints) {
