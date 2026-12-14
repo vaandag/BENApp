@@ -466,14 +466,12 @@ class _ClanTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final id = _asInt(clan['id']);
     final name = clan['name']?.toString() ?? 'BEN Klanı';
     final description = clan['description']?.toString() ?? '';
     final category = clan['category']?.toString() ?? 'Genel';
     final members = _asInt(clan['member_count']);
     final policy = clan['join_policy']?.toString() ?? 'open';
     final status = clan['membership_status']?.toString();
-    final role = clan['membership_role']?.toString();
     final owner = clan['owner'] is Map
         ? Map<String, dynamic>.from(clan['owner'] as Map)
         : <String, dynamic>{};
@@ -835,7 +833,12 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
             const Tab(icon: Icon(Icons.forum_outlined), text: 'Sohbet'),
             const Tab(icon: Icon(Icons.groups_outlined), text: 'Üyeler'),
             if (isManager)
-              const Tab(icon: Icon(Icons.manage_accounts_outlined), text: 'Yönetim'),
+              Tab(
+                icon: const Icon(Icons.manage_accounts_outlined),
+                text: _asInt(clan?['pending_count']) > 0
+                    ? 'Yönetim · ${_asInt(clan?['pending_count'])}'
+                    : 'Yönetim',
+              ),
           ]
         : const <Widget>[
             Tab(icon: Icon(Icons.info_outline_rounded), text: 'Klan'),
@@ -902,7 +905,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
           ? const Center(child: CircularProgressIndicator(color: BenTokens.cyan))
           : _error != null
               ? _ClanLoadError(message: _error!, onRetry: _loadClan)
-              : _buildDetails(clan!, members, isMember, isManager, status, tabs.length),
+              : _buildDetails(clan!, members, isMember, isManager, status),
       ),
     );
   }
@@ -913,7 +916,6 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     bool isMember,
     bool isManager,
     String? status,
-    int tabCount,
   ) {
     final header = _ClanDetailHeader(clan: clan);
     if (!isMember) {
@@ -967,7 +969,6 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                 _ClanRequestsPanel(
                   repository: widget.repository,
                   clanId: widget.clanId,
-                  initialCount: _asInt(clan['pending_count']),
                 ),
             ],
           ),
@@ -1576,12 +1577,10 @@ class _ClanRequestsPanel extends StatefulWidget {
   const _ClanRequestsPanel({
     required this.repository,
     required this.clanId,
-    required this.initialCount,
   });
 
   final SocialRepositoryContract repository;
   final int clanId;
-  final int initialCount;
 
   @override
   State<_ClanRequestsPanel> createState() => _ClanRequestsPanelState();
