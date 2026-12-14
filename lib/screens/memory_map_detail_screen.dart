@@ -177,9 +177,24 @@ class _MemoryMapDetailScreenState
       17.5,
     );
 
+    final previousVideoPath = _memory.video ?? _memory.mediaUrl;
+    final nextVideoPath = memory.video ?? memory.mediaUrl;
+    final videoChanged = previousVideoPath != nextVideoPath;
     setState(() {
       _memory = memory;
+      if (videoChanged) {
+        _videoController = null;
+        _videoLoading = false;
+        _videoFailed = false;
+      }
     });
+    if (videoChanged) {
+      final previous = _videoController;
+      unawaited(previous?.dispose());
+      if (memory.type == MemoryType.video) {
+        unawaited(_prepareVideo());
+      }
+    }
   }
 
   @override
