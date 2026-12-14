@@ -1,4 +1,8 @@
 import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:cross_file/cross_file.dart';
+import 'package:flutter/rendering.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
@@ -70,6 +74,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   bool _videoLoading = false;
   bool _videoFailed = false;
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final GlobalKey _textCardKey = GlobalKey();
   bool _audioReady = false;
   bool _audioLoading = false;
   bool _audioFailed = false;
@@ -378,6 +383,16 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                 )));
               },
             ),
+            if (memory.type == MemoryType.text)
+              ListTile(
+                leading: const Icon(Icons.image_rounded, color: BenTokens.cyan),
+                title: const Text('Yazı kartını görsel olarak paylaş', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Kartı PNG görseli olarak dışa aktar', style: TextStyle(color: Colors.white54)),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  await _shareTextCardAsImage();
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.ios_share_rounded, color: BenTokens.gold),
               title: const Text('Diğer uygulamalar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
@@ -393,6 +408,43 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
         ),
       ),
     );
+  }
+
+  Future<void> _shareTextCardAsImage() async {
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      final boundary = _textCardKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) {
+        _showActionMessage('Yazı kartı henüz hazır değil. Tekrar dene.');
+        return;
+      }
+      final ui.Image image = await boundary.toImage(pixelRatio: 3);
+      try {
+        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (byteData == null) {
+          _showActionMessage('Yazı kartı görseli oluşturulamadı.');
+          return;
+        }
+        final file = XFile.fromData(
+          byteData.buffer.asUint8List(),
+          mimeType: 'image/png',
+          name: 'BEN-yazi-karti.png',
+        );
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [file],
+            subject: _memory.title?.trim().isNotEmpty == true
+                ? _memory.title!.trim()
+                : 'BEN yazı kartı',
+          ),
+        );
+      } finally {
+        image.dispose();
+      }
+    } catch (_) {
+      _showActionMessage('Yazı kartı paylaşılırken bir sorun oluştu.');
+    }
   }
 
   Widget _media() {
@@ -663,9 +715,11 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 100, 24, 180),
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(maxWidth: 560),
+        child: RepaintBoundary(
+          key: _textCardKey,
+          child: Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxWidth: 560),
           padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
           decoration: BoxDecoration(
             color: const Color(0xFFF8F8F6),
@@ -747,6 +801,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                 ],
               ),
             ],
+            ),
           ),
         ),
       ),
