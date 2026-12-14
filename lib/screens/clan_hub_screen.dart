@@ -736,6 +736,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
   }
 
   Future<void> _leave() async {
+    final status = _clan?['membership_status']?.toString();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -917,6 +918,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     bool isManager,
     String? status,
   ) {
+    final role = clan['membership_role']?.toString();
     final header = _ClanDetailHeader(clan: clan);
     if (!isMember) {
       return Column(
