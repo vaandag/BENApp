@@ -29,6 +29,9 @@ function ben_memories_schema_migrations(): array {
     '012_memory_tags' => [
       1 => "ALTER TABLE memories ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
     ],
+    '022_text_card_style' => [
+      1 => "ALTER TABLE memories ADD COLUMN text_card_style TEXT NOT NULL DEFAULT 'paper'",
+    ],
   ];
 }
 

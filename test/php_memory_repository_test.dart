@@ -95,6 +95,7 @@ void main() {
             'media_type': 'music',
             'media_url': '/api/media/audio.mp3',
             'post_type': 'memory',
+            'text_card_style': 'rose',
             'created_at': '2026-01-04 10:00:00',
           },
         ]),
@@ -121,6 +122,7 @@ void main() {
       expect(memories[3].type, MemoryType.music);
       expect(memories[3].music, '/api/media/audio.mp3');
       expect(memories[3].mediaUrl, '/api/media/audio.mp3');
+      expect(memories[3].textCardStyle, 'rose');
     } finally {
       await api.close();
     }
@@ -191,6 +193,7 @@ void main() {
           'body': 'Güncellenmiş metin',
           'privacy': 'followers',
           'tags': ['istanbul', 'yaz'],
+          'text_card_style': 'paper',
         },
       );
       return http.Response(

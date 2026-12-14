@@ -165,6 +165,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     $type=(string)($input['type']??$input['media_type']??'text');
     $privacy=(string)($input['privacy']??'public');
     $postType=(string)($input['post_type']??'memory');
+    $textCardStyle=strtolower(trim((string)($input['text_card_style']??'paper')));
     $mediaUrl=trim((string)($input['media_url']??''));
     $rawTags=$input['tags']??[];
     if(!is_array($rawTags)||count($rawTags)>12){ben_error('Bir anıya en fazla 12 etiket ekleyebilirsin.',422,'INVALID_MEMORY_TAGS');}
@@ -184,6 +185,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     if(!in_array($type,['photo','text','video','music','location'],true)){ben_error('Anı türü geçersiz.',422,'INVALID_MEMORY_TYPE');}
     if(!in_array($privacy,['public','followers','private'],true)){ben_error('Gizlilik seçimi geçersiz.',422,'INVALID_PRIVACY');}
     if(!in_array($postType,['memory','story'],true)){ben_error('Paylaşım türü geçersiz.',422,'INVALID_POST_TYPE');}
+    if(!in_array($textCardStyle,['paper','midnight','ocean','rose'],true)){ben_error('Yazı kartı teması geçersiz.',422,'INVALID_TEXT_CARD_STYLE');}
     if(($lat===null)!==($lng===null) || ($lat!==null && (!is_numeric($lat)||!is_numeric($lng)||!is_finite((float)$lat)||!is_finite((float)$lng)||abs((float)$lat)>90||abs((float)$lng)>180))){
       ben_error('Anı konumu geçersiz.',422,'INVALID_COORDINATES');
     }
@@ -203,7 +205,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
       $expiresAt=date('Y-m-d H:i:s',strtotime((string)$expiresAt));
     }
 
-    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,media_type,privacy,post_type,expires_at,media_url,tags) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)';
+    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,media_type,privacy,post_type,expires_at,media_url,tags,text_card_style) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
     try {
       $s = $pdo->prepare($sql);
       $s->execute([
@@ -220,6 +222,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
         $expiresAt,
         $mediaUrl,
         json_encode($tags, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        $textCardStyle,
       ]);
     } catch (PDOException $e) {
       // If two retries race, the unique index can reject the second insert.

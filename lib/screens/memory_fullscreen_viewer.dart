@@ -15,6 +15,7 @@ import '../features/media/domain/media_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../features/memories/domain/memory_content_spec.dart';
+import '../features/memories/domain/text_card_style.dart';
 import '../services/auth_service.dart';
 import '../services/memory_repository.dart';
 import '../services/trust_safety_actions.dart';
@@ -712,6 +713,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   Widget _textMemory() {
     final title = _memory.title?.trim() ?? '';
     final text = _memory.text ?? _memory.description ?? 'Bu anıda medya yok.';
+    final style = MemoryTextCardStyle.fromKey(_memory.textCardStyle);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 100, 24, 180),
@@ -720,35 +722,20 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
           child: Container(
             width: double.infinity,
             constraints: const BoxConstraints(maxWidth: 560),
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8F8F6),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x66000000),
-                blurRadius: 32,
-                offset: Offset(0, 14),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+            decoration: BoxDecoration(
+              color: style.background,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 32, offset: Offset(0, 14))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
                   Container(
-                    width: 34,
-                    height: 34,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF12343B),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.bubble_chart_rounded,
-                      color: BenTokens.cyan,
-                      size: 19,
-                    ),
+                    width: 34, height: 34,
+                    decoration: BoxDecoration(color: style.avatarBackground, shape: BoxShape.circle),
+                    child: Icon(Icons.bubble_chart_rounded, color: style.accent, size: 19),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -756,51 +743,28 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                       _memory.ownerUsername ?? 'BEN',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF263238),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                      ),
+                      style: TextStyle(color: style.foreground, fontSize: 13, fontWeight: FontWeight.w900),
                     ),
                   ),
-                  const Icon(Icons.auto_awesome_rounded, color: Color(0xFF52656B)),
+                  Icon(Icons.auto_awesome_rounded, color: style.accent),
+                ]),
+                if (title.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  Text(title, style: TextStyle(color: style.foreground, fontSize: 21, height: 1.2, fontWeight: FontWeight.w900)),
                 ],
-              ),
-              if (title.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Color(0xFF172126),
-                    fontSize: 21,
-                    height: 1.2,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+                const SizedBox(height: 14),
+                SelectableText(text, style: TextStyle(color: style.foreground, fontSize: 19, height: 1.45, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 22),
+                Divider(height: 1, color: style.divider),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Icon(Icons.favorite_border_rounded, color: style.foreground.withValues(alpha: .72), size: 19),
+                  const SizedBox(width: 20),
+                  Icon(Icons.chat_bubble_outline_rounded, color: style.foreground.withValues(alpha: .72), size: 19),
+                  const SizedBox(width: 20),
+                  Icon(Icons.ios_share_rounded, color: style.foreground.withValues(alpha: .72), size: 19),
+                ]),
               ],
-              const SizedBox(height: 14),
-              SelectableText(
-                text,
-                style: const TextStyle(
-                  color: Color(0xFF20292D),
-                  fontSize: 19,
-                  height: 1.45,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 22),
-              const Divider(height: 1, color: Color(0xFFE2E6E5)),
-              const SizedBox(height: 12),
-              const Row(
-                children: [
-                  Icon(Icons.favorite_border_rounded, color: Color(0xFF59666B), size: 19),
-                  SizedBox(width: 20),
-                  Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF59666B), size: 19),
-                  SizedBox(width: 20),
-                  Icon(Icons.ios_share_rounded, color: Color(0xFF59666B), size: 19),
-                ],
-              ),
-            ],
             ),
           ),
         ),

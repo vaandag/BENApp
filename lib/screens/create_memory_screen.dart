@@ -9,6 +9,7 @@ import '../core/theme/app_tokens.dart';
 import '../widgets/ben_button.dart';
 import '../models/memory.dart';
 import '../features/memories/domain/memory_content_spec.dart';
+import '../features/memories/domain/text_card_style.dart';
 import '../services/location_service.dart';
 import '../features/media/data/device_media_capture.dart';
 import '../features/media/domain/media_capture_contract.dart';
@@ -43,6 +44,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   double? _locationAccuracy;
   bool _locationLoading = false;
   String _privacy = 'Herkese açık';
+  String _textCardStyle = 'paper';
   bool _busy = false;
 
   MemoryContentSpec get _contentSpec =>
@@ -195,7 +197,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
     final expiresAt = isStory ? DateTime.now().add(const Duration(hours: 24)) : null;
     final privacy = _privacy == 'Takipçiler' ? 'followers' : _privacy == 'Sadece BEN' ? 'private' : 'public';
     final memory = switch (_type) {
-      MemoryActionType.text => Memory.text(text: _body.text.trim(), location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
+      MemoryActionType.text => Memory.text(text: _body.text.trim(), location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt, textCardStyle: _textCardStyle),
       MemoryActionType.photo => Memory.photo(photo: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
       MemoryActionType.video => Memory.video(video: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
       MemoryActionType.music => Memory.music(music: _file!.path, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
@@ -376,6 +378,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           TextField(
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) { if (mounted) setState(() {}); },
             decoration: InputDecoration(
               labelText: 'Başlık',
               hintText: _contentSpec.titleHint,
@@ -397,6 +400,8 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           ),
           if (_type == MemoryActionType.text) ...[
             const SizedBox(height: 14),
+            _textCardStylePicker(),
+            const SizedBox(height: 10),
             _textCardPreview(),
           ],
           const SizedBox(height: 12),
@@ -447,9 +452,36 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
     );
   }
 
+  Widget _textCardStylePicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Kart teması', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final style in MemoryTextCardStyle.values)
+              ChoiceChip(
+                label: Text(style.label),
+                selected: _textCardStyle == style.key,
+                onSelected: _busy ? null : (_) => setState(() => _textCardStyle = style.key),
+                selectedColor: BenTokens.cyan.withValues(alpha: .22),
+                backgroundColor: style.background,
+                side: BorderSide(color: _textCardStyle == style.key ? BenTokens.cyan : style.divider),
+                labelStyle: TextStyle(color: _textCardStyle == style.key ? BenTokens.cyanBright : style.foreground, fontWeight: FontWeight.w800, fontSize: 11),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _textCardPreview() {
     final title = _title.text.trim();
     final body = _body.text.trim();
+    final style = MemoryTextCardStyle.fromKey(_textCardStyle);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -460,99 +492,53 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan, size: 17),
-              SizedBox(width: 7),
-              Text(
-                'YAZI KARTI ÖNİZLEMESİ',
-                style: TextStyle(
-                  color: BenTokens.cyan,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1,
-                ),
-              ),
-            ],
-          ),
+          const Row(children: [
+            Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan, size: 17),
+            SizedBox(width: 7),
+            Text('YAZI KARTI ÖNİZLEMESİ', style: TextStyle(color: BenTokens.cyan, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          ]),
           const SizedBox(height: 12),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8F8F6),
-              borderRadius: BorderRadius.circular(18),
-            ),
+            decoration: BoxDecoration(color: style.background, borderRadius: BorderRadius.circular(18)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF12343B),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.bubble_chart_rounded, color: BenTokens.cyan, size: 17),
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'BEN · YAZI',
-                        style: TextStyle(
-                          color: Color(0xFF263238),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: .5,
-                        ),
-                      ),
-                    ),
-                    const Icon(Icons.more_horiz_rounded, color: Color(0xFF68747A)),
-                  ],
-                ),
+                Row(children: [
+                  Container(
+                    width: 30, height: 30,
+                    decoration: BoxDecoration(color: style.avatarBackground, shape: BoxShape.circle),
+                    child: Icon(Icons.bubble_chart_rounded, color: style.accent, size: 17),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('BEN · YAZI', style: TextStyle(color: style.foreground, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .5))),
+                  Icon(Icons.more_horiz_rounded, color: style.foreground.withValues(alpha: .65)),
+                ]),
                 const SizedBox(height: 16),
                 if (title.isNotEmpty) ...[
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Color(0xFF172126),
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
+                  Text(title, style: TextStyle(color: style.foreground, fontSize: 17, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 8),
                 ],
                 Text(
                   body.isEmpty ? 'Yazdığın metin burada kart olarak görünecek.' : body,
-                  style: TextStyle(
-                    color: body.isEmpty ? const Color(0xFF9AA3A6) : const Color(0xFF20292D),
-                    fontSize: 16,
-                    height: 1.4,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(color: body.isEmpty ? style.foreground.withValues(alpha: .45) : style.foreground, fontSize: 16, height: 1.4, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 18),
-                const Divider(height: 1, color: Color(0xFFE2E6E5)),
+                Divider(height: 1, color: style.divider),
                 const SizedBox(height: 10),
-                const Row(
-                  children: [
-                    Icon(Icons.favorite_border_rounded, color: Color(0xFF59666B), size: 17),
-                    SizedBox(width: 18),
-                    Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF59666B), size: 17),
-                    SizedBox(width: 18),
-                    Icon(Icons.ios_share_rounded, color: Color(0xFF59666B), size: 17),
-                  ],
-                ),
+                Row(children: [
+                  Icon(Icons.favorite_border_rounded, color: style.foreground.withValues(alpha: .72), size: 17),
+                  const SizedBox(width: 18),
+                  Icon(Icons.chat_bubble_outline_rounded, color: style.foreground.withValues(alpha: .72), size: 17),
+                  const SizedBox(width: 18),
+                  Icon(Icons.ios_share_rounded, color: style.foreground.withValues(alpha: .72), size: 17),
+                ]),
               ],
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Yayınlandığında Story veya Kalıcı Anı olarak bu kart görünümünde açılır.',
-            style: TextStyle(color: Colors.white60, fontSize: 10, height: 1.35),
-          ),
+          const Text('Yayınlandığında Story veya Kalıcı Anı olarak bu kart görünümünde açılır.', style: TextStyle(color: Colors.white60, fontSize: 10, height: 1.35)),
         ],
       ),
     );

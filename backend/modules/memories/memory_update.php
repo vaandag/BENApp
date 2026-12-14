@@ -44,20 +44,27 @@ function ben_update_memory(PDO $pdo, int $memoryId, int $userId, array $input): 
     $tags[] = $normalized;
   }
 
-  $owner = $pdo->prepare('SELECT id FROM memories WHERE id=? AND user_id=?');
+  $owner = $pdo->prepare('SELECT id,text_card_style FROM memories WHERE id=? AND user_id=?');
   $owner->execute([$memoryId, $userId]);
-  if (!$owner->fetchColumn()) {
+  $ownerRow = $owner->fetch(PDO::FETCH_ASSOC);
+  if (!$ownerRow) {
     throw new DomainException('Anı bulunamadı veya düzenleme yetkin yok.', 404);
   }
 
+  $textCardStyle = strtolower(trim((string)($input['text_card_style'] ?? ($ownerRow['text_card_style'] ?? 'paper'))));
+  if (!in_array($textCardStyle, ['paper', 'midnight', 'ocean', 'rose'], true)) {
+    throw new DomainException('Yazı kartı teması geçersiz.', 422);
+  }
+
   $update = $pdo->prepare(
-    'UPDATE memories SET title=?, body=?, privacy=?, tags=? WHERE id=? AND user_id=?'
+    'UPDATE memories SET title=?, body=?, privacy=?, tags=?, text_card_style=? WHERE id=? AND user_id=?'
   );
   $update->execute([
     $title,
     $body,
     $privacy,
     json_encode($tags, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    $textCardStyle,
     $memoryId,
     $userId,
   ]);

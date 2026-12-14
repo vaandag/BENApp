@@ -5,6 +5,7 @@ import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../services/memory_repository.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/memories/domain/text_card_style.dart';
 
 class EditMemoryScreen extends StatefulWidget {
   final Memory memory;
@@ -28,6 +29,7 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
   final _localRepository = MemoryRepository();
 
   late String _privacy;
+  late String _textCardStyle;
   bool _saving = false;
 
   @override
@@ -38,6 +40,7 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
         widget.memory.text ?? widget.memory.description ?? '';
     _tagsController.text = widget.memory.tags.join(', ');
     _privacy = widget.memory.privacy;
+    _textCardStyle = MemoryTextCardStyle.fromKey(widget.memory.textCardStyle).key;
   }
 
   @override
@@ -71,6 +74,7 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
       text: body,
       tags: tags,
       privacy: _privacy,
+      textCardStyle: _textCardStyle,
       updatedAt: DateTime.now(),
     );
 
@@ -176,6 +180,24 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  if (widget.memory.type == MemoryType.text) ...[
+                    const SizedBox(height: 14),
+                    const Text('YAZI KARTI TEMASI', style: TextStyle(color: BenTokens.cyan, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 6, children: [
+                      for (final style in MemoryTextCardStyle.values)
+                        ChoiceChip(
+                          label: Text(style.label),
+                          selected: _textCardStyle == style.key,
+                          onSelected: _saving ? null : (_) => setState(() => _textCardStyle = style.key),
+                          selectedColor: BenTokens.cyan.withValues(alpha: .2),
+                          backgroundColor: style.background,
+                          side: BorderSide(color: _textCardStyle == style.key ? BenTokens.cyan : style.divider),
+                          labelStyle: TextStyle(color: _textCardStyle == style.key ? BenTokens.cyanBright : style.foreground, fontSize: 11, fontWeight: FontWeight.w800),
+                        ),
+                    ]),
+                    const SizedBox(height: 10),
+                  ],
                   TextFormField(
                     controller: _tagsController,
                     maxLength: 400,

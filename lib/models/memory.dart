@@ -34,6 +34,7 @@ class Memory {
   /// 'memory' = kalıcı anı, 'story' = 24 saatlik paylaşım.
   final String postType;
   final DateTime? expiresAt;
+  final String textCardStyle;
 
   final bool isFavorite;
   final bool isPinned;
@@ -66,6 +67,7 @@ class Memory {
     this.privacy = 'public',
     this.postType = 'memory',
     this.expiresAt,
+    this.textCardStyle = 'paper',
     this.isFavorite = false,
     this.isPinned = false,
     this.likesCount = 0,
@@ -117,6 +119,7 @@ class Memory {
     String privacy = 'public',
     String postType = 'memory',
     DateTime? expiresAt,
+    String textCardStyle = 'paper',
   }) {
     final now = DateTime.now();
 
@@ -133,6 +136,7 @@ class Memory {
       privacy: privacy,
       postType: postType,
       expiresAt: expiresAt,
+      textCardStyle: textCardStyle,
       createdAt: now,
       updatedAt: now,
     );
@@ -224,6 +228,7 @@ class Memory {
     String? privacy,
     String? postType,
     DateTime? expiresAt,
+    String? textCardStyle,
     bool? isFavorite,
     bool? isPinned,
     int? likesCount,
@@ -255,6 +260,7 @@ class Memory {
       privacy: privacy ?? this.privacy,
       postType: postType ?? this.postType,
       expiresAt: expiresAt ?? this.expiresAt,
+      textCardStyle: textCardStyle ?? this.textCardStyle,
       isFavorite:
           isFavorite ?? this.isFavorite,
       isPinned:

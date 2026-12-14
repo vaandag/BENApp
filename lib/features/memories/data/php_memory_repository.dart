@@ -197,6 +197,7 @@ class PhpMemoryRepository
       'body': memory.text ?? '',
       'privacy': memory.privacy,
       'tags': memory.tags,
+      'text_card_style': memory.textCardStyle,
     });
   }
 
@@ -212,6 +213,7 @@ class PhpMemoryRepository
         if (memory.mediaUrl != null) 'media_url': memory.mediaUrl,
         'privacy': memory.privacy,
         'post_type': memory.postType,
+        'text_card_style': memory.textCardStyle,
         if (memory.expiresAt != null) 'expires_at': memory.expiresAt!.toIso8601String(),
         if (memory.latitude != null) 'lat': memory.latitude,
         if (memory.longitude != null) 'lng': memory.longitude,
@@ -240,6 +242,7 @@ class PhpMemoryRepository
       text: row['body']?.toString(),
       description: row['place']?.toString(),
       privacy: row['privacy']?.toString() ?? 'public',
+      textCardStyle: row['text_card_style']?.toString() ?? 'paper',
       postType: row['post_type']?.toString() ?? 'memory',
       expiresAt: DateTime.tryParse(row['expires_at']?.toString() ?? ''),
       latitude: lat, longitude: lng, locationAccuracy: _number(row['location_accuracy']),

@@ -56,5 +56,11 @@ void main() {
       expect(memory.expiresAt, expiry);
       expect(memory.hasLocation, isTrue);
     });
+
+    test('text memory preserves its card theme through copyWith', () {
+      final memory = Memory.text(text: 'Bir anı', title: 'Başlık', textCardStyle: 'midnight');
+      expect(memory.textCardStyle, 'midnight');
+      expect(memory.copyWith(title: 'Düzenlendi').textCardStyle, 'midnight');
+    });
   });
 }
