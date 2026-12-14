@@ -768,38 +768,15 @@ class _TextMemoryPreview extends StatelessWidget {
 
     return BENTextCardFrame(
       backgroundColor: style.background,
-      constraints: const BoxConstraints(minHeight: 190),
-      padding: const EdgeInsets.fromLTRB(19, 17, 19, 67),
+      authorLabel: memory.ownerUsername?.trim().isNotEmpty == true
+          ? memory.ownerUsername!.trim()
+          : 'BEN',
+      constraints: const BoxConstraints(minHeight: 210),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 80),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 27,
-                height: 27,
-                decoration: BoxDecoration(
-                  color: style.avatarBackground,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.format_quote_rounded, color: style.accent, size: 17),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'BEN  ·  YAZI',
-                  style: TextStyle(
-                    color: style.accent,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.15,
-                  ),
-                ),
-              ),
-              Icon(Icons.auto_awesome_rounded, color: style.accent, size: 15),
-            ],
-          ),
-          if (title.isNotEmpty) ...[
+            if (title.isNotEmpty) ...[
             const SizedBox(height: 14),
             Text(
               title,
