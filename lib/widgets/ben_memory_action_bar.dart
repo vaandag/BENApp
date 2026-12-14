@@ -8,7 +8,7 @@ class BENMemoryActionBar extends StatelessWidget {
   final int likeCount,commentCount;
   final VoidCallback onLike,onComment,onShare;
   final VoidCallback? onMap;
-  String _countLabel(String label,int count){if(count<=0)return label;if(count>=1000000)return '$label '+(count/1000000).toStringAsFixed(1)+'m';if(count>=10000)return '$label '+(count/1000).toStringAsFixed(1)+'k';return '$label $count';}
+  String _countLabel(String label,int count){if(count<=0)return label;if(count>=1000000)return '$label ${(count/1000000).toStringAsFixed(1)}m';if(count>=10000)return '$label ${(count/1000).toStringAsFixed(1)}k';return '$label $count';}
   @override Widget build(BuildContext context)=>Row(children:[
     Expanded(child:_Action(icon:BENDartIcon(active:liked,size:19),tooltip:'Beğen',label:_countLabel('Beğen',likeCount),active:liked,activeColor:BenTokens.cyanBright,onTap:onLike)),
     const SizedBox(width:5),

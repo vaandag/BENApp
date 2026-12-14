@@ -1,7 +1,6 @@
-# BENApp V229 — Turquoise Icon Pass
+# BENApp V229 — Turquoise Icon Pass and CI Fix
 
-- Header search and notification glyphs now use BEN turquoise, matching the reference icon treatment.
-- More-menu glyph follows the same turquoise line treatment.
-- Like dart and comment feather active states use one shared turquoise accent rather than red and gold.
-- Pin glyph redrawn as a clearer diagonal push-pin with a separate stem, retained in post overflow menus.
-- Search, notification, like, comment, pin, share and map actions retain their existing callbacks.
+- Header search and notification glyphs use BEN turquoise.
+- Like dart and comment feather active states share the turquoise accent.
+- Pin glyph redrawn and retained in overflow menus.
+- Removed the unused header local and resolved action count interpolation lint.
