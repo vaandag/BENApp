@@ -529,21 +529,6 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                   body.isEmpty ? 'Yazdığın metin burada kart olarak görünecek.' : body,
                   style: TextStyle(color: body.isEmpty ? style.foreground.withValues(alpha: .45) : style.foreground, fontSize: 16, height: 1.4, fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 18),
-                Divider(height: 1, color: style.divider),
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    style.label.toUpperCase(),
-                    style: TextStyle(
-                      color: style.accent,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .7,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
