@@ -35,6 +35,8 @@ class Memory {
   final String postType;
   final DateTime? expiresAt;
   final String textCardStyle;
+  /// 'post' is shared map/feed content; 'journal' is a private long-form entry.
+  final String entryFormat;
 
   final bool isFavorite;
   final bool isPinned;
@@ -68,6 +70,7 @@ class Memory {
     this.postType = 'memory',
     this.expiresAt,
     this.textCardStyle = 'paper',
+    this.entryFormat = 'post',
     this.isFavorite = false,
     this.isPinned = false,
     this.likesCount = 0,
@@ -120,6 +123,7 @@ class Memory {
     String postType = 'memory',
     DateTime? expiresAt,
     String textCardStyle = 'paper',
+    String entryFormat = 'post',
   }) {
     final now = DateTime.now();
 
@@ -137,6 +141,7 @@ class Memory {
       postType: postType,
       expiresAt: expiresAt,
       textCardStyle: textCardStyle,
+      entryFormat: entryFormat,
       createdAt: now,
       updatedAt: now,
     );
@@ -229,6 +234,7 @@ class Memory {
     String? postType,
     DateTime? expiresAt,
     String? textCardStyle,
+    String? entryFormat,
     bool? isFavorite,
     bool? isPinned,
     int? likesCount,
@@ -261,6 +267,7 @@ class Memory {
       postType: postType ?? this.postType,
       expiresAt: expiresAt ?? this.expiresAt,
       textCardStyle: textCardStyle ?? this.textCardStyle,
+      entryFormat: entryFormat ?? this.entryFormat,
       isFavorite:
           isFavorite ?? this.isFavorite,
       isPinned:
@@ -279,6 +286,8 @@ class Memory {
   }
 
   bool get isStory => postType == 'story';
+
+  bool get isJournalEntry => entryFormat == 'journal';
 
   bool get isExpired => isStory && expiresAt != null && DateTime.now().isAfter(expiresAt!);
 

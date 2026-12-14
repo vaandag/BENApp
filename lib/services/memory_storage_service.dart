@@ -165,6 +165,8 @@ class MemoryStorageService {
       'tags': memory.tags,
       'privacy': memory.privacy,
       'postType': memory.postType,
+      'textCardStyle': memory.textCardStyle,
+      'entryFormat': memory.entryFormat,
       'expiresAt': memory.expiresAt?.toIso8601String(),
 
       'isFavorite':
@@ -278,6 +280,8 @@ class MemoryStorageService {
         tags: tags,
         privacy: json['privacy'] as String? ?? 'public',
         postType: json['postType'] as String? ?? 'memory',
+        textCardStyle: json['textCardStyle'] as String? ?? 'paper',
+        entryFormat: json['entryFormat'] as String? ?? 'post',
         expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? ''),
 
         isFavorite:

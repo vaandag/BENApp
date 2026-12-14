@@ -32,6 +32,9 @@ function ben_memories_schema_migrations(): array {
     '022_text_card_style' => [
       1 => "ALTER TABLE memories ADD COLUMN text_card_style TEXT NOT NULL DEFAULT 'paper'",
     ],
+    '023_journal_entry_format' => [
+      1 => "ALTER TABLE memories ADD COLUMN entry_format TEXT NOT NULL DEFAULT 'post'",
+    ],
   ];
 }
 

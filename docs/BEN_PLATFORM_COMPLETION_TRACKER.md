@@ -23,18 +23,18 @@ This is the working source of truth for implementation and verification. It sepa
 ## Remaining completion work
 
 ### World map and discovery
-- Add a content-type filter independently of Story/Kalıcı and apply it consistently to viewport pins, density, world tiles, nearby shelves, and gallery queries.
+- Implemented an independent content-type filter for viewport pins, density queries, place discovery and world galleries; physical-device interaction and density stress verification remain.
 - Validate clustering at high density and across zoom levels; preserve stable selection, deterministic order, and legible pin layout.
 - Recheck country → city → place → memory-cluster transitions, search results, empty states, and back navigation.
 - Keep search in the top BEN bar rather than introducing a second permanent search field.
 
 ### Notifications and social navigation
-- Verify like, comment, reply, comment-like, follow, message, and live notifications using real server-generated rows and iOS/Android taps.
+- Exact memory/comment notification routing and reply focus are implemented. Real APNs/FCM delivery and device-level tap verification remain.
 - Confirm comment and reply notifications open the precise comment, not only the parent memory.
 - Ensure profile, collection, feed, and map cards all open the same canonical memory viewer.
 
 ### Content and memory
-- Build BEN JOURNAL as a long-form/private writing workflow distinct from a shareable visual quote card.
+- Implementing BEN JOURNAL as a private long-form entry format, isolated from feeds and maps; archive UI and device verification remain.
 - Add further card layout controls only after theme persistence and PNG export pass CI and device testing.
 - Improve music metadata/cover presentation without assuming access to unlicensed music catalogs.
 - Model place identity and visit context separately from raw coordinates and memory text.
@@ -43,7 +43,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Audit persistent bottom navigation and safe-area behavior across full-screen/detail routes.
 - Compare iOS and Android logo, typography, profile/map surfaces, and create flow on devices.
 - Verify accessibility labels, focus order, dynamic text sizing, loading/empty/error states, and offline draft resync.
-- Complete live broadcast end-to-end; production transport still needs TURN and an appropriate media/SFU layer.
+- Complete live broadcast end-to-end; production transport still needs TURN and an appropriate media/SFU layer. Native APNs/FCM push delivery remains a separate unfinished task.
 
 ## Completion rule
 

@@ -27,6 +27,7 @@ $expectedVersions = [
   '020_coin_purchase_ledger',
   '021_world_map_ads',
   '022_text_card_style',
+  '023_journal_entry_format',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -61,6 +62,7 @@ $checks = [
   'lives.host_peer_id' => ben_schema_column_exists($pdo, 'lives', 'host_peer_id'),
   'memories.client_id' => ben_schema_column_exists($pdo, 'memories', 'client_id'),
   'memories.text_card_style' => ben_schema_column_exists($pdo, 'memories', 'text_card_style'),
+  'memories.entry_format' => ben_schema_column_exists($pdo, 'memories', 'entry_format'),
   'user_blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
   'content_reports table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='content_reports'")->fetchColumn(),
   'live chat table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_chat_messages'")->fetchColumn(),

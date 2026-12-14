@@ -82,6 +82,8 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     }
     $requestedUserId=(int)($query['user_id']??0);
     if($requestedUserId>0){$where.=" AND m.user_id=$requestedUserId";}
+    $includeJournalEntries = $scope === 'mine' && $requestedUserId > 0 && $requestedUserId === $uid;
+    if(!$includeJournalEntries){$where .= " AND m.entry_format='post'";}
     $searchQuery=trim((string)($query['q']??''));
     if(strlen($searchQuery)>80){$searchQuery=substr($searchQuery,0,80);}
     $tagSearchQuery=ltrim($searchQuery,'#');
@@ -166,6 +168,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     $privacy=(string)($input['privacy']??'public');
     $postType=(string)($input['post_type']??'memory');
     $textCardStyle=strtolower(trim((string)($input['text_card_style']??'paper')));
+    $entryFormat=strtolower(trim((string)($input['entry_format']??'post')));
     $mediaUrl=trim((string)($input['media_url']??''));
     $rawTags=$input['tags']??[];
     if(!is_array($rawTags)||count($rawTags)>12){ben_error('Bir anıya en fazla 12 etiket ekleyebilirsin.',422,'INVALID_MEMORY_TAGS');}
@@ -186,6 +189,10 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     if(!in_array($privacy,['public','followers','private'],true)){ben_error('Gizlilik seçimi geçersiz.',422,'INVALID_PRIVACY');}
     if(!in_array($postType,['memory','story'],true)){ben_error('Paylaşım türü geçersiz.',422,'INVALID_POST_TYPE');}
     if(!in_array($textCardStyle,['paper','midnight','ocean','rose'],true)){ben_error('Yazı kartı teması geçersiz.',422,'INVALID_TEXT_CARD_STYLE');}
+    if(!in_array($entryFormat,['post','journal'],true)){ben_error('Yazı kaydı türü geçersiz.',422,'INVALID_ENTRY_FORMAT');}
+    if($entryFormat==='journal' && ($type!=='text' || $postType!=='memory' || $privacy!=='private' || trim($body)==='' || $lat!==null || $lng!==null || $mediaUrl!=='')){
+      ben_error('Günlük kaydı yalnızca özel, konumsuz ve metin tabanlı olmalı.',422,'INVALID_JOURNAL_ENTRY');
+    }
     if(($lat===null)!==($lng===null) || ($lat!==null && (!is_numeric($lat)||!is_numeric($lng)||!is_finite((float)$lat)||!is_finite((float)$lng)||abs((float)$lat)>90||abs((float)$lng)>180))){
       ben_error('Anı konumu geçersiz.',422,'INVALID_COORDINATES');
     }
@@ -205,7 +212,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
       $expiresAt=date('Y-m-d H:i:s',strtotime((string)$expiresAt));
     }
 
-    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,media_type,privacy,post_type,expires_at,media_url,tags,text_card_style) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
+    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,media_type,privacy,post_type,expires_at,media_url,tags,text_card_style,entry_format) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
     try {
       $s = $pdo->prepare($sql);
       $s->execute([
@@ -223,6 +230,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
         $mediaUrl,
         json_encode($tags, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         $textCardStyle,
+        $entryFormat,
       ]);
     } catch (PDOException $e) {
       // If two retries race, the unique index can reject the second insert.

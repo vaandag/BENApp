@@ -44,11 +44,15 @@ function ben_update_memory(PDO $pdo, int $memoryId, int $userId, array $input): 
     $tags[] = $normalized;
   }
 
-  $owner = $pdo->prepare('SELECT id,text_card_style FROM memories WHERE id=? AND user_id=?');
+  $owner = $pdo->prepare('SELECT id,text_card_style,entry_format FROM memories WHERE id=? AND user_id=?');
   $owner->execute([$memoryId, $userId]);
   $ownerRow = $owner->fetch(PDO::FETCH_ASSOC);
   if (!$ownerRow) {
     throw new DomainException('Anı bulunamadı veya düzenleme yetkin yok.', 404);
+  }
+
+  if (($ownerRow['entry_format'] ?? 'post') === 'journal') {
+    $privacy = 'private';
   }
 
   $textCardStyle = strtolower(trim((string)($input['text_card_style'] ?? ($ownerRow['text_card_style'] ?? 'paper'))));

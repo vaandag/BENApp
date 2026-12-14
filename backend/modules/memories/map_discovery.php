@@ -72,6 +72,7 @@ function ben_memory_map_discover(
 
   $conditions = [
     '(m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)',
+    "m.entry_format = 'post'",
     'm.lat IS NOT NULL',
     'm.lng IS NOT NULL',
     'm.lat BETWEEN -90 AND 90',
@@ -221,6 +222,7 @@ function ben_memory_map_density(PDO $pdo, int $viewerId, array $query): array {
 
   $conditions = [
     '(m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)',
+    "m.entry_format = 'post'",
     'm.lat IS NOT NULL',
     'm.lng IS NOT NULL',
     'm.lat BETWEEN -90 AND 90',

@@ -62,5 +62,12 @@ void main() {
       expect(memory.textCardStyle, 'midnight');
       expect(memory.copyWith(title: 'Düzenlendi').textCardStyle, 'midnight');
     });
+
+    test('Journal is a private long-form text format, not a shareable card', () {
+      final entry = Memory.text(text: 'Bugün kendime ayırdığım zaman.', title: 'Günlük kaydı', privacy: 'private', entryFormat: 'journal');
+      expect(entry.isJournalEntry, isTrue);
+      expect(entry.privacy, 'private');
+      expect(entry.copyWith(title: 'Düzenlendi').entryFormat, 'journal');
+    });
   });
 }
