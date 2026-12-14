@@ -1543,7 +1543,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                       icon: widget.item.visualIcon,
                     )
                   else if (memory?.type == MemoryType.text)
-                    Positioned.fill(child: _FeedTextArtwork(memory: memory!))
+                    Positioned.fill(child: _FeedTextArtwork(memory: memory!, authorLabel: widget.item.user))
                   else if (memory?.type == MemoryType.music)
                     Positioned.fill(child: _FeedMusicArtwork(memory: memory!))
                   else if (memory?.type == MemoryType.location)
@@ -1552,7 +1552,8 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                     CustomPaint(painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon)),
                   if (!hasDedicatedArtwork)
                     DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
-                  Positioned(
+                  if (memory?.type != MemoryType.text)
+                    Positioned(
                     top: 12,
                     left: 13,
                     right: 13,
@@ -2014,9 +2015,10 @@ class _LiveBackdropPainter extends CustomPainter {
 }
 
 class _FeedTextArtwork extends StatelessWidget {
-  const _FeedTextArtwork({required this.memory});
+  const _FeedTextArtwork({required this.memory, required this.authorLabel});
 
   final Memory memory;
+  final String authorLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -2025,8 +2027,9 @@ class _FeedTextArtwork extends StatelessWidget {
     final body = (memory.text ?? '').trim();
     return BENTextCardFrame(
       backgroundColor: style.background,
-      padding: const EdgeInsets.fromLTRB(23, 86, 23, 70),
-      borderRadius: 22,
+      authorLabel: authorLabel,
+      padding: const EdgeInsets.fromLTRB(23, 16, 23, 78),
+      expandContent: true,
       child: Stack(
         children: [
           Positioned(
@@ -2041,25 +2044,6 @@ class _FeedTextArtwork extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(color: style.avatarBackground, shape: BoxShape.circle),
-                  child: Icon(Icons.edit_note_rounded, color: style.accent, size: 18),
-                ),
-                const SizedBox(width: 9),
-                Text(
-                  'BEN  ·  YAZI KARTI',
-                  style: TextStyle(
-                    color: style.accent,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.25,
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 24),
               if (title.isNotEmpty) ...[
                 Text(
                   title,
