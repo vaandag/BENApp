@@ -37,7 +37,7 @@ void main() {
         const [
           MapProjectedPoint(value: 'west', x: -55, y: -10),
           MapProjectedPoint(value: 'east', x: 0, y: -10),
-          MapProjectedPoint(value: 'far', x: 0.001, y: -10),
+          MapProjectedPoint(value: 'far', x: 55.001, y: -10),
         ],
         radius: 55,
       );
