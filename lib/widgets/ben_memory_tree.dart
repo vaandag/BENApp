@@ -123,7 +123,12 @@ class _BenMemoryTreeSectionState extends State<BenMemoryTreeSection> {
               ),
             ],
           ),
-          const SizedBox(height: 13),
+          const SizedBox(height: 12),
+          _MemoryTreeCanopy(
+            memoryCount: tree.memories.length,
+            locatedCount: tree.locatedCount,
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               _TreeMetric(
@@ -1084,6 +1089,189 @@ class _TreeMetric extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MemoryTreeCanopy extends StatelessWidget {
+  const _MemoryTreeCanopy({
+    required this.memoryCount,
+    required this.locatedCount,
+  });
+
+  final int memoryCount;
+  final int locatedCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 102,
+      padding: const EdgeInsets.fromLTRB(14, 10, 9, 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF10232B), Color(0xFF142B31), Color(0xFF102029)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: BenTokens.gold.withValues(alpha: .18)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'ZAMANLA BÜYÜYEN BİR AĞ',
+                  style: TextStyle(
+                    color: BenTokens.gold,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  memoryCount == 0
+                      ? 'İlk anın için yer hazır.'
+                      : '$memoryCount anı, tek bir yaşam ağacında.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: BenTokens.white,
+                    fontSize: 13,
+                    height: 1.25,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  locatedCount == 0
+                      ? 'Anıların zamanla dallanır.'
+                      : '$locatedCount anı dünyanda bir konuma bağlı.',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: BenTokens.muted,
+                    fontSize: 9,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          ExcludeSemantics(
+            child: CustomPaint(
+              size: const Size(104, 82),
+              painter: _MemoryTreeCanopyPainter(
+                memoryCount: memoryCount,
+                locatedCount: locatedCount,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemoryTreeCanopyPainter extends CustomPainter {
+  const _MemoryTreeCanopyPainter({
+    required this.memoryCount,
+    required this.locatedCount,
+  });
+
+  final int memoryCount;
+  final int locatedCount;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width;
+    final sy = size.height;
+    Offset point(double x, double y) => Offset(sx * x, sy * y);
+
+    final glowPaint = Paint()
+      ..color = BenTokens.gold.withValues(alpha: .10)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
+    canvas.drawCircle(point(.51, .49), size.height * .34, glowPaint);
+
+    final trunkPaint = Paint()
+      ..color = const Color(0xFFC9A65C).withValues(alpha: .92)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final trunk = Path()
+      ..moveTo(sx * .50, sy * .98)
+      ..cubicTo(sx * .46, sy * .76, sx * .57, sy * .55, sx * .51, sy * .17);
+    canvas.drawPath(trunk, trunkPaint);
+
+    final branches = <(Offset, Offset, Offset)>[
+      (point(.49, .76), point(.34, .61), point(.17, .52)),
+      (point(.49, .62), point(.33, .44), point(.20, .31)),
+      (point(.50, .48), point(.42, .32), point(.39, .17)),
+      (point(.52, .73), point(.68, .58), point(.84, .50)),
+      (point(.52, .57), point(.68, .42), point(.81, .30)),
+      (point(.52, .43), point(.59, .29), point(.64, .15)),
+      (point(.48, .86), point(.33, .83), point(.22, .77)),
+      (point(.53, .85), point(.69, .82), point(.82, .73)),
+    ];
+
+    final branchPaint = Paint()
+      ..color = const Color(0xFFB89550).withValues(alpha: .74)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.65
+      ..strokeCap = StrokeCap.round;
+    for (final branch in branches) {
+      final path = Path()
+        ..moveTo(branch.$1.dx, branch.$1.dy)
+        ..quadraticBezierTo(
+          branch.$2.dx,
+          branch.$2.dy,
+          branch.$3.dx,
+          branch.$3.dy,
+        );
+      canvas.drawPath(path, branchPaint);
+    }
+
+    final endpoints = branches.map((branch) => branch.$3).toList();
+    final activeLeaves = memoryCount == 0
+        ? 2
+        : (4 + memoryCount).clamp(4, endpoints.length * 2);
+    final leafPaint = Paint()..style = PaintingStyle.fill;
+    for (var i = 0; i < activeLeaves; i++) {
+      final endpoint = endpoints[i % endpoints.length];
+      final offset = i < endpoints.length
+          ? endpoint
+          : Offset(
+              endpoint.dx + (i.isEven ? -sx * .035 : sx * .035),
+              endpoint.dy + sy * .045,
+            );
+      final isLocated = locatedCount > 0 && i < (locatedCount.clamp(1, 5));
+      leafPaint.color = isLocated
+          ? BenTokens.cyan.withValues(alpha: .92)
+          : BenTokens.gold.withValues(alpha: .92);
+      canvas.drawCircle(offset, i < endpoints.length ? 3.2 : 2.3, leafPaint);
+    }
+
+    final rootPaint = Paint()
+      ..color = const Color(0xFFC9A65C).withValues(alpha: .6)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(point(.50, .96), point(.35, .99), rootPaint);
+    canvas.drawLine(point(.50, .96), point(.66, .99), rootPaint);
+    canvas.drawCircle(
+      point(.50, .98),
+      2.7,
+      Paint()..color = BenTokens.gold,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MemoryTreeCanopyPainter oldDelegate) =>
+      oldDelegate.memoryCount != memoryCount ||
+      oldDelegate.locatedCount != locatedCount;
 }
 
 class _TreeEmptyState extends StatelessWidget {
