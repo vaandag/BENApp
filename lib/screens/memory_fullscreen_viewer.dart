@@ -134,8 +134,9 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       });
       await previous?.dispose();
 
-      // Start only after the initialized controller has been attached to the
-      // rendered VideoPlayer widget. This avoids a black first frame on iOS.
+      // Wait for the first rendered frame before starting native playback.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !identical(_video, nextController)) return;
       await nextController.play();
       if (mounted) setState(() {});
     } catch (_) {
@@ -463,11 +464,15 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                         const CircularProgressIndicator(
                           color: BenTokens.cyan,
                         ),
-                      if (!value.isPlaying && !value.isBuffering)
+                      if (!value.isBuffering)
                         IconButton.filled(
                           onPressed: () async {
                             try {
-                              await controller.play();
+                              if (value.isPlaying) {
+                                await controller.pause();
+                              } else {
+                                await controller.play();
+                              }
                             } catch (_) {
                               if (mounted) {
                                 setState(() => _videoFailed = true);
@@ -479,7 +484,11 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                             backgroundColor: Colors.black54,
                             foregroundColor: Colors.white,
                           ),
-                          icon: const Icon(Icons.play_arrow_rounded),
+                          icon: Icon(
+                            value.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
                         ),
                       Positioned(
                         left: 12,
