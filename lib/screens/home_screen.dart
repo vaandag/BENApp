@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/memories/domain/text_card_style.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -1412,6 +1413,11 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
     final saveCount = (widget.item.saves +
             (widget.saved == serverSaved ? 0 : (widget.saved ? 1 : -1)))
         .clamp(0, 0x7fffffff);
+    final memory = widget.item.memory;
+    final hasDedicatedArtwork = memory != null &&
+        (memory.type == MemoryType.text ||
+            memory.type == MemoryType.music ||
+            memory.type == MemoryType.location);
     return Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
@@ -1436,9 +1442,9 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                  if (widget.item.memory?.photo != null && widget.item.memory!.photo!.existsSync())
+                  if (memory?.photo != null && memory!.photo!.existsSync())
                     Image.file(
-                      widget.item.memory!.photo!,
+                      memory.photo!,
                       fit: BoxFit.cover,
                       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
                           frame == null && !wasSynchronouslyLoaded
@@ -1448,10 +1454,10 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                         painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon),
                       ),
                     )
-                  else if (widget.item.memory?.mediaUrl?.contains('/media/') == true && widget.item.memory!.type == MemoryType.photo)
+                  else if (memory?.mediaUrl?.contains('/media/') == true && memory!.type == MemoryType.photo)
                     Image.network(
-                      widget.mediaRepository.resolveProtectedMedia(widget.item.memory!.mediaUrl!).uri.toString(),
-                      headers: widget.mediaRepository.resolveProtectedMedia(widget.item.memory!.mediaUrl!).headers,
+                      widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).uri.toString(),
+                      headers: widget.mediaRepository.resolveProtectedMedia(memory.mediaUrl!).headers,
                       fit: BoxFit.cover,
                       loadingBuilder: (context, child, progress) {
                         if (progress == null) return child;
@@ -1468,16 +1474,35 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                         painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon),
                       ),
                     )
-                  else if (widget.item.memory?.hasVideo == true && widget.item.memory!.video != null)
-                    _LocalVideoPreview(mediaRepository: widget.mediaRepository, path: widget.item.memory!.video!, fallbackColor: widget.item.visualColor, icon: widget.item.visualIcon)
+                  else if (memory?.hasVideo == true && memory!.video != null)
+                    _LocalVideoPreview(
+                      mediaRepository: widget.mediaRepository,
+                      path: memory.video!,
+                      fallbackColor: widget.item.visualColor,
+                      icon: widget.item.visualIcon,
+                    )
+                  else if (memory?.type == MemoryType.text)
+                    Positioned.fill(child: _FeedTextArtwork(memory: memory!))
+                  else if (memory?.type == MemoryType.music)
+                    Positioned.fill(child: _FeedMusicArtwork(memory: memory!))
+                  else if (memory?.type == MemoryType.location)
+                    Positioned.fill(child: _FeedPlaceArtwork(memory: memory!))
                   else
                     CustomPaint(painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon)),
-                  DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
+                  if (!hasDedicatedArtwork)
+                    DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
                   Positioned(
                     top: 12,
                     left: 13,
                     right: 13,
-                    child: Row(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .48),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.white.withValues(alpha: .12)),
+                      ),
+                      child: Row(
                       children: [
                         _Avatar(name: widget.item.user, avatarUrl: widget.item.avatarUrl),
                         const SizedBox(width: 8),
@@ -1568,9 +1593,27 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                           ),
                         ],
                       ],
+                      ),
                     ),
                   ),
-                  Positioned(left: 15, right: 15, bottom: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [const Icon(Icons.place_rounded, color: BenTokens.gold, size: 15), const SizedBox(width: 5), Expanded(child: Text(widget.item.place, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis))]), const SizedBox(height: 5), Text(widget.item.text, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, height: 1.08, letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis)])),
+                  if (!hasDedicatedArtwork)
+                    Positioned(
+                      left: 15,
+                      right: 15,
+                      bottom: 12,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            const Icon(Icons.place_rounded, color: BenTokens.gold, size: 15),
+                            const SizedBox(width: 5),
+                            Expanded(child: Text(widget.item.place, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          ]),
+                          const SizedBox(height: 5),
+                          Text(widget.item.text, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, height: 1.08, letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
                   if (widget.item.kind == MemoryType.video) const Center(child: _PlayOrb()),
                   ],
                 ),
@@ -1889,6 +1932,347 @@ class _LiveBackdropPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _LiveBackdropPainter oldDelegate) =>
       oldDelegate.phase != phase || oldDelegate.dark != dark;
+}
+
+class _FeedTextArtwork extends StatelessWidget {
+  const _FeedTextArtwork({required this.memory});
+
+  final Memory memory;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = MemoryTextCardStyle.fromKey(memory.textCardStyle);
+    final title = memory.title?.trim() ?? '';
+    final body = (memory.text ?? '').trim();
+    return Container(
+      color: style.background,
+      padding: const EdgeInsets.fromLTRB(23, 86, 23, 28),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -5,
+            top: 10,
+            child: Icon(
+              Icons.format_quote_rounded,
+              size: 124,
+              color: style.accent.withValues(alpha: .10),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(color: style.avatarBackground, shape: BoxShape.circle),
+                  child: Icon(Icons.edit_note_rounded, color: style.accent, size: 18),
+                ),
+                const SizedBox(width: 9),
+                Text(
+                  'BEN  ·  YAZI KARTI',
+                  style: TextStyle(
+                    color: style.accent,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.25,
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 24),
+              if (title.isNotEmpty) ...[
+                Text(
+                  title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: style.foreground,
+                    fontSize: 25,
+                    height: 1.12,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -.5,
+                  ),
+                ),
+                const SizedBox(height: 17),
+              ],
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Text(
+                    body,
+                    maxLines: 9,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: style.foreground,
+                      fontSize: title.isEmpty ? 25 : 20,
+                      height: 1.48,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.25,
+                    ),
+                  ),
+                ),
+              ),
+              Container(height: 1, color: style.divider),
+              const SizedBox(height: 11),
+              Row(children: [
+                Icon(Icons.favorite_border_rounded, size: 17, color: style.foreground.withValues(alpha: .72)),
+                const SizedBox(width: 17),
+                Icon(Icons.chat_bubble_outline_rounded, size: 17, color: style.foreground.withValues(alpha: .72)),
+                const SizedBox(width: 17),
+                Icon(Icons.ios_share_rounded, size: 17, color: style.foreground.withValues(alpha: .72)),
+                const Spacer(),
+                Text(
+                  style.label.toUpperCase(),
+                  style: TextStyle(color: style.accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8),
+                ),
+              ]),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedMusicArtwork extends StatelessWidget {
+  const _FeedMusicArtwork({required this.memory});
+
+  final Memory memory;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = memory.title?.trim().isNotEmpty == true
+        ? memory.title!.trim()
+        : 'Bir sesin hikâyesi';
+    final story = (memory.text ?? memory.description ?? '').trim();
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0B2633), Color(0xFF101A2B), Color(0xFF1A1731)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -45,
+            top: 105,
+            child: Container(
+              width: 245,
+              height: 245,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [Color(0x3340D8DD), Color(0x115C70D9), Colors.transparent],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 18,
+            top: 155,
+            child: Container(
+              width: 154,
+              height: 154,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const RadialGradient(
+                  colors: [Color(0xFF4A5968), Color(0xFF171C27), Color(0xFF070B11)],
+                  stops: [0, .50, 1],
+                ),
+                border: Border.all(color: BenTokens.cyan.withValues(alpha: .38), width: 1.4),
+                boxShadow: [
+                  BoxShadow(color: BenTokens.cyan.withValues(alpha: .16), blurRadius: 28, spreadRadius: 2),
+                ],
+              ),
+              child: Center(
+                child: Container(
+                  width: 43,
+                  height: 43,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(colors: [BenTokens.cyan, Color(0xFF3C83D8)]),
+                  ),
+                  child: const Icon(Icons.music_note_rounded, color: BenTokens.ink, size: 24),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(23, 92, 18, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(children: [
+                  Icon(Icons.graphic_eq_rounded, color: BenTokens.cyan, size: 17),
+                  SizedBox(width: 7),
+                  Text('BEN MUSIC', style: TextStyle(color: BenTokens.cyan, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
+                ]),
+                const SizedBox(height: 36),
+                SizedBox(
+                  width: 205,
+                  child: Text(
+                    title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -.5),
+                  ),
+                ),
+                if (story.isNotEmpty) ...[
+                  const SizedBox(height: 9),
+                  SizedBox(
+                    width: 205,
+                    child: Text(story, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFB9CBD2), fontSize: 12, height: 1.42)),
+                  ),
+                ],
+                const Spacer(),
+                const SizedBox(width: 150, height: 26, child: CustomPaint(painter: _FeedWaveformPainter())),
+                const SizedBox(height: 8),
+                const Text('BU ANI DİNLE', style: TextStyle(color: BenTokens.cyanSoft, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedWaveformPainter extends CustomPainter {
+  const _FeedWaveformPainter();
+
+  static const heights = <double>[.26,.48,.72,.38,.88,.56,.32,.74,.96,.44,.62,.83,.35,.68,.92,.50,.31,.76,.58,.40,.82,.48];
+  
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = BenTokens.cyan.withValues(alpha: .88);
+    const spacing = 4.0;
+    final width = (size.width - spacing * (heights.length - 1)) / heights.length;
+    for (var i = 0; i < heights.length; i++) {
+      final h = size.height * heights[i];
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(i * (width + spacing), (size.height - h) / 2, width, h),
+          const Radius.circular(3),
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FeedWaveformPainter oldDelegate) => false;
+}
+
+class _FeedPlaceArtwork extends StatelessWidget {
+  const _FeedPlaceArtwork({required this.memory});
+
+  final Memory memory;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = memory.title?.trim().isNotEmpty == true
+        ? memory.title!.trim()
+        : 'Bir yerde bıraktığın anı';
+    final story = (memory.description ?? memory.text ?? '').trim();
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0D282E), Color(0xFF111C2A), Color(0xFF0B1420)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _FeedPlaceGridPainter())),
+          Positioned(
+            right: 20,
+            top: 150,
+            child: Container(
+              width: 116,
+              height: 116,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: BenTokens.cyan.withValues(alpha: .22), width: 1.2),
+              ),
+              child: Center(
+                child: Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    color: BenTokens.cyan.withValues(alpha: .10),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: BenTokens.cyan.withValues(alpha: .35)),
+                  ),
+                  child: const Icon(Icons.location_on_rounded, color: BenTokens.cyan, size: 38),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(23, 92, 23, 30),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(children: [
+                  Icon(Icons.explore_rounded, color: BenTokens.cyan, size: 16),
+                  SizedBox(width: 7),
+                  Text('BEN PLACES', style: TextStyle(color: BenTokens.cyan, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                ]),
+                const SizedBox(height: 35),
+                SizedBox(
+                  width: 240,
+                  child: Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: -.45)),
+                ),
+                if (story.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(width: 230, child: Text(story, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFB9CDD0), fontSize: 12, height: 1.42))),
+                ],
+                const Spacer(),
+                if (memory.hasLocation)
+                  Row(children: [
+                    const Icon(Icons.my_location_rounded, color: BenTokens.cyan, size: 13),
+                    const SizedBox(width: 6),
+                    Text('${memory.latitude!.toStringAsFixed(4)}, ${memory.longitude!.toStringAsFixed(4)}', style: const TextStyle(color: Color(0xFFB9CDD0), fontSize: 11, fontWeight: FontWeight.w700)),
+                  ]),
+                const SizedBox(height: 7),
+                const Text('BU YERDE BİR ANI VAR', style: TextStyle(color: BenTokens.cyanSoft, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedPlaceGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = BenTokens.cyan.withValues(alpha: .075)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..moveTo(size.width * .58, 0)
+      ..lineTo(size.width * .44, size.height * .24)
+      ..lineTo(size.width * .59, size.height * .40)
+      ..lineTo(size.width * .52, size.height * .59)
+      ..lineTo(size.width * .74, size.height)
+      ..moveTo(size.width, size.height * .28)
+      ..lineTo(size.width * .76, size.height * .37)
+      ..lineTo(size.width * .88, size.height * .58)
+      ..lineTo(size.width * .68, size.height * .73)
+      ..moveTo(0, size.height * .58)
+      ..lineTo(size.width * .24, size.height * .50)
+      ..lineTo(size.width * .39, size.height * .67);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FeedPlaceGridPainter oldDelegate) => false;
 }
 
 class _MemoryVisualPainter extends CustomPainter {
