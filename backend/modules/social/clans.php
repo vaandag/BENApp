@@ -136,12 +136,12 @@ function ben_dispatch_clan_routes(
         . " AND own.status IN ('active','pending'))";
       $params[] = $viewerId;
     }
-    $sql .= ' ORDER BY
+    $sql .= " ORDER BY
       CASE WHEN EXISTS (
         SELECT 1 FROM clan_members own
         WHERE own.clan_id=c.id AND own.user_id=? AND own.status='active'
       ) THEN 0 ELSE 1 END,
-      member_count DESC,c.created_at DESC LIMIT 100';
+      member_count DESC,c.created_at DESC LIMIT 100";
     $params[] = $viewerId;
 
     $statement = $pdo->prepare($sql);
