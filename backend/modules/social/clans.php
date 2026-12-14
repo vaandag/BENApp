@@ -97,6 +97,70 @@ function ben_clan_summary(PDO $pdo, int $clanId, int $viewerId): array {
   return $clan;
 }
 
+/**
+ * @return list<array<string,mixed>>
+ */
+function ben_clan_list(
+  PDO $pdo,
+  int $viewerId,
+  string $search = '',
+  string $scope = 'all'
+): array {
+  $search = trim($search);
+  if (strlen($search) > 80) $search = substr($search, 0, 80);
+  if (!in_array($scope, ['all', 'mine'], true)) $scope = 'all';
+
+  $sql = "SELECT c.id,c.name,c.description,c.category,c.join_policy,c.owner_id,
+                 c.created_at,u.username AS owner_username,u.avatar_url AS owner_avatar_url,
+                 (SELECT COUNT(*) FROM clan_members cm
+                  WHERE cm.clan_id=c.id AND cm.status='active') AS member_count,
+                 (SELECT cm.status FROM clan_members cm
+                  WHERE cm.clan_id=c.id AND cm.user_id=?) AS membership_status,
+                 (SELECT cm.role FROM clan_members cm
+                  WHERE cm.clan_id=c.id AND cm.user_id=?) AS membership_role
+          FROM clans c JOIN users u ON u.id=c.owner_id
+          WHERE c.status='active'
+            AND (?='' OR c.name LIKE ? OR c.description LIKE ? OR c.category LIKE ?)";
+  $params = [
+    $viewerId, $viewerId,
+    $search,
+    '%' . $search . '%',
+    '%' . $search . '%',
+    '%' . $search . '%',
+  ];
+  if ($scope === 'mine') {
+    $sql .= " AND EXISTS (
+      SELECT 1 FROM clan_members own
+      WHERE own.clan_id=c.id AND own.user_id=?
+        AND own.status IN ('active','pending'))";
+    $params[] = $viewerId;
+  }
+  $sql .= " ORDER BY
+    CASE WHEN EXISTS (
+      SELECT 1 FROM clan_members own
+      WHERE own.clan_id=c.id AND own.user_id=? AND own.status='active'
+    ) THEN 0 ELSE 1 END,
+    member_count DESC,c.created_at DESC LIMIT 100";
+  $params[] = $viewerId;
+
+  $statement = $pdo->prepare($sql);
+  $statement->execute($params);
+  $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+  foreach ($rows as &$row) {
+    foreach (['id', 'owner_id', 'member_count'] as $key) {
+      $row[$key] = (int)$row[$key];
+    }
+    $row['owner'] = [
+      'id' => $row['owner_id'],
+      'username' => $row['owner_username'],
+      'avatar_url' => $row['owner_avatar_url'],
+    ];
+    unset($row['owner_username'], $row['owner_avatar_url']);
+  }
+  unset($row);
+  return $rows;
+}
+
 function ben_dispatch_clan_routes(
   PDO $pdo,
   string $path,
@@ -106,60 +170,12 @@ function ben_dispatch_clan_routes(
 ): void {
   if ($path === 'clans' && $method === 'GET') {
     $viewerId = ben_require_user_id($pdo);
-    $search = trim((string)($query['q'] ?? ''));
-    if (strlen($search) > 80) $search = substr($search, 0, 80);
-    $scope = (string)($query['scope'] ?? 'all');
-    if (!in_array($scope, ['all', 'mine'], true)) $scope = 'all';
-
-    $sql = "SELECT c.id,c.name,c.description,c.category,c.join_policy,c.owner_id,
-                   c.created_at,u.username AS owner_username,u.avatar_url AS owner_avatar_url,
-                   (SELECT COUNT(*) FROM clan_members cm
-                    WHERE cm.clan_id=c.id AND cm.status='active') AS member_count,
-                   (SELECT cm.status FROM clan_members cm
-                    WHERE cm.clan_id=c.id AND cm.user_id=?) AS membership_status,
-                   (SELECT cm.role FROM clan_members cm
-                    WHERE cm.clan_id=c.id AND cm.user_id=?) AS membership_role
-            FROM clans c JOIN users u ON u.id=c.owner_id
-            WHERE c.status='active'
-              AND (?='' OR c.name LIKE ? OR c.description LIKE ? OR c.category LIKE ?)";
-    $params = [
-      $viewerId, $viewerId,
-      $search,
-      '%' . $search . '%',
-      '%' . $search . '%',
-      '%' . $search . '%',
-    ];
-    if ($scope === 'mine') {
-      $sql .= " AND EXISTS (
-        SELECT 1 FROM clan_members own
-        WHERE own.clan_id=c.id AND own.user_id=?"
-        . " AND own.status IN ('active','pending'))";
-      $params[] = $viewerId;
-    }
-    $sql .= " ORDER BY
-      CASE WHEN EXISTS (
-        SELECT 1 FROM clan_members own
-        WHERE own.clan_id=c.id AND own.user_id=? AND own.status='active'
-      ) THEN 0 ELSE 1 END,
-      member_count DESC,c.created_at DESC LIMIT 100";
-    $params[] = $viewerId;
-
-    $statement = $pdo->prepare($sql);
-    $statement->execute($params);
-    $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($rows as &$row) {
-      foreach (['id', 'owner_id', 'member_count'] as $key) {
-        $row[$key] = (int)$row[$key];
-      }
-      $row['owner'] = [
-        'id' => $row['owner_id'],
-        'username' => $row['owner_username'],
-        'avatar_url' => $row['owner_avatar_url'],
-      ];
-      unset($row['owner_username'], $row['owner_avatar_url']);
-    }
-    unset($row);
-    ben_json($rows);
+    ben_json(ben_clan_list(
+      $pdo,
+      $viewerId,
+      (string)($query['q'] ?? ''),
+      (string)($query['scope'] ?? 'all')
+    ));
   }
 
   if ($path === 'clans' && $method === 'POST') {
