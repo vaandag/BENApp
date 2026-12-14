@@ -102,8 +102,9 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       });
     }
 
-    VideoPlayerController? nextController;
+    VideoPlayerController? createdController;
     try {
+      late final VideoPlayerController nextController;
       final file = File(source);
       if (await file.exists()) {
         nextController = VideoPlayerController.file(file);
@@ -116,6 +117,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
         );
       }
 
+      createdController = nextController;
       await nextController.initialize();
       await nextController.setLooping(true);
       if (!mounted) {
@@ -137,7 +139,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       await nextController.play();
       if (mounted) setState(() {});
     } catch (_) {
-      await nextController?.dispose();
+      await createdController?.dispose();
       if (mounted) {
         setState(() {
           _video = null;
