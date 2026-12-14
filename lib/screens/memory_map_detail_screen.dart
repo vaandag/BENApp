@@ -180,6 +180,7 @@ class _MemoryMapDetailScreenState
     final previousVideoPath = _memory.video ?? _memory.mediaUrl;
     final nextVideoPath = memory.video ?? memory.mediaUrl;
     final videoChanged = previousVideoPath != nextVideoPath;
+    final previousController = _videoController;
     setState(() {
       _memory = memory;
       if (videoChanged) {
@@ -189,8 +190,7 @@ class _MemoryMapDetailScreenState
       }
     });
     if (videoChanged) {
-      final previous = _videoController;
-      unawaited(previous?.dispose());
+      unawaited(previousController?.dispose());
       if (memory.type == MemoryType.video) {
         unawaited(_prepareVideo());
       }
