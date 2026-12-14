@@ -25,6 +25,7 @@ import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../widgets/ben_text_card_frame.dart';
 import '../widgets/ben_memory_action_bar.dart';
+import '../widgets/ben_social_icons.dart';
 import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
@@ -834,24 +835,27 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                               repository: widget.trustRepository,
                             );
                             break;
+                          case 'pin':
+                            _togglePin();
+                            break;
                         }
                       },
                       itemBuilder: (_) => [
-                        if (_canManageMemory)
-                          const PopupMenuItem(
-                            value: 'edit',
-                            child: Text('Anıyı düzenle', style: TextStyle(color: Colors.white)),
+                        if (_isServerMemory || _canManageMemory)
+                          PopupMenuItem(
+                            value: 'pin',
+                            child: Row(children: [
+                              BENPinIcon(size:17,color:BenTokens.cyanBright),
+                              const SizedBox(width:9),
+                              Text(_pinned?'Sabitlemeyi kaldır':'Sabitle',style:const TextStyle(color:Colors.white)),
+                            ]),
                           ),
                         if (_canManageMemory)
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Anıyı sil', style: TextStyle(color: Colors.redAccent)),
-                          ),
-                        if (!_canManageMemory && int.tryParse(memory.id) != null)
-                          const PopupMenuItem(
-                            value: 'report',
-                            child: Text('Anıyı şikâyet et', style: TextStyle(color: Colors.white)),
-                          ),
+                          const PopupMenuItem(value:'edit',child:Text('Anıyı düzenle',style:TextStyle(color:Colors.white))),
+                        if (_canManageMemory)
+                          const PopupMenuItem(value:'delete',child:Text('Anıyı sil',style:TextStyle(color:Colors.redAccent))),
+                        if (!_canManageMemory && _isServerMemory)
+                          const PopupMenuItem(value:'report',child:Text('Anıyı şikâyet et',style:TextStyle(color:Colors.white))),
                       ],
                     ),
                   _GlassAction(icon: Icons.ios_share_rounded, onTap: _share),
@@ -865,12 +869,10 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                 const SizedBox(height: 14),
                 BENMemoryActionBar(
                   liked: _liked,
-                  pinned: _pinned,
                   likeCount: memory.likesCount,
                   commentCount: memory.commentsCount,
                   onLike: _toggleLike,
                   onComment: _openComments,
-                  onPin: _togglePin,
                   onShare: _share,
                 ),
               ]),

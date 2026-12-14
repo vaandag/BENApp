@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_social_icons.dart';
 import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
 import '../features/world/domain/world_location.dart';
@@ -3121,7 +3122,7 @@ class _WorldPlaceSearchPanel extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.search_rounded, color: Color(0xFF5BE7DE), size: 19),
+              const BENSearchIcon(size:19,color:Color(0xFFEAF8F6),accentColor:Color(0xFF5BE7DE)),
               const SizedBox(width: 9),
               Expanded(
                 child: TextField(

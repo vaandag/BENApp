@@ -17,6 +17,7 @@ import '../widgets/memory_menu.dart';
 import '../widgets/ben_nav_icons.dart';
 import '../widgets/ben_brand_header.dart';
 import '../widgets/ben_header_action.dart';
+import '../widgets/ben_social_icons.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'user_search_screen.dart';
 import 'live_viewer_screen.dart';
@@ -1125,7 +1126,7 @@ class _MainScreenState
               children: [
                 if (_selectedIndex == 1 && _mapSearchActive) ...[
                   const SizedBox(width: 8),
-                  const Icon(Icons.search_rounded, color: BenTokens.cyan, size: 20),
+                  const BENSearchIcon(size:20,color:BenTokens.white,accentColor:BenTokens.cyan),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(

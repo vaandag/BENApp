@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../widgets/ben_text_share_card.dart';
 import '../widgets/ben_text_card_frame.dart';
 import '../widgets/ben_memory_action_bar.dart';
+import '../widgets/ben_social_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -1604,48 +1605,39 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                             ),
                           ),
                         ),
-                        if (widget.canManage) ...[
+                        if (widget.canManage || widget.item.memory != null) ...[
                           const SizedBox(width: 3),
                           PopupMenuButton<String>(
                             tooltip: 'Gönderi seçenekleri',
                             padding: EdgeInsets.zero,
                             iconSize: 20,
                             color: BenTokens.panel,
-                            icon: const Icon(
-                              Icons.more_horiz_rounded,
-                              color: Colors.white,
-                            ),
+                            icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
                             onSelected: (value) {
-                              if (value == 'edit') {
+                              if (value == 'pin') {
+                                widget.onSave();
+                              } else if (value == 'edit' && widget.canManage) {
                                 widget.onEdit();
-                              } else if (value == 'delete') {
+                              } else if (value == 'delete' && widget.canManage) {
                                 widget.onDelete();
                               }
                             },
-                            itemBuilder: (_) => const [
+                            itemBuilder: (_) => <PopupMenuEntry<String>>[
                               PopupMenuItem<String>(
-                                value: 'edit',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.edit_outlined, size: 18),
-                                    SizedBox(width: 9),
-                                    Text('Düzenle'),
-                                  ],
-                                ),
+                                value: 'pin',
+                                child: Row(children: [
+                                  BENPinIcon(size:17,color:BenTokens.cyanBright),
+                                  const SizedBox(width:9),
+                                  Text(widget.saved?'Sabitlemeyi kaldır':'Sabitle'),
+                                ]),
                               ),
-                              PopupMenuItem<String>(
-                                value: 'delete',
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 18,
-                                      color: BenTokens.danger,
-                                    ),
-                                    SizedBox(width: 9),
-                                    Text('Sil'),
-                                  ],
-                                ),
+                              if(widget.canManage) const PopupMenuItem<String>(
+                                value:'edit',
+                                child:Row(children:[Icon(Icons.edit_outlined,size:18),SizedBox(width:9),Text('Düzenle')]),
+                              ),
+                              if(widget.canManage) const PopupMenuItem<String>(
+                                value:'delete',
+                                child:Row(children:[Icon(Icons.delete_outline_rounded,size:18,color:BenTokens.danger),SizedBox(width:9),Text('Sil')]),
                               ),
                             ],
                           ),
@@ -1681,13 +1673,11 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
               padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
               child: BENMemoryActionBar(
                 liked: widget.liked,
-                pinned: widget.saved,
                 commentsOpen: _commentsOpen,
                 likeCount: likeCount,
                 commentCount: commentCount,
                 onLike: widget.onLike,
                 onComment: _toggleComments,
-                onPin: widget.onSave,
                 onShare: widget.onShare,
                 onMap: widget.onOpenMap,
               ),

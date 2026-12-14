@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../features/media/domain/media_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_social_icons.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/intelligence/domain/discovery_search_service.dart';
 import '../features/social/domain/social_repository_contract.dart';
@@ -126,7 +127,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 onChanged: _onQueryChanged,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const Padding(padding:EdgeInsets.all(12),child:BENSearchIcon(size:20,color:BenTokens.muted,accentColor:BenTokens.cyan)),
                   hintText: 'Kişi, anı veya #etiket ara',
                   suffixIcon: _query.isEmpty
                       ? null
