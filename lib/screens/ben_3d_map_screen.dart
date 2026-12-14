@@ -3998,18 +3998,6 @@ class _MapPinLegend extends StatelessWidget {
       );
 }
 
-class _LegendDot extends StatelessWidget {
-  final Color color;
-  const _LegendDot({required this.color});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 7,
-        height: 7,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
-}
-
 class _GlassButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
