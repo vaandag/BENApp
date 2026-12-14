@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:benapp/core/network/api_client.dart';
+import 'package:benapp/core/input/utf8_byte_limit_formatter.dart';
 import 'package:benapp/features/messages/data/api_connect_repository.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -268,6 +270,31 @@ void main() {
     } finally {
       await api.close();
     }
+  });
+
+  test('UTF-8 byte limit formatter matches the direct-message API contract', () {
+    const formatter = Utf8ByteLimitFormatter(8);
+    const empty = TextEditingValue();
+
+    const asciiAtLimit = TextEditingValue(text: '12345678');
+    expect(formatter.formatEditUpdate(empty, asciiAtLimit), asciiAtLimit);
+
+    // Four Turkish characters use eight UTF-8 bytes, even though the Dart
+    // string contains only four characters.
+    const turkishAtLimit = TextEditingValue(text: 'şşşş');
+    expect(formatter.formatEditUpdate(empty, turkishAtLimit), turkishAtLimit);
+
+    // Two emoji use exactly eight UTF-8 bytes and must remain valid.
+    const emojiAtLimit = TextEditingValue(text: '😀😀');
+    expect(formatter.formatEditUpdate(empty, emojiAtLimit), emojiAtLimit);
+
+    // A valid existing draft is kept intact when the next edit exceeds the
+    // byte budget; users do not lose their previously entered message.
+    const oversized = TextEditingValue(text: 'şşşş😀');
+    expect(
+      formatter.formatEditUpdate(turkishAtLimit, oversized),
+      turkishAtLimit,
+    );
   });
 
   test('regional chat uses the Connect room message routes', () async {
