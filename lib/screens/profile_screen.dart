@@ -2398,6 +2398,9 @@ class _MemoryTypeSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = storyCount + permanentCount;
+    final storyRatio = total == 0 ? 0.0 : storyCount / total;
+    final storyPercent = total == 0 ? 0 : (storyRatio * 100).round();
+    final permanentPercent = total == 0 ? 0 : 100 - storyPercent;
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
@@ -2439,6 +2442,55 @@ class _MemoryTypeSummary extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            label: total == 0
+                ? 'Henüz arşiv içeriği yok'
+                : 'Arşiv dağılımı: Story yüzde $storyPercent, Kalıcı Anı yüzde $permanentPercent',
+            child: ExcludeSemantics(
+              child: Container(
+                height: 8,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: BenTokens.ink.withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: BenTokens.white.withValues(alpha: .06)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: storyRatio,
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [BenTokens.cyan, BenTokens.cyanBright],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              Container(width: 6, height: 6, decoration: const BoxDecoration(color: BenTokens.cyan, shape: BoxShape.circle)),
+              const SizedBox(width: 5),
+              Text(
+                'Story $storyPercent%',
+                style: const TextStyle(color: BenTokens.cyanSoft, fontSize: 9, fontWeight: FontWeight.w800),
+              ),
+              const Spacer(),
+              Text(
+                'Kalıcı Anı $permanentPercent%',
+                style: const TextStyle(color: BenTokens.gold, fontSize: 9, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(width: 5),
+              Container(width: 6, height: 6, decoration: const BoxDecoration(color: BenTokens.gold, shape: BoxShape.circle)),
             ],
           ),
           const SizedBox(height: 11),
