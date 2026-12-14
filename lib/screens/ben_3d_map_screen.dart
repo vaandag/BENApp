@@ -3652,19 +3652,10 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                               decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(8)),
                             ),
                           ),
-                          const SizedBox(height: 9),
+                          const SizedBox(height: 3),
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              const Icon(Icons.public_rounded, color: BenTokens.cyan, size: 19),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  widget.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w900),
-                                ),
-                              ),
                               Text(
                                 '${_index + 1} / ${widget.totalCount > 0 ? widget.totalCount : widget.memories.length}',
                                 style: const TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.w800),
@@ -3682,7 +3673,7 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 4),
                           Expanded(
                             child: PageView.builder(
                               controller: _pageController,
@@ -4001,13 +3992,7 @@ class _MapPinLegend extends StatelessWidget {
               ),
               const SizedBox(width: 10),
             ],
-            const _LegendDot(color: BenTokens.gold),
-            SizedBox(width: 5),
-            Text('BEN', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .35)),
-            SizedBox(width: 11),
-            _LegendDot(color: BenTokens.cyan),
-            SizedBox(width: 5),
-            Text('DÜNYA', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .35)),
+
           ],
         ),
       );
