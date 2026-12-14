@@ -79,12 +79,13 @@ class _MemoryMapDetailScreenState
       _videoLoading = true;
       _videoFailed = false;
     });
-    VideoPlayerController? controller;
+    VideoPlayerController? createdController;
     try {
       final file = File(videoPath);
-      controller = await file.exists()
+      final controller = await file.exists()
           ? VideoPlayerController.file(file)
           : _networkVideoController(videoPath);
+      createdController = controller;
 
       await controller.initialize();
       await controller.setLooping(true);
@@ -104,7 +105,7 @@ class _MemoryMapDetailScreenState
       // The preview widget is now attached before playback starts.
       await controller.play();
     } catch (_) {
-      await controller?.dispose();
+      await createdController?.dispose();
       if (mounted) {
         setState(() {
           _videoController = null;
