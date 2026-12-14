@@ -39,6 +39,7 @@ abstract interface class SocialRepositoryContract {
   Future<Map<String, dynamic>> joinClan(int clanId);
 
   Future<void> leaveClan(int clanId);
+  Future<void> closeClan(int clanId);
 
   Future<List<Map<String, dynamic>>> listClanMessages(int clanId);
 
@@ -58,6 +59,11 @@ abstract interface class SocialRepositoryContract {
   Future<void> removeClanMember({
     required int clanId,
     required int userId,
+  });
+  Future<void> setClanMemberRole({
+    required int clanId,
+    required int userId,
+    required String role,
   });
 
 
