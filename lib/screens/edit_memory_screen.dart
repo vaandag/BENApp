@@ -10,11 +10,13 @@ import '../features/memories/domain/text_card_style.dart';
 class EditMemoryScreen extends StatefulWidget {
   final Memory memory;
   final MemoryRepositoryContract memoryRepository;
+  final bool forceLocal;
 
   const EditMemoryScreen({
     super.key,
     required this.memory,
     required this.memoryRepository,
+    this.forceLocal = false,
   });
 
   @override
@@ -73,14 +75,14 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
       title: title,
       text: body,
       tags: tags,
-      privacy: _privacy,
+      privacy: widget.memory.isJournalEntry ? 'private' : _privacy,
       textCardStyle: _textCardStyle,
       updatedAt: DateTime.now(),
     );
 
     try {
       final id = int.tryParse(widget.memory.id);
-      final isServerMemory = widget.memory.ownerId != null && id != null;
+      final isServerMemory = !widget.forceLocal && widget.memory.ownerId != null && id != null;
       if (isServerMemory) {
         await widget.memoryRepository.update(updated);
       } else {
@@ -110,7 +112,7 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Anıyı düzenle'),
+        title: Text(widget.memory.isJournalEntry ? 'Günlük kaydını düzenle' : 'Anıyı düzenle'),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
@@ -130,7 +132,7 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
           children: [
-            Container(
+            if (!widget.memory.isJournalEntry) Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: dark ? BenTokens.panel : Colors.white,
@@ -180,7 +182,7 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  if (widget.memory.type == MemoryType.text) ...[
+                  if (widget.memory.type == MemoryType.text && !widget.memory.isJournalEntry) ...[
                     const SizedBox(height: 14),
                     const Text('YAZI KARTI TEMASI', style: TextStyle(color: BenTokens.cyan, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 8),
@@ -269,7 +271,9 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Medya, konum ve Story süresi korunur. Bu ekranda yalnızca yazı, etiket ve gizlilik bilgileri değişir.',
+              widget.memory.isJournalEntry
+                  ? 'Günlük kaydı yalnızca sana özeldir. Başlık, metin ve etiketlerini düzenleyebilirsin.'
+                  : 'Medya, konum ve Story süresi korunur. Bu ekranda yalnızca yazı, etiket ve gizlilik bilgileri değişir.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: .55),

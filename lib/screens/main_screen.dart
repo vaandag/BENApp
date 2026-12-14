@@ -22,6 +22,8 @@ import 'user_search_screen.dart';
 import 'live_viewer_screen.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'create_memory_screen.dart';
+import 'edit_memory_screen.dart';
+import 'journal_screen.dart';
 import 'home_screen.dart';
 import 'ben_3d_map_screen.dart';
 import 'profile_screen.dart';
@@ -337,6 +339,7 @@ class _MainScreenState
       final activeUserId = _activeUserId;
       final pendingLocal = local.where(
         (memory) =>
+            !memory.isJournalEntry &&
             activeUserId != null &&
             memory.ownerId == activeUserId &&
             pendingIds.contains(memory.id),
@@ -367,7 +370,7 @@ class _MainScreenState
       final local = await _repository.getAll();
       if (!mounted) return;
       setState(() {
-        _memories = local.where((m) => !m.isExpired).toList();
+        _memories = local.where((m) => !m.isExpired && !m.isJournalEntry).toList();
         _connectionMemories = const [];
         _loadingMemories = false;
       });
@@ -394,6 +397,7 @@ class _MainScreenState
       final activeUserId = _activeUserId;
       final pendingLocal = local.where(
         (memory) =>
+            !memory.isJournalEntry &&
             activeUserId != null &&
             memory.ownerId == activeUserId &&
             pendingIds.contains(memory.id),
@@ -421,7 +425,7 @@ class _MainScreenState
       final local = await _repository.getAll();
       if (mounted) {
         setState(() {
-          _memories = local.where((m) => !m.isExpired).toList();
+          _memories = local.where((m) => !m.isExpired && !m.isJournalEntry).toList();
         });
         unawaited(_syncPendingMemories());
       }
@@ -640,6 +644,22 @@ class _MainScreenState
 
   Future<void> _handleMemoryAction(MemoryMenuSelection selection) async {
     final action = selection.action;
+    if (action == MemoryAction.journal) {
+      final userId = _activeUserId;
+      if (userId == null) {
+        _showMessage('Günlüğünü kullanmak için yeniden giriş yapmalısın.');
+        return;
+      }
+      await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => JournalScreen(
+        userId: userId,
+        memoryRepository: _phpRepository,
+        localRepository: _repository,
+        onCreateEntry: _createJournalEntry,
+        onEditEntry: _editJournalEntry,
+        onDeleteEntry: _deleteMemory,
+      )));
+      return;
+    }
     if (action == MemoryAction.live) {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(
           connect: widget.dependencies.connect,
@@ -654,6 +674,7 @@ class _MainScreenState
       MemoryAction.video => MemoryActionType.video,
       MemoryAction.music => MemoryActionType.music,
       MemoryAction.location => MemoryActionType.location,
+      MemoryAction.journal => MemoryActionType.text,
       MemoryAction.live => MemoryActionType.text,
     };
     final memory = await Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => CreateMemoryScreen(
@@ -701,6 +722,43 @@ class _MainScreenState
     // Do not make the user wait on the network. The account-scoped queue owns
     // the upload and automatically retries after a connection returns.
     unawaited(_syncPendingMemories(feedbackId: ownedMemory.id));
+  }
+
+  Future<Memory?> _createJournalEntry() async {
+    final userId = _activeUserId;
+    if (userId == null) {
+      _showMessage('Günlük kaydetmek için yeniden giriş yapmalısın.');
+      return null;
+    }
+    final memory = await Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => CreateMemoryScreen(
+      initialType: MemoryActionType.text,
+      initialPostType: 'memory',
+      journalMode: true,
+    )));
+    if (memory == null || !mounted || _activeUserId != userId) return null;
+    final owned = memory.copyWith(
+      ownerId: userId,
+      ownerUsername: AuthService.currentUser?.username,
+      privacy: 'private',
+      entryFormat: 'journal',
+    );
+    await _repository.remove(owned.id);
+    await _repository.add(owned);
+    await _pendingMemorySync.add(owned.id, userId: userId);
+    unawaited(_syncPendingMemories(feedbackId: owned.id));
+    return owned;
+  }
+
+  Future<Memory?> _editJournalEntry(Memory memory) async {
+    final userId = _activeUserId;
+    if (userId == null || memory.ownerId != userId) return null;
+    final pendingIds = await _pendingMemorySync.ids(userId: userId);
+    if (!mounted) return null;
+    return Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => EditMemoryScreen(
+      memory: memory,
+      memoryRepository: _phpRepository,
+      forceLocal: pendingIds.contains(memory.id),
+    )));
   }
 
   Future<bool> _deleteMemory(Memory memory) async {

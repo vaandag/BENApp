@@ -18,12 +18,14 @@ class CreateMemoryScreen extends StatefulWidget {
   final MemoryActionType initialType;
   final String? initialPostType;
   final MediaCaptureContract? mediaCapture;
+  final bool journalMode;
 
   const CreateMemoryScreen({
     super.key,
     this.initialType = MemoryActionType.text,
     this.initialPostType,
     this.mediaCapture,
+    this.journalMode = false,
   });
 
   @override
@@ -73,6 +75,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   }
 
   Future<void> _recoverLostMedia() async {
+    if (widget.journalMode) return;
     try {
       final recovered = await _media.retrieveLostMedia();
       if (!mounted || recovered == null || _file != null) return;
@@ -100,7 +103,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   }
 
   Future<void> _autoAttachLocation() async {
-    if (!mounted || _latLng != null) return;
+    if (widget.journalMode || !mounted || _latLng != null) return;
     setState(() => _locationLoading = true);
     final result = await _location.getCurrent(context, showFeedback: false);
     if (!mounted) return;
@@ -188,16 +191,16 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       _snack('En fazla 12 etiket ekleyebilirsin. Etiketler 32 karakteri geçmemeli.');
       return;
     }
-    final choice = widget.initialPostType ?? await _showPublishTypeChooser();
+    final choice = widget.journalMode ? 'memory' : widget.initialPostType ?? await _showPublishTypeChooser();
     if (!mounted || choice == null) return;
     setState(() => _busy = true);
     final title = _title.text.trim().isEmpty ? null : _title.text.trim();
     final description = _body.text.trim().isEmpty ? null : _body.text.trim();
     final isStory = choice == 'story';
     final expiresAt = isStory ? DateTime.now().add(const Duration(hours: 24)) : null;
-    final privacy = _privacy == 'Takipçiler' ? 'followers' : _privacy == 'Sadece BEN' ? 'private' : 'public';
+    final privacy = widget.journalMode ? 'private' : _privacy == 'Takipçiler' ? 'followers' : _privacy == 'Sadece BEN' ? 'private' : 'public';
     final memory = switch (_type) {
-      MemoryActionType.text => Memory.text(text: _body.text.trim(), location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt, textCardStyle: _textCardStyle),
+      MemoryActionType.text => Memory.text(text: _body.text.trim(), location: widget.journalMode ? null : _latLng, locationAccuracy: widget.journalMode ? null : _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt, textCardStyle: _textCardStyle, entryFormat: widget.journalMode ? 'journal' : 'post'),
       MemoryActionType.photo => Memory.photo(photo: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
       MemoryActionType.video => Memory.video(video: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
       MemoryActionType.music => Memory.music(music: _file!.path, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
@@ -293,7 +296,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
         surfaceTintColor: Colors.transparent,
         titleSpacing: 8,
         title: Text(
-          widget.initialPostType == 'story'
+          widget.journalMode ? 'Yeni günlük kaydı' : widget.initialPostType == 'story'
               ? 'Story · ${_contentSpec.name}'
               : widget.initialPostType == 'memory'
                   ? '${_contentSpec.name} anısı'
@@ -344,7 +347,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _contentSpec.composerHeading,
+                        widget.journalMode ? 'BEN Günlük' : _contentSpec.composerHeading,
                         style: const TextStyle(
                           fontSize: 21,
                           fontWeight: FontWeight.w800,
@@ -353,7 +356,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        _contentSpec.composerDescription,
+                        widget.journalMode ? 'Yalnızca senin görebileceğin uzun yazılı anı.' : _contentSpec.composerDescription,
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.35,
@@ -369,7 +372,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
               ],
             ),
           ),
-          _typeSelector(),
+          if (!widget.journalMode) _typeSelector(),
           const SizedBox(height: 16),
           if (_contentSpec.requiresMedia) ...[
             _mediaPreview(),
@@ -387,8 +390,9 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _body,
-            minLines: _type == MemoryActionType.text ? 6 : 3,
-            maxLines: 10,
+            minLines: widget.journalMode ? 10 : _type == MemoryActionType.text ? 6 : 3,
+            maxLines: widget.journalMode ? 20 : 10,
+            maxLength: widget.journalMode ? 10000 : null,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) {
               if (mounted) setState(() {});
@@ -398,7 +402,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
               hintText: _contentSpec.bodyHint,
             ),
           ),
-          if (_type == MemoryActionType.text) ...[
+          if (_type == MemoryActionType.text && !widget.journalMode) ...[
             const SizedBox(height: 14),
             _textCardStylePicker(),
             const SizedBox(height: 10),
@@ -416,7 +420,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          _optionTile(
+          if (!widget.journalMode) _optionTile(
             Icons.location_on_rounded,
             _contentSpec.requiresLocation ? 'Konum (gerekli)' : 'Konum ekle',
             _locationLoading
@@ -428,8 +432,17 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                     : 'İstersen bu anıyı haritada da gösterebilirsin.',
             _addLocation,
           ),
-          const SizedBox(height: 10),
-          _optionTile(Icons.lock_outline_rounded, 'Gizlilik', _privacy, _privacyPicker),
+          if (!widget.journalMode) ...[
+            const SizedBox(height: 10),
+            _optionTile(Icons.lock_outline_rounded, 'Gizlilik', _privacy, _privacyPicker),
+          ] else ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: BenTokens.cyan.withValues(alpha: .09), borderRadius: BorderRadius.circular(18), border: Border.all(color: BenTokens.cyan.withValues(alpha: .22))),
+              child: const Row(children: [Icon(Icons.lock_rounded, color: BenTokens.cyan), SizedBox(width: 10), Expanded(child: Text('Bu kayıt yalnızca senin Günlük alanında saklanır; akışta ve haritada paylaşılmaz.', style: TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w700)))]),
+            ),
+          ],
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(16),
@@ -438,7 +451,9 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
               const Icon(Icons.auto_awesome_rounded, color: BenTokens.cyan),
               const SizedBox(width: 12),
               Expanded(child: Text(
-                widget.initialPostType == 'story'
+                widget.journalMode
+                    ? 'Günlük kayıtları paylaşım değildir. Yalnızca senin hesabında saklanır.'
+                    : widget.initialPostType == 'story'
                     ? 'Bu An 24 saat boyunca görünür, sonra otomatik kaybolur.'
                     : widget.initialPostType == 'memory'
                         ? 'Bu Anı profilinde ve konumunda kalıcı olarak saklanır.'
