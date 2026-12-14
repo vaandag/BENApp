@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/search.php';
+require_once __DIR__ . '/clans.php';
 require_once __DIR__ . '/../trust/moderation.php';
 
 /**
@@ -17,7 +18,8 @@ function ben_dispatch_social_routes(
   array $input,
   array $query
 ): void {
-if ($path === 'users/profile' && $method === 'POST') {
+  ben_dispatch_clan_routes($pdo, $path, $method, $input, $query);
+  if ($path === 'users/profile' && $method === 'POST') {
     $uid=ben_require_user_id($pdo); $username=trim((string)($input['username']??'')); $bio=trim((string)($input['bio']??'')); $avatar=trim((string)($input['avatar_url']??'')); $bioFont=trim((string)($input['bio_font']??'default')); $bioColor=(int)($input['bio_color']??12307199);
     if ($uid<=0 || strlen($username)<3) { http_response_code(422); echo json_encode(['ok'=>false,'message'=>'Geçerli kullanıcı adı gerekli.']); exit; }
     try { $st=$pdo->prepare('UPDATE users SET username=?, bio=?, avatar_url=?, bio_font=?, bio_color=? WHERE id=?'); $st->execute([$username,$bio,$avatar,$bioFont,$bioColor,$uid]); } catch (Throwable $e) { http_response_code(409); echo json_encode(['ok'=>false,'message'=>'Kullanıcı adı kullanılıyor.']); exit; }
