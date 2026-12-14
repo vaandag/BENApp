@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 
 import '../models/memory.dart';
 import '../core/theme/app_tokens.dart';
+import '../features/memories/domain/text_card_style.dart';
 
 class MemoryCard extends StatelessWidget {
   final Memory memory;
@@ -172,9 +173,7 @@ class MemoryCard extends StatelessWidget {
     if (memory.hasMusic) return _MusicMemoryPreview(memory: memory);
 
     if (memory.hasText) {
-      return _TextMemoryPreview(
-        text: memory.text!,
-      );
+      return _TextMemoryPreview(memory: memory);
     }
 
     if (memory.type ==
@@ -420,7 +419,7 @@ class _VideoPreviewState
                 height: 60,
                 decoration:
                     const BoxDecoration(
-                  color: BenTokens.gold,
+                  color: BenTokens.cyan,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -457,14 +456,14 @@ class _VideoPreviewState
                   Icon(
                     Icons
                         .videocam_outlined,
-                    color: Colors.white,
+                    color: BenTokens.cyan,
                     size: 15,
                   ),
                   SizedBox(width: 5),
                   Text(
                     'Video',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: BenTokens.white,
                       fontSize: 11,
                       fontWeight:
                           FontWeight.w700,
@@ -755,56 +754,103 @@ class _MusicWaveformPainter extends CustomPainter {
 // TEXT PREVIEW
 // ======================================================
 
-class _TextMemoryPreview
-    extends StatelessWidget {
-  final String text;
+class _TextMemoryPreview extends StatelessWidget {
+  const _TextMemoryPreview({required this.memory});
 
-  const _TextMemoryPreview({
-    required this.text,
-  });
+  final Memory memory;
 
   @override
   Widget build(BuildContext context) {
+    final style = MemoryTextCardStyle.fromKey(memory.textCardStyle);
+    final title = memory.title?.trim() ?? '';
+    final body = (memory.text ?? '').trim();
+
     return Container(
       width: double.infinity,
-      constraints:
-          const BoxConstraints(
-        minHeight: 190,
-      ),
-      padding:
-          const EdgeInsets.fromLTRB(
-        22,
-        20,
-        22,
-        22,
-      ),
+      constraints: const BoxConstraints(minHeight: 190),
+      padding: const EdgeInsets.fromLTRB(19, 17, 19, 19),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? BenTokens.panel2
-            : BenTokens.paper,
+        color: style.background,
+        border: Border.all(color: style.divider),
       ),
       child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.format_quote_rounded,
-            size: 30,
-            color: BenTokens.gold,
+          Row(
+            children: [
+              Container(
+                width: 27,
+                height: 27,
+                decoration: BoxDecoration(
+                  color: style.avatarBackground,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.format_quote_rounded, color: style.accent, size: 17),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'BEN  ·  YAZI',
+                  style: TextStyle(
+                    color: style.accent,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.15,
+                  ),
+                ),
+              ),
+              Icon(Icons.auto_awesome_rounded, color: style.accent, size: 15),
+            ],
           ),
-          const SizedBox(height: 20),
-          Text(
-            text,
-            maxLines: 6,
-            overflow:
-                TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 19,
-              height: 1.42,
-              fontWeight: FontWeight.w500,
-              letterSpacing: -0.2,
-              color: Theme.of(context).colorScheme.onSurface,
+          if (title.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: style.foreground,
+                fontSize: 16,
+                height: 1.18,
+                fontWeight: FontWeight.w900,
+              ),
             ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            body,
+            maxLines: title.isEmpty ? 6 : 4,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              height: 1.42,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -.15,
+              color: style.foreground,
+            ),
+          ),
+          const Spacer(),
+          const SizedBox(height: 14),
+          Container(height: 1, color: style.divider),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.favorite_border_rounded, color: style.foreground.withValues(alpha: .62), size: 15),
+              const SizedBox(width: 13),
+              Icon(Icons.chat_bubble_outline_rounded, color: style.foreground.withValues(alpha: .62), size: 15),
+              const SizedBox(width: 13),
+              Icon(Icons.ios_share_rounded, color: style.foreground.withValues(alpha: .62), size: 15),
+              const Spacer(),
+              Text(
+                style.label.toUpperCase(),
+                style: TextStyle(
+                  color: style.accent,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .65,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -812,66 +858,112 @@ class _TextMemoryPreview
   }
 }
 
-
 // ======================================================
 // LOCATION PREVIEW
 // ======================================================
 
-class _LocationPreview
-    extends StatelessWidget {
-  final Memory memory;
+class _LocationPreview extends StatelessWidget {
+  const _LocationPreview({required this.memory});
 
-  const _LocationPreview({
-    required this.memory,
-  });
+  final Memory memory;
 
   @override
   Widget build(BuildContext context) {
+    final title = memory.title?.trim().isNotEmpty == true
+        ? memory.title!.trim()
+        : 'Bir yerde bıraktığın anı';
+    final description = (memory.description ?? '').trim();
     return Container(
       width: double.infinity,
       height: 190,
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? BenTokens.panel2
-            : BenTokens.paper,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 15),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF102D32), Color(0xFF101B29), Color(0xFF0B121C)],
+        ),
       ),
-      child: Center(
-        child: Column(
-          mainAxisAlignment:
-              MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: const BoxDecoration(
-                color: BenTokens.gold,
-                shape: BoxShape.circle,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -4,
+            top: -18,
+            child: Icon(Icons.explore_rounded, size: 118, color: BenTokens.cyan.withValues(alpha: .055)),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.place_rounded, color: BenTokens.cyan, size: 15),
+                  SizedBox(width: 6),
+                  Text(
+                    'BEN PLACES',
+                    style: TextStyle(
+                      color: BenTokens.cyan,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.35,
+                    ),
+                  ),
+                ],
               ),
-              child: const Icon(
-                Icons.location_on_rounded,
-                size: 29,
-                color: BenTokens.ink,
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (memory.hasLocation)
+              const Spacer(),
               Text(
-                '${memory.latitude!.toStringAsFixed(5)}, '
-                '${memory.longitude!.toStringAsFixed(5)}',
-                style:
-                    const TextStyle(
-                  fontSize: 12,
-                  fontWeight:
-                      FontWeight.w600,
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: BenTokens.white,
+                  fontSize: 19,
+                  height: 1.13,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
-          ],
-        ),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Text(
+                  description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: BenTokens.muted, fontSize: 10),
+                ),
+              ],
+              const SizedBox(height: 9),
+              if (memory.hasLocation)
+                Row(
+                  children: [
+                    const Icon(Icons.my_location_rounded, color: BenTokens.cyan, size: 12),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        '${memory.latitude!.toStringAsFixed(4)}, ${memory.longitude!.toStringAsFixed(4)}',
+                        style: const TextStyle(
+                          color: Color(0xFFB4CDD0),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'KONUM ANI',
+                      style: TextStyle(
+                        color: BenTokens.cyan,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .8,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
-
 
 // ======================================================
 // TYPE ICON
