@@ -212,7 +212,7 @@ void main() {
         throwsArgumentError,
       );
       await expectLater(
-        repository.sendClanMessage(clanId: 3, body: 'x' * 1001),
+        repository.sendClanMessage(clanId: 3, body: List<String>.filled(1001, 'x').join()),
         throwsArgumentError,
       );
     } finally {
