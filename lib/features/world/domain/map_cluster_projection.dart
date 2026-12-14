@@ -254,11 +254,13 @@ final class MapClusterProjection {
           if (neighbors == null) continue;
           for (final neighborIndex in neighbors) {
             final other = points[neighborIndex];
-            final distance = math.sqrt(
-              math.pow(point.x - other.x, 2) +
-                  math.pow(point.y - other.y, 2),
-            );
-            if (distance <= radius) union(index, neighborIndex);
+            final deltaX = point.x - other.x;
+            final deltaY = point.y - other.y;
+            // Compare squared distances: this hot path runs for every nearby
+            // pair while the user pans or zooms a dense map viewport.
+            if (deltaX * deltaX + deltaY * deltaY <= radius * radius) {
+              union(index, neighborIndex);
+            }
           }
         }
       }
