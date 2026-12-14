@@ -845,7 +845,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                           PopupMenuItem(
                             value: 'pin',
                             child: Row(children: [
-                              BENPinIcon(size:17,color:BenTokens.cyanBright),
+                              BENPinIcon(size:19,color:BenTokens.cyanBright),
                               const SizedBox(width:9),
                               Text(_pinned?'Sabitlemeyi kaldır':'Sabitle',style:const TextStyle(color:Colors.white)),
                             ]),

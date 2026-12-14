@@ -1626,7 +1626,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                               PopupMenuItem<String>(
                                 value: 'pin',
                                 child: Row(children: [
-                                  BENPinIcon(size:17,color:BenTokens.cyanBright),
+                                  BENPinIcon(size:19,color:BenTokens.cyanBright),
                                   const SizedBox(width:9),
                                   Text(widget.saved?'Sabitlemeyi kaldır':'Sabitle'),
                                 ]),

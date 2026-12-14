@@ -14,12 +14,12 @@ class BENNotificationIcon extends StatelessWidget {
 class BENDartIcon extends StatelessWidget {
   const BENDartIcon({super.key,this.size=20,this.active=false,this.color});
   final double size; final bool active; final Color? color;
-  @override Widget build(BuildContext context)=>CustomPaint(size:Size.square(size),painter:_DartPainter(color??(active?BenTokens.danger:BenTokens.muted)));
+  @override Widget build(BuildContext context)=>CustomPaint(size:Size.square(size),painter:_DartPainter(color??(active?BenTokens.cyanBright:BenTokens.muted)));
 }
 class BENFeatherIcon extends StatelessWidget {
   const BENFeatherIcon({super.key,this.size=20,this.active=false,this.color});
   final double size; final bool active; final Color? color;
-  @override Widget build(BuildContext context)=>CustomPaint(size:Size.square(size),painter:_FeatherPainter(color??(active?BenTokens.goldBright:BenTokens.muted)));
+  @override Widget build(BuildContext context)=>CustomPaint(size:Size.square(size),painter:_FeatherPainter(color??(active?BenTokens.cyanBright:BenTokens.muted)));
 }
 class BENPinIcon extends StatelessWidget {
   const BENPinIcon({super.key,this.size=18,this.color=BenTokens.muted});
@@ -52,6 +52,24 @@ class _FeatherPainter extends CustomPainter {
 }
 class _PinPainter extends CustomPainter {
   const _PinPainter(this.color); final Color color;
-  @override void paint(Canvas c,Size s){c.save();c.scale(s.width/24,s.height/24);final p=_stroke(color,width:1.65);final head=Path()..moveTo(8.1,3.8)..quadraticBezierTo(12,2,15.9,3.8)..lineTo(15.1,9.2)..quadraticBezierTo(14.8,10.8,12,12.2)..quadraticBezierTo(9.2,10.8,8.9,9.2)..close();c.drawPath(head,p);c.drawLine(const Offset(12,12),const Offset(12,21),p);c.drawLine(const Offset(9.4,7),const Offset(14.6,7),p);c.restore();}
+  @override void paint(Canvas c,Size s){
+    c.save();
+    c.scale(s.width/24,s.height/24);
+    final p=_stroke(color,width:1.8);
+    final head=Path()
+      ..moveTo(15.8,3.2)
+      ..lineTo(20.8,8.2)
+      ..lineTo(17.1,9.1)
+      ..lineTo(13.1,13.1)
+      ..lineTo(12.2,17.0)
+      ..lineTo(7.0,11.8)
+      ..lineTo(10.9,10.9)
+      ..lineTo(14.9,6.9)
+      ..close();
+    c.drawPath(head,p);
+    c.drawLine(const Offset(9.1,14.0),const Offset(3.8,19.3),p);
+    c.drawLine(const Offset(3.8,19.3),const Offset(3.8,21.0),p);
+    c.restore();
+  }
   @override bool shouldRepaint(covariant _PinPainter o)=>o.color!=color;
 }

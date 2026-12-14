@@ -10,9 +10,9 @@ class BENMemoryActionBar extends StatelessWidget {
   final VoidCallback? onMap;
   String _countLabel(String label,int count){if(count<=0)return label;if(count>=1000000)return '$label '+(count/1000000).toStringAsFixed(1)+'m';if(count>=10000)return '$label '+(count/1000).toStringAsFixed(1)+'k';return '$label $count';}
   @override Widget build(BuildContext context)=>Row(children:[
-    Expanded(child:_Action(icon:BENDartIcon(active:liked,size:19),tooltip:'Beğen',label:_countLabel('Beğen',likeCount),active:liked,activeColor:BenTokens.danger,onTap:onLike)),
+    Expanded(child:_Action(icon:BENDartIcon(active:liked,size:19),tooltip:'Beğen',label:_countLabel('Beğen',likeCount),active:liked,activeColor:BenTokens.cyanBright,onTap:onLike)),
     const SizedBox(width:5),
-    Expanded(child:_Action(icon:BENFeatherIcon(active:commentsOpen,size:19),tooltip:'Yorum',label:_countLabel('Yorum',commentCount),active:commentsOpen,activeColor:BenTokens.goldBright,onTap:onComment)),
+    Expanded(child:_Action(icon:BENFeatherIcon(active:commentsOpen,size:19),tooltip:'Yorum',label:_countLabel('Yorum',commentCount),active:commentsOpen,activeColor:BenTokens.cyanBright,onTap:onComment)),
     const SizedBox(width:5),
     Expanded(child:_Action(icon:const Icon(Icons.ios_share_outlined,size:16),tooltip:'Paylaş',label:'Paylaş',onTap:onShare)),
     if(onMap!=null)...[const SizedBox(width:6),_MapAction(onTap:onMap!)],

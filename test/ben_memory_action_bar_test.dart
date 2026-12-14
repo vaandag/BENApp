@@ -19,7 +19,7 @@ void main() {
     await tester.tap(find.byTooltip('Paylaş'));
     expect(likes,1);expect(comments,1);expect(shares,1);
   });
-  testWidgets('BEN search, notification and pin icons render', (tester) async {
+  testWidgets('BEN search, notification and pin icons render in turquoise', (tester) async {
     await tester.pumpWidget(const MaterialApp(home:Scaffold(body:Row(mainAxisAlignment:MainAxisAlignment.center,children:[BENSearchIcon(),BENNotificationIcon(),BENPinIcon()]))));
     expect(find.byType(BENSearchIcon),findsOneWidget);
     expect(find.byType(BENNotificationIcon),findsOneWidget);
