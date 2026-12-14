@@ -1482,25 +1482,32 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 duration: const Duration(milliseconds: 280),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
-                child: _selectedMemory == null
-                    ? (_visibleDiscoveryMemories.isEmpty
-                        ? _WorldHint(
-                            key: const ValueKey('world-hint'),
-                            onTap: _flyToNearestMemory,
-                            onExploreAll: _openViewportGallery,
-                            count: _visibleDiscoveryCount,
-                          )
-                        : _NearbyMemoriesShelf(
-                            key: const ValueKey('nearby-memory-shelf'),
-                            memories: _visibleDiscoveryMemories,
-                            mediaRepository: widget.mediaRepository,
-                            count: _visibleDiscoveryCount,
-                            openingAll: _worldGalleryOpening,
-                            placeName: _selectedPlaceName,
-                            onOpenAll: _openViewportGallery,
-                            onSelect: (memory) => _selectMemory(memory.id),
-                          ))
-                    : _Memory3DCard(
+                child: (_worldGalleryOpen || _worldGalleryOpening)
+                    ? const SizedBox.shrink(
+                        key: ValueKey('world-discovery-hidden'),
+                      )
+                    : _selectedMemory == null
+                        ? (_visibleDiscoveryMemories.isEmpty
+                            ? _WorldHint(
+                                key: const ValueKey('world-hint'),
+                                onTap: _flyToNearestMemory,
+                                onExploreAll: _openViewportGallery,
+                                count: _visibleDiscoveryCount,
+                              )
+                            : _NearbyMemoriesShelf(
+                                key: const ValueKey('nearby-memory-shelf'),
+                                memories: _visibleDiscoveryMemories,
+                                mediaRepository: widget.mediaRepository,
+                                count: _visibleDiscoveryCount,
+                                openingAll: _worldGalleryOpening,
+                                placeName: _selectedPlaceName,
+                                onOpenAll: _openViewportGallery,
+                                onSelect: (memory) => _selectMemory(
+                                  memory.id,
+                                  fallbackMemory: memory,
+                                ),
+                              ))
+                        : _Memory3DCard(
                         key: ValueKey(_selectedMemory!.id),
                         mediaRepository: widget.mediaRepository,
                         memory: _selectedMemory!,
@@ -2343,15 +2350,24 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
-  void _selectMemory(String memoryId) {
-    final memory = _locatedMemories.firstOrNullWhere((item) => item.id == memoryId);
+  void _selectMemory(String memoryId, {Memory? fallbackMemory}) {
+    final memory =
+        _locatedMemories.firstOrNullWhere((item) => item.id == memoryId) ??
+        _visibleDiscoveryMemories.firstOrNullWhere(
+          (item) => item.id == memoryId,
+        ) ??
+        (fallbackMemory?.id == memoryId ? fallbackMemory : null);
     final controller = _controller;
     if (memory == null ||
         controller == null ||
         !_isUsableController(controller)) {
       return;
     }
-    setState(() => _selectedMemory = memory);
+    setState(() {
+      _selectedMemory = memory;
+      _worldGalleryOpen = false;
+      _worldGalleryOpening = false;
+    });
     unawaited(
       controller.animateCamera(
         CameraUpdate.newCameraPosition(
