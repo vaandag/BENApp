@@ -45,6 +45,8 @@ class _MemoryMapDetailScreenState
   late Memory _memory;
 
   VideoPlayerController? _videoController;
+  bool _videoLoading = false;
+  bool _videoFailed = false;
 
 
   @override
@@ -65,32 +67,51 @@ class _MemoryMapDetailScreenState
   }
 
   Future<void> _prepareVideo() async {
-    if (_memory.video == null ||
-        _memory.video!.isEmpty) {
+    if (_videoLoading) return;
+    final videoPath = (_memory.video ?? _memory.mediaUrl)?.trim();
+    if (_memory.type != MemoryType.video ||
+        videoPath == null ||
+        videoPath.isEmpty) {
       return;
     }
 
+    setState(() {
+      _videoLoading = true;
+      _videoFailed = false;
+    });
+    VideoPlayerController? controller;
     try {
-      final videoPath = _memory.video!;
       final file = File(videoPath);
-      final controller = file.existsSync()
+      controller = await file.exists()
           ? VideoPlayerController.file(file)
           : _networkVideoController(videoPath);
 
       await controller.initialize();
-
+      await controller.setLooping(true);
       if (!mounted) {
-        controller.dispose();
+        await controller.dispose();
         return;
       }
 
+      final previous = _videoController;
       setState(() {
-        _videoController =
-            controller;
+        _videoController = controller;
+        _videoLoading = false;
+        _videoFailed = false;
       });
+      await previous?.dispose();
+
+      // The preview widget is now attached before playback starts.
+      await controller.play();
     } catch (_) {
-      // Video yüklenemezse harita ve
-      // anı ekranı çalışmaya devam eder.
+      await controller?.dispose();
+      if (mounted) {
+        setState(() {
+          _videoController = null;
+          _videoLoading = false;
+          _videoFailed = true;
+        });
+      }
     }
   }
 
@@ -647,37 +668,69 @@ class _Preview
     }
 
     if (videoController != null &&
-        videoController!
-            .value
-            .isInitialized) {
+        videoController!.value.isInitialized) {
       return ClipRRect(
-        borderRadius:
-            BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(18),
         child: AspectRatio(
-          aspectRatio: videoController!
-              .value.aspectRatio,
-          child: VideoPlayer(
-            videoController!,
+          aspectRatio: videoController!.value.aspectRatio > 0
+              ? videoController!.value.aspectRatio
+              : 16 / 9,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              VideoPlayer(videoController!),
+              ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: videoController!,
+                builder: (context, value, _) {
+                  if (value.hasError) {
+                    return _VideoPreviewMessage(
+                      message: 'Video oynatılamadı.',
+                      actionLabel: 'Tekrar dene',
+                      onTap: onRetryVideo,
+                    );
+                  }
+                  if (value.isBuffering) {
+                    return const CircularProgressIndicator(
+                      color: Color(0xFF087F70),
+                    );
+                  }
+                  if (!value.isPlaying) {
+                    return IconButton.filled(
+                      onPressed: () => videoController!.play(),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+            ],
           ),
         ),
       );
     }
 
     return Container(
-      height: 92,
+      height: 120,
       decoration: BoxDecoration(
-        color:
-            const Color(0xFFF1F6F3),
-        borderRadius:
-            BorderRadius.circular(18),
+        color: const Color(0xFFF1F6F3),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Center(
-        child: Icon(
-          _typeIcon(memory.type),
-          size: 34,
-          color:
-              const Color(0xFF142D28),
-        ),
+        child: videoFailed
+            ? _VideoPreviewMessage(
+                message: 'Video yüklenemedi.',
+                actionLabel: 'Tekrar dene',
+                onTap: onRetryVideo,
+              )
+            : videoLoading
+                ? const CircularProgressIndicator(
+                    color: Color(0xFF087F70),
+                  )
+                : Icon(
+                    _typeIcon(memory.type),
+                    size: 34,
+                    color: const Color(0xFF142D28),
+                  ),
       ),
     );
   }
@@ -698,6 +751,37 @@ class _Preview
         return Icons.location_on_rounded;
     }
   }
+}
+
+class _VideoPreviewMessage extends StatelessWidget {
+  final String message;
+  final String actionLabel;
+  final VoidCallback onTap;
+
+  const _VideoPreviewMessage({
+    required this.message,
+    required this.actionLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: Colors.black54,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              style: const TextStyle(color: Colors.white, fontSize: 11),
+            ),
+            TextButton(
+              onPressed: onTap,
+              child: Text(actionLabel),
+            ),
+          ],
+        ),
+      );
 }
 
 class _ActionButton extends StatelessWidget {
