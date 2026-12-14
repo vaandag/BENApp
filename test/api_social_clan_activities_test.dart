@@ -10,7 +10,7 @@ void main() {
   test('clan activity APIs map coordinates, RSVP and shared contribution', () async {
     final calls = <String>[];
     final client = MockClient((request) async {
-      calls.add('\${request.method} \${request.url.path}');
+      calls.add('${request.method} ${request.url.path}');
       if (request.url.path == '/api/clans/3/activities') {
         return http.Response(
           jsonEncode({
