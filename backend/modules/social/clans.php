@@ -261,14 +261,37 @@ function ben_dispatch_clan_routes(
     $userId = ben_require_user_id($pdo);
     $clanId = (int)$match[1];
     $membership = ben_clan_membership($pdo, $clanId, $userId);
-    if ($membership === null || $membership['status'] !== 'active') {
-      ben_error('Bu klanın aktif üyesi değilsin.', 404, 'CLAN_MEMBERSHIP_NOT_FOUND');
+    if ($membership === null) {
+      ben_error('Klan üyeliği bulunamadı.', 404, 'CLAN_MEMBERSHIP_NOT_FOUND');
     }
-    if ($membership['role'] === 'owner') {
-      ben_error('Klan kurucusu ayrılmadan önce sahipliği devretmeli veya klanı kapatmalı.', 409, 'CLAN_OWNER_CANNOT_LEAVE');
+    if ($membership['status'] === 'active' && $membership['role'] === 'owner') {
+      ben_error('Klan kurucusu klanı kapatmalı veya sahipliği devretmeli.', 409, 'CLAN_OWNER_CANNOT_LEAVE');
     }
     $pdo->prepare('DELETE FROM clan_members WHERE clan_id=? AND user_id=?')->execute([$clanId, $userId]);
-    ben_ok(['left' => true]);
+    ben_ok([
+      'left' => true,
+      'canceled_request' => $membership['status'] === 'pending',
+    ]);
+  }
+
+  if (preg_match('#^clans/(\\d+)/close$#', $path, $match) && $method === 'POST') {
+    $userId = ben_require_user_id($pdo);
+    $clanId = (int)$match[1];
+    $membership = ben_clan_require_active_member($pdo, $clanId, $userId);
+    if ($membership['role'] !== 'owner') {
+      ben_error('Bir klanı yalnızca kurucusu kapatabilir.', 403, 'CLAN_OWNER_REQUIRED');
+    }
+    $pdo->beginTransaction();
+    try {
+      $pdo->prepare('DELETE FROM clan_messages WHERE clan_id=?')->execute([$clanId]);
+      $pdo->prepare('DELETE FROM clan_members WHERE clan_id=?')->execute([$clanId]);
+      $pdo->prepare('DELETE FROM clans WHERE id=? AND owner_id=?')->execute([$clanId, $userId]);
+      $pdo->commit();
+      ben_ok(['closed' => true]);
+    } catch (Throwable $error) {
+      if ($pdo->inTransaction()) $pdo->rollBack();
+      ben_error('Klan kapatılamadı. Tekrar dene.', 500, 'CLAN_CLOSE_FAILED');
+    }
   }
 
   if (preg_match('#^clans/(\\d+)/messages$#', $path, $match)) {
@@ -350,6 +373,29 @@ function ben_dispatch_clan_routes(
       "DELETE FROM clan_members WHERE clan_id=? AND user_id=? AND status='pending'"
     )->execute([$clanId, $targetUserId]);
     ben_ok(['rejected' => true]);
+  }
+
+  if (preg_match('#^clans/(\\d+)/members/(\\d+)/role$#', $path, $match) && $method === 'POST') {
+    $userId = ben_require_user_id($pdo);
+    $clanId = (int)$match[1];
+    $targetUserId = (int)$match[2];
+    $membership = ben_clan_require_active_member($pdo, $clanId, $userId);
+    if ($membership['role'] !== 'owner') {
+      ben_error('Yönetici atamasını yalnızca klan kurucusu yapabilir.', 403, 'CLAN_OWNER_REQUIRED');
+    }
+    $role = (string)($input['role'] ?? '');
+    if (!in_array($role, ['admin', 'member'], true) || $targetUserId === $userId) {
+      ben_error('Klan rolü geçersiz.', 422, 'INVALID_CLAN_ROLE');
+    }
+    $target = ben_clan_membership($pdo, $clanId, $targetUserId);
+    if ($target === null || $target['status'] !== 'active' || $target['role'] === 'owner') {
+      ben_error('Aktif klan üyesi bulunamadı.', 404, 'CLAN_MEMBER_NOT_FOUND');
+    }
+    $pdo->prepare(
+      'UPDATE clan_members SET role=?,updated_at=CURRENT_TIMESTAMP
+       WHERE clan_id=? AND user_id=?'
+    )->execute([$role, $clanId, $targetUserId]);
+    ben_ok(['role' => $role]);
   }
 
   if (preg_match('#^clans/(\\d+)/members/(\\d+)/remove$#', $path, $match) && $method === 'POST') {
