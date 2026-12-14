@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/input/utf8_byte_limit_formatter.dart';
+
 import '../../../widgets/ben_cosmic_backdrop.dart';
 import '../../../widgets/ben_surface.dart';
 import '../domain/connect_repository_contract.dart';
@@ -1041,6 +1043,7 @@ class _ChatScreenState extends State<_ChatScreen>
         title: const Text('Mesajı düzenle'),
         content: TextField(
           controller: c,
+          inputFormatters: const [Utf8ByteLimitFormatter(5000)],
           maxLines: 4,
           autofocus: true,
         ),
@@ -1287,6 +1290,7 @@ class _ChatScreenState extends State<_ChatScreen>
                             radius: BorderRadius.circular(24),
                             child: TextField(
                               controller: _controller,
+                              inputFormatters: const [Utf8ByteLimitFormatter(5000)],
                               textInputAction: TextInputAction.send,
                               onSubmitted: (_) => _send(),
                               minLines: 1,
