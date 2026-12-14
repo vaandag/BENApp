@@ -770,12 +770,14 @@ class _Message {
   String text;
   final bool mine;
   bool read;
+  bool deleted;
 
   _Message(
     this.id,
     this.text, {
     required this.mine,
     this.read = false,
+    this.deleted = false,
   });
 }
 
@@ -863,6 +865,10 @@ class _ChatScreenState extends State<_ChatScreen>
         uid == null) {
       return;
     }
+    final wasAtLatest = !_scrollController.hasClients ||
+        (_scrollController.position.maxScrollExtent -
+                _scrollController.position.pixels) <=
+            64;
     _polling = true;
 
     try {
@@ -874,6 +880,7 @@ class _ChatScreenState extends State<_ChatScreen>
           '${row['body'] ?? ''}',
           mine: sender == uid,
           read: _messageIsRead(row['is_read']),
+          deleted: row['deleted_at'] != null,
         );
       }).where((message) => message.id > 0 && message.text.isNotEmpty).toList();
 
@@ -888,7 +895,8 @@ class _ChatScreenState extends State<_ChatScreen>
           final current = _messages[i];
           if (incoming.id != current.id ||
               incoming.text != current.text ||
-              incoming.read != current.read) {
+              incoming.read != current.read ||
+              incoming.deleted != current.deleted) {
             changed = true;
             break;
           }
@@ -901,7 +909,7 @@ class _ChatScreenState extends State<_ChatScreen>
           _messages = loaded;
           _connectionIssue = false;
         });
-        if (changed) _scrollToLatest();
+        if (changed && wasAtLatest) _scrollToLatest();
       }
 
       if (recovering) _startPolling();
@@ -951,6 +959,7 @@ class _ChatScreenState extends State<_ChatScreen>
               '${m['body'] ?? ''}',
               mine: sender == uid,
               read: _messageIsRead(m['is_read']),
+              deleted: m['deleted_at'] != null,
             );
           })
           .where((m) => m.text.isNotEmpty)
@@ -1106,7 +1115,13 @@ class _ChatScreenState extends State<_ChatScreen>
 
       if (mounted) {
         setState(() {
-          _messages.removeWhere((message) => message.id == m.id);
+          final index =
+            _messages.indexWhere((message) => message.id == m.id);
+        if (index >= 0) {
+          _messages[index]
+            ..text = 'Bu mesaj silindi'
+            ..deleted = true;
+        }
         });
       }
     } catch (error) {
@@ -1218,7 +1233,8 @@ class _ChatScreenState extends State<_ChatScreen>
                           itemBuilder: (_, i) {
                             final m = _messages[i];
                             return GestureDetector(
-                              onLongPress: m.mine ? () => _menu(m) : null,
+                              onLongPress:
+                                  m.mine && !m.deleted ? () => _menu(m) : null,
                               child: Align(
                                 alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
                                 child: Container(
@@ -1226,16 +1242,22 @@ class _ChatScreenState extends State<_ChatScreen>
                                   margin: const EdgeInsets.only(bottom: 10),
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                                   decoration: BoxDecoration(
-                                    gradient: m.mine
+                                    gradient: m.mine && !m.deleted
                                         ? const LinearGradient(
                                             begin: Alignment.topLeft,
                                             end: Alignment.bottomRight,
                                             colors: [BenTokens.cyanBright, BenTokens.cyan],
                                           )
                                         : null,
-                                    color: m.mine
-                                        ? null
-                                        : (dark ? const Color(0xCC18332F) : Colors.white.withValues(alpha: .94)),
+                                    color: m.deleted
+                                        ? (dark
+                                            ? const Color(0xAA24312E)
+                                            : Colors.black.withValues(alpha: .045))
+                                        : (m.mine
+                                            ? null
+                                            : (dark
+                                                ? const Color(0xCC18332F)
+                                                : Colors.white.withValues(alpha: .94))),
                                     borderRadius: BorderRadius.only(
                                       topLeft: const Radius.circular(18),
                                       topRight: const Radius.circular(18),
@@ -1243,7 +1265,11 @@ class _ChatScreenState extends State<_ChatScreen>
                                       bottomRight: Radius.circular(m.mine ? 5 : 18),
                                     ),
                                     border: Border.all(
-                                      color: m.mine ? Colors.white.withValues(alpha: .18) : BenTokens.cyan.withValues(alpha: .12),
+                                      color: m.deleted
+                                          ? BenTokens.cyan.withValues(alpha: .08)
+                                          : (m.mine
+                                              ? Colors.white.withValues(alpha: .18)
+                                              : BenTokens.cyan.withValues(alpha: .12)),
                                     ),
                                     boxShadow: [
                                       BoxShadow(
@@ -1257,13 +1283,23 @@ class _ChatScreenState extends State<_ChatScreen>
                                     crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        m.text,
+                                        m.deleted ? 'Bu mesaj silindi' : m.text,
                                         style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: m.mine ? BenTokens.ink : null,
+                                          fontWeight: m.deleted
+                                              ? FontWeight.w500
+                                              : FontWeight.w600,
+                                          fontStyle: m.deleted
+                                              ? FontStyle.italic
+                                              : FontStyle.normal,
+                                          color: m.deleted
+                                              ? Theme.of(c)
+                                                  .colorScheme
+                                                  .onSurface
+                                                  .withValues(alpha: .55)
+                                              : (m.mine ? BenTokens.ink : null),
                                         ),
                                       ),
-                                      if (m.mine)
+                                      if (m.mine && !m.deleted)
                                         Text(
                                           m.read ? 'Okundu ✓✓' : 'Gönderildi ✓',
                                           style: TextStyle(fontSize: 10, color: BenTokens.ink.withValues(alpha: .65)),
