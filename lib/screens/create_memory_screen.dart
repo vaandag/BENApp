@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_button.dart';
 import '../models/memory.dart';
+import '../features/memories/domain/memory_content_spec.dart';
 import '../services/location_service.dart';
 import '../features/media/data/device_media_capture.dart';
 import '../features/media/domain/media_capture_contract.dart';
@@ -43,6 +44,20 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   bool _locationLoading = false;
   String _privacy = 'Herkese açık';
   bool _busy = false;
+
+  MemoryContentSpec get _contentSpec =>
+      MemoryContentSpec.forType(MemoryType.values.byName(_type.name));
+
+  bool get _hasValidLocation {
+    final point = _latLng;
+    return point != null &&
+        point.latitude.isFinite &&
+        point.longitude.isFinite &&
+        point.latitude >= -90 &&
+        point.latitude <= 90 &&
+        point.longitude >= -180 &&
+        point.longitude <= 180;
+  }
 
   @override
   void initState() {
@@ -151,12 +166,13 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   }
 
   Future<void> _publish() async {
-    if (_type == MemoryActionType.text && _body.text.trim().isEmpty) {
-      _snack('Anını yazmadan yayınlayamazsın.');
-      return;
-    }
-    if ((_type == MemoryActionType.photo || _type == MemoryActionType.video || _type == MemoryActionType.music) && _file == null) {
-      _snack('Önce bir medya seç.');
+    final validationMessage = _contentSpec.validate(
+      body: _body.text,
+      hasMedia: _file != null,
+      hasLocation: _hasValidLocation,
+    );
+    if (validationMessage != null) {
+      _snack(validationMessage);
       return;
     }
     final tags = _tags.text
@@ -183,7 +199,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       MemoryActionType.photo => Memory.photo(photo: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
       MemoryActionType.video => Memory.video(video: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
       MemoryActionType.music => Memory.music(music: _file!.path, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
-      MemoryActionType.location => Memory.location(latitude: _latLng?.latitude ?? 0, longitude: _latLng?.longitude ?? 0, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
+      MemoryActionType.location => Memory.location(latitude: _latLng!.latitude, longitude: _latLng!.longitude, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
     };
     if (!mounted) return;
     Navigator.pop(context, memory);
@@ -260,24 +276,6 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
     );
   }
 
-  Widget _locationCard() {
-    final has = _latLng != null;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)), color: BenTokens.cyan.withValues(alpha: .045)),
-      child: Row(children: [
-        Icon(has ? Icons.location_on_rounded : Icons.location_searching_rounded, color: BenTokens.cyan),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(has ? 'Konum hazır' : (_locationLoading ? 'Konum alınıyor…' : 'Konum eklenmedi'), style: const TextStyle(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 2),
-          Text(has ? 'Bu anı haritada gösterebiliriz${_locationAccuracy == null ? '' : ' • ±${_locationAccuracy!.round()} m'}' : 'Paylaşmadan önce konum ekleyebilirsin.', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .62))),
-        ])),
-        TextButton(onPressed: _locationLoading ? null : _addLocation, child: Text(has ? 'Yenile' : 'Ekle')),
-      ]),
-    );
-  }
-
   void _snack(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, content: Text(text)));
 
   @override
@@ -294,10 +292,10 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
         titleSpacing: 8,
         title: Text(
           widget.initialPostType == 'story'
-              ? 'An paylaş'
+              ? 'Story · ${_contentSpec.name}'
               : widget.initialPostType == 'memory'
-                  ? 'Anı oluştur'
-                  : 'Yeni Paylaşım',
+                  ? '${_contentSpec.name} anısı'
+                  : _contentSpec.composerHeading,
           style: const TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w800,
@@ -344,9 +342,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.initialPostType == 'story'
-                            ? 'Yeni bir an paylaş'
-                            : 'Anını oluştur',
+                        _contentSpec.composerHeading,
                         style: const TextStyle(
                           fontSize: 21,
                           fontWeight: FontWeight.w800,
@@ -355,9 +351,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        widget.initialPostType == 'story'
-                            ? '24 saat boyunca BEN dünyasında.'
-                            : 'BEN dünyasına saklamak istediğin izi bırak.',
+                        _contentSpec.composerDescription,
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.35,
@@ -373,15 +367,31 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
               ],
             ),
           ),
-          _locationCard(),
-          const SizedBox(height: 14),
           _typeSelector(),
           const SizedBox(height: 16),
-          if (_type == MemoryActionType.photo || _type == MemoryActionType.video || _type == MemoryActionType.music) _mediaPreview(),
-          if (_type == MemoryActionType.photo || _type == MemoryActionType.video) const SizedBox(height: 14),
-          TextField(controller: _title, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Başlık', hintText: 'Bu ana bir isim ver')),
+          if (_contentSpec.requiresMedia) ...[
+            _mediaPreview(),
+            const SizedBox(height: 14),
+          ],
+          TextField(
+            controller: _title,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: 'Başlık',
+              hintText: _contentSpec.titleHint,
+            ),
+          ),
           const SizedBox(height: 12),
-          TextField(controller: _body, minLines: 5, maxLines: 10, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: _type == MemoryActionType.location ? 'Not' : 'Anlat', hintText: 'Bu an hakkında ne söylemek istersin?')),
+          TextField(
+            controller: _body,
+            minLines: _type == MemoryActionType.text ? 6 : 3,
+            maxLines: 10,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: _contentSpec.bodyLabel,
+              hintText: _contentSpec.bodyHint,
+            ),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _tags,
@@ -394,7 +404,16 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          _optionTile(Icons.location_on_rounded, 'Konum', _latLng == null ? 'Konum alınamadı — tekrar dene' : 'Otomatik konum hazır • ${_latLng!.latitude.toStringAsFixed(5)}, ${_latLng!.longitude.toStringAsFixed(5)}', _addLocation),
+          _optionTile(
+            Icons.location_on_rounded,
+            _contentSpec.requiresLocation ? 'Konum (gerekli)' : 'Konum ekle',
+            _hasValidLocation
+                ? 'Konum hazır • ${_latLng!.latitude.toStringAsFixed(5)}, ${_latLng!.longitude.toStringAsFixed(5)}'
+                : _contentSpec.requiresLocation
+                    ? 'Bu paylaşım için geçerli bir konum alınmalı.'
+                    : 'İstersen bu anıyı haritada da gösterebilirsin.',
+            _addLocation,
+          ),
           const SizedBox(height: 10),
           _optionTile(Icons.lock_outline_rounded, 'Gizlilik', _privacy, _privacyPicker),
           const SizedBox(height: 20),
@@ -495,11 +514,90 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   }
 
   Widget _mediaPreview() {
-    if (_file == null) return OutlinedButton.icon(onPressed: _type == MemoryActionType.music ? _pickAudio : () => _pickMedia(video: _type == MemoryActionType.video), icon: Icon(_type == MemoryActionType.video ? Icons.video_library_rounded : _type == MemoryActionType.music ? Icons.audio_file_rounded : Icons.photo_library_rounded), label: Text(_type == MemoryActionType.video ? 'Video seç' : _type == MemoryActionType.music ? 'Ses dosyası seç' : 'Fotoğraf seç'));
-    return ClipRRect(borderRadius: BorderRadius.circular(24), child: Stack(children: [
-      if (_type == MemoryActionType.photo) Image.file(_file!, height: 250, width: double.infinity, fit: BoxFit.cover) else Container(height: 250, width: double.infinity, color: BenTokens.ink, child: const Center(child: Icon(Icons.play_circle_fill_rounded, size: 72, color: BenTokens.cyan))),
-      Positioned(right: 12, top: 12, child: IconButton.filled(onPressed: _type == MemoryActionType.music ? _pickAudio : () => _pickMedia(video: _type == MemoryActionType.video), icon: const Icon(Icons.refresh_rounded))),
-    ]));
+    if (_file == null) {
+      return OutlinedButton.icon(
+        onPressed: _type == MemoryActionType.music
+            ? _pickAudio
+            : () => _pickMedia(video: _type == MemoryActionType.video),
+        icon: Icon(
+          _type == MemoryActionType.video
+              ? Icons.video_library_rounded
+              : _type == MemoryActionType.music
+                  ? Icons.audio_file_rounded
+                  : Icons.photo_library_rounded,
+        ),
+        label: Text('${_contentSpec.mediaPrompt} seç'),
+      );
+    }
+
+    final fileName = _file!.path.split(Platform.pathSeparator).last;
+    final mediaContent = _type == MemoryActionType.photo
+        ? Image.file(
+            _file!,
+            height: 250,
+            width: double.infinity,
+            fit: BoxFit.cover,
+          )
+        : Container(
+            width: double.infinity,
+            height: 164,
+            color: BenTokens.ink,
+            padding: const EdgeInsets.fromLTRB(54, 24, 54, 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _type == MemoryActionType.music
+                      ? Icons.music_note_rounded
+                      : Icons.play_circle_fill_rounded,
+                  size: 52,
+                  color: BenTokens.cyan,
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _type == MemoryActionType.music
+                      ? 'Ses dosyası hazır'
+                      : 'Video hazır',
+                  style: const TextStyle(
+                    color: Colors.white60,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Stack(
+        children: [
+          mediaContent,
+          Positioned(
+            right: 12,
+            top: 12,
+            child: IconButton.filled(
+              onPressed: _type == MemoryActionType.music
+                  ? _pickAudio
+                  : () => _pickMedia(video: _type == MemoryActionType.video),
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'Dosyayı değiştir',
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _optionTile(IconData icon, String title, String subtitle, VoidCallback onTap) => ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), tileColor: Theme.of(context).colorScheme.surface.withValues(alpha: .8), leading: CircleAvatar(backgroundColor: BenTokens.cyan.withValues(alpha: .12), child: Icon(icon, color: BenTokens.cyan)), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)), subtitle: Text(subtitle), trailing: const Icon(Icons.chevron_right_rounded), onTap: onTap);
