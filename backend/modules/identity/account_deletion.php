@@ -133,8 +133,10 @@ function ben_delete_account_data(
     // activities belonging to other clans, before deleting clan membership.
     $pdo->prepare(
       'DELETE FROM clan_event_attendees
-       WHERE user_id=? OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)'
-    )->execute([$userId, $userId]);
+       WHERE user_id=?
+          OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)
+          OR event_id IN (SELECT id FROM clan_events WHERE created_by=?)'
+    )->execute([$userId, $userId, $userId]);
     $pdo->prepare(
       'DELETE FROM clan_events
        WHERE created_by=? OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)'
