@@ -357,8 +357,10 @@ class _MemoryMapDetailScreenState
               top: false,
               child: _MemoryBottomSheet(
                 memory: _memory,
-                videoController:
-                    _videoController,
+                videoController: _videoController,
+                videoLoading: _videoLoading,
+                videoFailed: _videoFailed,
+                onRetryVideo: _prepareVideo,
                 onFavorite:
                     _toggleFavorite,
                 onPinned:
@@ -489,8 +491,10 @@ class _MemoryMapMarker
 class _MemoryBottomSheet
     extends StatelessWidget {
   final Memory memory;
-  final VideoPlayerController?
-      videoController;
+  final VideoPlayerController? videoController;
+  final bool videoLoading;
+  final bool videoFailed;
+  final VoidCallback onRetryVideo;
   final VoidCallback onFavorite;
   final VoidCallback onPinned;
   final VoidCallback onComments;
@@ -498,6 +502,9 @@ class _MemoryBottomSheet
   const _MemoryBottomSheet({
     required this.memory,
     required this.videoController,
+    required this.videoLoading,
+    required this.videoFailed,
+    required this.onRetryVideo,
     required this.onFavorite,
     required this.onPinned,
     required this.onComments,
@@ -531,8 +538,10 @@ class _MemoryBottomSheet
         children: [
           _Preview(
             memory: memory,
-            videoController:
-                videoController,
+            videoController: videoController,
+            videoLoading: videoLoading,
+            videoFailed: videoFailed,
+            onRetryVideo: onRetryVideo,
           ),
           const SizedBox(height: 12),
           Row(
@@ -643,12 +652,17 @@ class _MemoryBottomSheet
 class _Preview
     extends StatelessWidget {
   final Memory memory;
-  final VideoPlayerController?
-      videoController;
+  final VideoPlayerController? videoController;
+  final bool videoLoading;
+  final bool videoFailed;
+  final VoidCallback onRetryVideo;
 
   const _Preview({
     required this.memory,
     required this.videoController,
+    required this.videoLoading,
+    required this.videoFailed,
+    required this.onRetryVideo,
   });
 
   @override
