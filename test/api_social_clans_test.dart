@@ -65,6 +65,13 @@ void main() {
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
+      if (request.url.path == '/api/clans/3/close') {
+        return http.Response(
+          jsonEncode({'ok': true, 'closed': true}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
       if (request.url.path == '/api/clans/3/messages' &&
           request.method == 'GET') {
         return http.Response(
@@ -98,6 +105,14 @@ void main() {
         expect(jsonDecode(request.body), {'decision': 'approve'});
         return http.Response(
           jsonEncode({'ok': true, 'approved': true}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.path == '/api/clans/3/members/14/role') {
+        expect(jsonDecode(request.body), {'role': 'admin'});
+        return http.Response(
+          jsonEncode({'ok': true, 'role': 'admin'}),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
@@ -137,6 +152,7 @@ void main() {
       expect(clan['membership_status'], 'pending');
       expect((await repository.joinClan(3))['status'], 'pending');
       await repository.leaveClan(3);
+      await repository.closeClan(3);
 
       final messages = await repository.listClanMessages(3);
       expect(messages.single['id'], 7);
@@ -155,6 +171,11 @@ void main() {
         userId: 14,
         decision: 'approve',
       );
+      await repository.setClanMemberRole(
+        clanId: 3,
+        userId: 14,
+        role: 'admin',
+      );
       await repository.removeClanMember(clanId: 3, userId: 14);
 
       expect(calls, [
@@ -163,10 +184,12 @@ void main() {
         'GET /api/clans/3',
         'POST /api/clans/3/join',
         'POST /api/clans/3/leave',
+        'POST /api/clans/3/close',
         'GET /api/clans/3/messages',
         'POST /api/clans/3/messages',
         'GET /api/clans/3/requests',
         'POST /api/clans/3/requests/14',
+        'POST /api/clans/3/members/14/role',
         'POST /api/clans/3/members/14/remove',
       ]);
     } finally {
