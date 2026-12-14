@@ -1410,45 +1410,18 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               right: 14,
               child: SafeArea(
                 top: false,
-                child: Column(
-                  children: [
-                    _GlassButton(
-                      icon: _showMemoryLayer
-                          ? Icons.visibility_rounded
-                          : Icons.visibility_off_rounded,
-                      tooltip: _showMemoryLayer
-                          ? 'Anı katmanını gizle'
-                          : 'Anıları haritada göster',
-                      active: _showMemoryLayer,
-                      onTap: _toggleMemoryLayer,
-                    ),
-                    const SizedBox(height: 8),
-                    _GlassButton(
-                      icon: Icons.threed_rotation_rounded,
-                      tooltip: '3D görünümü sıfırla',
-                      onTap: _resetPerspective,
-                    ),
-                    const SizedBox(height: 8),
-                    _GlassButton(
-                      icon: Icons.my_location_rounded,
-                      tooltip: 'Konumuma git',
-                      onTap: _locateUser,
-                    ),
-                  ],
+                child: _GlassButton(
+                  icon: Icons.my_location_rounded,
+                  tooltip: 'Konumuma git',
+                  onTap: _locateUser,
                 ),
               ),
             ),
           if (!widget.profilePreview && !_placeSearchExpanded)
             Positioned(
               left: 14,
-              top: widget.embedded ? 112 : 74,
-              child: _MapPinLegend(regionName: _currentRegionLabel),
-            ),
-          if (!widget.profilePreview && !_placeSearchExpanded)
-            Positioned(
-              left: 14,
               right: 68,
-              top: widget.embedded ? 64 : 166,
+              top: widget.embedded ? 8 : 166,
               child: SafeArea(
                 bottom: false,
                 child: _MapContentFilterBar(
@@ -1456,6 +1429,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                   onSelected: _setContentFilter,
                   mediaSelected: _mediaFilter,
                   onMediaSelected: _setMediaFilter,
+                  locationLabel: _selectedPlaceName ?? _currentRegionLabel,
+                  onLocationTap: _selectedPlaceName?.trim().isNotEmpty == true
+                      ? _openSelectedPlaceOverview
+                      : _openCityOverview,
                 ),
               ),
             ),
@@ -1512,12 +1489,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             onTap: _flyToNearestMemory,
                             onExploreAll: _openViewportGallery,
                             onExploreWorld: _openWorldOverview,
-                            countryCode: _currentWorldRegion?.country,
-                            regionName: _currentWorldRegion?.region,
                             placeName: _selectedPlaceName,
-                            onExploreCountry: _openCountryOverview,
-                            onExploreCity: _openCityOverview,
-                            onExplorePlace: _openSelectedPlaceOverview,
                             count: _visibleDiscoveryCount,
                           )
                         : _NearbyMemoriesShelf(
@@ -1527,12 +1499,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             count: _visibleDiscoveryCount,
                             openingAll: _worldGalleryOpening,
                             placeName: _selectedPlaceName,
-                            countryCode: _currentWorldRegion?.country,
-                            regionName: _currentWorldRegion?.region,
-                            onExploreWorld: _openWorldOverview,
-                            onExploreCountry: _openCountryOverview,
-                            onExploreCity: _openCityOverview,
-                            onExplorePlace: _openSelectedPlaceOverview,
+                            onOpenAll: _openViewportGallery,
                             onOpenAll: _openViewportGallery,
                             onSelect: (memory) => _selectMemory(memory.id),
                           ))
@@ -2475,51 +2442,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
-  Future<void> _toggleMemoryLayer() async {
-    final controller = _controller;
-    if (controller == null || !_isUsableController(controller)) return;
-    final show = !_showMemoryLayer;
-    setState(() {
-      _showMemoryLayer = show;
-      if (!show) _worldTilePositions = const <_WorldTilePosition>[];
-    });
-    if (show) {
-      unawaited(_refreshViewportMemories());
-      unawaited(_refreshMemoryDensity());
-      await _refreshWorldTilePositions();
-      unawaited(_refreshVisibleDiscoveries());
-    } else {
-      _viewportQueryRequest++;
-      _viewportQuerySignature = '';
-      _densityRequestId++;
-      _densityQueryPending = false;
-      _densityQuerySucceeded = false;
-      _densityCells = const <MemoryMapDensityCell>[];
-      _densityPositions = const <_MemoryDensityPosition>[];
-      _worldTileTimer?.cancel();
-      _worldTileTimer = null;
-      _worldTileProjectionRequest++;
-      _clearVisibleDiscoveries();
-    }
-  }
-
-  Future<void> _resetPerspective() async {
-    final controller = _controller;
-    if (controller == null) return;
-    setState(() => _streetMode = false);
-    final first = _selectedMemory ?? _locatedMemories.firstOrNull;
-    final target = _initialCenter ??
-        (first == null
-            ? const LatLng(41.0082, 28.9784)
-            : LatLng(first.latitude!, first.longitude!));
-    await controller.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(target: target, zoom: 15.2, tilt: 58, bearing: 22),
-      ),
-      duration: const Duration(milliseconds: 800),
-    );
-  }
-
   void _clearSelectedMemory() {
     if (!mounted || _selectedMemory == null) return;
     setState(() => _selectedMemory = null);
@@ -3155,12 +3077,16 @@ class _MapContentFilterBar extends StatelessWidget {
   final ValueChanged<_MapContentFilter> onSelected;
   final _MapMediaFilter mediaSelected;
   final ValueChanged<_MapMediaFilter> onMediaSelected;
+  final String? locationLabel;
+  final VoidCallback? onLocationTap;
 
   const _MapContentFilterBar({
     required this.selected,
     required this.onSelected,
     required this.mediaSelected,
     required this.onMediaSelected,
+    this.locationLabel,
+    this.onLocationTap,
   });
 
   static String _mediaLabel(_MapMediaFilter filter) => switch (filter) {
@@ -3185,6 +3111,30 @@ class _MapContentFilterBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (locationLabel?.trim().isNotEmpty == true) ...[
+            Material(
+              color: const Color(0xE609171D),
+              borderRadius: BorderRadius.circular(99),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: onLocationTap,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: BenTokens.cyan.withValues(alpha: .28)),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.location_on_rounded, size: 14, color: BenTokens.cyan),
+                    const SizedBox(width: 5),
+                    Text(locationLabel!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: BenTokens.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+          ],
           for (final option in options) ...[
             if (option != options.first) const SizedBox(width: 7),
             Material(
@@ -3949,155 +3899,6 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
 }
 
 
-class _MapExplorerCrumbs extends StatelessWidget {
-  const _MapExplorerCrumbs({
-    required this.countryCode,
-    required this.regionName,
-    required this.placeName,
-    required this.onWorld,
-    required this.onCountry,
-    required this.onCity,
-    required this.onPlace,
-    this.onMemories,
-  });
-
-  final String? countryCode;
-  final String? regionName;
-  final String? placeName;
-  final VoidCallback onWorld;
-  final VoidCallback onCountry;
-  final VoidCallback onCity;
-  final VoidCallback onPlace;
-  final VoidCallback? onMemories;
-
-  String _flag(String? code) {
-    final normalized = (code ?? '').trim().toUpperCase();
-    if (normalized.length != 2 ||
-        normalized.codeUnits.any((unit) => unit < 65 || unit > 90)) {
-      return '🌐';
-    }
-    return String.fromCharCodes(normalized.codeUnits.map(
-      (unit) => 0x1F1E6 + unit - 65,
-    ));
-  }
-
-  Widget _chip({
-    required String label,
-    required VoidCallback onTap,
-    bool active = false,
-    IconData? icon,
-  }) => Padding(
-    padding: const EdgeInsets.only(right: 5),
-    child: Material(
-      color: active
-          ? BenTokens.cyan.withValues(alpha: .17)
-          : Colors.white.withValues(alpha: .055),
-      borderRadius: BorderRadius.circular(99),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(99),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(
-              color: active
-                  ? BenTokens.cyan.withValues(alpha: .42)
-                  : Colors.white.withValues(alpha: .09),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 10, color: active ? BenTokens.cyan : Colors.white70),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: active ? BenTokens.cyanBright : Colors.white70,
-                  fontSize: 8.5,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 30,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      children: [
-        _chip(label: 'DÜNYA', icon: Icons.public_rounded, onTap: onWorld),
-        if (countryCode?.trim().isNotEmpty == true)
-          _chip(
-            label: _flag(countryCode) + ' ' + countryCode!.toUpperCase(),
-            onTap: onCountry,
-          ),
-        if (regionName?.trim().isNotEmpty == true)
-          _chip(
-            label: regionName!.toUpperCase(),
-            icon: Icons.location_city_rounded,
-            active: placeName == null,
-            onTap: onCity,
-          ),
-        if (placeName?.trim().isNotEmpty == true)
-          _chip(
-            label: placeName!.toUpperCase(),
-            icon: Icons.place_rounded,
-            active: true,
-            onTap: onPlace,
-          ),
-        if (onMemories != null)
-          _chip(label: 'ANI KÜMESİ', icon: Icons.grid_view_rounded, onTap: onMemories!),
-      ],
-    ),
-  );
-}
-
-class _MapPinLegend extends StatelessWidget {
-  final String? regionName;
-  const _MapPinLegend({this.regionName});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xE90A1718),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: .10)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (regionName != null && regionName!.isNotEmpty) ...[
-              const Icon(Icons.location_on_rounded, color: BenTokens.cyan, size: 11),
-              const SizedBox(width: 4),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 100),
-                child: Text(
-                  regionName!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-
-          ],
-        ),
-      );
-}
-
 class _GlassButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -4224,12 +4025,6 @@ class _NearbyMemoriesShelf extends StatelessWidget {
   final int count;
   final bool openingAll;
   final String? placeName;
-  final String? countryCode;
-  final String? regionName;
-  final VoidCallback onExploreWorld;
-  final VoidCallback onExploreCountry;
-  final VoidCallback onExploreCity;
-  final VoidCallback onExplorePlace;
   final VoidCallback onOpenAll;
   final ValueChanged<Memory> onSelect;
 
@@ -4240,12 +4035,6 @@ class _NearbyMemoriesShelf extends StatelessWidget {
     required this.count,
     required this.openingAll,
     this.placeName,
-    this.countryCode,
-    this.regionName,
-    required this.onExploreWorld,
-    required this.onExploreCountry,
-    required this.onExploreCity,
-    required this.onExplorePlace,
     required this.onOpenAll,
     required this.onSelect,
   });
@@ -4359,17 +4148,6 @@ class _NearbyMemoriesShelf extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 2),
-              _MapExplorerCrumbs(
-                countryCode: countryCode,
-                regionName: regionName,
-                placeName: placeName,
-                onWorld: onExploreWorld,
-                onCountry: onExploreCountry,
-                onCity: onExploreCity,
-                onPlace: onExplorePlace,
-                onMemories: onOpenAll,
               ),
               const SizedBox(height: 9),
               SizedBox(
@@ -4507,25 +4285,11 @@ class _NearbyMemoriesShelf extends StatelessWidget {
 class _WorldHint extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onExploreAll;
-  final VoidCallback onExploreWorld;
-  final VoidCallback onExploreCountry;
-  final VoidCallback onExploreCity;
-  final VoidCallback onExplorePlace;
-  final String? countryCode;
-  final String? regionName;
-  final String? placeName;
   final int count;
   const _WorldHint({
     super.key,
     required this.onTap,
     required this.count,
-    required this.onExploreWorld,
-    required this.onExploreCountry,
-    required this.onExploreCity,
-    required this.onExplorePlace,
-    this.countryCode,
-    this.regionName,
-    this.placeName,
     this.onExploreAll,
   });
 
@@ -4562,17 +4326,7 @@ class _WorldHint extends StatelessWidget {
                         count > 0 ? 'Bölgedeki anıların tamamını keşfet' : 'En yakın anıyı keşfet',
                         style: TextStyle(color: Colors.white.withValues(alpha: .60), fontSize: 10.5, fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 9),
-                      _MapExplorerCrumbs(
-                        countryCode: countryCode,
-                        regionName: regionName,
-                        placeName: placeName,
-                        onWorld: onExploreWorld,
-                        onCountry: onExploreCountry,
-                        onCity: onExploreCity,
-                        onPlace: onExplorePlace,
-                        onMemories: count > 0 ? onExploreAll : null,
-                      ),
+                      const SizedBox(height: 2),
                     ],
                   ),
                 ),
