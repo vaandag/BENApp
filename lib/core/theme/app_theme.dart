@@ -67,7 +67,6 @@ class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: dark ? BenTokens.night : BenTokens.paper,
-      fontFamily: 'sans',
       textTheme: textTheme,
       splashColor: BenTokens.cyan.withValues(alpha: dark ? .10 : .07),
       highlightColor: BenTokens.cyan.withValues(alpha: .04),

@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
 import '../widgets/ben_text_share_card.dart';
 import '../widgets/ben_text_card_frame.dart';
+import '../widgets/ben_memory_action_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -1241,13 +1242,12 @@ class _FeedMemory {
   final Color visualColor;
   final int likes;
   final int comments;
-  final int saves;
   final String time;
   final Memory? memory;
 
-  const _FeedMemory({required this.id, required this.user, required this.avatarUrl, required this.place, required this.text, required this.kind, required this.visualIcon, required this.visualColor, required this.likes, required this.comments, required this.saves, required this.time, this.memory});
+  const _FeedMemory({required this.id, required this.user, required this.avatarUrl, required this.place, required this.text, required this.kind, required this.visualIcon, required this.visualColor, required this.likes, required this.comments, required this.time, this.memory});
 
-  factory _FeedMemory.fromReal(Memory memory) => _FeedMemory(id: memory.id, user: memory.ownerUsername ?? AuthService.currentUser?.username ?? 'BEN', avatarUrl: memory.ownerAvatarUrl ?? AuthService.currentUser?.avatarUrl ?? '', place: memory.hasLocation ? 'Konumlu anı' : 'BEN', text: memory.hasText ? memory.text! : 'Yeni bir an bıraktım.', kind: memory.type, visualIcon: switch (memory.type) { MemoryType.photo => Icons.photo_rounded, MemoryType.video => Icons.play_circle_fill_rounded, MemoryType.music => Icons.music_note_rounded, MemoryType.location => Icons.location_on_rounded, MemoryType.text => Icons.notes_rounded }, visualColor: BenTokens.panel, likes: memory.likesCount, comments: memory.commentsCount, saves: memory.savesCount, time: _relative(memory.createdAt), memory: memory);
+  factory _FeedMemory.fromReal(Memory memory) => _FeedMemory(id: memory.id, user: memory.ownerUsername ?? AuthService.currentUser?.username ?? 'BEN', avatarUrl: memory.ownerAvatarUrl ?? AuthService.currentUser?.avatarUrl ?? '', place: memory.hasLocation ? 'Konumlu anı' : 'BEN', text: memory.hasText ? memory.text! : 'Yeni bir an bıraktım.', kind: memory.type, visualIcon: switch (memory.type) { MemoryType.photo => Icons.photo_rounded, MemoryType.video => Icons.play_circle_fill_rounded, MemoryType.music => Icons.music_note_rounded, MemoryType.location => Icons.location_on_rounded, MemoryType.text => Icons.notes_rounded }, visualColor: BenTokens.panel, likes: memory.likesCount, comments: memory.commentsCount, time: _relative(memory.createdAt), memory: memory);
 
   static String _relative(DateTime value) {
     final d = DateTime.now().difference(value);
@@ -1463,12 +1463,8 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final commentCount = _commentCount;
     final serverLiked = widget.item.memory?.isFavorite ?? false;
-    final serverSaved = widget.item.memory?.isPinned ?? false;
     final likeCount = (widget.item.likes +
             (widget.liked == serverLiked ? 0 : (widget.liked ? 1 : -1)))
-        .clamp(0, 0x7fffffff);
-    final saveCount = (widget.item.saves +
-            (widget.saved == serverSaved ? 0 : (widget.saved ? 1 : -1)))
         .clamp(0, 0x7fffffff);
     final memory = widget.item.memory;
     final hasDedicatedArtwork = memory != null &&
@@ -1683,14 +1679,18 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
-              child: Row(children: [
-                _SocialActionButton(icon: BENDartIcon(active: widget.liked), label: '$likeCount', active: widget.liked, onTap: widget.onLike),
-                _SocialActionButton(icon: BENFeatherIcon(active: _commentsOpen), label: '$commentCount', active: _commentsOpen, onTap: _toggleComments),
-                _ActionButton(icon: widget.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, label: '$saveCount', active: widget.saved, activeColor: BenTokens.gold, onTap: widget.onSave),
-                _ActionButton(icon: Icons.ios_share_rounded, label: 'Paylaş', onTap: widget.onShare),
-                const Spacer(),
-                _MapMemoryButton(onTap: widget.onOpenMap),
-              ]),
+              child: BENMemoryActionBar(
+                liked: widget.liked,
+                pinned: widget.saved,
+                commentsOpen: _commentsOpen,
+                likeCount: likeCount,
+                commentCount: commentCount,
+                onLike: widget.onLike,
+                onComment: _toggleComments,
+                onPin: widget.onSave,
+                onShare: widget.onShare,
+                onMap: widget.onOpenMap,
+              ),
             ),
             AnimatedSize(
               duration: const Duration(milliseconds: 260),
@@ -2395,213 +2395,6 @@ class _Avatar extends StatelessWidget {
   }
   Widget _initials(String safeName) => Center(child: Text(safeName.substring(0, 1).toUpperCase(), style: TextStyle(color: BenTokens.ink, fontWeight: FontWeight.w900, fontSize: size * .38)));
 }
-
-class BENDartIcon extends StatelessWidget {
-  final bool active;
-  const BENDartIcon({super.key, this.active = false});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 22,
-        height: 22,
-        child: CustomPaint(painter: _BENDartPainter(active: active)),
-      );
-}
-
-class _BENDartPainter extends CustomPainter {
-  final bool active;
-  const _BENDartPainter({required this.active});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final color = active ? BenTokens.danger : BenTokens.muted;
-    final paint = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.7;
-    final center = Offset(size.width / 2, size.height / 2);
-    canvas.drawCircle(center, size.width * .34, paint);
-    canvas.drawCircle(center, size.width * .18, paint);
-    final dart = Path()..moveTo(size.width * .08, size.height * .80)..lineTo(size.width * .78, size.height * .20);
-    canvas.drawPath(dart, paint);
-    final tip = Path()..moveTo(size.width * .78, size.height * .20)..lineTo(size.width * .60, size.height * .22)..lineTo(size.width * .76, size.height * .40)..close();
-    canvas.drawPath(tip, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _BENDartPainter oldDelegate) => oldDelegate.active != active;
-}
-
-class BENFeatherIcon extends StatelessWidget {
-  final bool active;
-  const BENFeatherIcon({super.key, this.active = false});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 22,
-        height: 22,
-        child: CustomPaint(
-          painter: _BENFeatherPainter(
-            color: active
-                ? BenTokens.gold
-                : Theme.of(context).colorScheme.onSurface.withValues(alpha: .72),
-          ),
-        ),
-      );
-}
-
-class _BENFeatherPainter extends CustomPainter {
-  final Color color;
-  const _BENFeatherPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final path = Path()
-      ..moveTo(size.width * .22, size.height * .82)
-      ..cubicTo(size.width * .34, size.height * .58, size.width * .40, size.height * .20, size.width * .76, size.height * .16)
-      ..cubicTo(size.width * .86, size.height * .40, size.width * .74, size.height * .70, size.width * .22, size.height * .82)
-      ..moveTo(size.width * .27, size.height * .72)
-      ..lineTo(size.width * .70, size.height * .28)
-      ..moveTo(size.width * .40, size.height * .57)
-      ..lineTo(size.width * .58, size.height * .48)
-      ..moveTo(size.width * .33, size.height * .67)
-      ..lineTo(size.width * .48, size.height * .63);
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _BENFeatherPainter oldDelegate) => oldDelegate.color != color;
-}
-
-class _MapMemoryButton extends StatelessWidget {
-  final VoidCallback? onTap;
-  const _MapMemoryButton({required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return Material(
-      color: enabled ? BenTokens.gold.withValues(alpha: .12) : Theme.of(context).colorScheme.onSurface.withValues(alpha: .035),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(width: 34, height: 34, child: Stack(alignment: Alignment.center, children: [
-          Icon(Icons.map_outlined, size: 19, color: enabled ? BenTokens.gold : BenTokens.white.withValues(alpha: .32)),
-          Positioned(right: 6, top: 6, child: Container(width: 12, height: 12, padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: BenTokens.gold, shape: BoxShape.circle), child: Image(image: AssetImage('assets/branding/ben_master_logo.png'), fit: BoxFit.contain))),
-        ])),
-      ),
-    );
-  }
-}
-
-class _SocialActionButton extends StatelessWidget {
-  final Widget icon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _SocialActionButton({
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(13),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: FittedBox(fit: BoxFit.contain, child: icon),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w900,
-                  color: active ? BenTokens.cyan : null,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  final IconData? icon;
-  final String label;
-  final bool active;
-  final Color? activeColor;
-  final VoidCallback onTap;
-  const _ActionButton({this.icon, required this.label, required this.onTap, this.active = false, this.activeColor});
-  @override
-  Widget build(BuildContext context) {
-    final selectedColor = activeColor ?? BenTokens.gold;
-    final color = active
-        ? selectedColor
-        : BenTokens.white.withValues(alpha: .72);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(99),
-        onTap: onTap,
-        splashColor: selectedColor.withValues(alpha: .12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 7),
-          decoration: BoxDecoration(
-            color: active
-                ? selectedColor.withValues(alpha: .105)
-                : Colors.white.withValues(alpha: .035),
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(
-              color: active
-                  ? selectedColor.withValues(alpha: .34)
-                  : Colors.white.withValues(alpha: .075),
-              width: .8,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: color),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 
 class _TextMemoryShareScreen extends StatefulWidget {
   const _TextMemoryShareScreen({required this.memory});

@@ -475,7 +475,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
           children: [
             Text(
               '${widget.title}${_comments.isEmpty ? '' : '  ${_comments.length}'}',
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
             ),
             Text(
               'BEN dünyasından izler',
@@ -588,28 +588,28 @@ class _CommentCard extends StatelessWidget {
     final name = comment.username.trim().isEmpty ? 'BEN' : comment.username;
     final initial = name.isEmpty ? 'B' : name.substring(0, 1).toUpperCase();
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(13, 13, 10, 13),
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(25),
+        borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: dark ? const [BenTokens.panel2, BenTokens.night2] : const [BenTokens.paper, Color(0xFFE7E7E7)],
+          colors: dark
+              ? const [BenTokens.panel2, BenTokens.panel]
+              : const [BenTokens.paper, Color(0xFFEAF1EE)],
         ),
         border: Border.all(
           color: BenTokens.cyan.withValues(
-            alpha: highlighted ? .95 : (dark ? .24 : .13),
+            alpha: highlighted ? .85 : (dark ? .17 : .13),
           ),
-          width: highlighted ? 2 : 1,
+          width: highlighted ? 1.6 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: BenTokens.cyan.withValues(
-              alpha: highlighted ? .25 : (dark ? .24 : .07),
-            ),
-            blurRadius: highlighted ? 32 : 26,
-            offset: const Offset(0, 12),
+            color: Colors.black.withValues(alpha: dark ? .16 : .035),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -715,9 +715,8 @@ class _Composer extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         decoration: BoxDecoration(
-          color: dark ? const Color(0xEE101010) : const Color(0xF4F1F1F1),
-          border: Border(top: BorderSide(color: BenTokens.cyan.withValues(alpha: .12))),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .10), blurRadius: 24, offset: const Offset(0, -8))],
+          color: dark ? BenTokens.night2 : BenTokens.paper,
+          border: Border(top: BorderSide(color: BenTokens.line.withValues(alpha: .55))),
         ),
         child: Column(children: [
           if (editing) Row(children: [const Icon(Icons.edit_rounded, size: 14, color: BenTokens.cyanBright), const SizedBox(width: 6), const Expanded(child: Text('Yorum düzenleniyor', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))), TextButton(onPressed: onCancelEdit, child: const Text('İptal'))]),
@@ -736,17 +735,36 @@ class _Composer extends StatelessWidget {
                   filled: true,
                   fillColor: dark ? BenTokens.panel2 : const Color(0xFFE4E4E4),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             SizedBox(
-              width: 50,
-              height: 50,
+              width: 44,
+              height: 44,
               child: DecoratedBox(
-                decoration: BoxDecoration(shape: BoxShape.circle, gradient: const LinearGradient(colors: [BenTokens.cyanBright, BenTokens.cyanDeep]), boxShadow: [BoxShadow(color: BenTokens.cyan.withValues(alpha: .22), blurRadius: 16)]),
-                child: IconButton(onPressed: sending ? null : onSubmit, icon: sending ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: BenTokens.ink)) : const Icon(Icons.arrow_upward_rounded, color: BenTokens.ink)),
+                decoration: BoxDecoration(
+                  color: BenTokens.cyan,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: IconButton(
+                  tooltip: 'Yorumu gönder',
+                  onPressed: sending ? null : onSubmit,
+                  icon: sending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: BenTokens.ink,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.arrow_upward_rounded,
+                          color: BenTokens.ink,
+                        ),
+                ),
               ),
             ),
           ]),

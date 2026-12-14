@@ -23,6 +23,8 @@ import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../widgets/ben_text_card_frame.dart';
+import '../widgets/ben_memory_action_bar.dart';
 import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 
@@ -712,59 +714,68 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
 
   Widget _textMemory() {
     final title = _memory.title?.trim() ?? '';
-    final text = _memory.text ?? _memory.description ?? 'Bu anıda medya yok.';
+    final text = (_memory.text ?? _memory.description ?? '').trim();
+    final body = text.isEmpty ? 'Bu anıda henüz yazı yok.' : text;
     final style = MemoryTextCardStyle.fromKey(_memory.textCardStyle);
+
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 100, 24, 180),
-        child: RepaintBoundary(
-          key: _textCardKey,
-          child: Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(maxWidth: 560),
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-            decoration: BoxDecoration(
-              color: style.background,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 32, offset: Offset(0, 14))],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Container(
-                    width: 34, height: 34,
-                    decoration: BoxDecoration(color: style.avatarBackground, shape: BoxShape.circle),
-                    child: Icon(Icons.bubble_chart_rounded, color: style.accent, size: 19),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _memory.ownerUsername ?? 'BEN',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: style.foreground, fontSize: 13, fontWeight: FontWeight.w900),
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: RepaintBoundary(
+            key: _textCardKey,
+            child: BENTextCardFrame(
+              backgroundColor: style.background,
+              authorLabel: _memory.ownerUsername?.trim().isNotEmpty == true
+                  ? _memory.ownerUsername!.trim()
+                  : 'BEN',
+              padding: const EdgeInsets.fromLTRB(23, 16, 23, 78),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -5,
+                    top: 10,
+                    child: IgnorePointer(
+                      child: Icon(
+                        Icons.format_quote_rounded,
+                        size: 124,
+                        color: style.accent.withValues(alpha: .10),
+                      ),
                     ),
                   ),
-                  Icon(Icons.auto_awesome_rounded, color: style.accent),
-                ]),
-                if (title.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  Text(title, style: TextStyle(color: style.foreground, fontSize: 21, height: 1.2, fontWeight: FontWeight.w900)),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (title.isNotEmpty) ...[
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: style.foreground,
+                            fontSize: 25,
+                            height: 1.12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -.5,
+                          ),
+                        ),
+                        const SizedBox(height: 17),
+                      ],
+                      SelectableText(
+                        body,
+                        style: TextStyle(
+                          color: style.foreground,
+                          fontSize: title.isEmpty ? 25 : 20,
+                          height: 1.48,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -.25,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
-                const SizedBox(height: 14),
-                SelectableText(text, style: TextStyle(color: style.foreground, fontSize: 19, height: 1.45, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 22),
-                Divider(height: 1, color: style.divider),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Icon(Icons.favorite_border_rounded, color: style.foreground.withValues(alpha: .72), size: 19),
-                  const SizedBox(width: 20),
-                  Icon(Icons.chat_bubble_outline_rounded, color: style.foreground.withValues(alpha: .72), size: 19),
-                  const SizedBox(width: 20),
-                  Icon(Icons.ios_share_rounded, color: style.foreground.withValues(alpha: .72), size: 19),
-                ]),
-              ],
+              ),
             ),
           ),
         ),
@@ -852,15 +863,16 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                 if (memory.hasText && (memory.type != MemoryType.text || memory.photo != null || memory.hasVideo))
                   Align(alignment: Alignment.centerLeft, child: Text(memory.text!, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2))),
                 const SizedBox(height: 14),
-                Row(children: [
-                  _BottomAction(icon: _liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, label: 'Beğen', active: _liked, onTap: _toggleLike),
-                  const SizedBox(width: 8),
-                  _BottomAction(icon: Icons.chat_bubble_outline_rounded, label: 'Yorum', onTap: _openComments),
-                  const SizedBox(width: 8),
-                  _BottomAction(icon: _pinned ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, label: 'Kaydet', active: _pinned, onTap: _togglePin),
-                  const SizedBox(width: 8),
-                  _BottomAction(icon: Icons.ios_share_rounded, label: 'Paylaş', onTap: _share),
-                ]),
+                BENMemoryActionBar(
+                  liked: _liked,
+                  pinned: _pinned,
+                  likeCount: memory.likesCount,
+                  commentCount: memory.commentsCount,
+                  onLike: _toggleLike,
+                  onComment: _openComments,
+                  onPin: _togglePin,
+                  onShare: _share,
+                ),
               ]),
             ),
           ),
@@ -878,38 +890,3 @@ class _GlassAction extends StatelessWidget {
   Widget build(BuildContext context) => Material(color: Colors.black54, shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: SizedBox(width: 44, height: 44, child: Icon(icon, color: Colors.white))));
 }
 
-class _BottomAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  const _BottomAction({required this.icon, required this.label, required this.onTap, this.active = false});
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: active ? BenTokens.cyan : Colors.white.withValues(alpha: .82), size: 20),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: active ? BenTokens.cyan : Colors.white.withValues(alpha: .82),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-}

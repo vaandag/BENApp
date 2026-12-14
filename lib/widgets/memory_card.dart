@@ -32,13 +32,21 @@ class MemoryCard extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF24111D), Color(0xFF17101F), Color(0xFF0B0710)],
+              colors: [BenTokens.panel2, BenTokens.navy, BenTokens.night],
             ),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
             boxShadow: [
-              BoxShadow(color: BenTokens.red.withValues(alpha: .10), blurRadius: 20, offset: const Offset(-4, 6)),
-              BoxShadow(color: BenTokens.cyan.withValues(alpha: .08), blurRadius: 18, offset: const Offset(4, -3)),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .24),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+              BoxShadow(
+                color: BenTokens.cyan.withValues(alpha: .045),
+                blurRadius: 16,
+                offset: const Offset(0, -3),
+              ),
             ],
           ),
           clipBehavior: Clip.antiAlias,
