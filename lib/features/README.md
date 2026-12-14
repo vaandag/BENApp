@@ -23,7 +23,7 @@ Product capabilities live under this directory. A feature may contain:
 
 The current Connect implementation lives under `features/messages/` for compatibility with the existing folder and imports. It is a Connect capability; the directory can be renamed after call sites are migrated safely.
 
-Shared transport, token storage, persistence primitives and design tokens belong in `lib/core/`. Reusable presentation pieces remain in the existing shared widgets location until they can be moved safely.
+Shared transport, token storage, persistence primitives, application event bus and design tokens belong in `lib/core/`. `AppDependencies` is the composition root and exposes one shared `AppEventBus`. Session lifecycle changes are the first event family; feature-domain events are added as each vertical slice is connected. Reusable presentation pieces remain in the existing shared widgets location until they can be moved safely.
 
 ## Migration guardrails
 

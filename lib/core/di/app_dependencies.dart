@@ -1,3 +1,4 @@
+import '../events/app_event_bus.dart';
 import '../network/api_client.dart';
 import '../network/auth_token_store.dart';
 import '../../features/memories/data/php_memory_repository.dart';
@@ -29,6 +30,7 @@ import '../../services/memory_storage_service.dart';
 final class AppDependencies {
   AppDependencies._({
     required this.api,
+    required this.eventBus,
     required this.auth,
     required this.memories,
     required this.connect,
@@ -43,6 +45,7 @@ final class AppDependencies {
   });
 
   factory AppDependencies.create() {
+    final eventBus = AppEventBus();
     final tokenStore = AuthTokenStore();
     final api = ApiClient(tokenStore: tokenStore);
     final auth = AuthService(api, tokenStore: tokenStore);
@@ -55,6 +58,7 @@ final class AppDependencies {
 
     return AppDependencies._(
       api: api,
+      eventBus: eventBus,
       auth: auth,
       memories: memories,
       connect: connect,
@@ -75,6 +79,7 @@ final class AppDependencies {
   }
 
   final ApiClient api;
+  final AppEventBus eventBus;
   final IdentityRepositoryContract auth;
   final MemoryRepositoryContract memories;
   final ConnectRepositoryContract connect;

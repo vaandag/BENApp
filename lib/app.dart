@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/di/app_dependencies.dart';
+import 'core/events/app_event.dart';
 import 'core/navigation/ben_page_transitions.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/account_entry_screen.dart';
@@ -32,11 +33,23 @@ class _BENAppState extends State<BENApp> {
   Future<void> _restoreSession() async {
     final restored = await _deps.auth.restoreSession();
     if (!mounted) return;
+    final restoredUser = AuthService.currentUser;
+    final authenticated =
+        restored && restoredUser != null && restoredUser.id > 0;
     setState(() {
-      _authenticated = restored && AuthService.currentUser != null;
-      _user = AuthService.currentUser;
+      _authenticated = authenticated;
+      _user = authenticated ? restoredUser : null;
       _booting = false;
     });
+    _deps.eventBus.publish(
+      SessionChanged(
+        previousUserId: null,
+        currentUserId: authenticated ? restoredUser?.id : null,
+        reason: authenticated
+            ? SessionChangeReason.restored
+            : SessionChangeReason.noActiveSession,
+      ),
+    );
   }
 
   Future<void> _onAuthenticated(BenUser user) async {
@@ -46,19 +59,35 @@ class _BENAppState extends State<BENApp> {
     );
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
+    final previousUserId = _user?.id;
     setState(() {
       _user = user;
       _authenticated = true;
     });
+    _deps.eventBus.publish(
+      SessionChanged(
+        previousUserId: previousUserId,
+        currentUserId: user.id,
+        reason: SessionChangeReason.authenticated,
+      ),
+    );
   }
 
   Future<void> _logout() async {
+    final previousUserId = _user?.id ?? AuthService.currentUser?.id;
     await _deps.auth.logout();
     if (!mounted) return;
     setState(() {
       _user = null;
       _authenticated = false;
     });
+    _deps.eventBus.publish(
+      SessionChanged(
+        previousUserId: previousUserId,
+        currentUserId: null,
+        reason: SessionChangeReason.signedOut,
+      ),
+    );
   }
 
   @override
