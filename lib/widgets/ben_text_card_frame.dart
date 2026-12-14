@@ -38,14 +38,16 @@ class BENTextCardFrame extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        CustomPaint(
-          painter: _PaperCardPainter(
-            backgroundColor: backgroundColor,
-            outlineColor: ink,
-          ),
-          child: Padding(
-            padding: padding,
-            child: Column(
+        ConstrainedBox(
+          constraints: constraints ?? const BoxConstraints(),
+          child: CustomPaint(
+            painter: _PaperCardPainter(
+              backgroundColor: backgroundColor,
+              outlineColor: ink,
+            ),
+            child: Padding(
+              padding: padding,
+              child: Column(
               mainAxisSize: expandContent ? MainAxisSize.max : MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -72,6 +74,7 @@ class BENTextCardFrame extends StatelessWidget {
                 const SizedBox(height: 18),
                 if (expandContent) Expanded(child: child) else child,
               ],
+              ),
             ),
           ),
         ),
