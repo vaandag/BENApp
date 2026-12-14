@@ -1488,8 +1488,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             key: const ValueKey('world-hint'),
                             onTap: _flyToNearestMemory,
                             onExploreAll: _openViewportGallery,
-                            onExploreWorld: _openWorldOverview,
-                            placeName: _selectedPlaceName,
                             count: _visibleDiscoveryCount,
                           )
                         : _NearbyMemoriesShelf(
@@ -1499,7 +1497,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                             count: _visibleDiscoveryCount,
                             openingAll: _worldGalleryOpening,
                             placeName: _selectedPlaceName,
-                            onOpenAll: _openViewportGallery,
                             onOpenAll: _openViewportGallery,
                             onSelect: (memory) => _selectMemory(memory.id),
                           ))
@@ -2449,40 +2446,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
 
-
-  Future<void> _openCountryOverview() async {
-    final controller = _controller;
-    if (controller == null || !_isUsableController(controller)) return;
-    _discoveryRequestId++;
-    _worldGalleryRequestId++;
-    setState(() {
-      _selectedMemory = null;
-      _selectedPlaceBounds = null;
-      _selectedPlaceName = null;
-      _activeWorldPlace = null;
-      _worldGalleryOpen = false;
-      _worldGalleryOpening = false;
-      _worldGalleryLoadingMore = false;
-      _worldGalleryHasMore = false;
-      _worldGalleryMemories = const <Memory>[];
-      _visibleDiscoveryMemories = const <Memory>[];
-      _visibleDiscoveryCount = 0;
-      _visibleDiscoverySignature = '';
-    });
-    try {
-      await controller.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(target:_target,zoom:4.8,tilt:0,bearing:0),
-        ),
-        duration: const Duration(milliseconds:760),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Ülke görünümü açılamadı.')),
-      );
-    }
-  }
 
   Future<void> _openCityOverview() async {
     final region = _currentWorldRegion;
