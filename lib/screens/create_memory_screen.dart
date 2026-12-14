@@ -516,22 +516,11 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           const SizedBox(height: 12),
           BENTextCardFrame(
             backgroundColor: style.background,
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 66),
-            borderRadius: 18,
+            authorLabel: 'kullanıcı_adı',
+            padding: const EdgeInsets.fromLTRB(19, 16, 19, 82),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  Container(
-                    width: 30, height: 30,
-                    decoration: BoxDecoration(color: style.avatarBackground, shape: BoxShape.circle),
-                    child: Icon(Icons.bubble_chart_rounded, color: style.accent, size: 17),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text('BEN · YAZI', style: TextStyle(color: style.foreground, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .5))),
-                  Icon(Icons.more_horiz_rounded, color: style.foreground.withValues(alpha: .65)),
-                ]),
-                const SizedBox(height: 16),
                 if (title.isNotEmpty) ...[
                   Text(title, style: TextStyle(color: style.foreground, fontSize: 17, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 8),
