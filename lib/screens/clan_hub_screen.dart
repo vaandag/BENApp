@@ -742,8 +742,12 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: BenTokens.panel,
-        title: const Text('Klandan ayrıl?'),
-        content: const Text('Klan sohbetine ve üyelere erişimin sona erecek.'),
+        title: Text(status == 'pending'
+            ? 'Katılım isteğini iptal et?'
+            : 'Klandan ayrıl?'),
+        content: Text(status == 'pending'
+            ? 'Bu klana gönderdiğin bekleyen istek silinecek.'
+            : 'Klan sohbetine ve üyelere erişimin sona erecek.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -760,6 +764,47 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     setState(() => _leaving = true);
     try {
       await widget.repository.leaveClan(widget.clanId);
+      if (!mounted) return;
+      Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_friendlyError(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _leaving = false);
+    }
+  }
+
+  Future<void> _closeClan() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: BenTokens.panel,
+        title: const Text('Klanı kapat?'),
+        content: const Text(
+          'Klan, üyelikler ve klan sohbeti kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: BenTokens.danger,
+            ),
+            child: const Text('Klanı kapat'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _leaving = true);
+    try {
+      await widget.repository.closeClan(widget.clanId);
       if (!mounted) return;
       Navigator.pop(context);
     } catch (error) {
@@ -810,9 +855,23 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
-          if (isMember && role != 'owner')
+          if (isMember && role == 'owner')
             IconButton(
-              tooltip: 'Klandan ayrıl',
+              tooltip: 'Klanı kapat',
+              onPressed: _leaving ? null : _closeClan,
+              icon: _leaving
+                  ? const SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.delete_outline_rounded),
+            )
+          else if ((isMember && role != 'owner') || status == 'pending')
+            IconButton(
+              tooltip: status == 'pending'
+                  ? 'Katılım isteğini iptal et'
+                  : 'Klandan ayrıl',
               onPressed: _leaving ? null : _leave,
               icon: _leaving
                   ? const SizedBox(
@@ -820,7 +879,11 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                       height: 17,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.logout_rounded),
+                  : Icon(
+                      status == 'pending'
+                          ? Icons.cancel_outlined
+                          : Icons.logout_rounded,
+                    ),
             ),
           const SizedBox(width: 4),
         ],
@@ -864,8 +927,10 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                 _ClanMembersPanel(
                   members: members,
                   manager: false,
+                  owner: false,
                   currentUserId: AuthService.currentUser?.id ?? 0,
                   onRemove: null,
+                  onSetRole: null,
                 ),
               ],
             ),
@@ -893,8 +958,10 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
               _ClanMembersPanel(
                 members: members,
                 manager: isManager,
+                owner: role == 'owner',
                 currentUserId: AuthService.currentUser?.id ?? 0,
                 onRemove: _removeMember,
+                onSetRole: _setMemberRole,
               ),
               if (isManager)
                 _ClanRequestsPanel(
@@ -907,6 +974,23 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _setMemberRole(int userId, String role) async {
+    try {
+      await widget.repository.setClanMemberRole(
+        clanId: widget.clanId,
+        userId: userId,
+        role: role,
+      );
+      await _loadClan();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_friendlyError(error))),
+        );
+      }
+    }
   }
 
   Future<void> _removeMember(int userId) async {
@@ -1371,14 +1455,18 @@ class _ClanMembersPanel extends StatelessWidget {
   const _ClanMembersPanel({
     required this.members,
     required this.manager,
+    required this.owner,
     required this.currentUserId,
     required this.onRemove,
+    required this.onSetRole,
   });
 
   final List<Map<String, dynamic>> members;
   final bool manager;
+  final bool owner;
   final int currentUserId;
   final Future<void> Function(int userId)? onRemove;
+  final Future<void> Function(int userId, String role)? onSetRole;
 
   @override
   Widget build(BuildContext context) {
@@ -1421,38 +1509,63 @@ class _ClanMembersPanel extends StatelessWidget {
             },
             style: const TextStyle(color: Colors.white54, fontSize: 10),
           ),
-          trailing: manager &&
-                  onRemove != null &&
-                  !protected &&
-                  userId != currentUserId
-              ? IconButton(
-                  tooltip: 'Üyeyi çıkar',
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (dialogContext) => AlertDialog(
-                        backgroundColor: BenTokens.panel,
-                        title: const Text('Üyeyi klandan çıkar?'),
-                        content: Text('@$username klan sohbetine erişemeyecek.'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(dialogContext, false),
-                            child: const Text('Vazgeç'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(dialogContext, true),
-                            child: const Text('Çıkar'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed == true) await onRemove!(userId);
+          trailing: owner && !protected && userId != currentUserId
+              ? PopupMenuButton<String>(
+                  tooltip: 'Üye yönetimi',
+                  onSelected: (action) async {
+                    if (action == 'admin' || action == 'member') {
+                      await onSetRole?.call(userId, action);
+                    } else if (action == 'remove') {
+                      await onRemove?.call(userId);
+                    }
                   },
-                  icon: const Icon(Icons.person_remove_alt_1_rounded, size: 18, color: Colors.white54),
+                  itemBuilder: (_) => [
+                    if (role == 'member')
+                      const PopupMenuItem(
+                        value: 'admin',
+                        child: Text('Yönetici yap'),
+                      ),
+                    if (role == 'admin')
+                      const PopupMenuItem(
+                        value: 'member',
+                        child: Text('Yönetici rolünü kaldır'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'remove',
+                      child: Text('Klandan çıkar'),
+                    ),
+                  ],
+                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white60),
                 )
-              : role == 'owner'
-                  ? const Icon(Icons.workspace_premium_rounded, color: BenTokens.gold, size: 18)
-                  : null,
+              : manager && !protected && userId != currentUserId
+                  ? IconButton(
+                      tooltip: 'Üyeyi çıkar',
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            backgroundColor: BenTokens.panel,
+                            title: const Text('Üyeyi klandan çıkar?'),
+                            content: Text('@$username klan sohbetine erişemeyecek.'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialogContext, false),
+                                child: const Text('Vazgeç'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(dialogContext, true),
+                                child: const Text('Çıkar'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) await onRemove?.call(userId);
+                      },
+                      icon: const Icon(Icons.person_remove_alt_1_rounded, size: 18, color: Colors.white54),
+                    )
+                  : role == 'owner'
+                      ? const Icon(Icons.workspace_premium_rounded, color: BenTokens.gold, size: 18)
+                      : null,
         );
       },
     );
