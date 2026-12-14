@@ -129,6 +129,26 @@ function ben_delete_account_data(
     $pdo->prepare('DELETE FROM memories WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM messages WHERE sender_id=? OR receiver_id=?')->execute([$userId, $userId]);
     $pdo->prepare('DELETE FROM follows WHERE follower_id=? OR following_id=?')->execute([$userId, $userId]);
+    // Remove account-owned event and mission records, and participation in
+    // activities belonging to other clans, before deleting clan membership.
+    $pdo->prepare(
+      'DELETE FROM clan_event_attendees
+       WHERE user_id=? OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)'
+    )->execute([$userId, $userId]);
+    $pdo->prepare(
+      'DELETE FROM clan_events
+       WHERE created_by=? OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)'
+    )->execute([$userId, $userId]);
+    $pdo->prepare(
+      'DELETE FROM clan_mission_contributions
+       WHERE user_id=? OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)
+          OR mission_id IN (SELECT id FROM clan_missions WHERE created_by=?)'
+    )->execute([$userId, $userId, $userId]);
+    $pdo->prepare(
+      'DELETE FROM clan_missions
+       WHERE created_by=? OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)'
+    )->execute([$userId, $userId]);
+
     // Remove clan-owned records and conversations before deleting the account.
     $pdo->prepare('DELETE FROM clan_messages WHERE user_id=? OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)')->execute([$userId, $userId]);
     $pdo->prepare('DELETE FROM clan_members WHERE user_id=? OR clan_id IN (SELECT id FROM clans WHERE owner_id=?)')->execute([$userId, $userId]);

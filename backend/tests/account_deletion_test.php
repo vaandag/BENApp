@@ -120,6 +120,30 @@ $pdo->exec("INSERT INTO clan_messages(clan_id,user_id,body) VALUES
   (52,1,'deleted member message'),
   (52,2,'keep clan message')");
 
+$pdo->exec("INSERT INTO clan_events(
+  id,clan_id,created_by,title,location_name,latitude,longitude,starts_at,ends_at
+) VALUES
+  (61,51,1,'Deleted clan walk','Galata',41.025,28.974,datetime('now','+2 hours'),datetime('now','+4 hours')),
+  (62,52,2,'Other clan walk','Moda',40.984,29.025,datetime('now','+2 hours'),datetime('now','+4 hours')),
+  (63,52,1,'Deleted creator walk','Kadikoy',40.99,29.03,datetime('now','+2 hours'),datetime('now','+4 hours'))");
+$pdo->exec("INSERT INTO clan_event_attendees(event_id,clan_id,user_id,status) VALUES
+  (61,51,1,'going'),
+  (61,51,2,'going'),
+  (62,52,1,'going'),
+  (62,52,2,'going'),
+  (63,52,2,'going')");
+$pdo->exec("INSERT INTO clan_missions(
+  id,clan_id,created_by,title,target_count,ends_at
+) VALUES
+  (71,51,1,'Deleted clan mission',3,datetime('now','+7 days')),
+  (72,52,2,'Other clan mission',3,datetime('now','+7 days')),
+  (73,52,1,'Deleted creator mission',3,datetime('now','+7 days'))");
+$pdo->exec("INSERT INTO clan_mission_contributions(mission_id,clan_id,user_id) VALUES
+  (71,51,1),
+  (72,52,1),
+  (72,52,2),
+  (73,52,2)");
+
 $pdo->exec("INSERT INTO regional_messages(room_id,user_id,body) VALUES
   (1,1,'delete regional'),(1,2,'keep regional')");
 $pdo->exec("INSERT INTO coin_transactions(from_user,to_user,amount,type) VALUES
@@ -211,6 +235,15 @@ try {
   expect_true(row_count($pdo,'clan_members','clan_id=52 AND user_id=2') === 1, 'Unrelated clan membership was removed.');
   expect_true(row_count($pdo,'clan_messages','user_id=1 OR clan_id=51') === 0, 'Deleted account clan messages remain.');
   expect_true(row_count($pdo,'clan_messages','clan_id=52 AND user_id=2') === 1, 'Unrelated clan message was removed.');
+  expect_true(row_count($pdo,'clan_events','id=61 OR id=63') === 0, 'Events owned by deleted clan or created by deleted account remain.');
+  expect_true(row_count($pdo,'clan_events','id=62 AND created_by=2') === 1, 'Unrelated clan event was removed.');
+  expect_true(row_count($pdo,'clan_event_attendees','user_id=1 OR event_id IN (61,63)') === 0, 'Event attendance tied to deleted account or event remains.');
+  expect_true(row_count($pdo,'clan_event_attendees','event_id=62 AND user_id=2') === 1, 'Unrelated event attendee was removed.');
+  expect_true(row_count($pdo,'clan_missions','id=71 OR id=73') === 0, 'Missions owned by deleted clan or created by deleted account remain.');
+  expect_true(row_count($pdo,'clan_missions','id=72 AND created_by=2') === 1, 'Unrelated clan mission was removed.');
+  expect_true(row_count($pdo,'clan_mission_contributions','user_id=1 OR mission_id IN (71,73)') === 0, 'Mission contributions tied to deleted account or mission remain.');
+  expect_true(row_count($pdo,'clan_mission_contributions','mission_id=72 AND user_id=2') === 1, 'Unrelated mission contribution was removed.');
+
   expect_true(row_count($pdo,'regional_messages','user_id=1') === 0, 'Regional messages remain.');
   expect_true(row_count($pdo,'regional_messages','user_id=2') === 1, 'Unrelated regional messages were removed.');
   expect_true(row_count($pdo,'lives','user_id=1') === 0, 'Owned live sessions remain.');

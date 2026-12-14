@@ -29,6 +29,7 @@ $expectedVersions = [
   '022_text_card_style',
   '023_journal_entry_format',
   '024_clans',
+  '025_clan_activities',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -62,6 +63,12 @@ $checks = [
   'clan members table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_members'")->fetchColumn(),
   'clan messages table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_messages'")->fetchColumn(),
   'clan message index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_messages_clan_id'")->fetchColumn(),
+  'clan events table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_events'")->fetchColumn(),
+  'clan event attendees table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_event_attendees'")->fetchColumn(),
+  'clan missions table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_missions'")->fetchColumn(),
+  'clan mission contributions table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_mission_contributions'")->fetchColumn(),
+  'clan events index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_events_clan_start'")->fetchColumn(),
+  'clan missions index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_missions_clan_status_end'")->fetchColumn(),
   'economy ledger table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coin_transactions'")->fetchColumn(),
   'trust blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
   'lives.host_peer_id' => ben_schema_column_exists($pdo, 'lives', 'host_peer_id'),

@@ -102,6 +102,65 @@ final class _FakeSocialRepository implements SocialRepositoryContract {
     required String role,
   }) async {}
 
+
+  @override
+  Future<Map<String, dynamic>> getClanActivities(int clanId) async =>
+      {'events': <Map<String, dynamic>>[], 'missions': <Map<String, dynamic>>[]};
+
+  @override
+  Future<int> createClanEvent({
+    required int clanId,
+    required String title,
+    required String description,
+    required String locationName,
+    required double latitude,
+    required double longitude,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    int? capacity,
+  }) async => 1;
+
+  @override
+  Future<void> updateClanEventRsvp({
+    required int clanId,
+    required int eventId,
+    required String status,
+  }) async {}
+
+  @override
+  Future<void> cancelClanEvent({required int clanId, required int eventId}) async {}
+
+  @override
+  Future<void> markClanEventAttended({
+    required int clanId,
+    required int eventId,
+    required int userId,
+  }) async {}
+
+  @override
+  Future<int> createClanMission({
+    required int clanId,
+    required String title,
+    required String description,
+    required int targetCount,
+    required DateTime endsAt,
+    String? locationName,
+    double? latitude,
+    double? longitude,
+  }) async => 1;
+
+  @override
+  Future<Map<String, dynamic>> contributeToClanMission({
+    required int clanId,
+    required int missionId,
+    double? latitude,
+    double? longitude,
+    double? accuracy,
+  }) async => {'progress_count': 1, 'target_count': 3, 'status': 'active'};
+
+  @override
+  Future<void> cancelClanMission({required int clanId, required int missionId}) async {}
+
   @override
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId) async => const [];
 

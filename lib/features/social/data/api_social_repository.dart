@@ -233,6 +233,185 @@ final class ApiSocialRepository implements SocialRepositoryContract {
     );
   }
 
+
+  @override
+  Future<Map<String, dynamic>> getClanActivities(int clanId) async {
+    if (clanId <= 0) throw ArgumentError('Geçerli klan kimliği gerekli.');
+    final result = await _api.get('clans/$clanId/activities');
+    if (result is! Map || result['events'] is! List || result['missions'] is! List) {
+      throw const FormatException('Klan etkinlikleri ve görevleri geçersiz biçimde döndü.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
+  Future<int> createClanEvent({
+    required int clanId,
+    required String title,
+    required String description,
+    required String locationName,
+    required double latitude,
+    required double longitude,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    int? capacity,
+  }) async {
+    final cleanTitle = title.trim();
+    final cleanLocation = locationName.trim();
+    if (clanId <= 0 ||
+        cleanTitle.runes.length < 3 || cleanTitle.runes.length > 70 ||
+        description.runes.length > 500 ||
+        cleanLocation.runes.length < 2 || cleanLocation.runes.length > 140 ||
+        !latitude.isFinite || !longitude.isFinite ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
+        !endsAt.isAfter(startsAt) ||
+        (capacity != null && (capacity < 2 || capacity > 500))) {
+      throw ArgumentError('Etkinlik bilgileri geçersiz.');
+    }
+    final result = await _api.post('clans/$clanId/events', body: {
+      'title': cleanTitle,
+      'description': description.trim(),
+      'location_name': cleanLocation,
+      'latitude': latitude,
+      'longitude': longitude,
+      'starts_at': startsAt.toUtc().toIso8601String(),
+      'ends_at': endsAt.toUtc().toIso8601String(),
+      'capacity': capacity,
+    });
+    final id = result is Map ? int.tryParse('${result['id'] ?? ''}') : null;
+    if (id == null || id <= 0) {
+      throw const FormatException('Klan etkinliği kaydedilemedi.');
+    }
+    return id;
+  }
+
+  @override
+  Future<void> updateClanEventRsvp({
+    required int clanId,
+    required int eventId,
+    required String status,
+  }) async {
+    if (clanId <= 0 || eventId <= 0 ||
+        !const ['going', 'interested', 'cancel'].contains(status)) {
+      throw ArgumentError('Etkinlik katılım durumu geçersiz.');
+    }
+    await _api.post(
+      'clans/$clanId/events/$eventId/rsvp',
+      body: {'status': status},
+    );
+  }
+
+  @override
+  Future<void> cancelClanEvent({required int clanId, required int eventId}) async {
+    if (clanId <= 0 || eventId <= 0) {
+      throw ArgumentError('Geçerli etkinlik kimliği gerekli.');
+    }
+    await _api.post('clans/$clanId/events/$eventId/cancel');
+  }
+
+  @override
+  Future<void> markClanEventAttended({
+    required int clanId,
+    required int eventId,
+    required int userId,
+  }) async {
+    if (clanId <= 0 || eventId <= 0 || userId <= 0) {
+      throw ArgumentError('Geçerli etkinlik ve üye kimliği gerekli.');
+    }
+    await _api.post(
+      'clans/$clanId/events/$eventId/attendance',
+      body: {'user_id': userId},
+    );
+  }
+
+  @override
+  Future<int> createClanMission({
+    required int clanId,
+    required String title,
+    required String description,
+    required int targetCount,
+    required DateTime endsAt,
+    String? locationName,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final cleanTitle = title.trim();
+    final cleanLocation = locationName?.trim();
+    final hasLatitude = latitude != null;
+    final hasLongitude = longitude != null;
+    if (clanId <= 0 ||
+        cleanTitle.runes.length < 3 || cleanTitle.runes.length > 70 ||
+        description.runes.length > 500 ||
+        targetCount < 2 || targetCount > 500 ||
+        hasLatitude != hasLongitude ||
+        (!hasLatitude && cleanLocation != null && cleanLocation.isNotEmpty)) {
+      throw ArgumentError('Ortak görev bilgileri geçersiz.');
+    }
+    if (latitude != null && longitude != null &&
+        (!latitude.isFinite || !longitude.isFinite ||
+            latitude < -90 || latitude > 90 ||
+            longitude < -180 || longitude > 180 ||
+            (cleanLocation?.runes.length ?? 0) < 2 ||
+            (cleanLocation?.runes.length ?? 0) > 140)) {
+      throw ArgumentError('Ortak görev konumu geçersiz.');
+    }
+    final result = await _api.post('clans/$clanId/missions', body: {
+      'title': cleanTitle,
+      'description': description.trim(),
+      'target_count': targetCount,
+      'ends_at': endsAt.toUtc().toIso8601String(),
+      'location_name': cleanLocation,
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+    final id = result is Map ? int.tryParse('${result['id'] ?? ''}') : null;
+    if (id == null || id <= 0) {
+      throw const FormatException('Ortak görev kaydedilemedi.');
+    }
+    return id;
+  }
+
+  @override
+  Future<Map<String, dynamic>> contributeToClanMission({
+    required int clanId,
+    required int missionId,
+    double? latitude,
+    double? longitude,
+    double? accuracy,
+  }) async {
+    if (clanId <= 0 || missionId <= 0 ||
+        (latitude == null) != (longitude == null) ||
+        (accuracy != null && (!accuracy.isFinite || accuracy < 0))) {
+      throw ArgumentError('Görev katkısı konumu geçersiz.');
+    }
+    if (latitude != null && longitude != null &&
+        (!latitude.isFinite || !longitude.isFinite ||
+            latitude < -90 || latitude > 90 ||
+            longitude < -180 || longitude > 180)) {
+      throw ArgumentError('Görev katkısı konumu geçersiz.');
+    }
+    final result = await _api.post(
+      'clans/$clanId/missions/$missionId/contribute',
+      body: {
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        if (accuracy != null) 'accuracy': accuracy,
+      },
+    );
+    if (result is! Map || result['progress_count'] == null) {
+      throw const FormatException('Görev katkısı doğrulanamadı.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
+
+  @override
+  Future<void> cancelClanMission({required int clanId, required int missionId}) async {
+    if (clanId <= 0 || missionId <= 0) {
+      throw ArgumentError('Geçerli ortak görev kimliği gerekli.');
+    }
+    await _api.post('clans/$clanId/missions/$missionId/cancel');
+  }
+
   @override
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId) async {
     if (memoryId <= 0) throw ArgumentError('Geçerli anı kimliği gerekli.');

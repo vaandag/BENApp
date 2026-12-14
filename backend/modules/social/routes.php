@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/search.php';
 require_once __DIR__ . '/clans.php';
+require_once __DIR__ . '/clan_activities.php';
 require_once __DIR__ . '/../trust/moderation.php';
 
 /**
@@ -18,6 +19,7 @@ function ben_dispatch_social_routes(
   array $input,
   array $query
 ): void {
+  ben_dispatch_clan_activity_routes($pdo, $path, $method, $input);
   ben_dispatch_clan_routes($pdo, $path, $method, $input, $query);
   if ($path === 'users/profile' && $method === 'POST') {
     $uid=ben_require_user_id($pdo); $username=trim((string)($input['username']??'')); $bio=trim((string)($input['bio']??'')); $avatar=trim((string)($input['avatar_url']??'')); $bioFont=trim((string)($input['bio_font']??'default')); $bioColor=(int)($input['bio_color']??12307199);

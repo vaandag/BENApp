@@ -283,6 +283,10 @@ function ben_dispatch_clan_routes(
     }
     $pdo->beginTransaction();
     try {
+      $pdo->prepare('DELETE FROM clan_event_attendees WHERE clan_id=?')->execute([$clanId]);
+      $pdo->prepare('DELETE FROM clan_events WHERE clan_id=?')->execute([$clanId]);
+      $pdo->prepare('DELETE FROM clan_mission_contributions WHERE clan_id=?')->execute([$clanId]);
+      $pdo->prepare('DELETE FROM clan_missions WHERE clan_id=?')->execute([$clanId]);
       $pdo->prepare('DELETE FROM clan_messages WHERE clan_id=?')->execute([$clanId]);
       $pdo->prepare('DELETE FROM clan_members WHERE clan_id=?')->execute([$clanId]);
       $pdo->prepare('DELETE FROM clans WHERE id=? AND owner_id=?')->execute([$clanId, $userId]);

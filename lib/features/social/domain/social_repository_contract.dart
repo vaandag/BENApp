@@ -67,6 +67,56 @@ abstract interface class SocialRepositoryContract {
   });
 
 
+
+  Future<Map<String, dynamic>> getClanActivities(int clanId);
+
+  Future<int> createClanEvent({
+    required int clanId,
+    required String title,
+    required String description,
+    required String locationName,
+    required double latitude,
+    required double longitude,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    int? capacity,
+  });
+
+  Future<void> updateClanEventRsvp({
+    required int clanId,
+    required int eventId,
+    required String status,
+  });
+
+  Future<void> cancelClanEvent({required int clanId, required int eventId});
+
+  Future<void> markClanEventAttended({
+    required int clanId,
+    required int eventId,
+    required int userId,
+  });
+
+  Future<int> createClanMission({
+    required int clanId,
+    required String title,
+    required String description,
+    required int targetCount,
+    required DateTime endsAt,
+    String? locationName,
+    double? latitude,
+    double? longitude,
+  });
+
+  Future<Map<String, dynamic>> contributeToClanMission({
+    required int clanId,
+    required int missionId,
+    double? latitude,
+    double? longitude,
+    double? accuracy,
+  });
+
+  Future<void> cancelClanMission({required int clanId, required int missionId});
+
   Future<List<Map<String, dynamic>>> listMemoryComments(int memoryId);
 
   Future<int> createComment({

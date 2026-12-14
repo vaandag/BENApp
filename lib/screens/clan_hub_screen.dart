@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../services/auth_service.dart';
+import 'clan_activities_screen.dart';
 
 class ClanHubScreen extends StatefulWidget {
   const ClanHubScreen({super.key, required this.repository});
@@ -833,6 +834,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         ? <Widget>[
             const Tab(icon: Icon(Icons.forum_outlined), text: 'Sohbet'),
             const Tab(icon: Icon(Icons.groups_outlined), text: 'Üyeler'),
+            const Tab(icon: Icon(Icons.event_available_outlined), text: 'Etkinlikler'),
             if (isManager)
               Tab(
                 icon: const Icon(Icons.manage_accounts_outlined),
@@ -966,6 +968,11 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                 currentUserId: AuthService.currentUser?.id ?? 0,
                 onRemove: _removeMember,
                 onSetRole: _setMemberRole,
+              ),
+              ClanActivitiesPanel(
+                repository: widget.repository,
+                clanId: widget.clanId,
+                isManager: isManager,
               ),
               if (isManager)
                 _ClanRequestsPanel(

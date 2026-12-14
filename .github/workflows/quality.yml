@@ -90,6 +90,8 @@ jobs:
         run: php backend/tests/social_profile_privacy_test.php
       - name: PHP clans
         run: php backend/tests/clans_test.php
+      - name: PHP clan activities
+        run: php backend/tests/clan_activities_test.php
       - name: PHP World regions
         run: php backend/tests/world_region_test.php
       - name: PHP World map ads
