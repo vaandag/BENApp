@@ -88,7 +88,8 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   }
 
   Future<void> _prepareVideo() async {
-    final source = _memory.video ?? _memory.mediaUrl;
+    if (_videoLoading) return;
+    final source = (_memory.video ?? _memory.mediaUrl)?.trim();
     if (source == null || source.isEmpty) {
       if (mounted) setState(() => _videoFailed = true);
       return;
@@ -101,23 +102,27 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       });
     }
 
-    VideoPlayerController? controller;
+    VideoPlayerController? nextController;
     try {
       final file = File(source);
-      final nextController = file.existsSync()
-          ? VideoPlayerController.file(file)
-          : VideoPlayerController.networkUrl(
-              _mediaRepository.resolveProtectedMedia(source).uri,
-              httpHeaders: _mediaRepository.resolveProtectedMedia(source).headers,
-            );
-      controller = nextController;
+      if (await file.exists()) {
+        nextController = VideoPlayerController.file(file);
+      } else {
+        final request = _mediaRepository.resolveProtectedMedia(source);
+        nextController = VideoPlayerController.networkUrl(
+          request.uri,
+          httpHeaders: request.headers,
+          videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+        );
+      }
+
       await nextController.initialize();
       await nextController.setLooping(true);
-      await nextController.play();
       if (!mounted) {
         await nextController.dispose();
         return;
       }
+
       final previous = _video;
       setState(() {
         _video = nextController;
@@ -126,10 +131,16 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
         _videoFailed = false;
       });
       await previous?.dispose();
+
+      // Start only after the initialized controller has been attached to the
+      // rendered VideoPlayer widget. This avoids a black first frame on iOS.
+      await nextController.play();
+      if (mounted) setState(() {});
     } catch (_) {
-      await controller?.dispose();
+      await nextController?.dispose();
       if (mounted) {
         setState(() {
+          _video = null;
           _videoReady = false;
           _videoLoading = false;
           _videoFailed = true;
@@ -424,10 +435,71 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
       ]));
     }
     if (_videoReady && _video != null) {
+      final controller = _video!;
       return Center(
         child: AspectRatio(
-          aspectRatio: _video!.value.aspectRatio,
-          child: VideoPlayer(_video!),
+          aspectRatio: controller.value.aspectRatio > 0
+              ? controller.value.aspectRatio
+              : 16 / 9,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              VideoPlayer(controller),
+              ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: controller,
+                builder: (context, value, _) {
+                  if (value.hasError) {
+                    return _mediaFailure(
+                      'Video oynatılamadı. Bağlantını kontrol edip tekrar dene.',
+                      onRetry: _prepareVideo,
+                    );
+                  }
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (value.isBuffering)
+                        const CircularProgressIndicator(
+                          color: BenTokens.cyan,
+                        ),
+                      if (!value.isPlaying && !value.isBuffering)
+                        IconButton.filled(
+                          onPressed: () async {
+                            try {
+                              await controller.play();
+                            } catch (_) {
+                              if (mounted) {
+                                setState(() => _videoFailed = true);
+                              }
+                            }
+                          },
+                          iconSize: 54,
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.play_arrow_rounded),
+                        ),
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 8,
+                        child: VideoProgressIndicator(
+                          controller,
+                          allowScrubbing: true,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          colors: VideoProgressColors(
+                            playedColor: BenTokens.cyan,
+                            bufferedColor: Colors.white38,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       );
     }
