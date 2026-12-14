@@ -803,21 +803,6 @@ class _TextMemoryPreview extends StatelessWidget {
               color: style.foreground,
             ),
           ),
-          const SizedBox(height: 14),
-          Container(height: 1, color: style.divider),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              style.label.toUpperCase(),
-              style: TextStyle(
-                color: style.accent,
-                fontSize: 8,
-                fontWeight: FontWeight.w900,
-                letterSpacing: .65,
-              ),
-            ),
-          ),
         ],
       ),
     );
