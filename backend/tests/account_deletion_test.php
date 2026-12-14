@@ -106,6 +106,20 @@ $pdo->exec("INSERT INTO admin_announcements(admin_user_id,audience,target_user_i
   (2,'user',1,'Targeted at deleted user','Remove with target account'),
   (2,'user',2,'Other user announcement','Keep')");
 
+$pdo->exec("INSERT INTO clans(id,owner_id,name,category) VALUES
+  (51,1,'Deleted clan','Genel'),
+  (52,2,'Other clan','Keşif')");
+$pdo->exec("INSERT INTO clan_members(clan_id,user_id,role,status) VALUES
+  (51,1,'owner','active'),
+  (51,2,'member','active'),
+  (52,2,'owner','active'),
+  (52,1,'member','active')");
+$pdo->exec("INSERT INTO clan_messages(clan_id,user_id,body) VALUES
+  (51,1,'deleted owner message'),
+  (51,2,'message in deleted clan'),
+  (52,1,'deleted member message'),
+  (52,2,'keep clan message')");
+
 $pdo->exec("INSERT INTO regional_messages(room_id,user_id,body) VALUES
   (1,1,'delete regional'),(1,2,'keep regional')");
 $pdo->exec("INSERT INTO coin_transactions(from_user,to_user,amount,type) VALUES
@@ -191,6 +205,12 @@ try {
   expect_true(row_count($pdo,'admin_announcements','admin_user_id=2 AND target_user_id=2') === 1, 'Unrelated admin announcement was removed.');
   $reviewer = $pdo->query("SELECT reviewed_by FROM content_reports WHERE reporter_id=3 AND target_type='user' AND target_id=2")->fetchColumn();
   expect_true($reviewer === null, 'A retained moderation report still references the deleted reviewer.');
+  expect_true(row_count($pdo,'clans','owner_id=1 OR id=51') === 0, 'Clans owned by the deleted account remain.');
+  expect_true(row_count($pdo,'clans','id=52 AND owner_id=2') === 1, 'Another account clan was removed.');
+  expect_true(row_count($pdo,'clan_members','user_id=1 OR clan_id=51') === 0, 'Deleted account clan memberships remain.');
+  expect_true(row_count($pdo,'clan_members','clan_id=52 AND user_id=2') === 1, 'Unrelated clan membership was removed.');
+  expect_true(row_count($pdo,'clan_messages','user_id=1 OR clan_id=51') === 0, 'Deleted account clan messages remain.');
+  expect_true(row_count($pdo,'clan_messages','clan_id=52 AND user_id=2') === 1, 'Unrelated clan message was removed.');
   expect_true(row_count($pdo,'regional_messages','user_id=1') === 0, 'Regional messages remain.');
   expect_true(row_count($pdo,'regional_messages','user_id=2') === 1, 'Unrelated regional messages were removed.');
   expect_true(row_count($pdo,'lives','user_id=1') === 0, 'Owned live sessions remain.');
