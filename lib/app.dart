@@ -44,7 +44,7 @@ class _BENAppState extends State<BENApp> {
     _deps.eventBus.publish(
       SessionChanged(
         previousUserId: null,
-        currentUserId: authenticated ? restoredUser?.id : null,
+        currentUserId: authenticated ? restoredUser.id : null,
         reason: authenticated
             ? SessionChangeReason.restored
             : SessionChangeReason.noActiveSession,
