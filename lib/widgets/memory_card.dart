@@ -829,7 +829,6 @@ class _TextMemoryPreview extends StatelessWidget {
               color: style.foreground,
             ),
           ),
-          const Spacer(),
           const SizedBox(height: 14),
           Container(height: 1, color: style.divider),
           const SizedBox(height: 8),
