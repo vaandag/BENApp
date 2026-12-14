@@ -28,6 +28,7 @@ $expectedVersions = [
   '021_world_map_ads',
   '022_text_card_style',
   '023_journal_entry_format',
+  '024_clans',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -57,6 +58,10 @@ $checks = [
   'world rooms table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='regional_rooms'")->fetchColumn(),
   'world region cache table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_region_cache'")->fetchColumn(),
   'world map ads table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='map_ad_campaigns'")->fetchColumn(),
+  'clans table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clans'")->fetchColumn(),
+  'clan members table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_members'")->fetchColumn(),
+  'clan messages table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_messages'")->fetchColumn(),
+  'clan message index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_messages_clan_id'")->fetchColumn(),
   'economy ledger table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coin_transactions'")->fetchColumn(),
   'trust blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
   'lives.host_peer_id' => ben_schema_column_exists($pdo, 'lives', 'host_peer_id'),
