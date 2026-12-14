@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_button.dart';
+import '../widgets/ben_text_card_frame.dart';
 import '../models/memory.dart';
 import '../features/memories/domain/memory_content_spec.dart';
 import '../features/memories/domain/text_card_style.dart';
@@ -513,10 +514,10 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
             Text('YAZI KARTI ÖNİZLEMESİ', style: TextStyle(color: BenTokens.cyan, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
           ]),
           const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-            decoration: BoxDecoration(color: style.background, borderRadius: BorderRadius.circular(18)),
+          BENTextCardFrame(
+            backgroundColor: style.background,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 66),
+            borderRadius: 18,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -543,7 +544,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
                 Divider(height: 1, color: style.divider),
                 const SizedBox(height: 10),
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: Alignment.centerLeft,
                   child: Text(
                     style.label.toUpperCase(),
                     style: TextStyle(
