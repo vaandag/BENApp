@@ -142,6 +142,12 @@ final class ApiSocialRepository implements SocialRepositoryContract {
   }
 
   @override
+  Future<void> closeClan(int clanId) async {
+    if (clanId <= 0) throw ArgumentError('Geçerli klan kimliği gerekli.');
+    await _api.post('clans/$clanId/close');
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listClanMessages(int clanId) async {
     if (clanId <= 0) throw ArgumentError('Geçerli klan kimliği gerekli.');
     final result = await _api.get('clans/$clanId/messages');
@@ -209,6 +215,22 @@ final class ApiSocialRepository implements SocialRepositoryContract {
       throw ArgumentError('Geçerli klan ve üye kimliği gerekli.');
     }
     await _api.post('clans/$clanId/members/$userId/remove');
+  }
+
+  @override
+  Future<void> setClanMemberRole({
+    required int clanId,
+    required int userId,
+    required String role,
+  }) async {
+    if (clanId <= 0 || userId <= 0 ||
+        !const ['admin', 'member'].contains(role)) {
+      throw ArgumentError('Klan üye rolü geçersiz.');
+    }
+    await _api.post(
+      'clans/$clanId/members/$userId/role',
+      body: {'role': role},
+    );
   }
 
   @override
