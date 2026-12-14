@@ -2358,7 +2358,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         ) ??
         (fallbackMemory?.id == memoryId ? fallbackMemory : null);
     final controller = _controller;
+    final latitude = memory?.latitude;
+    final longitude = memory?.longitude;
     if (memory == null ||
+        latitude == null ||
+        longitude == null ||
+        !latitude.isFinite ||
+        !longitude.isFinite ||
         controller == null ||
         !_isUsableController(controller)) {
       return;
@@ -2372,7 +2378,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       controller.animateCamera(
         CameraUpdate.newCameraPosition(
           CameraPosition(
-            target: LatLng(memory.latitude!, memory.longitude!),
+            target: LatLng(latitude, longitude),
             zoom: _streetMode ? 18.7 : 17.3,
             tilt: _streetMode ? 74 : 62,
             bearing: _bearing,
