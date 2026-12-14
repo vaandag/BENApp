@@ -21,11 +21,11 @@ class BENTextShareCard extends StatelessWidget {
 
     return BENTextCardFrame(
       backgroundColor: style.background,
-      padding: const EdgeInsets.fromLTRB(28, 28, 24, 78),
+      padding: const EdgeInsets.fromLTRB(28, 28, 24, 86),
       constraints: const BoxConstraints(minHeight: 350),
       borderRadius: 20,
-      stampSize: 52,
-      logoSize: 33,
+      stampSize: 60,
+      logoSize: 50,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
