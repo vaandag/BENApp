@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:benapp/models/memory.dart';
+import 'package:benapp/core/events/app_event_bus.dart';
 import 'package:benapp/screens/home_screen.dart';
 import 'package:benapp/screens/memory_fullscreen_viewer.dart';
 import 'package:benapp/core/network/api_client.dart';
@@ -20,9 +21,11 @@ void main() {
 
   late Memory story;
   late ApiClient api;
+  late AppEventBus eventBus;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    eventBus = AppEventBus();
     api = ApiClient(
       client: MockClient((_) async => http.Response(
         '{}',
@@ -46,6 +49,7 @@ void main() {
   tearDown(() async {
     AuthService.currentUser = null;
     await api.close();
+    await eventBus.dispose();
   });
 
   Future<void> openStory(
@@ -59,6 +63,7 @@ void main() {
         home: Scaffold(
           body: HomeScreen(
             memories: const [],
+            eventBus: eventBus,
             mediaRepository: ApiMediaRepository(api),
             memoryRepository: PhpMemoryRepository(api),
             socialRepository: ApiSocialRepository(api),
