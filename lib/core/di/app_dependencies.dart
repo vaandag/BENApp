@@ -2,6 +2,7 @@ import '../events/app_event_bus.dart';
 import '../network/api_client.dart';
 import '../network/auth_token_store.dart';
 import '../../features/memories/data/php_memory_repository.dart';
+import '../../features/memories/data/event_publishing_memory_repository.dart';
 import '../../features/memories/domain/memory_repository_contract.dart';
 import '../../features/messages/data/api_connect_repository.dart';
 import '../../features/messages/domain/connect_repository_contract.dart';
@@ -49,7 +50,12 @@ final class AppDependencies {
     final tokenStore = AuthTokenStore();
     final api = ApiClient(tokenStore: tokenStore);
     final auth = AuthService(api, tokenStore: tokenStore);
-    final memories = PhpMemoryRepository(api);
+    final rawMemories = PhpMemoryRepository(api);
+    final memories = EventPublishingMemoryRepository(
+      delegate: rawMemories,
+      eventBus: eventBus,
+      currentUserId: () => AuthService.currentUser?.id,
+    );
     final connect = ApiConnectRepository(api);
     final social = ApiSocialRepository(api);
     final trust = ApiTrustRepository(api);

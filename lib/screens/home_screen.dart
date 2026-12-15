@@ -17,6 +17,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/memories/domain/memory_events.dart';
+import '../core/events/app_event_bus.dart';
 import '../features/memories/domain/text_card_style.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
@@ -32,6 +34,7 @@ import '../features/messages/presentation/messages_screen.dart';
 /// BEN ana akışı. Gerçek backend anıları kaynak veridir; demo/bot içerik eklenmez.
 class HomeScreen extends StatefulWidget {
   final List<Memory> memories;
+  final AppEventBus eventBus;
   final MediaRepositoryContract mediaRepository;
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
@@ -50,6 +53,7 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.memories,
+    required this.eventBus,
     required this.mediaRepository,
     required this.memoryRepository,
     required this.socialRepository,
@@ -74,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   late final PageController _pageController;
   late final AnimationController _ambient;
+  late final StreamSubscription<MemoryReactionChanged> _memoryReactionSubscription;
   int _activeFilter = 0;
   int _page = 0;
   bool _loadingMore = false;
@@ -190,6 +195,25 @@ class _HomeScreenState extends State<HomeScreen>
       duration: const Duration(seconds: 8),
     )..repeat();
     _loadSocialState();
+    _memoryReactionSubscription = widget.eventBus
+        .on<MemoryReactionChanged>()
+        .listen(_onMemoryReactionChanged);
+  }
+
+  void _onMemoryReactionChanged(MemoryReactionChanged event) {
+    final accountId = widget.currentUser?.id ?? AuthService.currentUser?.id;
+    if (accountId == null || event.actorUserId != accountId) return;
+
+    final memoryId = event.memoryId.toString();
+    final visible = [...widget.memories, ...widget.connectionMemories]
+        .any((memory) => memory.id == memoryId);
+    if (!visible) return;
+
+    final target = event.kind == MemoryReactionKind.like ? _liked : _saved;
+    final changed = event.active ? target.add(memoryId) : target.remove(memoryId);
+    if (!changed || !mounted) return;
+    setState(() {});
+    unawaited(_persistSocialState());
   }
 
   Future<void> _loadSocialState() async {
@@ -281,6 +305,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     _pageController.dispose();
+    _memoryReactionSubscription.cancel();
     _ambient.dispose();
     super.dispose();
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/memories/domain/memory_events.dart';
+import '../core/events/app_event.dart';
+import '../core/events/app_event_bus.dart';
 import '../features/progression/domain/progression_preview.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -49,6 +53,7 @@ class ProfileScreen extends StatefulWidget {
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
   final Future<void> Function()? onRefreshMemories;
+  final AppEventBus eventBus;
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
@@ -69,6 +74,7 @@ class ProfileScreen extends StatefulWidget {
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
     this.onRefreshMemories,
+    required this.eventBus,
     required this.memoryRepository,
     required this.socialRepository,
     required this.trustRepository,
@@ -89,16 +95,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final MemoryRepositoryContract _memoryRepository;
   List<Memory> _remoteOwnMemories = const <Memory>[];
   bool _ownMemoriesLoaded = false;
+  int _memoryLoadGeneration = 0;
+  late final StreamSubscription<AppEvent> _coreEventSubscription;
 
   Future<void> _refreshProfileMemoryData() async {
     await widget.onRefreshMemories?.call();
     await _loadOwnMemories();
   }
 
+  void _onCoreEvent(AppEvent event) {
+    if (event is! MemoryLifecycleEvent) return;
+    final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
+    if (userId == null || event.ownerUserId != userId) return;
+    unawaited(_loadOwnMemories());
+  }
+
   Future<void> _loadOwnMemories() async {
+    final generation = ++_memoryLoadGeneration;
     final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
     if (userId == null || userId <= 0) {
-      if (mounted) setState(() => _ownMemoriesLoaded = true);
+      if (mounted && generation == _memoryLoadGeneration) {
+        setState(() => _ownMemoriesLoaded = true);
+      }
       return;
     }
     try {
@@ -107,7 +125,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         userId: userId,
         limit: 100,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _memoryLoadGeneration) return;
       setState(() {
         _remoteOwnMemories = memories
             .where((memory) => !memory.isExpired)
@@ -116,7 +134,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _ownMemoriesLoaded = true;
       });
     } catch (_) {
-      if (mounted) setState(() => _ownMemoriesLoaded = true);
+      if (mounted && generation == _memoryLoadGeneration) {
+        setState(() => _ownMemoriesLoaded = true);
+      }
     }
   }
 
@@ -151,6 +171,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _memoryRepository = widget.memoryRepository;
     _loadSocial();
     _loadOwnMemories();
+    _coreEventSubscription = widget.eventBus.stream.listen(_onCoreEvent);
   }
 
   Future<void> _loadSocial() async {
@@ -170,6 +191,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (_) {
       // Profil arayüzü çevrimdışıyken de kullanılabilir.
     }
+  }
+
+  @override
+  void dispose() {
+    _coreEventSubscription.cancel();
+    super.dispose();
   }
 
   @override

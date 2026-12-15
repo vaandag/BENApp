@@ -133,9 +133,10 @@ Rules:
 - [ ] Move static session/token reads behind a typed session context after all consumers are inventoried.
 
 ### Stage 2 — Memory lifecycle integration
-- [ ] Emit server-confirmed memory create/update/delete events.
-- [ ] Subscribe profile/tree/map/feed projections and invalidate only the affected account/viewport.
-- [ ] Add cross-feature tests for memory create -> feed/profile/map refresh.
+- [x] Emit server-confirmed memory create/update/delete and like/save events through an event-publishing Memory repository decorator.
+- [x] Subscribe the Profile memory projection to lifecycle changes and the Home reaction state to like/save changes; MainScreen continues to pass the shared memory list to the feed and 3D map.
+- [x] Add repository/event tests for confirmed writes, missing server IDs, failed writes and reaction state.
+- [ ] Add an end-to-end cross-feature test for memory create -> feed/profile/map refresh.
 - [ ] Preserve Story/permanent-memory, privacy, expiry and map clustering rules.
 
 ### Stage 3 — Social and Connect integration
