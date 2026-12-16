@@ -50,6 +50,7 @@ class ProfileScreen extends StatefulWidget {
   final BenUser? currentUser;
   final VoidCallback onOpenMap;
   final VoidCallback onOpenNotifications;
+  final VoidCallback? onOpenMessages;
   final Uint8List? mapPreviewImage;
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
@@ -71,6 +72,7 @@ class ProfileScreen extends StatefulWidget {
     this.currentUser,
     required this.onOpenMap,
     required this.onOpenNotifications,
+    this.onOpenMessages,
     this.mapPreviewImage,
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
@@ -263,6 +265,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
       onOpenMap: widget.onOpenMap,
       onOpenNotifications: widget.onOpenNotifications,
+      onOpenMessages: widget.onOpenMessages,
       mapPreviewImage: widget.mapPreviewImage,
       useLiveMapBackground: widget.useLiveMapBackground,
       onDeleteMemory: widget.onDeleteMemory,
@@ -289,6 +292,7 @@ class _ProfileExperience extends StatefulWidget {
   final int? currentUserId;
   final VoidCallback onOpenMap;
   final VoidCallback onOpenNotifications;
+  final VoidCallback? onOpenMessages;
   final Uint8List? mapPreviewImage;
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
@@ -312,6 +316,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.currentUserId,
     required this.onOpenMap,
     required this.onOpenNotifications,
+    this.onOpenMessages,
     this.mapPreviewImage,
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
@@ -1199,6 +1204,14 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                     tooltip: 'Profil ayarları',
                     onTap: _showProfileOptions,
                   ),
+                  if (widget.onOpenMessages != null) ...[
+                    const SizedBox(width: 7),
+                    _RoundAction(
+                      icon: Icons.forum_outlined,
+                      tooltip: 'Mesajlar',
+                      onTap: widget.onOpenMessages!,
+                    ),
+                  ],
                   const SizedBox(width: 7),
                   _RoundAction(
                     icon: Icons.notifications_none_rounded,
