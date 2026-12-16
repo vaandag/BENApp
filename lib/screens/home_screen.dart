@@ -88,7 +88,6 @@ class _HomeScreenState extends State<HomeScreen>
   String? _lastLoadRequestKey;
 
   final Set<String> _liked = <String>{};
-  final Set<String> _saved = <String>{};
 
   List<_DemoPerson> get _people {
     final user = widget.currentUser;
@@ -212,8 +211,8 @@ class _HomeScreenState extends State<HomeScreen>
         .any((memory) => memory.id == memoryId);
     if (!visible) return;
 
-    final target = event.kind == MemoryReactionKind.like ? _liked : _saved;
-    final changed = event.active ? target.add(memoryId) : target.remove(memoryId);
+    if (event.kind != MemoryReactionKind.like) return;
+    final changed = event.active ? _liked.add(memoryId) : _liked.remove(memoryId);
     if (!changed || !mounted) return;
     setState(() {});
     unawaited(_persistSocialState());
@@ -224,12 +223,9 @@ class _HomeScreenState extends State<HomeScreen>
     final accountId = widget.currentUser?.id ?? AuthService.currentUser?.id ?? 0;
     final savedLikes =
         prefs.getStringList('ben_liked_memories_$accountId') ?? const <String>[];
-    final savedItems =
-        prefs.getStringList('ben_saved_memories_$accountId') ?? const <String>[];
     if (!mounted) return;
     setState(() {
       _liked.addAll(savedLikes);
-      _saved.addAll(savedItems);
       _syncServerSocialState();
     });
   }
@@ -238,7 +234,6 @@ class _HomeScreenState extends State<HomeScreen>
     final prefs = await SharedPreferences.getInstance();
     final accountId = widget.currentUser?.id ?? AuthService.currentUser?.id ?? 0;
     await prefs.setStringList('ben_liked_memories_$accountId', _liked.toList());
-    await prefs.setStringList('ben_saved_memories_$accountId', _saved.toList());
   }
 
   void _syncServerSocialState() {
@@ -248,11 +243,6 @@ class _HomeScreenState extends State<HomeScreen>
         _liked.add(memory.id);
       } else {
         _liked.remove(memory.id);
-      }
-      if (memory.isPinned) {
-        _saved.add(memory.id);
-      } else {
-        _saved.remove(memory.id);
       }
     }
   }
@@ -390,9 +380,7 @@ class _HomeScreenState extends State<HomeScreen>
                                 item: item,
                                 isActive: index == _page,
                                 liked: _liked.contains(item.id),
-                                saved: _saved.contains(item.id),
                                 onLike: () => _toggleRemote(item, like: true),
-                                onSave: () => _toggleRemote(item, like: false),
                                 onOpen: () => _openMemory(context, item),
                                 onOpenMap: item.memory?.hasLocation == true
                                     ? () => _openMemoryMap(context, item)
@@ -1179,9 +1167,7 @@ class _LiveMemoryCard extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
   final bool liked;
-  final bool saved;
   final VoidCallback onLike;
-  final VoidCallback onSave;
   final VoidCallback onOpen;
   final VoidCallback? onOpenMap;
   final VoidCallback onShare;
@@ -1197,9 +1183,7 @@ class _LiveMemoryCard extends StatefulWidget {
     required this.mediaRepository,
     required this.socialRepository,
     required this.liked,
-    required this.saved,
     required this.onLike,
-    required this.onSave,
     required this.onOpen,
     required this.onShare,
     required this.canManage,
@@ -1535,7 +1519,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                             ),
                           ),
                         ),
-                        if (widget.canManage || widget.item.memory != null) ...[
+                        if (widget.canManage) ...[
                           const SizedBox(width: 3),
                           PopupMenuButton<String>(
                             tooltip: 'Gönderi seçenekleri',
@@ -1544,30 +1528,28 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                             color: BenTokens.panel,
                             icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
                             onSelected: (value) {
-                              if (value == 'pin') {
-                                widget.onSave();
-                              } else if (value == 'edit' && widget.canManage) {
+                              if (value == 'edit') {
                                 widget.onEdit();
-                              } else if (value == 'delete' && widget.canManage) {
+                              } else if (value == 'delete') {
                                 widget.onDelete();
                               }
                             },
                             itemBuilder: (_) => <PopupMenuEntry<String>>[
-                              PopupMenuItem<String>(
-                                value: 'pin',
+                              const PopupMenuItem<String>(
+                                value: 'edit',
                                 child: Row(children: [
-                                  BENPinIcon(size:19,color:BenTokens.cyanBright),
-                                  const SizedBox(width:9),
-                                  Text(widget.saved?'Sabitlemeyi kaldır':'Sabitle'),
+                                  Icon(Icons.edit_outlined, size: 18),
+                                  SizedBox(width: 9),
+                                  Text('Düzenle'),
                                 ]),
                               ),
-                              if(widget.canManage) const PopupMenuItem<String>(
-                                value:'edit',
-                                child:Row(children:[Icon(Icons.edit_outlined,size:18),SizedBox(width:9),Text('Düzenle')]),
-                              ),
-                              if(widget.canManage) const PopupMenuItem<String>(
-                                value:'delete',
-                                child:Row(children:[Icon(Icons.delete_outline_rounded,size:18,color:BenTokens.danger),SizedBox(width:9),Text('Sil')]),
+                              const PopupMenuItem<String>(
+                                value: 'delete',
+                                child: Row(children: [
+                                  Icon(Icons.delete_outline_rounded, size: 18, color: BenTokens.danger),
+                                  SizedBox(width: 9),
+                                  Text('Sil'),
+                                ]),
                               ),
                             ],
                           ),
@@ -1603,32 +1585,27 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _FeedRailAction(
-                            icon: widget.liked
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
+                            icon: BENDartIcon(
+                              size: 30,
+                              active: widget.liked,
+                              color: widget.liked ? BenTokens.cyanBright : Colors.white,
+                            ),
                             label: _compactFeedCount(likeCount),
-                            active: widget.liked,
                             onTap: widget.onLike,
                           ),
                           const SizedBox(height: 13),
                           _FeedRailAction(
-                            icon: Icons.mode_comment_outlined,
+                            icon: BENFeatherIcon(
+                              size: 30,
+                              active: _commentsOpen,
+                              color: _commentsOpen ? BenTokens.cyanBright : Colors.white,
+                            ),
                             label: _compactFeedCount(commentCount),
-                            active: _commentsOpen,
                             onTap: _toggleComments,
                           ),
                           const SizedBox(height: 13),
                           _FeedRailAction(
-                            icon: widget.saved
-                                ? Icons.bookmark_rounded
-                                : Icons.bookmark_border_rounded,
-                            label: 'Kaydet',
-                            active: widget.saved,
-                            onTap: widget.onSave,
-                          ),
-                          const SizedBox(height: 13),
-                          _FeedRailAction(
-                            icon: Icons.share_outlined,
+                            icon: BENShareIcon(size: 30, color: Colors.white),
                             label: 'Paylaş',
                             onTap: widget.onShare,
                           ),
@@ -1729,13 +1706,11 @@ class _FeedRailAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.active = false,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String label;
   final VoidCallback onTap;
-  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -1750,14 +1725,7 @@ class _FeedRailAction extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 30,
-                color: active ? BenTokens.cyanBright : Colors.white,
-                shadows: const [
-                  Shadow(color: Colors.black54, blurRadius: 8),
-                ],
-              ),
+              SizedBox(width: 32, height: 32, child: Center(child: icon)),
               const SizedBox(height: 3),
               Text(
                 label,
