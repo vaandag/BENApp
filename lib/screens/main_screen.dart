@@ -16,6 +16,7 @@ import '../services/pending_memory_sync.dart';
 import '../widgets/memory_menu.dart';
 import '../widgets/ben_nav_icons.dart';
 import '../widgets/ben_brand_header.dart';
+import '../widgets/ben_mark.dart';
 import '../widgets/ben_header_action.dart';
 import '../widgets/ben_social_icons.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -1194,7 +1195,7 @@ class _MainScreenState
           height: 56,
           child: Row(
             children: [
-              const BENBrandHeader(),
+              const BENMarkGlyph(size: 38),
               const SizedBox(width: 8),
               Expanded(
                 child: Row(
