@@ -49,6 +49,7 @@ class HomeScreen extends StatefulWidget {
   final Future<void> Function()? onRefresh;
   final Future<bool?> Function(int filter)? onLoadMore;
   final BenUser? currentUser;
+  final int activeFeedTab;
 
   const HomeScreen({
     super.key,
@@ -68,6 +69,7 @@ class HomeScreen extends StatefulWidget {
     this.onRefresh,
     this.onLoadMore,
     this.currentUser,
+    this.activeFeedTab = 2,
   });
 
   @override
@@ -189,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(viewportFraction: .88);
+    _pageController = PageController();
     _ambient = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 8),
@@ -257,6 +259,17 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeFeedTab != widget.activeFeedTab) {
+      _activeFilter = widget.activeFeedTab == 1 ? 1 : 0;
+      _page = 0;
+      _canLoadMore = true;
+      _lastLoadRequestKey = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pageController.hasClients) {
+          _pageController.jumpToPage(0);
+        }
+      });
+    }
     _syncServerSocialState();
     if (oldWidget.memories.length != widget.memories.length ||
         oldWidget.connectionMemories.length != widget.connectionMemories.length) {
@@ -325,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen>
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: dark ? BenTokens.night : const Color(0xFFF1F6F3),
+      backgroundColor: Colors.black,
       body: Stack(
         children: [
           Positioned.fill(
@@ -341,68 +354,62 @@ class _HomeScreenState extends State<HomeScreen>
           ),
           SafeArea(
             bottom: false,
-            child: RefreshIndicator(
-              color: BenTokens.gold,
-              onRefresh: _refreshFeed,
-              child: CustomScrollView(
-                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                slivers: [
-                  SliverToBoxAdapter(child: _stories(context)),
-                  SliverToBoxAdapter(child: _filterBar(context)),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 520,
-                      child: feed.isEmpty
-                          ? _emptyState(context)
-                          : PageView.builder(
-                              controller: _pageController,
-                              physics: const BouncingScrollPhysics(),
-                              itemCount: feed.length,
-                              onPageChanged: (value) {
-                                setState(() => _page = value);
-                                unawaited(_loadMoreIfNeeded(value, feed.length));
-                              },
-                              itemBuilder: (context, index) {
-                                final item = feed[index];
-                                return AnimatedBuilder(
-                                  animation: _pageController,
-                                  builder: (context, child) {
-                                    double scale = 1;
-                                    if (_pageController.hasClients && _pageController.position.haveDimensions) {
-                                      final current = _pageController.page ?? _page.toDouble();
-                                      scale = (1 - ((current - index).abs() * .07)).clamp(.93, 1.0);
-                                    }
-                                    return Transform.scale(scale: scale, child: child);
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(10, 5, 10, 14),
-                                    child: _LiveMemoryCard(
-                                      key: ValueKey<String>('live-memory-${item.id}'),
-                                      item: item,
-                                      isActive: index == _page,
-                                      liked: _liked.contains(item.id),
-                                      saved: _saved.contains(item.id),
-                                      onLike: () => _toggleRemote(item, like: true),
-                                      onSave: () => _toggleRemote(item, like: false),
-                                      onOpen: () => _openMemory(context, item),
-                                      onOpenMap: item.memory?.hasLocation == true ? () => _openMemoryMap(context, item) : null,
-                                      onShare: () => _shareMemory(context, item),
-                                      mediaRepository: widget.mediaRepository,
-                                      socialRepository: widget.socialRepository,
-                                      canManage: item.memory != null &&
-                                          _canManageFeedMemory(item.memory!),
-                                      onEdit: () => _editFeedMemory(context, item),
-                                      onDelete: () => _deleteFeedMemory(context, item),
-                                    ),
-                                  ),
-                                );
-                              },
+            child: Column(
+              children: [
+                if (_people.isNotEmpty) _stories(context),
+                Expanded(
+                  child: RefreshIndicator(
+                    color: BenTokens.cyan,
+                    onRefresh: _refreshFeed,
+                    child: feed.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: [
+                              SizedBox(
+                                height: MediaQuery.sizeOf(context).height * .62,
+                                child: _emptyState(context),
+                              ),
+                            ],
+                          )
+                        : PageView.builder(
+                            controller: _pageController,
+                            scrollDirection: Axis.vertical,
+                            physics: const BouncingScrollPhysics(
+                              parent: AlwaysScrollableScrollPhysics(),
                             ),
-                    ),
+                            itemCount: feed.length,
+                            onPageChanged: (value) {
+                              setState(() => _page = value);
+                              unawaited(_loadMoreIfNeeded(value, feed.length));
+                            },
+                            itemBuilder: (context, index) {
+                              final item = feed[index];
+                              return _LiveMemoryCard(
+                                key: ValueKey<String>('live-memory-${item.id}'),
+                                item: item,
+                                isActive: index == _page,
+                                liked: _liked.contains(item.id),
+                                saved: _saved.contains(item.id),
+                                onLike: () => _toggleRemote(item, like: true),
+                                onSave: () => _toggleRemote(item, like: false),
+                                onOpen: () => _openMemory(context, item),
+                                onOpenMap: item.memory?.hasLocation == true
+                                    ? () => _openMemoryMap(context, item)
+                                    : null,
+                                onShare: () => _shareMemory(context, item),
+                                mediaRepository: widget.mediaRepository,
+                                socialRepository: widget.socialRepository,
+                                canManage: item.memory != null &&
+                                    _canManageFeedMemory(item.memory!),
+                                onEdit: () => _editFeedMemory(context, item),
+                                onDelete: () => _deleteFeedMemory(context, item),
+                                immersive: true,
+                              );
+                            },
+                          ),
                   ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 130)),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
@@ -414,9 +421,9 @@ class _HomeScreenState extends State<HomeScreen>
     final people = _people;
     if (people.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 104,
+      height: 86,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+        padding: const EdgeInsets.fromLTRB(14, 5, 14, 5),
         scrollDirection: Axis.horizontal,
         itemCount: people.length,
         separatorBuilder: (_, _) => const SizedBox(width: 14),
@@ -462,125 +469,6 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _filterBar(BuildContext context) {
-    const items = [
-      (
-        'Akış',
-        'BEN dünyasındaki herkese açık anları keşfet.',
-        Icons.explore_rounded,
-      ),
-      (
-        'Bağlar',
-        'Takip ettiğin kişilerin paylaşımlarını gör.',
-        Icons.hub_rounded,
-      ),
-    ];
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 7, 18, 9),
-      child: Column(
-        children: [
-          for (var index = 0; index < items.length; index++) ...[
-            if (index > 0) const SizedBox(height: 8),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() {
-                _activeFilter = index;
-                _page = 0;
-                _canLoadMore = true;
-                _lastLoadRequestKey = null;
-                if (_pageController.hasClients) _pageController.jumpToPage(0);
-              }),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  gradient: _activeFilter == index
-                      ? const LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [BenTokens.cyan, BenTokens.cyanBright],
-                        )
-                      : null,
-                  color: _activeFilter == index
-                      ? null
-                      : (dark
-                          ? Colors.white.withValues(alpha: .045)
-                          : Colors.white.withValues(alpha: .72)),
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(
-                    color: _activeFilter == index
-                        ? Colors.transparent
-                        : Theme.of(context).dividerColor.withValues(alpha: .24),
-                  ),
-                  boxShadow: _activeFilter == index
-                      ? [
-                          BoxShadow(
-                            color: BenTokens.cyan.withValues(alpha: .14),
-                            blurRadius: 14,
-                            offset: const Offset(0, 5),
-                          ),
-                        ]
-                      : const [],
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      items[index].$3,
-                      size: 19,
-                      color: _activeFilter == index
-                          ? BenTokens.ink
-                          : Theme.of(context).colorScheme.onSurface.withValues(alpha: .72),
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            items[index].$1,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              color: _activeFilter == index
-                                  ? BenTokens.ink
-                                  : Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            items[index].$2,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: _activeFilter == index
-                                  ? BenTokens.ink.withValues(alpha: .72)
-                                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: .52),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      _activeFilter == index
-                          ? Icons.check_circle_rounded
-                          : Icons.chevron_right_rounded,
-                      size: 18,
-                      color: _activeFilter == index
-                          ? BenTokens.ink.withValues(alpha: .8)
-                          : Theme.of(context).colorScheme.onSurface.withValues(alpha: .38),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -1299,6 +1187,7 @@ class _LiveMemoryCard extends StatefulWidget {
   final bool canManage;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final bool immersive;
 
   const _LiveMemoryCard({
     super.key,
@@ -1316,6 +1205,7 @@ class _LiveMemoryCard extends StatefulWidget {
     required this.onEdit,
     required this.onDelete,
     this.onOpenMap,
+    this.immersive = false,
   });
 
   @override
@@ -1502,20 +1392,34 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
         : null;
     return Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [BenTokens.panel, BenTokens.navy, BenTokens.night],
-          ),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
-          boxShadow: [
-            BoxShadow(color: BenTokens.cyan.withValues(alpha: .06), blurRadius: 25, offset: const Offset(-5, 9)),
-            BoxShadow(color: BenTokens.cyan.withValues(alpha: .08), blurRadius: 22, offset: const Offset(5, -4)),
-            BoxShadow(color: Colors.black.withValues(alpha: dark ? .34 : .10), blurRadius: 28, offset: const Offset(0, 14)),
-          ],
-        ),
+        decoration: widget.immersive
+            ? const BoxDecoration(color: Colors.black)
+            : BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [BenTokens.panel, BenTokens.navy, BenTokens.night],
+                ),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
+                boxShadow: [
+                  BoxShadow(
+                    color: BenTokens.cyan.withValues(alpha: .06),
+                    blurRadius: 25,
+                    offset: const Offset(-5, 9),
+                  ),
+                  BoxShadow(
+                    color: BenTokens.cyan.withValues(alpha: .08),
+                    blurRadius: 22,
+                    offset: const Offset(5, -4),
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? .34 : .10),
+                    blurRadius: 28,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
+              ),
         child: Column(
           children: [
             Expanded(
@@ -1578,7 +1482,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                     Positioned(
                     top: 12,
                     left: 13,
-                    right: 13,
+                    right: widget.immersive ? 76 : 13,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
                       decoration: BoxDecoration(
@@ -1674,7 +1578,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                   if (!hasDedicatedArtwork)
                     Positioned(
                       left: 15,
-                      right: 15,
+                      right: widget.immersive ? 72 : 15,
                       bottom: 12,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1690,23 +1594,72 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                       ),
                     ),
                   if (widget.item.kind == MemoryType.video) const Center(child: _PlayOrb()),
+                  if (widget.immersive)
+                    Positioned(
+                      right: 8,
+                      bottom: 76,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _FeedRailAction(
+                            icon: widget.liked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            label: _compactFeedCount(likeCount),
+                            active: widget.liked,
+                            onTap: widget.onLike,
+                          ),
+                          const SizedBox(height: 13),
+                          _FeedRailAction(
+                            icon: Icons.mode_comment_outlined,
+                            label: _compactFeedCount(commentCount),
+                            active: _commentsOpen,
+                            onTap: _toggleComments,
+                          ),
+                          const SizedBox(height: 13),
+                          _FeedRailAction(
+                            icon: widget.saved
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_border_rounded,
+                            label: 'Kaydet',
+                            active: widget.saved,
+                            onTap: widget.onSave,
+                          ),
+                          const SizedBox(height: 13),
+                          _FeedRailAction(
+                            icon: Icons.share_outlined,
+                            label: 'Paylaş',
+                            onTap: widget.onShare,
+                          ),
+                          if (widget.onOpenMap != null) ...[
+                            const SizedBox(height: 13),
+                            _FeedRailAction(
+                              icon: Icons.location_on_outlined,
+                              label: 'Harita',
+                              onTap: widget.onOpenMap!,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
-              child: BENMemoryActionBar(
-                liked: widget.liked,
-                commentsOpen: _commentsOpen,
-                likeCount: likeCount,
-                commentCount: commentCount,
-                onLike: widget.onLike,
-                onComment: _toggleComments,
-                onShare: widget.onShare,
-                onMap: widget.onOpenMap,
+            if (!widget.immersive)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+                child: BENMemoryActionBar(
+                  liked: widget.liked,
+                  commentsOpen: _commentsOpen,
+                  likeCount: likeCount,
+                  commentCount: commentCount,
+                  onLike: widget.onLike,
+                  onComment: _toggleComments,
+                  onShare: widget.onShare,
+                  onMap: widget.onOpenMap,
+                ),
               ),
-            ),
             AnimatedSize(
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
@@ -1768,6 +1721,65 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
   }
 
   String _typeLabel(MemoryType type) => switch (type) { MemoryType.photo => 'FOTO', MemoryType.video => 'VİDEO', MemoryType.text => 'YAZI', MemoryType.music => 'MÜZİK', MemoryType.location => 'KONUM' };
+}
+
+class _FeedRailAction extends StatelessWidget {
+  const _FeedRailAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          width: 54,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 30,
+                color: active ? BenTokens.cyanBright : Colors.white,
+                shadows: const [
+                  Shadow(color: Colors.black54, blurRadius: 8),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _compactFeedCount(int value) {
+  if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}K';
+  return value.toString();
 }
 
 class _InlineComment {
