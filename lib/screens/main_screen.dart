@@ -1195,7 +1195,7 @@ class _MainScreenState
           height: 56,
           child: Row(
             children: [
-              const BENMark(size: 38, glow: false),
+              const BENMarkGlyph(size: 48, glow: true),
               const SizedBox(width: 8),
               Expanded(
                 child: Row(
