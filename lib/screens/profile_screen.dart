@@ -1173,14 +1173,14 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                               decoration: BoxDecoration(
-                                color: _gold.withValues(alpha: .08),
+                                color: _teal.withValues(alpha: .10),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: _gold.withValues(alpha: .7)),
+                                border: Border.all(color: _teal.withValues(alpha: .58)),
                               ),
                               child: const Text(
                                 'BEN',
                                 style: TextStyle(
-                                  color: _gold,
+                                  color: _tealSoft,
                                   fontWeight: FontWeight.w900,
                                   fontSize: 10,
                                   letterSpacing: 1,
