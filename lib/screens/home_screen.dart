@@ -1149,7 +1149,11 @@ class _FeedMemory {
   factory _FeedMemory.fromReal(Memory memory) {
     final viewer = AuthService.currentUser;
     final ownerName = memory.ownerUsername?.trim() ?? '';
-    final isOwnMemory = viewer != null && memory.ownerId == viewer.id;
+    final isOwnMemory = viewer != null &&
+        (memory.ownerId == viewer.id ||
+            (memory.ownerId == null &&
+                (memory.ownerUsername == null ||
+                    memory.ownerUsername == viewer.username)));
     final ownerAvatar = memory.ownerAvatarUrl?.trim() ?? '';
     final avatar = ownerAvatar.isNotEmpty
         ? ownerAvatar
