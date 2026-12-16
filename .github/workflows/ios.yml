@@ -33,6 +33,9 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Generate approved BEN launcher icons
+        run: dart run flutter_launcher_icons
+
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -101,6 +104,9 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
+
+      - name: Generate approved BEN launcher icons
+        run: dart run flutter_launcher_icons
 
       - name: Resolve Android production API URL
         id: android-api
@@ -199,6 +205,9 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
+
+      - name: Generate approved BEN launcher icons
+        run: dart run flutter_launcher_icons
 
       - name: Validate production HTTPS API URL
         id: api
