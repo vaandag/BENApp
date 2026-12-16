@@ -69,7 +69,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
             onTap: activate,
             borderRadius: BorderRadius.circular(16),
             child: SizedBox(
-              height: 68,
+              height: 64,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -191,8 +191,8 @@ class BENSecondaryBottomNav extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(BenTokens.radiusXl),
             child: Container(
-              height: 76,
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              height: 70,
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
@@ -212,7 +212,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
                   _item(context, BENNavIconType.ben, 'BEN', 0, selectedTab),
                   _item(context, BENNavIconType.map, 'Harita', 1, selectedTab),
                   _createItem(context),
-                  _item(context, BENNavIconType.messages, 'Mesajlar', 3, selectedTab),
+                  const Expanded(child: SizedBox.shrink()),
                   _item(context, BENNavIconType.profile, 'Profil', 4, selectedTab),
                 ],
               ),

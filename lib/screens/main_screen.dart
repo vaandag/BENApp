@@ -81,6 +81,7 @@ class _MainScreenState
   bool _syncingPending = false;
   Timer? _notificationTimer;
   int _unreadNotifications = 0;
+  int _unreadMessages = 0;
 
   int _selectedIndex = 0;
   int _homeFeedTab = 2;
@@ -116,6 +117,7 @@ class _MainScreenState
     WidgetsBinding.instance.addObserver(this);
     _loadMemories();
     _loadUnreadNotifications();
+    _loadUnreadMessages();
     _startNotificationPolling();
   }
 
@@ -139,6 +141,7 @@ class _MainScreenState
       if (mounted &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         unawaited(_loadUnreadNotifications());
+        unawaited(_loadUnreadMessages());
       }
     });
   }
@@ -160,6 +163,7 @@ class _MainScreenState
       _startNotificationPolling();
       unawaited(_syncPendingMemories());
       unawaited(_loadUnreadNotifications());
+      unawaited(_loadUnreadMessages());
     } else {
       _notificationTimer?.cancel();
       _notificationTimer = null;
@@ -175,6 +179,36 @@ class _MainScreenState
     } catch (_) {
       // Keep the last successful count during temporary network outages.
     }
+  }
+
+  Future<void> _loadUnreadMessages() async {
+    final userId = _activeUserId;
+    if (userId == null) return;
+    try {
+      final conversations = await widget.dependencies.connect.listConversations(
+        userId: userId,
+      );
+      var count = 0;
+      for (final conversation in conversations) {
+        final unread = int.tryParse('${conversation['unread_count'] ?? 0}') ?? 0;
+        count += unread.clamp(0, 1000000);
+      }
+      if (!mounted || count == _unreadMessages) return;
+      setState(() => _unreadMessages = count);
+    } catch (_) {
+      // Keep the last successful count during temporary connection problems.
+    }
+  }
+
+  void _openMessages() {
+    if (!mounted) return;
+    if (_mapSearchActive) _closeMapPlaceSearch();
+    setState(() {
+      _selectedIndex = 3;
+      _mapSearchActive = false;
+    });
+    BENNavigationBridge.select(3);
+    unawaited(_loadUnreadMessages());
   }
 
   Future<void> _openNotifications() async {
@@ -947,7 +981,7 @@ class _MainScreenState
           children: [
             // Profil ekranı kendi harita üstü profil başlığını çizer.
             // Ortak BEN başlığını burada gizlemek, iki başlığın üst üste binmesini önler.
-            if (_selectedIndex != 4) _globalTopBar(context),
+            if (_selectedIndex != 4 && _selectedIndex != 3) _globalTopBar(context),
             Expanded(
               child: _loadingMemories
                   ? Center(
@@ -1002,10 +1036,10 @@ class _MainScreenState
               sigmaY: 22,
             ),
             child: Container(
-              height: 78,
+              height: 70,
               padding: const EdgeInsets.symmetric(
                 horizontal: 6,
-                vertical: 5,
+                vertical: 2,
               ),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
@@ -1045,11 +1079,7 @@ class _MainScreenState
                     1,
                   ),
                   _createNavigationItem(),
-                  _navigationItem(
-                    BENNavIconType.messages,
-                    'Mesajlar',
-                    3,
-                  ),
+                  const Expanded(child: SizedBox.shrink()),
                   _navigationItem(
                     BENNavIconType.profile,
                     'Profil',
@@ -1186,6 +1216,7 @@ class _MainScreenState
     final dark = Theme.of(context).brightness == Brightness.dark;
     final showSearch = _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
     final showNotifications = _selectedIndex == 0;
+    final showMessages = _selectedIndex == 1;
     final showMenu = _selectedIndex == 4;
 
     if (_selectedIndex == 0) {
@@ -1210,6 +1241,7 @@ class _MainScreenState
               const SizedBox(width: 4),
               _liveFeedAction(),
               _topAction(BenHeaderActionType.search, () => _showGlobalSearch(context)),
+              _topAction(BenHeaderActionType.messages, _openMessages),
               _topAction(BenHeaderActionType.notifications, _openNotifications),
             ],
           ),
@@ -1302,6 +1334,8 @@ class _MainScreenState
                           ? _openMapPlaceSearch
                           : () => _showGlobalSearch(context),
                     ),
+                  if (showMessages)
+                    _topAction(BenHeaderActionType.messages, _openMessages),
                   if (showMenu)
                     _topAction(BenHeaderActionType.more, () => _showGlobalMenu(context)),
                 ],
@@ -1315,10 +1349,13 @@ class _MainScreenState
 
   Widget _topAction(BenHeaderActionType type, VoidCallback onTap) {
     final action = BenHeaderAction(type: type, onTap: onTap);
-    if (type != BenHeaderActionType.notifications || _unreadNotifications <= 0) {
-      return action;
-    }
-    final label = _unreadNotifications > 99 ? '99+' : '$_unreadNotifications';
+    final badgeCount = switch (type) {
+      BenHeaderActionType.notifications => _unreadNotifications,
+      BenHeaderActionType.messages => _unreadMessages,
+      _ => 0,
+    };
+    if (badgeCount <= 0) return action;
+    final label = badgeCount > 99 ? '99+' : '$badgeCount';
     return Stack(
       clipBehavior: Clip.none,
       children: [
