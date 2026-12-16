@@ -1195,19 +1195,19 @@ class _MainScreenState
           height: 56,
           child: Row(
             children: [
-              const BENMarkGlyph(size: 38),
+              const BENMark(size: 38, glow: false),
               const SizedBox(width: 8),
               Expanded(
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    _homeFeedTabButton('Topluluk', 0),
-                    _homeFeedTabButton('Takipte', 1),
-                    _homeFeedTabButton('Sizin İçin', 2),
+                    Flexible(child: _homeFeedTabButton('Topluluk', 0)),
+                    Flexible(child: _homeFeedTabButton('Takipte', 1)),
+                    Flexible(child: _homeFeedTabButton('Sizin İçin', 2)),
                   ],
                 ),
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: 4),
               _liveFeedAction(),
               _topAction(BenHeaderActionType.search, () => _showGlobalSearch(context)),
               _topAction(BenHeaderActionType.notifications, _openNotifications),
