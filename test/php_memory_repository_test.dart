@@ -411,6 +411,42 @@ void main() {
       await api.close();
     }
   });
+  test('liked list requests use the authenticated liked scope', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/memories');
+      expect(request.url.queryParameters['scope'], 'liked');
+      expect(request.url.queryParameters.containsKey('user_id'), isFalse);
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 73,
+            'user_id': 9,
+            'title': 'Beğendiğim anı',
+            'body': 'Yalnızca görüntüleme izni olan içerik',
+            'media_type': 'text',
+            'liked': true,
+            'created_at': '2026-12-15 12:00:00',
+          },
+        ]),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final liked = await PhpMemoryRepository(api).list(
+        scope: 'liked',
+        limit: 100,
+      );
+      expect(liked, hasLength(1));
+      expect(liked.single.id, '73');
+      expect(liked.single.isFavorite, isTrue);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('Journal list requests use the isolated journal scope', () async {
     final client = MockClient((request) async {
       expect(request.method, 'GET');
