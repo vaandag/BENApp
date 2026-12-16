@@ -380,7 +380,7 @@ class _HomeScreenState extends State<HomeScreen>
                                 item: item,
                                 isActive: index == _page,
                                 liked: _liked.contains(item.id),
-                                onLike: () => _toggleRemote(item, like: true),
+                                onLike: () => _toggleRemote(item),
                                 onOpen: () => _openMemory(context, item),
                                 onOpenMap: item.memory?.hasLocation == true
                                     ? () => _openMemoryMap(context, item)
@@ -633,48 +633,44 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Future<void> _toggleRemote(_FeedMemory item, {required bool like}) async {
+  Future<void> _toggleRemote(_FeedMemory item) async {
     final id = int.tryParse(item.id);
     final serverBacked = id != null && item.memory?.ownerId != null;
-    final set = like ? _liked : _saved;
 
     // Pending local drafts have no server owner yet. Published memories always
     // use the authenticated backend as the source of truth.
     if (!serverBacked) {
       if (!mounted) return;
       setState(() {
-        if (!set.add(item.id)) set.remove(item.id);
+        if (!_liked.add(item.id)) _liked.remove(item.id);
       });
       await _persistSocialState();
       return;
     }
 
     try {
-      final active = like
-          ? await widget.memoryRepository.toggleLike(id)
-          : await widget.memoryRepository.toggleSave(id);
+      final active = await widget.memoryRepository.toggleLike(id);
       if (!mounted) return;
       setState(() {
         if (active) {
-          set.add(item.id);
+          _liked.add(item.id);
         } else {
-          set.remove(item.id);
+          _liked.remove(item.id);
         }
       });
       await _persistSocialState();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           content: Text(
-            like
-                ? 'Beğeni kaydedilemedi. Bağlantını kontrol edip tekrar dene.'
-                : 'Kaydetme işlemi tamamlanamadı. Tekrar dene.',
+            'Beğeni kaydedilemedi. Bağlantını kontrol edip tekrar dene.',
           ),
         ),
       );
     }
   }
+
 
   void _showStoryViewer(BuildContext context, int initialIndex) {
     showGeneralDialog<void>(
