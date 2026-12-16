@@ -4,6 +4,24 @@ declare(strict_types=1);
 require_once __DIR__ . '/map_discovery.php';
 
 /**
+ * Build the visibility clause for a feed scope. Liked content is always
+ * filtered by the authenticated viewer's own memory_likes rows first.
+ */
+function ben_memory_feed_scope_sql(int $uid, string $scope): string {
+  if ($scope === 'following') {
+    // Followed accounts may expose public and follower-only content, never private.
+    return " AND (m.user_id=$uid OR (m.privacy IN ('public','followers') AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)))";
+  }
+
+  $visible = " AND (m.privacy='public' OR m.user_id=$uid OR (m.privacy='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)))";
+  if ($scope === 'liked') {
+    return " AND EXISTS (SELECT 1 FROM memory_likes liked_by_me WHERE liked_by_me.memory_id=m.id AND liked_by_me.user_id=$uid)" . $visible;
+  }
+
+  return $visible;
+}
+
+/**
  * Dispatch BEN Memory feed, detail, create, edit, delete and reactions.
  * Visibility, expiry, idempotency, owner checks and API payloads stay intact.
  */
@@ -73,13 +91,10 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     $where="(m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)";
     if($beforeId>0){$where.=" AND m.id < $beforeId";}
     $where .= " AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=$uid AND b.blocked_id=m.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=$uid))";
-    if($scope==='following') {
-      // The following feed may show public and follower-only posts from followed
-      // accounts, but must never expose their private memories.
-      $where.=" AND (m.user_id=$uid OR (m.privacy IN ('public','followers') AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)))";
-    } else {
-      $where.=" AND (m.privacy='public' OR m.user_id=$uid OR (m.privacy='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)))";
+    if ($scope === 'liked' && $uid <= 0) {
+      ben_error('Beğenilerini görmek için giriş yapmalısın.', 401, 'AUTH_REQUIRED');
     }
+    $where .= ben_memory_feed_scope_sql($uid, $scope);
     $requestedUserId=(int)($query['user_id']??0);
     if($requestedUserId>0){$where.=" AND m.user_id=$requestedUserId";}
     if($scope==='journal'){
