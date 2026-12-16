@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:benapp/widgets/ben_mark.dart';
@@ -7,7 +6,7 @@ import 'package:benapp/widgets/ben_mark.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('feed header crops the original BEN app logo without its tile',
+  testWidgets('feed header crops the original BEN app tile cleanly',
       (tester) async {
     final semanticsHandle = tester.ensureSemantics();
     await tester.pumpWidget(
@@ -18,17 +17,25 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
 
-    final painterFinder = find.byKey(
-      const ValueKey('ben-header-logo-crop'),
+    final clipFinder = find.byKey(
+      const ValueKey('ben-header-logo-clip'),
     );
-    expect(painterFinder, findsOneWidget);
+    final imageFinder = find.byKey(
+      const ValueKey('ben-header-logo-image'),
+    );
+    expect(clipFinder, findsOneWidget);
+    expect(imageFinder, findsOneWidget);
     expect(find.bySemanticsLabel('BEN logo'), findsOneWidget);
-    final renderObject = tester.renderObject<RenderCustomPaint>(painterFinder);
-    expect(renderObject.painter, isA<CustomPainter>());
-    expect(renderObject.size.width, BENHeaderLogo.displayWidth);
-    expect(renderObject.size.height, BENHeaderLogo.displayHeight);
+
+    expect(tester.getSize(clipFinder).width, BENHeaderLogo.displayWidth);
+    expect(tester.getSize(clipFinder).height, BENHeaderLogo.displayHeight);
+
+    final image = tester.widget<Image>(imageFinder);
+    expect(image.image, isA<AssetImage>());
+    expect((image.image as AssetImage).assetName,
+        'assets/branding/benapp_icon_clean.png');
+    expect(image.filterQuality, FilterQuality.high);
 
     semanticsHandle.dispose();
   });
