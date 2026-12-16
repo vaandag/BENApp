@@ -21,6 +21,55 @@ class BENFeatherIcon extends StatelessWidget {
   final double size; final bool active; final Color? color;
   @override Widget build(BuildContext context)=>CustomPaint(size:Size.square(size),painter:_FeatherPainter(color??(active?BenTokens.cyanBright:BenTokens.muted)));
 }
+class BENShareIcon extends StatelessWidget {
+  const BENShareIcon({super.key, this.size = 20, this.color});
+
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.square(size),
+        painter: _ShareFlightPainter(color ?? BenTokens.muted),
+      );
+}
+
+class _ShareFlightPainter extends CustomPainter {
+  const _ShareFlightPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+
+    final line = _stroke(color, width: 1.65);
+    final flight = Path()
+      ..moveTo(3.8, 19.6)
+      ..cubicTo(6.8, 13.2, 12.5, 7.6, 20.1, 4.1)
+      ..cubicTo(18.4, 11.5, 13.4, 17.0, 3.8, 19.6);
+    canvas.drawPath(flight, line);
+
+    final tip = Path()
+      ..moveTo(13.8, 4.0)
+      ..lineTo(20.1, 4.1)
+      ..lineTo(18.3, 10.3);
+    canvas.drawPath(tip, line);
+
+    canvas.drawLine(const Offset(7.1, 16.9), const Offset(7.0, 12.6), line);
+    canvas.drawLine(const Offset(10.7, 13.1), const Offset(10.6, 9.7), line);
+    canvas.drawLine(const Offset(14.1, 9.4), const Offset(15.1, 6.8), line);
+    canvas.drawCircle(const Offset(3.8, 19.6), 1.1, Paint()..color = color);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _ShareFlightPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
 class BENPinIcon extends StatelessWidget {
   const BENPinIcon({super.key,this.size=18,this.color=BenTokens.muted});
   final double size; final Color color;
