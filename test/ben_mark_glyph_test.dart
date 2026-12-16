@@ -6,7 +6,7 @@ import 'package:benapp/widgets/ben_mark.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('feed header crops the original BEN app tile cleanly',
+  testWidgets('feed header displays the approved original BEN icon asset',
       (tester) async {
     final semanticsHandle = tester.ensureSemantics();
     await tester.pumpWidget(
@@ -18,29 +18,25 @@ void main() {
       ),
     );
 
-    final clipFinder = find.byKey(
-      const ValueKey('ben-header-logo-clip'),
+    final logoFinder = find.byKey(
+      const ValueKey('ben-approved-logo-image'),
     );
-    final imageFinder = find.byKey(
-      const ValueKey('ben-header-logo-image'),
-    );
-    expect(clipFinder, findsOneWidget);
-    expect(imageFinder, findsOneWidget);
+    expect(logoFinder, findsOneWidget);
+    expect(find.byType(ClipRect), findsNothing);
     expect(find.bySemanticsLabel('BEN logo'), findsOneWidget);
 
-    expect(tester.getSize(clipFinder).width, BENHeaderLogo.displayWidth);
-    expect(tester.getSize(clipFinder).height, BENHeaderLogo.displayHeight);
-
-    final image = tester.widget<Image>(imageFinder);
+    final image = tester.widget<Image>(logoFinder);
     expect(image.image, isA<AssetImage>());
     expect((image.image as AssetImage).assetName,
         'assets/branding/benapp_icon_clean.png');
+    expect(image.width, BENHeaderLogo.displayWidth);
+    expect(image.height, BENHeaderLogo.displayHeight);
     expect(image.filterQuality, FilterQuality.high);
 
     semanticsHandle.dispose();
   });
 
-  testWidgets('original launcher image remains available separately',
+  testWidgets('all BEN marks use the exact same launcher asset',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -54,5 +50,7 @@ void main() {
     expect(image.image, isA<AssetImage>());
     expect((image.image as AssetImage).assetName,
         'assets/branding/benapp_icon_clean.png');
+    expect(image.width, 64);
+    expect(image.height, 64);
   });
 }
