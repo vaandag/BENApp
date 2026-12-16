@@ -82,6 +82,7 @@ class _MainScreenState
   int _unreadNotifications = 0;
 
   int _selectedIndex = 0;
+  int _homeFeedTab = 2;
   bool _mapInitialized = false;
   bool _mapSearchActive = false;
   final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
@@ -870,6 +871,7 @@ class _MainScreenState
       trustRepository: widget.dependencies.trust,
       connectionMemories: _connectionMemories,
       currentUser: widget.currentUser,
+      activeFeedTab: _homeFeedTab,
       onDelete: _deleteMemory,
       onRefresh: _refreshMemories,
       onLoadMore: _loadMoreFeed,
@@ -953,7 +955,7 @@ class _MainScreenState
           children: [
             // Profil ekranı kendi harita üstü profil başlığını çizer.
             // Ortak BEN başlığını burada gizlemek, iki başlığın üst üste binmesini önler.
-            if (_selectedIndex != 4) _globalTopBar(context),
+            if (_selectedIndex != 4 && _selectedIndex != 0) _globalTopBar(context),
             Expanded(
               child: _loadingMemories
                   ? Center(
@@ -1093,11 +1095,81 @@ class _MainScreenState
     }
   }
 
+  Widget _homeFeedTabButton(String label, int index) {
+    final selected = _homeFeedTab == index;
+    return InkWell(
+      onTap: () {
+        if (_homeFeedTab == index || !mounted) return;
+        setState(() => _homeFeedTab = index);
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: selected ? Colors.white : Colors.white.withValues(alpha: .58),
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                letterSpacing: -.25,
+              ),
+            ),
+            const SizedBox(height: 6),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: selected ? 24 : 0,
+              height: 2.5,
+              decoration: BoxDecoration(
+                color: BenTokens.cyanBright,
+                borderRadius: BorderRadius.circular(99),
+                boxShadow: selected
+                    ? [BoxShadow(color: BenTokens.cyan.withValues(alpha: .55), blurRadius: 8)]
+                    : const [],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _globalTopBar(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final showSearch = _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
     final showNotifications = _selectedIndex == 0;
     final showMenu = _selectedIndex == 4;
+
+    if (_selectedIndex == 0) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 2, 8, 0),
+        child: SizedBox(
+          height: 56,
+          child: Row(
+            children: [
+              const BENBrandHeader(),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _homeFeedTabButton('Topluluk', 0),
+                    _homeFeedTabButton('Takipte', 1),
+                    _homeFeedTabButton('Sizin İçin', 2),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 3),
+              _topAction(BenHeaderActionType.search, () => _showGlobalSearch(context)),
+              _topAction(BenHeaderActionType.notifications, _openNotifications),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
