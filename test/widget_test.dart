@@ -16,7 +16,7 @@ void main() {
         .setMockMethodCallHandler(_secureStorageChannel, (call) async => null);
   });
 
-  testWidgets('BENApp shows the approved BEN logo, label and loading bar',
+  testWidgets('BENApp shows the minimal turquoise BEN loading screen',
       (tester) async {
     await tester.pumpWidget(const BENApp());
     expect(find.byType(MaterialApp), findsOneWidget);
@@ -27,15 +27,20 @@ void main() {
     expect(find.byKey(const ValueKey('ben-startup-label')), findsOneWidget);
     expect(find.byKey(const ValueKey('ben-loading-track')), findsOneWidget);
 
-    final logo = tester.widget<Image>(
-      find.byKey(const ValueKey('ben-startup-logo')),
+    // The Flutter overlay must match the native turquoise launch screen and
+    // must not flash the yellow logo between launch and the first app page.
+    expect(find.byKey(const ValueKey('ben-startup-logo')), findsNothing);
+    expect(find.byType(Image), findsNothing);
+
+    final label = tester.widget<Text>(
+      find.byKey(const ValueKey('ben-startup-label')),
     );
-    expect(logo.image, isA<AssetImage>());
-    expect((logo.image as AssetImage).assetName,
-        'assets/branding/benapp_icon_clean.png');
-    expect(logo.width, 72);
-    expect(logo.height, 72);
-    expect(logo.filterQuality, FilterQuality.high);
+    expect(label.style?.color, const Color(0xFF35D6C0));
+    expect(label.style?.fontSize, 10);
+    expect(label.style?.fontWeight, FontWeight.w900);
+
+    final splash = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(splash.backgroundColor, const Color(0xFF07110F));
   });
 
   testWidgets('loading bar advances during session restore and completes when ready',
