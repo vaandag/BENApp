@@ -876,16 +876,7 @@ class _MainScreenState
       onRefresh: _refreshMemories,
       onLoadMore: _loadMoreFeed,
       onCreate: _openMemoryMenu,
-      onOpenLive: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => LiveScreen(
-            connect: widget.dependencies.connect,
-            economy: widget.dependencies.economy,
-            trustRepository: widget.dependencies.trust,
-          ),
-        ),
-      ),
+      onOpenLive: _openLiveScreen,
       onOpenMap: (memory) {
         setState(() {
           _mapFocusMemory = memory;
@@ -1095,6 +1086,59 @@ class _MainScreenState
     }
   }
 
+  void _openLiveScreen() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LiveScreen(
+          connect: widget.dependencies.connect,
+          economy: widget.dependencies.economy,
+          trustRepository: widget.dependencies.trust,
+        ),
+      ),
+    );
+  }
+
+  Widget _liveFeedAction() {
+    return Tooltip(
+      message: 'Canlı yayınlar',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _openLiveScreen,
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: 34,
+            height: 42,
+            child: Center(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(
+                    Icons.live_tv_rounded,
+                    size: 22,
+                    color: BenTokens.cyanBright,
+                  ),
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: BenTokens.danger,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _homeFeedTabButton(String label, int index) {
     final selected = _homeFeedTab == index;
     return InkWell(
@@ -1162,7 +1206,8 @@ class _MainScreenState
                   ],
                 ),
               ),
-              const SizedBox(width: 3),
+              const SizedBox(width: 2),
+              _liveFeedAction(),
               _topAction(BenHeaderActionType.search, () => _showGlobalSearch(context)),
               _topAction(BenHeaderActionType.notifications, _openNotifications),
             ],
