@@ -191,6 +191,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+    _activeFilter = widget.activeFeedTab == 1 ? 1 : 0;
     _pageController = PageController();
     _ambient = AnimationController(
       vsync: this,
@@ -442,15 +443,15 @@ class _HomeScreenState extends State<HomeScreen>
                     padding: const EdgeInsets.all(3),
                     decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [BenTokens.gold, Color(0xFFFFF3A1), BenTokens.gold])),
                     child: Container(
-                      width: 54,
-                      height: 54,
+                      width: 50,
+                      height: 50,
                       decoration: BoxDecoration(color: BenTokens.panel2, shape: BoxShape.circle, border: Border.all(color: Colors.black, width: 2)),
                       child: p.avatarUrl.trim().isNotEmpty
                            ? ClipOval(
                                child: Image.network(
                                  p.avatarUrl,
-                                 width: 54,
-                                 height: 54,
+                                 width: 50,
+                                 height: 50,
                                  fit: BoxFit.cover,
                                  errorBuilder: (_, _, _) => Icon(
                                    p.icon,
@@ -2055,7 +2056,7 @@ class _FeedTextArtwork extends StatelessWidget {
     return BENTextCardFrame(
       backgroundColor: style.background,
       authorLabel: authorLabel,
-      padding: const EdgeInsets.fromLTRB(23, 16, 23, 78),
+      padding: const EdgeInsets.fromLTRB(23, 16, 84, 78),
       expandContent: true,
       child: Stack(
         children: [
