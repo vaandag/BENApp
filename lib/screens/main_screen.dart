@@ -1288,7 +1288,7 @@ class _MainScreenState
                   ),
                 ] else ...[
                   const SizedBox(width: 6),
-                  const BENBrandHeader(subtitle: 'insan • zaman • yer • anı'),
+                  const BENBrandHeader(),
                   const Spacer(),
                   if (showNotifications)
                     _topAction(
