@@ -1572,7 +1572,6 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                         ],
                       ),
                     ),
-                  if (widget.item.kind == MemoryType.video) const Center(child: _PlayOrb()),
                   if (widget.immersive)
                     Positioned(
                       right: 8,
@@ -1587,6 +1586,8 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                               color: widget.liked ? BenTokens.cyanBright : Colors.white,
                             ),
                             label: _compactFeedCount(likeCount),
+                            semanticLabel: 'Beğen, $likeCount',
+                            active: widget.liked,
                             onTap: widget.onLike,
                           ),
                           const SizedBox(height: 13),
@@ -1597,12 +1598,15 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                               color: _commentsOpen ? BenTokens.cyanBright : Colors.white,
                             ),
                             label: _compactFeedCount(commentCount),
+                            semanticLabel: 'Yorumlar, $commentCount',
+                            active: _commentsOpen,
                             onTap: _toggleComments,
                           ),
                           const SizedBox(height: 13),
                           _FeedRailAction(
                             icon: BENShareIcon(size: 30, color: Colors.white),
                             label: 'Paylaş',
+                            semanticLabel: 'Paylaşımı gönder',
                             onTap: widget.onShare,
                           ),
                           if (widget.onOpenMap != null) ...[
@@ -1610,6 +1614,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                             _FeedRailAction(
                               icon: Icons.location_on_outlined,
                               label: 'Harita',
+                              semanticLabel: 'Anıyı haritada göster',
                               onTap: widget.onOpenMap!,
                             ),
                           ],
@@ -1701,40 +1706,60 @@ class _FeedRailAction extends StatelessWidget {
   const _FeedRailAction({
     required this.icon,
     required this.label,
+    required this.semanticLabel,
     required this.onTap,
+    this.active = false,
   });
 
   final Widget icon;
   final String label;
+  final String semanticLabel;
   final VoidCallback onTap;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: SizedBox(
-          width: 54,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(width: 32, height: 32, child: Center(child: icon)),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+    return Tooltip(
+      message: semanticLabel,
+      child: Semantics(
+        button: true,
+        label: semanticLabel,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          splashColor: BenTokens.cyan.withValues(alpha: .13),
+          highlightColor: BenTokens.cyan.withValues(alpha: .05),
+          child: SizedBox(
+            width: 54,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedScale(
+                  scale: active ? 1.10 : 1,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutBack,
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Center(child: icon),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: active ? BenTokens.cyanBright : Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    shadows: const [
+                      Shadow(color: Colors.black87, blurRadius: 5),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1842,7 +1867,11 @@ class _LocalVideoPreviewState extends State<_LocalVideoPreview> {
             );
       created = next;
       await next.initialize();
+      await next.setLooping(true);
       await next.setVolume(0);
+      // Only the active PageView item is initialized. Autoplay it silently
+      // and loop it so the vertical feed behaves like a native video stream.
+      await next.play();
       if (!mounted || generation != _loadGeneration || !widget.enabled) {
         await next.dispose();
         return;
@@ -2367,12 +2396,6 @@ class _MemoryVisualPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MemoryVisualPainter oldDelegate) => oldDelegate.base != base || oldDelegate.icon != icon;
-}
-
-class _PlayOrb extends StatelessWidget {
-  const _PlayOrb();
-  @override
-  Widget build(BuildContext context) => Container(width: 68, height: 68, decoration: BoxDecoration(color: Colors.black.withValues(alpha: .38), shape: BoxShape.circle, border: Border.all(color: Colors.white38, width: 1.5)), child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38));
 }
 
 class _Avatar extends StatelessWidget {
