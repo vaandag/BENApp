@@ -1612,7 +1612,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                           if (widget.onOpenMap != null) ...[
                             const SizedBox(height: 13),
                             _FeedRailAction(
-                              icon: Icons.location_on_outlined,
+                              icon: const Icon(Icons.location_on_outlined, size: 30, color: Colors.white),
                               label: 'Harita',
                               semanticLabel: 'Anıyı haritada göster',
                               onTap: widget.onOpenMap!,
@@ -2396,6 +2396,26 @@ class _MemoryVisualPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MemoryVisualPainter oldDelegate) => oldDelegate.base != base || oldDelegate.icon != icon;
+}
+
+class _PlayOrb extends StatelessWidget {
+  const _PlayOrb();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 68,
+        height: 68,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: .38),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white38, width: 1.5),
+        ),
+        child: const Icon(
+          Icons.play_arrow_rounded,
+          color: Colors.white,
+          size: 38,
+        ),
+      );
 }
 
 class _Avatar extends StatelessWidget {
