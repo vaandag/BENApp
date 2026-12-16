@@ -16,7 +16,8 @@ void main() {
         .setMockMethodCallHandler(_secureStorageChannel, (call) async => null);
   });
 
-  testWidgets('BENApp shows only BEN APP label and loading bar', (tester) async {
+  testWidgets('BENApp shows the approved BEN logo, label and loading bar',
+      (tester) async {
     await tester.pumpWidget(const BENApp());
     expect(find.byType(MaterialApp), findsOneWidget);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -25,8 +26,16 @@ void main() {
     expect(find.text('BEN APP.'), findsOneWidget);
     expect(find.byKey(const ValueKey('ben-startup-label')), findsOneWidget);
     expect(find.byKey(const ValueKey('ben-loading-track')), findsOneWidget);
-    expect(find.text('BEN'), findsNothing);
-    expect(find.byType(Image), findsNothing);
+
+    final logo = tester.widget<Image>(
+      find.byKey(const ValueKey('ben-startup-logo')),
+    );
+    expect(logo.image, isA<AssetImage>());
+    expect((logo.image as AssetImage).assetName,
+        'assets/branding/benapp_icon_clean.png');
+    expect(logo.width, 72);
+    expect(logo.height, 72);
+    expect(logo.filterQuality, FilterQuality.high);
   });
 
   testWidgets('loading bar advances during session restore and completes when ready',
