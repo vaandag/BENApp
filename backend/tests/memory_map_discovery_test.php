@@ -148,4 +148,50 @@ if (!$invalidRejected) {
   throw new RuntimeException('Viewport discovery accepted invalid bounds.');
 }
 
-echo "Memory map discovery enforces viewport, privacy, expiry, filters, count, cursor and antimeridian rules.\n";
+// The private "Beğendiklerim" feed is based on the signed-in viewer's own
+// likes, while applying the same expiry, privacy, follow and block rules.
+$publicLikedId = $add('stranger', 'Liked public memory', 41.10, 29.10);
+$followedLikedId = $add('followed', 'Liked follower-only memory', 41.11, 29.11, 'followers');
+$ownPrivateLikedId = $add('viewer', 'Liked own private memory', 41.12, 29.12, 'private');
+$unfollowedLikedId = $add('stranger', 'Unfollowed follower-only memory', 41.13, 29.13, 'followers');
+$blockedLikedId = $add('blocked', 'Blocked author memory', 41.14, 29.14);
+$expiredLikedId = $add(
+  'stranger',
+  'Expired liked memory',
+  41.15,
+  29.15,
+  'public',
+  'memory',
+  gmdate('Y-m-d H:i:s', time() - 3600)
+);
+$unlikedPublicId = $add('stranger', 'Public but not liked', 41.16, 29.16);
+
+$insertLike = $pdo->prepare(
+  'INSERT INTO memory_likes(memory_id,user_id) VALUES(?,?)'
+);
+foreach ([$publicLikedId, $followedLikedId, $ownPrivateLikedId,
+          $unfollowedLikedId, $blockedLikedId, $expiredLikedId] as $likedId) {
+  $insertLike->execute([$likedId, $users['viewer']]);
+}
+
+$likedWhere = "(m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)"
+  . " AND NOT EXISTS (SELECT 1 FROM user_blocks b"
+  . " WHERE (b.blocker_id={$users['viewer']} AND b.blocked_id=m.user_id)"
+  . " OR (b.blocker_id=m.user_id AND b.blocked_id={$users['viewer']}))"
+  . ben_memory_feed_scope_sql($users['viewer'], 'liked')
+  . " AND m.entry_format='post'";
+$likedSql = "SELECT m.id FROM memories m WHERE $likedWhere ORDER BY m.id DESC";
+$likedIds = array_map('intval', $pdo->query($likedSql)->fetchAll(PDO::FETCH_COLUMN));
+$expectedLikedIds = [$publicLikedId, $followedLikedId, $ownPrivateLikedId];
+rsort($expectedLikedIds);
+if ($likedIds !== $expectedLikedIds) {
+  throw new RuntimeException(
+    'Liked feed leaked unliked, expired, blocked, or non-visible memories.'
+  );
+}
+
+if ($unlikedPublicId === $publicLikedId) {
+  throw new RuntimeException('Liked-feed test fixtures must use unique memory IDs.');
+}
+
+echo "Memory map and private liked-feed scopes enforce visibility, expiry, blocks and account ownership.\n";
