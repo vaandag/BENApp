@@ -98,7 +98,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _ownMemoriesLoaded = false;
   int _memoryLoadGeneration = 0;
   List<Memory> _likedMemories = const <Memory>[];
-  bool _likedMemoriesLoaded = false;
   int _likedLoadGeneration = 0;
   late final StreamSubscription<AppEvent> _coreEventSubscription;
 
@@ -130,10 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
     if (userId == null || userId <= 0) {
       if (mounted && generation == _likedLoadGeneration) {
-        setState(() {
-          _likedMemories = const <Memory>[];
-          _likedMemoriesLoaded = true;
-        });
+        setState(() => _likedMemories = const <Memory>[]);
       }
       return;
     }
@@ -149,12 +145,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             .where((memory) => !memory.isExpired)
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        _likedMemoriesLoaded = true;
       });
     } catch (_) {
-      if (mounted && generation == _likedLoadGeneration) {
-        setState(() => _likedMemoriesLoaded = true);
-      }
+      // Keep the last successful list when the network is temporarily unavailable.
     }
   }
 
