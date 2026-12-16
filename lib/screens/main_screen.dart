@@ -968,6 +968,7 @@ class _MainScreenState
         BENNavigationBridge.select(1);
       },
       onOpenNotifications: () => unawaited(_openNotifications()),
+      onOpenMessages: _openMessages,
       onDeleteMemory: _deleteMemory,
       onRefreshMemories: _refreshMemories,
       useLiveMapBackground: true,
@@ -1531,7 +1532,7 @@ class _MainScreenState
             onTap: activate,
             borderRadius: BorderRadius.circular(18),
             child: SizedBox(
-              height: 72,
+              height: 64,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
