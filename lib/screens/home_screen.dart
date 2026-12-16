@@ -2147,7 +2147,7 @@ class _FeedMusicArtwork extends StatelessWidget {
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [Color(0x3340D8DD), Color(0x115C70D9), Colors.transparent],
+                  colors: [BenTokens.cyan.withValues(alpha: .22), BenTokens.cyanDeep.withValues(alpha: .08), Colors.transparent],
                 ),
               ),
             ),
@@ -2175,7 +2175,7 @@ class _FeedMusicArtwork extends StatelessWidget {
                   height: 43,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: [BenTokens.cyan, Color(0xFF3C83D8)]),
+                    gradient: LinearGradient(colors: [BenTokens.cyanBright, BenTokens.cyanDeep]),
                   ),
                   child: const Icon(Icons.music_note_rounded, color: BenTokens.ink, size: 24),
                 ),

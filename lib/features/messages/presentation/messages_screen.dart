@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/input/utf8_byte_limit_formatter.dart';
 
 import '../../../widgets/ben_cosmic_backdrop.dart';
+import '../../../widgets/ben_brand_header.dart';
 import '../../../widgets/ben_surface.dart';
 import '../domain/connect_repository_contract.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -346,6 +347,8 @@ class _MessagesScreenState extends State<MessagesScreen>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  const BENBrandHeader(),
+                  const SizedBox(width: 10),
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,18 +356,18 @@ class _MessagesScreenState extends State<MessagesScreen>
                         Text(
                           'Mesajlar',
                           style: TextStyle(
-                            fontSize: 23,
-                            height: 1.1,
-                            letterSpacing: -.55,
-                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                            height: 1.12,
+                            letterSpacing: -.25,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        SizedBox(height: 5),
+                        SizedBox(height: 3),
                         Text(
                           'Konuşmaların ve yeni bağlantıların',
                           style: TextStyle(
                             color: BenTokens.muted,
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
