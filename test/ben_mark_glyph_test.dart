@@ -28,7 +28,7 @@ void main() {
     final image = tester.widget<Image>(logoFinder);
     expect(image.image, isA<AssetImage>());
     expect((image.image as AssetImage).assetName,
-        '$logo');
+        'assets/branding/benapp_icon_approved.png');
     expect(image.width, BENHeaderLogo.displayWidth);
     expect(image.height, BENHeaderLogo.displayHeight);
     expect(image.filterQuality, FilterQuality.high);
@@ -49,7 +49,7 @@ void main() {
     final image = tester.widget<Image>(find.byType(Image));
     expect(image.image, isA<AssetImage>());
     expect((image.image as AssetImage).assetName,
-        '$logo');
+        'assets/branding/benapp_icon_approved.png');
     expect(image.width, 64);
     expect(image.height, 64);
   });
