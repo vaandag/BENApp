@@ -7,51 +7,45 @@ import 'package:benapp/widgets/ben_mark.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('BEN header mark is drawn with a scalable painter, not an image',
+  testWidgets('feed header crops the original BEN app logo without its tile',
       (tester) async {
     final semanticsHandle = tester.ensureSemantics();
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
           backgroundColor: Colors.black,
-          body: Center(
-            child: BENMarkGlyph(size: 48, glow: true),
-          ),
+          body: Center(child: BENHeaderLogo()),
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     final painterFinder = find.byKey(
-      const ValueKey('ben-original-mark-painter'),
+      const ValueKey('ben-header-logo-crop'),
     );
     expect(painterFinder, findsOneWidget);
-    expect(find.byType(Image), findsNothing);
     expect(find.bySemanticsLabel('BEN logo'), findsOneWidget);
-
     final renderObject = tester.renderObject<RenderCustomPaint>(painterFinder);
-    expect(renderObject.painter, isNotNull);
-    expect(renderObject.size.width, 48);
-    expect(renderObject.size.height, 48);
+    expect(renderObject.painter, isA<CustomPainter>());
+    expect(renderObject.size.width, BENHeaderLogo.displayWidth);
+    expect(renderObject.size.height, BENHeaderLogo.displayHeight);
 
     semanticsHandle.dispose();
   });
 
-  testWidgets('BEN logo painter scales cleanly for larger brand placements',
+  testWidgets('original launcher image remains available separately',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: BENMarkGlyph(size: 72, glow: false),
-          ),
+          body: Center(child: BENMark(size: 64, glow: false)),
         ),
       ),
     );
 
-    final renderObject = tester.renderObject<RenderCustomPaint>(
-      find.byKey(const ValueKey('ben-original-mark-painter')),
-    );
-    expect(renderObject.size.width, 72);
-    expect(renderObject.size.height, 72);
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<AssetImage>());
+    expect((image.image as AssetImage).assetName,
+        'assets/branding/benapp_icon_clean.png');
   });
 }
