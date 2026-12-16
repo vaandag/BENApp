@@ -24,6 +24,7 @@ class BENMarkGlyph extends StatelessWidget {
         width: size,
         height: size,
         child: CustomPaint(
+          key: const ValueKey('ben-original-mark-painter'),
           painter: _BENMarkGlyphPainter(glow: glow),
         ),
       ),
