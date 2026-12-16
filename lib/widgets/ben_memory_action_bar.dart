@@ -14,7 +14,7 @@ class BENMemoryActionBar extends StatelessWidget {
     const SizedBox(width:5),
     Expanded(child:_Action(icon:BENFeatherIcon(active:commentsOpen,size:19),tooltip:'Yorum',label:_countLabel('Yorum',commentCount),active:commentsOpen,activeColor:BenTokens.cyanBright,onTap:onComment)),
     const SizedBox(width:5),
-    Expanded(child:_Action(icon:const Icon(Icons.ios_share_outlined,size:16),tooltip:'Paylaş',label:'Paylaş',onTap:onShare)),
+    Expanded(child:_Action(icon:BENShareIcon(size:18),tooltip:'Paylaş',label:'Paylaş',onTap:onShare)),
     if(onMap!=null)...[const SizedBox(width:6),_MapAction(onTap:onMap!)],
   ]);
 }
