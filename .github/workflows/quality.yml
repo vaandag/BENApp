@@ -31,6 +31,9 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Generate approved BEN launcher icons
+        run: dart run flutter_launcher_icons
+
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
