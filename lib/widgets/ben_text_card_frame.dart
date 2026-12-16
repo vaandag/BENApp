@@ -9,6 +9,7 @@ class BENTextCardFrame extends StatelessWidget {
     required this.backgroundColor,
     required this.child,
     this.authorLabel = 'BEN',
+    this.showAuthorLabel = true,
     this.padding = const EdgeInsets.fromLTRB(21, 16, 21, 78),
     this.constraints,
     this.expandContent = false,
@@ -19,6 +20,7 @@ class BENTextCardFrame extends StatelessWidget {
   final Color backgroundColor;
   final Widget child;
   final String authorLabel;
+  final bool showAuthorLabel;
   final EdgeInsetsGeometry padding;
   final BoxConstraints? constraints;
   final bool expandContent;
@@ -51,27 +53,29 @@ class BENTextCardFrame extends StatelessWidget {
               mainAxisSize: expandContent ? MainAxisSize.max : MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  '$displayName:',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 12,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .12,
+                if (showAuthorLabel) ...[
+                  Text(
+                    '$displayName:',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 12,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .12,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  height: 2.2,
-                  decoration: BoxDecoration(
-                    color: ink,
-                    borderRadius: BorderRadius.circular(2),
+                  const SizedBox(height: 12),
+                  Container(
+                    height: 2.2,
+                    decoration: BoxDecoration(
+                      color: ink,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 18),
+                  const SizedBox(height: 18),
+                ],
                 if (expandContent) Expanded(child: child) else child,
               ],
               ),

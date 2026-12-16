@@ -1146,7 +1146,37 @@ class _FeedMemory {
 
   const _FeedMemory({required this.id, required this.user, required this.avatarUrl, required this.place, required this.text, required this.kind, required this.visualIcon, required this.visualColor, required this.likes, required this.comments, required this.time, this.memory});
 
-  factory _FeedMemory.fromReal(Memory memory) => _FeedMemory(id: memory.id, user: memory.ownerUsername ?? AuthService.currentUser?.username ?? 'BEN', avatarUrl: memory.ownerAvatarUrl ?? AuthService.currentUser?.avatarUrl ?? '', place: memory.hasLocation ? 'Konumlu anı' : 'BEN', text: memory.hasText ? memory.text! : 'Yeni bir an bıraktım.', kind: memory.type, visualIcon: switch (memory.type) { MemoryType.photo => Icons.photo_rounded, MemoryType.video => Icons.play_circle_fill_rounded, MemoryType.music => Icons.music_note_rounded, MemoryType.location => Icons.location_on_rounded, MemoryType.text => Icons.notes_rounded }, visualColor: BenTokens.panel, likes: memory.likesCount, comments: memory.commentsCount, time: _relative(memory.createdAt), memory: memory);
+  factory _FeedMemory.fromReal(Memory memory) {
+    final viewer = AuthService.currentUser;
+    final ownerName = memory.ownerUsername?.trim() ?? '';
+    final isOwnMemory = viewer != null && memory.ownerId == viewer.id;
+    final ownerAvatar = memory.ownerAvatarUrl?.trim() ?? '';
+    final avatar = ownerAvatar.isNotEmpty
+        ? ownerAvatar
+        : (isOwnMemory ? viewer.avatarUrl : '');
+    return _FeedMemory(
+      id: memory.id,
+      user: ownerName.isNotEmpty
+          ? ownerName
+          : (isOwnMemory ? viewer.username : 'BEN kullanıcısı'),
+      avatarUrl: avatar,
+      place: memory.hasLocation ? 'Konumlu anı' : 'BEN',
+      text: memory.hasText ? memory.text! : 'Yeni bir an bıraktım.',
+      kind: memory.type,
+      visualIcon: switch (memory.type) {
+        MemoryType.photo => Icons.photo_rounded,
+        MemoryType.video => Icons.play_circle_fill_rounded,
+        MemoryType.music => Icons.music_note_rounded,
+        MemoryType.location => Icons.location_on_rounded,
+        MemoryType.text => Icons.notes_rounded,
+      },
+      visualColor: BenTokens.panel,
+      likes: memory.likesCount,
+      comments: memory.commentsCount,
+      time: _relative(memory.createdAt),
+      memory: memory,
+    );
+  }
 
   static String _relative(DateTime value) {
     final d = DateTime.now().difference(value);
@@ -1450,7 +1480,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                       icon: widget.item.visualIcon,
                     )
                   else if (memory?.type == MemoryType.text)
-                    Positioned.fill(child: _FeedTextArtwork(memory: memory!, authorLabel: widget.item.user))
+                    Positioned.fill(child: _FeedTextArtwork(memory: memory!))
                   else if (memory?.type == MemoryType.music)
                     Positioned.fill(child: _FeedMusicArtwork(memory: memory!))
                   else if (memory?.type == MemoryType.location)
@@ -1459,7 +1489,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                     CustomPaint(painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon)),
                   if (!hasDedicatedArtwork)
                     DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
-                  if (memory?.type != MemoryType.text)
+                  if (memory != null)
                     Positioned(
                     top: 12,
                     left: 13,
@@ -1497,22 +1527,6 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .30),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white24),
-                          ),
-                          child: Text(
-                            _typeLabel(widget.item.kind),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                            ),
                           ),
                         ),
                         if (widget.canManage) ...[
@@ -1699,7 +1713,6 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
       );
   }
 
-  String _typeLabel(MemoryType type) => switch (type) { MemoryType.photo => 'FOTO', MemoryType.video => 'VİDEO', MemoryType.text => 'YAZI', MemoryType.music => 'MÜZİK', MemoryType.location => 'KONUM' };
 }
 
 class _FeedRailAction extends StatelessWidget {
@@ -2036,10 +2049,9 @@ class _LiveBackdropPainter extends CustomPainter {
 }
 
 class _FeedTextArtwork extends StatelessWidget {
-  const _FeedTextArtwork({required this.memory, required this.authorLabel});
+  const _FeedTextArtwork({required this.memory});
 
   final Memory memory;
-  final String authorLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -2048,8 +2060,8 @@ class _FeedTextArtwork extends StatelessWidget {
     final body = (memory.text ?? '').trim();
     return BENTextCardFrame(
       backgroundColor: style.background,
-      authorLabel: authorLabel,
-      padding: const EdgeInsets.fromLTRB(23, 16, 84, 78),
+      showAuthorLabel: false,
+      padding: const EdgeInsets.fromLTRB(23, 88, 84, 78),
       expandContent: true,
       child: Stack(
         children: [
@@ -2121,7 +2133,7 @@ class _FeedMusicArtwork extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0B2633), Color(0xFF101A2B), Color(0xFF1A1731)],
+          colors: [Color(0xFF0B2633), BenTokens.navy, BenTokens.night],
         ),
       ),
       child: Stack(
@@ -2422,13 +2434,66 @@ class _Avatar extends StatelessWidget {
   final String name;
   final String avatarUrl;
   final double size;
+
   const _Avatar({required this.name, this.avatarUrl = '', this.size = 39});
+
   @override
   Widget build(BuildContext context) {
-    final safeName = name.trim().isEmpty ? 'B' : name.trim();
-    return Container(width: size, height: size, clipBehavior: Clip.antiAlias, decoration: const BoxDecoration(color: BenTokens.gold, shape: BoxShape.circle), child: avatarUrl.startsWith('http') ? Image.network(avatarUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _initials(safeName)) : _initials(safeName));
+    final safeName = name.trim().replaceFirst(RegExp(r'^@'), '');
+    final fallbackName = safeName.isEmpty ? 'B' : safeName;
+    final path = avatarUrl.trim();
+    final Widget photo;
+
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      photo = Image.network(
+        path,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _initials(fallbackName),
+      );
+    } else if (path.isNotEmpty && File(path).existsSync()) {
+      photo = Image.file(
+        File(path),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _initials(fallbackName),
+      );
+    } else {
+      photo = _initials(fallbackName);
+    }
+
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [BenTokens.panel2, BenTokens.night],
+        ),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .62)),
+      ),
+      child: photo,
+    );
   }
-  Widget _initials(String safeName) => Center(child: Text(safeName.substring(0, 1).toUpperCase(), style: TextStyle(color: BenTokens.ink, fontWeight: FontWeight.w900, fontSize: size * .38)));
+
+  Widget _initials(String safeName) {
+    final firstCharacter = String.fromCharCode(safeName.runes.first).toUpperCase();
+    return Center(
+      child: Text(
+        firstCharacter,
+        style: TextStyle(
+          color: BenTokens.cyanSoft,
+          fontWeight: FontWeight.w900,
+          fontSize: size * .40,
+        ),
+      ),
+    );
+  }
 }
 
 class _TextMemoryShareScreen extends StatefulWidget {
