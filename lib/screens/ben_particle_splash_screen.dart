@@ -85,12 +85,24 @@ class _BENParticleSplashScreenState extends State<BENParticleSplashScreen>
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Center(
+                        child: Image.asset(
+                          'assets/branding/benapp_icon_clean.png',
+                          key: const ValueKey('ben-startup-logo'),
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          semanticLabel: 'BEN',
+                        ),
+                      ),
+                      const SizedBox(height: 15),
                       const Text(
                         'BEN APP.',
                         key: ValueKey('ben-startup-label'),
                         textAlign: TextAlign.left,
                         style: TextStyle(
-                          color: Color(0xFF35D6C0),
+                          color: Color(0xFFFFD200),
                           fontSize: 10,
                           height: 1,
                           fontWeight: FontWeight.w900,
