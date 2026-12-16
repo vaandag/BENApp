@@ -6,7 +6,7 @@ import 'package:benapp/widgets/ben_mark.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('feed header displays the approved original BEN icon asset',
+  testWidgets('app header displays the approved original BEN icon asset',
       (tester) async {
     final semanticsHandle = tester.ensureSemantics();
     await tester.pumpWidget(
@@ -28,7 +28,7 @@ void main() {
     final image = tester.widget<Image>(logoFinder);
     expect(image.image, isA<AssetImage>());
     expect((image.image as AssetImage).assetName,
-        'assets/branding/benapp_icon_clean.png');
+        '$logo');
     expect(image.width, BENHeaderLogo.displayWidth);
     expect(image.height, BENHeaderLogo.displayHeight);
     expect(image.filterQuality, FilterQuality.high);
@@ -49,7 +49,7 @@ void main() {
     final image = tester.widget<Image>(find.byType(Image));
     expect(image.image, isA<AssetImage>());
     expect((image.image as AssetImage).assetName,
-        'assets/branding/benapp_icon_clean.png');
+        '$logo');
     expect(image.width, 64);
     expect(image.height, 64);
   });

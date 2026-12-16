@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// The single approved BEN artwork is shared by the launcher icon,
-/// navigation headers, profile brand marks and the in-app startup screen.
+/// Approved BEN artwork for platform launcher icons and in-app brand marks.
+/// The startup screen intentionally retains its separate original asset.
 class BENHeaderLogo extends StatelessWidget {
   const BENHeaderLogo({super.key});
 
   static const double displayWidth = 42;
   static const double displayHeight = 42;
-  static const String assetPath = 'assets/branding/benapp_icon_clean.png';
+  static const String assetPath = '$logo';
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +27,8 @@ class BENHeaderLogo extends StatelessWidget {
   }
 }
 
-/// Reusable full app-mark treatment. It intentionally uses the exact same
-/// image as the platform launcher icon rather than a separately drawn pin.
+/// Reusable full app-mark treatment. It uses the exact approved launcher
+/// artwork rather than a separately drawn or restyled pin.
 class BENMark extends StatelessWidget {
   final double size;
   final bool glow;

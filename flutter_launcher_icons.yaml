@@ -1,9 +1,9 @@
 flutter_launcher_icons:
-  image_path: "assets/branding/benapp_icon_clean.png"
+  image_path: "assets/branding/benapp_icon_approved.png"
   android: true
   ios: true
   remove_alpha_ios: true
   background_color_ios: "#000000"
   adaptive_icon_background: "#000000"
-  adaptive_icon_foreground: "assets/branding/benapp_icon_clean.png"
+  adaptive_icon_foreground: "assets/branding/benapp_icon_approved.png"
   adaptive_icon_foreground_inset: 0
