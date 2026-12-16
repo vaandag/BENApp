@@ -955,7 +955,7 @@ class _MainScreenState
           children: [
             // Profil ekranı kendi harita üstü profil başlığını çizer.
             // Ortak BEN başlığını burada gizlemek, iki başlığın üst üste binmesini önler.
-            if (_selectedIndex != 4 && _selectedIndex != 0) _globalTopBar(context),
+            if (_selectedIndex != 4) _globalTopBar(context),
             Expanded(
               child: _loadingMemories
                   ? Center(
