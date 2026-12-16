@@ -190,8 +190,8 @@ if ($likedIds !== $expectedLikedIds) {
   );
 }
 
-if ($unlikedPublicId === $publicLikedId) {
-  throw new RuntimeException('Liked-feed test fixtures must use unique memory IDs.');
+if (in_array($unlikedPublicId, $likedIds, true)) {
+  throw new RuntimeException('Liked feed included a public memory that the viewer never liked.');
 }
 
 echo "Memory map and private liked-feed scopes enforce visibility, expiry, blocks and account ownership.\n";
