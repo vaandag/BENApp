@@ -159,7 +159,7 @@ jobs:
     name: Build unsigned iOS IPA for SideStore
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/ui/ben-design-system-v1'
     needs: test
-    runs-on: macos-latest
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout
