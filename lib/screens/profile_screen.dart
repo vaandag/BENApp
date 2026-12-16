@@ -24,6 +24,7 @@ import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../widgets/ben_memory_tree.dart';
+import '../widgets/ben_social_icons.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'community_screen.dart';
@@ -96,18 +97,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Memory> _remoteOwnMemories = const <Memory>[];
   bool _ownMemoriesLoaded = false;
   int _memoryLoadGeneration = 0;
+  List<Memory> _likedMemories = const <Memory>[];
+  bool _likedMemoriesLoaded = false;
+  int _likedLoadGeneration = 0;
   late final StreamSubscription<AppEvent> _coreEventSubscription;
 
   Future<void> _refreshProfileMemoryData() async {
     await widget.onRefreshMemories?.call();
     await _loadOwnMemories();
+    await _loadLikedMemories();
   }
 
   void _onCoreEvent(AppEvent event) {
-    if (event is! MemoryLifecycleEvent) return;
     final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
-    if (userId == null || event.ownerUserId != userId) return;
-    unawaited(_loadOwnMemories());
+    if (userId == null || userId <= 0) return;
+
+    if (event is MemoryReactionChanged) {
+      if (event.actorUserId == userId &&
+          event.kind == MemoryReactionKind.like) {
+        unawaited(_loadLikedMemories());
+      }
+      return;
+    }
+
+    if (event is MemoryLifecycleEvent && event.ownerUserId == userId) {
+      unawaited(_loadOwnMemories());
+    }
+  }
+
+  Future<void> _loadLikedMemories() async {
+    final generation = ++_likedLoadGeneration;
+    final userId = widget.currentUser?.id ?? AuthService.currentUser?.id;
+    if (userId == null || userId <= 0) {
+      if (mounted && generation == _likedLoadGeneration) {
+        setState(() {
+          _likedMemories = const <Memory>[];
+          _likedMemoriesLoaded = true;
+        });
+      }
+      return;
+    }
+
+    try {
+      final memories = await _memoryRepository.list(
+        scope: 'liked',
+        limit: 100,
+      );
+      if (!mounted || generation != _likedLoadGeneration) return;
+      setState(() {
+        _likedMemories = memories
+            .where((memory) => !memory.isExpired)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        _likedMemoriesLoaded = true;
+      });
+    } catch (_) {
+      if (mounted && generation == _likedLoadGeneration) {
+        setState(() => _likedMemoriesLoaded = true);
+      }
+    }
   }
 
   Future<void> _loadOwnMemories() async {
@@ -171,6 +219,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _memoryRepository = widget.memoryRepository;
     _loadSocial();
     _loadOwnMemories();
+    _loadLikedMemories();
     _coreEventSubscription = widget.eventBus.stream.listen(_onCoreEvent);
   }
 
@@ -203,6 +252,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return _ProfileExperience(
       memories: _profileMemories,
+      likedMemories: _likedMemories,
       memoryRepository: widget.memoryRepository,
       socialRepository: widget.socialRepository,
       trustRepository: widget.trustRepository,
@@ -230,6 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 class _ProfileExperience extends StatefulWidget {
   final List<Memory> memories;
+  final List<Memory> likedMemories;
   final MemoryRepositoryContract memoryRepository;
   final SocialRepositoryContract socialRepository;
   final TrustRepositoryContract trustRepository;
@@ -252,6 +303,7 @@ class _ProfileExperience extends StatefulWidget {
 
   const _ProfileExperience({
     required this.memories,
+    required this.likedMemories,
     required this.memoryRepository,
     required this.socialRepository,
     required this.trustRepository,
@@ -1376,6 +1428,20 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             permanentMemories,
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        _PrivateLikesEntry(
+                          count: widget.likedMemories.length,
+                          onTap: () {
+                            if (widget.likedMemories.isEmpty) {
+                              _snack('Henüz beğendiğin bir paylaşım yok.');
+                            } else {
+                              _showMemoryGroup(
+                                'Beğendiklerim',
+                                widget.likedMemories,
+                              );
+                            }
+                          },
+                        ),
                         const SizedBox(height: 18),
                         BenMemoryTreeSection(
                           memories: permanentMemories,
@@ -1863,6 +1929,110 @@ class _ProfileMapLegend extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PrivateLikesEntry extends StatelessWidget {
+  const _PrivateLikesEntry({
+    required this.count,
+    required this.onTap,
+  });
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(19),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
+            ),
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: BenTokens.cyan.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: BenTokens.cyan.withValues(alpha: .22),
+                  ),
+                ),
+                child: const Center(
+                  child: BENDartIcon(
+                    size: 25,
+                    active: true,
+                    color: BenTokens.cyanBright,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Beğendiklerim',
+                      style: TextStyle(
+                        color: BenTokens.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          color: BenTokens.cyanBright,
+                          size: 12,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Yalnızca sen görebilirsin',
+                          style: TextStyle(
+                            color: BenTokens.muted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '$count',
+                style: const TextStyle(
+                  color: BenTokens.cyanBright,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(width: 7),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: BenTokens.muted,
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );
