@@ -114,6 +114,7 @@ function ben_create_comment(PDO $pdo, int $memoryId, int $userId, string $body, 
   if ($memoryId <= 0 || $userId <= 0 || $body === '' || strlen($body) > 5000) {
     throw new DomainException('Geçerli bir anı ve 1-5000 karakterlik yorum gerekli.', 422);
   }
+  ben_trust_moderation_check_text($body, 'comment');
 
   $memoryQuery = $pdo->prepare(
     "SELECT m.user_id FROM memories m
