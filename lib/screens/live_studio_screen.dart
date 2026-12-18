@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/messages/domain/live_peer_recovery_policy.dart';
+import '../features/messages/domain/live_studio_lifecycle_policy.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -39,6 +40,9 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBinding
   Timer? _earningsTimer;
   int? _liveId;
   bool _starting = true;
+  AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
+  bool get _isForeground =>
+      LiveStudioLifecyclePolicy.shouldRunForegroundWork(_lifecycleState);
   bool _live = false;
   bool _busy = false;
   String _status = 'Kamera hazırlanıyor…';
@@ -64,23 +68,40 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBinding
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _lifecycleState = WidgetsBinding.instance.lifecycleState ??
+        AppLifecycleState.resumed;
     _boot();
-    unawaited(_loadCreatorEarnings());
+    if (_isForeground) unawaited(_loadCreatorEarnings());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !mounted || !_live) return;
+    if (!mounted) return;
+    _lifecycleState = state;
+
+    if (!LiveStudioLifecyclePolicy.shouldRunForegroundWork(state)) {
+      // Keep the host lease timer alive where the OS permits it, but pause
+      // foreground-only signaling and earnings traffic while the app is hidden.
+      _pollTimer?.cancel();
+      _pollTimer = null;
+      _earningsTimer?.cancel();
+      _earningsTimer = null;
+      return;
+    }
+
+    if (!_live) return;
+    _startHostPolling();
+    _startEarningsPolling();
     unawaited(_heartbeat());
     unawaited(_pollSignalsAndPeers());
   }
 
   Future<void> _loadCreatorEarnings() async {
-    if (_earningsLoading) return;
+    if (_earningsLoading || !_isForeground) return;
     _earningsLoading = true;
     try {
       final result = await widget.economy.getCreatorEarnings(limit: 10);
-      if (!mounted) return;
+      if (!mounted || !_isForeground) return;
       setState(() {
         _giftCount = _readEarningsInt(result, 'gift_count');
         _totalGiftCoins = _readEarningsInt(result, 'total_gift_coins');
@@ -219,7 +240,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBinding
   }
 
   Future<void> _startLive() async {
-    if (!mounted || _localStream == null || _live || _busy || _starting) {
+    if (!mounted || !_isForeground || _localStream == null || _live || _busy || _starting) {
       return;
     }
     setState(() {
@@ -247,12 +268,10 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBinding
       _live = true;
       _status = 'CANLI • bağlantılar bekleniyor';
       _startHostPolling();
+      _heartbeatTimer?.cancel();
       _heartbeatTimer = Timer.periodic(const Duration(seconds: 12), (_) => _heartbeat());
-      _earningsTimer?.cancel();
-      _earningsTimer = Timer.periodic(
-        const Duration(seconds: 20),
-        (_) => unawaited(_loadCreatorEarnings()),
-      );
+      _startEarningsPolling();
+      unawaited(_heartbeat());
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) {
@@ -264,8 +283,20 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBinding
     if (mounted) setState(() => _busy = false);
   }
 
+  void _startEarningsPolling() {
+    _earningsTimer?.cancel();
+    if (!mounted || !_isForeground || !_live) {
+      _earningsTimer = null;
+      return;
+    }
+    _earningsTimer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => unawaited(_loadCreatorEarnings()),
+    );
+  }
+
   bool _isActiveLive(int liveId) =>
-      mounted && _live && _liveId == liveId;
+      mounted && _isForeground && _live && _liveId == liveId;
 
   Duration get _hostRetryInterval => Duration(
         seconds: _pollFailures == 1
@@ -277,7 +308,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBinding
 
   void _startHostPolling({Duration? interval}) {
     _pollTimer?.cancel();
-    if (!mounted || !_live) {
+    if (!mounted || !_isForeground || !_live) {
       _pollTimer = null;
       return;
     }
@@ -289,7 +320,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBinding
 
   Future<void> _pollSignalsAndPeers() async {
     final liveId = _liveId;
-    if (!_live || liveId == null || !mounted || _polling) return;
+    if (!_live || !_isForeground || liveId == null || !mounted || _polling) return;
     _polling = true;
     try {
       final peerResult = await _connect.getLivePeers(liveId);
@@ -610,7 +641,8 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> with WidgetsBinding
 
   Future<void> _heartbeat() async {
     final id = _liveId;
-    if (!_live || id == null || _heartbeatInFlight) return;
+    if (!_live || id == null || _heartbeatInFlight ||
+        !LiveStudioLifecyclePolicy.shouldMaintainHostLease(_lifecycleState)) return;
     _heartbeatInFlight = true;
     try {
       await _connect.heartbeatLiveSession(id, peerId: _peerId);
