@@ -1,0 +1,44 @@
+# BEN Platform — Module Ownership & Verification Matrix
+
+Working branch: ui/ben-design-system-v1
+
+Scope: native Flutter app and PHP modular monolith. This is a module register, not a claim that every module is production-ready.
+
+## Module matrix
+
+| Module | Flutter owner / adapter | Backend owner | Automated evidence | Remaining verification / next action |
+|---|---|---|---|---|
+| Identity | features/identity; IdentityRepositoryContract; AuthService | backend/modules/identity | auth_service_test.dart; account deletion, password change and password recovery PHP tests | Verify production email sender; test session restore, logout, account switch and account deletion on both platforms. |
+| Memories | features/memories; MemoryRepositoryContract; PhpMemoryRepository; local draft/cache and pending sync | backend/modules/memories | PHP memory update/map discovery/map density; Flutter repository, pending sync, local visibility and content-spec tests | Two-device publication, media retry, Story expiry, private Journal isolation and map-pin reconciliation on real devices. |
+| Collections | features/collections; CollectionRepositoryContract; ApiCollectionRepository | Memories subdomain: backend/modules/memories/collections.php | collections_test.php; schema migration test; collections_repository_test.dart | Verify cross-device visibility and legacy migration on iOS/Android; reconcile delayed offline uploads and item counts. |
+| World | features/world; WorldRepositoryContract; ApiWorldRepository; single 3D MapLibre surface | backend/modules/world plus Memories map discovery | World region/place search/map-ad PHP tests; map projection, cluster, query and region resolver Flutter tests | Real-device camera/pin lifecycle, high-density clusters, country-to-city-to-place transitions and background/resume behavior. |
+| Social | features/social; SocialRepositoryContract; ApiSocialRepository | backend/modules/social | Social search/profile privacy, clans/activities/comments PHP tests; Social repo, clan and comment Flutter tests | Device acceptance for profile editing, follow/block effects, comment/reply deep links and privacy changes. |
+| Connect | features/messages (Connect capability retained under its compatibility folder); ConnectRepositoryContract; ApiConnectRepository | backend/modules/connect | Messaging, notifications, live sessions, chat, signaling and ICE PHP tests; Connect/chat/notification Flutter tests | APNs/FCM delivery is not wired; inbox/chat are foreground polling; verify two-network TURN, live resume and notification tap flows. |
+| Trust | features/trust; TrustRepositoryContract; ApiTrustRepository | backend/modules/trust | Moderation/report/admin access, Social privacy and Trust action tests | Verify report/block/moderation journeys on device and fail-closed behavior during network failure. |
+| Progression | features/progression; ProgressionRepositoryContract; ApiProgressionRepository; typed ProgressionPreview | backend/modules/progression | progression_test.php; progression_preview_test.dart; api_progression_repository_test.dart | Verify XP event accounting and badge refresh after each supported action; preserve /rank compatibility. |
+| Media | features/media; MediaRepositoryContract; DeviceMediaCapture; ApiMediaRepository | backend/modules/media | Protected media access, MIME and Flutter API media tests | Production durable private object storage/CDN; test large photo/video/audio uploads, retry, range playback and permission lifecycle. |
+| Economy | features/economy; EconomyRepositoryContract; ApiEconomyRepository; pending live-gift store | backend/modules/economy | Coin idempotency/ledger PHP tests; economy and pending-gift Flutter tests | Configure store products and server receipt validation; creator withdrawal/payout provider, KYC/tax and dispute workflow are not active. |
+| Intelligence | features/intelligence; DiscoverySearchService | No separate backend module; orchestration uses Social and Memories APIs | discovery_search_service_test.dart | Keep privacy/authorization filtering ahead of ranking or recommendations; add ranking only with defined product rules and tests. |
+
+## Cross-module and platform boundaries
+
+- PHP remains a modular monolith. Modules are code/ownership boundaries, not separate services or databases.
+- Collections belongs to Memories on the backend. The Flutter client has a separate Collections contract and adapter.
+- Progression is separate from Social. Profile, badge details and Anı Ağacı consume the Progression contract; /rank stays compatible.
+- Connect remains in features/messages for import compatibility. Do not rename until all consumers are migrated safely.
+- Intelligence is client-side orchestration today. It is not a PHP backend module.
+- Media owns upload and protected retrieval. Memories stores references/metadata and should not duplicate media access policy.
+- Remote account content is authoritative. Local storage is an offline workspace/cache; pending operations must remain account-scoped and retry-safe.
+
+## Release gates that CI cannot prove
+
+1. Native APNs/FCM push dispatch and suspended-app delivery are not implemented.
+2. TURN server reachability from separate mobile networks must be tested.
+3. Production password recovery needs a verified sender and provider credentials.
+4. Production storage/database/backup/monitoring and deployment operations need configuration and restore drills.
+5. App Store/Google Play product IDs, receipt verification and signing need final operator setup.
+6. Camera, uploads, MapLibre, moderation, messages and live flows need iOS/Android device acceptance.
+
+## Definition of done
+
+A module is complete only when its domain rules, account ownership/privacy, API persistence, navigation, loading/empty/error states, focused automated tests and iOS/Android acceptance are verified. Green CI is necessary, but it does not mean provider configuration or real-world network behavior has been tested.

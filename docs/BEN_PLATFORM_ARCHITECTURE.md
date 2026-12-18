@@ -15,7 +15,8 @@ The platform is organized around product capabilities and shared services, not a
 | Domain | Responsibility | Existing foundation |
 |---|---|---|
 | World | 3D map, places, geospatial discovery and memory locations | MapLibre screens, location services and backend region/room routes |
-| Memory | Stories, permanent memories, media, collections and memory tree | `Memory`, `PhpMemoryRepository`, memory screens |
+| Memory | Stories, permanent memories, media and memory tree | `Memory`, `PhpMemoryRepository`, memory screens |
+| Collections | Account-scoped saved groups of owned memories | `CollectionRepositoryContract`, cloud collection routes under the Memories backend module |
 | Social | Profiles, follows, relationships and communities | Profile, community and user APIs/screens |
 | Connect | Direct messages, notifications and live sessions | Messages, notifications, live-session, regional chat and admin announcement routes |
 | Intelligence | Search, discovery and future recommendations | DiscoverySearchService orchestrating Social and Memory repositories |
@@ -31,6 +32,7 @@ These are product boundaries. They do not imply separate servers or databases to
 
 - **Identity:** contract and domain user model are in place; AuthService implements the boundary, account deletion is routed through Identity and the composition root registers it.
 - **Memory:** remote contract and PHP adapter own list/detail/create/update/delete/like/save operations; local offline drafts/cache remain separate. Uploads are delegated to Media.
+- **Collections:** the Flutter Collections contract/API adapter provides account-scoped cloud collections, collection details, server-verified memory membership and idempotent opt-in migration from local collections. Collections remain a Memories subdomain on the backend.
 - **World:** `WorldRepositoryContract` and `ApiWorldRepository` resolve geographic labels and regional rooms; Community and the single MapLibre 3D surface consume World. `WorldMemoryProjection` filters expired and invalid/unlocated memories. The legacy 2D screen is deprecated and not used as the primary map.
 - **Social:** user search, public profile, follow, profile editing, comments/replies and comment reactions use the Social contract; server search filters bilateral block relationships and is rate-limited.
 - **Connect:** direct messages, notification inbox/read/count, regional chat, live chat/signaling and admin announcement operations use named Connect methods; the current implementation folder remains `features/messages/` for compatibility. External APNs/FCM push delivery is still a separate integration.
@@ -44,11 +46,13 @@ The PHP server remains a modular monolith. Product routes now dispatch through d
 
 ## Backend extraction status
 
-Backend domain code and route groups are separated into Identity, Memories, Social, Connect, Trust, Media, Economy and World modules. The public URL contract remains in place through module dispatchers.
+Backend domain code and route groups are separated into Identity, Memories, Social, Connect, Trust, Media, Economy, World and Progression modules. The public URL contract remains in place through module dispatchers.
 
 - **Identity:** registration, login, current-session lookup/logout and account deletion.
 - **Memories:** feed/detail, creation, edit, deletion and like/save; owner-verified update rules remain in the Memory helper.
-- **Social:** user/profile lookup, follow relationships, comments/replies, comment reactions, XP, levels and badges.
+- **Social:** user/profile lookup, follow relationships, comments/replies and comment reactions.
+- **Progression:** XP, level, activity counts, XP breakdown and badge summaries are served by the dedicated /rank route and Progression service.
+- **Collections:** user-owned collections and memory membership are stored and authorized by the Memories module; legacy device IDs are retained as per-account idempotency keys during import.
 - **Connect:** conversations and messages, notification list/read/feed/device registration, live sessions/chat/peer signaling, regional chat, ICE settings and admin announcements.
 - **Trust:** block/unblock, blocked-user list, report creation, admin status and moderation review.
 - **Media:** avatar and media upload routes, protected media visibility and unreferenced-file cleanup. Protected byte-range streaming remains in the public adapter.
@@ -95,6 +99,8 @@ lib/
     identity/{domain,data,presentation}
     world/{domain,data,presentation}
     memories/{domain,data,presentation}
+    collections/{domain,data,presentation}
+    progression/{domain,data,presentation}
     social/{domain,data,presentation}
     messages/{domain,data,presentation} # Connect capability; folder rename deferred
     intelligence/{domain,data,presentation}
@@ -114,14 +120,14 @@ backend/
     memories/
     social/
     connect/
-    intelligence/
+    progression/
     trust/
     media/
     economy/
   tests/
 ```
 
-The target layout is being reached incrementally. The public entry point and compatibility includes remain during transition; route handlers and domain logic are delegated to module-owned files.
+Intelligence is currently a Flutter-side orchestration service over Social and Memories, not a separate PHP module. Collections are a Memories subdomain rather than an independent backend module. The target layout is being reached incrementally. The public entry point and compatibility includes remain during transition; route handlers and domain logic are delegated to module-owned files.
 
 ## Data ownership
 

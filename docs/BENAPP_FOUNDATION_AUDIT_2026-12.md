@@ -1,8 +1,8 @@
 # BENApp Foundation Audit — 18 December 2026
 
 Branch: `ui/ben-design-system-v1`  
-Verified commit: `8273fd20fa7ad788912a4ba3293128ac158c3416`  
-Quality Gate: [50364694645](https://github.com/vaandag/BENApp/actions/runs/50364694645) — passed
+Verified commit: `9fc388dbbfb98fc8d08049d4f2335d29b56f3aab`  
+Quality Gate: [50371704776](https://github.com/vaandag/BENApp/actions/runs/50371704776) — passed
 
 ## Scope
 
@@ -15,6 +15,8 @@ This is a code and workflow audit of the app's main foundation: session/auth, AP
 - **Memories:** server repository, local persistence with backup/atomic writes, account-scoped pending-sync IDs, idempotent media upload and retry-safe pending publication.
 - **Feed:** discover/following feeds, Story versus permanent-memory metadata, pagination, media-specific cards, reactions and notification deep links.
 - **Journal:** private long-form entries are represented separately from public feed memories and filtered by owner.
+- **Collections:** account-scoped cloud collections, server-verified memory membership, opt-in legacy import and Flutter detail/add/remove flows; backend and Flutter regression tests are included in the quality gate.
+- **Progression:** XP, level, activity counters, XP breakdown and badges use a dedicated typed Flutter repository matching the backend Progression module; the existing /rank path is unchanged.
 - **Map:** the primary shell uses the 3D MapLibre map; viewport discovery, density/cluster support, world places/regions and map-ad data are implemented. The main 3D map was not replaced by the legacy 2D screen.
 - **Messages and notifications:** API-backed inbox, people search, conversations, read state and destination-aware in-app notifications.
 - **Live:** session creation/listing, WebRTC peer signaling, ICE configuration, heartbeat, reconnect/recovery and live chat are implemented in the codebase.
@@ -43,7 +45,7 @@ This is a code and workflow audit of the app's main foundation: session/auth, AP
 
 ### P1 — product capability gaps
 
-- **Collections are local-only today.** `CollectionsScreen` reads and writes through a local `MemoryRepository`; there is no corresponding cloud collection contract in the current feature boundary. Add account ownership, safe migration for existing local collections and server sync before presenting collections as cross-device data.
+- **Collections:** cloud contract and server persistence are implemented and tested. Remaining work is two-device verification of cross-device visibility, late offline-memory reconciliation and migration of real legacy device data.
 - **Messaging/live chat are polling-based, not WebSocket-based.** The inbox and chat refresh while foregrounded; this is not guaranteed instant delivery and does not replace native push for background delivery. Introduce a realtime transport when delivery latency and scale require it.
 - **Live audience scaling:** the current WebRTC topology is peer-to-peer host fan-out. It can serve controlled/smaller sessions, but a global/high-viewer-count service needs an SFU/media-server architecture and capacity planning.
 - **Creator withdrawal is not active.** Gift/coin accounting and earnings views exist; a compliant payout provider, identity/tax checks, withdrawal ledger and dispute/refund handling still need to be designed and integrated.
@@ -56,7 +58,7 @@ This is a code and workflow audit of the app's main foundation: session/auth, AP
 
 ## Recommended order
 
-1. Finish strict account isolation and collection ownership/cloud sync.
+1. Complete two-device collection/memory sync acceptance and maintain strict account isolation.
 2. Stand up and verify production media storage, database, email and TURN services.
 3. Add APNs/FCM push delivery; then decide whether to replace message/live-chat polling with a realtime transport.
 4. Complete store-product/receipt setup and design the creator payout flow.
