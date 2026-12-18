@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../trust/content_filter.php';
+
 require_once __DIR__ . '/map_discovery.php';
 require_once __DIR__ . '/collections.php';
 
