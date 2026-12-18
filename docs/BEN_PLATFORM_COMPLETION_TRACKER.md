@@ -56,6 +56,7 @@ This is the working source of truth for implementation and verification. It sepa
 - iOS bundle ID remains the placeholder com.example.mobile; current iOS workflow creates an unsigned SideStore IPA, not an App Store distribution build.
 - Public privacy/terms pages still contain authoring placeholders. Do not publish them until the operator, contact, data processors, retention/deletion, and legal text are completed and reviewed.
 - Remote APNs/FCM push, production TURN + two-network test, Resend credentials/email acceptance, production backend deployment/backup/restore, and current iPhone/Android acceptance remain release gates.
+- Coin top-up UI exists, but the backend intentionally returns purchases_enabled=false and rejects purchase verification with HTTP 503 until Apple/Google server verification is configured. Real-money top-ups/refund/revocation are not part of the first release unless that verification work is completed and sandbox-tested.
 
 ### Module integration and ownership
 - Progression has its own typed Flutter repository and API adapter; Profile, badge details and Anı Ağacı read from the Progression contract. The existing /rank path remains backward-compatible.
