@@ -24,6 +24,19 @@ For local moderation testing, `start_ben_server.bat` asks for administrator user
 
 See `ADMIN_MODERATION_DEPLOYMENT.md` for the complete setup.
 
+## Local PHP test mode
+
+PHP behavior tests that exercise user-content writes must explicitly opt into the local moderation bypass. In Windows PowerShell, set this only in the development shell before running the tests:
+
+```powershell
+$env:BEN_MODERATION_REQUIRED = "0"
+php backend/tests/comments_test.php
+php backend/tests/messaging_test.php
+php backend/tests/live_chat_test.php
+```
+
+The local `start_ben_server.bat` launcher sets this development default only when the variable is not already supplied. Do not carry `BEN_MODERATION_REQUIRED=0` into production; production must set `BEN_MODERATION_REQUIRED=1` and provide an operator-reviewed `BEN_MODERATION_BLOCKED_TERMS_JSON` list. A missing or invalid production list intentionally blocks new/edit user text.
+
 ## Production notes
 PHP built-in server + SQLite are still for local development/testing. Before opening BEN to real traffic, use HTTPS, a production web server, managed database, object storage/CDN, backups, rate limiting, structured logs and an actual realtime transport for chat/live.
 
