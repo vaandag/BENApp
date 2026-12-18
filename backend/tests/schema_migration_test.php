@@ -89,6 +89,8 @@ $checks = [
   'notification comment target column' => ben_schema_column_exists($pdo, 'notifications', 'target_comment_id'),
   'Trust privacy settings table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_privacy_settings'")->fetchColumn(),
   'password recovery codes table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='password_recovery_codes'")->fetchColumn(),
+  'external account deletion codes table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_deletion_codes'")->fetchColumn(),
+  'external account deletion expiry index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_account_deletion_codes_expiry'")->fetchColumn(),
   'password recovery expiry index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_password_recovery_expiry'")->fetchColumn(),
   'coin transaction idempotency column' => ben_schema_column_exists($pdo, 'coin_transactions', 'idempotency_key'),
   'live gift idempotency column' => ben_schema_column_exists($pdo, 'live_gifts', 'idempotency_key'),
