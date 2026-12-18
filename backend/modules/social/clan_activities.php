@@ -174,6 +174,9 @@ function ben_clan_create_event(PDO $pdo, int $clanId, int $userId, array $input)
   $title = trim((string)($input['title'] ?? ''));
   $description = trim((string)($input['description'] ?? ''));
   $locationName = trim((string)($input['location_name'] ?? ''));
+  ben_trust_moderation_check_text($title, 'clan event title');
+  ben_trust_moderation_check_text($description, 'clan event description');
+  ben_trust_moderation_check_text($locationName, 'clan event location');
   if (ben_clan_activity_length($title) < 3 || ben_clan_activity_length($title) > 70) {
     throw new DomainException('Etkinlik adı 3-70 karakter arasında olmalı.', 422);
   }
@@ -290,6 +293,9 @@ function ben_clan_create_mission(PDO $pdo, int $clanId, int $userId, array $inpu
   $title = trim((string)($input['title'] ?? ''));
   $description = trim((string)($input['description'] ?? ''));
   $locationName = trim((string)($input['location_name'] ?? ''));
+  ben_trust_moderation_check_text($title, 'clan mission title');
+  ben_trust_moderation_check_text($description, 'clan mission description');
+  ben_trust_moderation_check_text($locationName, 'clan mission location');
   if (ben_clan_activity_length($title) < 3 || ben_clan_activity_length($title) > 70) {
     throw new DomainException('Görev adı 3-70 karakter arasında olmalı.', 422);
   }
