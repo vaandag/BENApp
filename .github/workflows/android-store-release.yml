@@ -1,0 +1,200 @@
+name: BENApp Google Play Store Bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Production HTTPS BEN API root. Leave blank to use BEN_API_URL secret."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benapp-android-store-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    name: Backend, analyze and Flutter tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_sqlite, sqlite3
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Generate approved BEN launcher icons
+        run: dart run flutter_launcher_icons
+
+      - name: PHP syntax
+        run: find backend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: PHP backend tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test_file in backend/tests/*_test.php; do
+            [[ -f "$test_file" ]] || continue
+            echo "::group::${test_file}"
+            php "$test_file"
+            echo "::endgroup::"
+          done
+
+      - name: Flutter analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Flutter tests
+        run: flutter test
+
+  build:
+    name: Build signed Android App Bundle
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Generate approved BEN launcher icons
+        run: dart run flutter_launcher_icons
+
+      - name: Validate production API URL
+        id: api
+        shell: bash
+        env:
+          API_URL_INPUT: ${{ inputs.api_url }}
+          API_URL_SECRET: ${{ secrets.BEN_API_URL }}
+        run: |
+          set -euo pipefail
+          API_URL="${API_URL_INPUT:-${API_URL_SECRET:-https://api.bicanem.store/api}}"
+          python3 - "$API_URL" <<'PY'
+          import ipaddress
+          import sys
+          from urllib.parse import urlparse
+
+          value = sys.argv[1].strip()
+          parsed = urlparse(value)
+          host = (parsed.hostname or "").lower()
+          if parsed.scheme != "https" or not host or parsed.username or parsed.password or parsed.query or parsed.fragment:
+              raise SystemExit("BEN_API_URL must be a clean HTTPS URL without credentials, query or fragment.")
+          if host == "localhost" or host.endswith(".local"):
+              raise SystemExit("BEN_API_URL must point to a public production host, not a local network.")
+          try:
+              address = ipaddress.ip_address(host)
+          except ValueError:
+              address = None
+          if address is not None and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved):
+              raise SystemExit("BEN_API_URL cannot use a private, loopback, link-local or reserved IP address.")
+          if not parsed.path.rstrip("/").endswith("/api"):
+              raise SystemExit("BEN_API_URL path must end in /api.")
+          PY
+          echo "api_url=${API_URL%/}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Android application ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Eq 'applicationId = "com\.ben\.app"' android/app/build.gradle.kts || {
+            echo "::error::Unexpected Android applicationId. Review the Play Console app identity before release."
+            exit 1
+          }
+
+      - name: Configure private upload signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BEN_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.BEN_ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.BEN_ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BEN_ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in KEYSTORE_BASE64 STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: ${name/KEYSTORE_BASE64/BEN_ANDROID_KEYSTORE_BASE64}"
+              missing=1
+            fi
+          done
+          if [[ "$missing" -ne 0 ]]; then
+            echo "::error::Add BEN_ANDROID_KEYSTORE_BASE64, BEN_ANDROID_STORE_PASSWORD, BEN_ANDROID_KEY_PASSWORD and BEN_ANDROID_KEY_ALIAS before running a store build."
+            exit 1
+          fi
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+          chmod 600 android/upload-keystore.jks
+          keytool -list -keystore android/upload-keystore.jks -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+
+          {
+            printf 'storePassword=%s\n' "$STORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'storeFile=upload-keystore.jks\n'
+          } > android/key.properties
+          chmod 600 android/key.properties
+
+      - name: Build Google Play App Bundle
+        env:
+          BEN_API_URL: ${{ steps.api.outputs.api_url }}
+          BEN_MAPTILER_KEY: ${{ secrets.BEN_MAPTILER_KEY }}
+        run: |
+          flutter build appbundle --release \
+            --dart-define=BEN_API_URL="$BEN_API_URL" \
+            --dart-define=BEN_MAPTILER_KEY="$BEN_MAPTILER_KEY"
+
+      - name: Verify signed bundle and write checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE="build/app/outputs/bundle/release/app-release.aab"
+          test -s "$BUNDLE"
+          jarsigner -verify -verbose -certs "$BUNDLE" > "$RUNNER_TEMP/aab-signature.log"
+          grep -qi "jar verified" "$RUNNER_TEMP/aab-signature.log"
+          sha256sum "$BUNDLE" | tee BENApp-Android-Play.sha256
+
+      - name: Upload Google Play bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: BENApp-Android-Play-AAB
+          path: |
+            build/app/outputs/bundle/release/app-release.aab
+            BENApp-Android-Play.sha256
+          if-no-files-found: error
+          retention-days: 30
