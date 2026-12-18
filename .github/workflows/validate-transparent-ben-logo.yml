@@ -30,3 +30,4 @@ jobs:
 
       - name: Test transparent in-app logo
         run: flutter test test/ben_mark_glyph_test.dart
+# Re-run focused transparency validation after the asset-test import fix.
