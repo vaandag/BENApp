@@ -139,120 +139,6 @@ class _MessagesScreenState extends State<MessagesScreen>
     }
   }
 
-  List<_Message> _decodeMessageRows(
-    List<Map<String, dynamic>> rows,
-    int userId,
-  ) {
-    return rows
-        .map((row) {
-          final sender = int.tryParse('${row['sender_id']}') ?? 0;
-          return _Message(
-            int.tryParse('${row['id']}') ?? 0,
-            '${row['body'] ?? ''}',
-            mine: sender == userId,
-            read: _messageIsRead(row['is_read']),
-            deleted: row['deleted_at'] != null,
-          );
-        })
-        .where((message) => message.id > 0 && message.text.isNotEmpty)
-        .toList();
-  }
-
-  List<_Message> _mergeMessagePages(
-    Iterable<_Message> current,
-    Iterable<_Message> incoming,
-  ) {
-    final byId = <int, _Message>{
-      for (final message in current) message.id: message,
-    };
-    for (final message in incoming) {
-      byId[message.id] = message;
-    }
-    final merged = byId.values.toList()
-      ..sort((a, b) => a.id.compareTo(b.id));
-    return merged;
-  }
-
-  void _handleMessageScroll() {
-    if (!_scrollController.hasClients ||
-        !_isForeground ||
-        _loading ||
-        _loadingOlder ||
-        !_hasOlderMessages) {
-      return;
-    }
-    if (_scrollController.position.pixels <= _olderMessageThreshold) {
-      unawaited(_loadOlderMessages());
-    }
-  }
-
-  Future<void> _loadOlderMessages() async {
-    if (!mounted ||
-        !_isForeground ||
-        _loading ||
-        _loadingOlder ||
-        !_hasOlderMessages ||
-        _messages.isEmpty) {
-      return;
-    }
-
-    final beforeId = _messages.first.id;
-    if (beforeId <= 0) return;
-    setState(() => _loadingOlder = true);
-
-    try {
-      final rows = await _repository.listMessages(
-        widget.chat.id,
-        beforeId: beforeId,
-        limit: _messagePageSize,
-      );
-      if (!mounted || !_isForeground) return;
-
-      final currentUserId = AuthService.currentUser?.id;
-      if (currentUserId == null) return;
-      final older = _decodeMessageRows(rows, currentUserId)
-          .where((message) => message.id < beforeId)
-          .toList();
-      final existingIds = _messages.map((message) => message.id).toSet();
-      final additions = older
-          .where((message) => !existingIds.contains(message.id))
-          .toList()
-        ..sort((a, b) => a.id.compareTo(b.id));
-
-      if (additions.isEmpty) {
-        setState(() => _hasOlderMessages = false);
-        return;
-      }
-
-      final previousOffset = _scrollController.hasClients
-          ? _scrollController.position.pixels
-          : 0.0;
-      final previousMaxExtent = _scrollController.hasClients
-          ? _scrollController.position.maxScrollExtent
-          : 0.0;
-
-      setState(() {
-        _messages.insertAll(0, additions);
-        _hasOlderMessages = rows.length >= _messagePageSize;
-      });
-
-      // Keep the currently visible message anchored after prepending a page.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_scrollController.hasClients) return;
-        final position = _scrollController.position;
-        final addedExtent = position.maxScrollExtent - previousMaxExtent;
-        final target = (previousOffset + addedExtent)
-            .clamp(position.minScrollExtent, position.maxScrollExtent)
-            .toDouble();
-        _scrollController.jumpTo(target);
-      });
-    } catch (_) {
-      if (mounted) setState(() => _connectionIssue = true);
-    } finally {
-      if (mounted) setState(() => _loadingOlder = false);
-    }
-  }
-
   Future<void> _load() async {
     if (_refreshing) return;
     final uid = AuthService.currentUser?.id;
@@ -1055,6 +941,120 @@ class _ChatScreenState extends State<_ChatScreen>
         curve: Curves.easeOut,
       );
     });
+  }
+
+  List<_Message> _decodeMessageRows(
+    List<Map<String, dynamic>> rows,
+    int userId,
+  ) {
+    return rows
+        .map((row) {
+          final sender = int.tryParse('${row['sender_id']}') ?? 0;
+          return _Message(
+            int.tryParse('${row['id']}') ?? 0,
+            '${row['body'] ?? ''}',
+            mine: sender == userId,
+            read: _messageIsRead(row['is_read']),
+            deleted: row['deleted_at'] != null,
+          );
+        })
+        .where((message) => message.id > 0 && message.text.isNotEmpty)
+        .toList();
+  }
+
+  List<_Message> _mergeMessagePages(
+    Iterable<_Message> current,
+    Iterable<_Message> incoming,
+  ) {
+    final byId = <int, _Message>{
+      for (final message in current) message.id: message,
+    };
+    for (final message in incoming) {
+      byId[message.id] = message;
+    }
+    final merged = byId.values.toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    return merged;
+  }
+
+  void _handleMessageScroll() {
+    if (!_scrollController.hasClients ||
+        !_isForeground ||
+        _loading ||
+        _loadingOlder ||
+        !_hasOlderMessages) {
+      return;
+    }
+    if (_scrollController.position.pixels <= _olderMessageThreshold) {
+      unawaited(_loadOlderMessages());
+    }
+  }
+
+  Future<void> _loadOlderMessages() async {
+    if (!mounted ||
+        !_isForeground ||
+        _loading ||
+        _loadingOlder ||
+        !_hasOlderMessages ||
+        _messages.isEmpty) {
+      return;
+    }
+
+    final beforeId = _messages.first.id;
+    if (beforeId <= 0) return;
+    setState(() => _loadingOlder = true);
+
+    try {
+      final rows = await _repository.listMessages(
+        widget.chat.id,
+        beforeId: beforeId,
+        limit: _messagePageSize,
+      );
+      if (!mounted || !_isForeground) return;
+
+      final currentUserId = AuthService.currentUser?.id;
+      if (currentUserId == null) return;
+      final older = _decodeMessageRows(rows, currentUserId)
+          .where((message) => message.id < beforeId)
+          .toList();
+      final existingIds = _messages.map((message) => message.id).toSet();
+      final additions = older
+          .where((message) => !existingIds.contains(message.id))
+          .toList()
+        ..sort((a, b) => a.id.compareTo(b.id));
+
+      if (additions.isEmpty) {
+        setState(() => _hasOlderMessages = false);
+        return;
+      }
+
+      final previousOffset = _scrollController.hasClients
+          ? _scrollController.position.pixels
+          : 0.0;
+      final previousMaxExtent = _scrollController.hasClients
+          ? _scrollController.position.maxScrollExtent
+          : 0.0;
+
+      setState(() {
+        _messages.insertAll(0, additions);
+        _hasOlderMessages = rows.length >= _messagePageSize;
+      });
+
+      // Keep the currently visible message anchored after prepending a page.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scrollController.hasClients) return;
+        final position = _scrollController.position;
+        final addedExtent = position.maxScrollExtent - previousMaxExtent;
+        final target = (previousOffset + addedExtent)
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble();
+        _scrollController.jumpTo(target);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _connectionIssue = true);
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
   }
 
   Future<void> _load() async {
