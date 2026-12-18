@@ -202,6 +202,24 @@ class _MainScreenState
     }
   }
 
+  Future<void> _openCollectionMemory(Memory memory) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MemoryFullscreenViewer(
+          memory: memory,
+          memories: _memories,
+          onDelete: _deleteMemory,
+          onRefresh: _refreshMemories,
+          socialRepository: widget.dependencies.social,
+          mediaRepository: widget.dependencies.media,
+          memoryRepository: widget.dependencies.memories,
+          connectRepository: widget.dependencies.connect,
+          trustRepository: widget.dependencies.trust,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openCollections() async {
     final userId = _activeUserId;
     if (userId == null) {
@@ -218,6 +236,7 @@ class _MainScreenState
         builder: (_) => CollectionsScreen(
           collectionRepository: widget.dependencies.collections,
           memoryRepository: widget.dependencies.memories,
+          onOpenMemory: _openCollectionMemory,
           userId: userId,
           localMemoryRepository: _repository,
         ),

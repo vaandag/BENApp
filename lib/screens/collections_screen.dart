@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/collections/domain/collection_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../models/memory.dart';
 import '../models/memory_collection.dart';
 import '../services/memory_repository.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -13,6 +14,7 @@ class CollectionsScreen extends StatefulWidget {
   final CollectionRepositoryContract? collectionRepository;
   final MemoryRepositoryContract? memoryRepository;
   final int? userId;
+  final Future<void> Function(Memory memory)? onOpenMemory;
   final MemoryRepository? localMemoryRepository;
 
   const CollectionsScreen({
@@ -20,6 +22,7 @@ class CollectionsScreen extends StatefulWidget {
     this.collectionRepository,
     this.memoryRepository,
     this.userId,
+    this.onOpenMemory,
     this.localMemoryRepository,
   });
 
@@ -256,6 +259,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           collectionRepository: repository,
           memoryRepository: memories,
           userId: userId,
+          onOpenMemory: widget.onOpenMemory ?? (_) {},
         ),
       ),
     );

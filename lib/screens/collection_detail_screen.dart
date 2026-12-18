@@ -12,6 +12,7 @@ class CollectionDetailScreen extends StatefulWidget {
   final CollectionRepositoryContract collectionRepository;
   final MemoryRepositoryContract memoryRepository;
   final int userId;
+  final Future<void> Function(Memory memory) onOpenMemory;
 
   const CollectionDetailScreen({
     super.key,
@@ -19,6 +20,7 @@ class CollectionDetailScreen extends StatefulWidget {
     required this.collectionRepository,
     required this.memoryRepository,
     required this.userId,
+    required this.onOpenMemory,
   });
 
   @override
@@ -223,6 +225,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
                       itemBuilder: (context, index) => _CollectionMemoryTile(
                         memory: _memories[index],
                         onRemove: () => _removeMemory(_memories[index]),
+                        onOpen: () => widget.onOpenMemory(_memories[index]),
                       ),
                     ),
     );
@@ -302,10 +305,12 @@ class _AvailableMemoriesSheet extends StatelessWidget {
 class _CollectionMemoryTile extends StatelessWidget {
   final Memory memory;
   final VoidCallback onRemove;
+  final VoidCallback onOpen;
 
   const _CollectionMemoryTile({
     required this.memory,
     required this.onRemove,
+    required this.onOpen,
   });
 
   @override
@@ -313,8 +318,14 @@ class _CollectionMemoryTile extends StatelessWidget {
     final title = memory.title?.trim().isNotEmpty == true
         ? memory.title!
         : _typeTitle(memory.type);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
@@ -378,7 +389,9 @@ class _CollectionMemoryTile extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
+    ),
     );
   }
 }
