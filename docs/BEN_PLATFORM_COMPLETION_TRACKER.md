@@ -18,7 +18,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Profile includes personal-map preview, Story/permanent archive, Anı Ağacı, badge preview, memory routes and pin cards.
 - Explore includes search, content/privacy filters, favorites/pinned filters, collections, and memory opening.
 - The five content types have type-specific composer rules. Location publication requires valid coordinates.
-- Text memories render as visual cards and support PNG export. Theme selection is persisted independently of Story/permanent lifetime.
+- Text memories render as visual cards and support PNG export. Story/permanent lifetime remains independent; the UI keeps one consistent dark/turquoise BEN theme.
 
 ## Remaining completion work
 
@@ -49,6 +49,13 @@ This is the working source of truth for implementation and verification. It sepa
 - Direct-message history uses backward-compatible cursor paging: first page is the latest 50 messages; scrolling to the top fetches older `before_id` pages, preserves the visible scroll anchor, and merges incoming refreshes without discarding already loaded history. Verify a long conversation on iOS and Android.
 - Complete live broadcast end-to-end; production transport still needs TURN and an appropriate media/SFU layer. Native APNs/FCM push delivery remains a separate unfinished task.
 
+
+### Store release gates
+- Android package ID is com.ben.app and target SDK is 36. A signed Google Play App Bundle workflow exists on the feature branch; it requires the owner upload keystore and GitHub Actions secrets, then produces a signed artifact for manual Play Console submission.
+- The workflow is not yet on the default main branch, so GitHub does not expose its manual dispatch entry until the branch integration is explicitly reviewed and approved.
+- iOS bundle ID remains the placeholder com.example.mobile; current iOS workflow creates an unsigned SideStore IPA, not an App Store distribution build.
+- Public privacy/terms pages still contain authoring placeholders. Do not publish them until the operator, contact, data processors, retention/deletion, and legal text are completed and reviewed.
+- Remote APNs/FCM push, production TURN + two-network test, Resend credentials/email acceptance, production backend deployment/backup/restore, and current iPhone/Android acceptance remain release gates.
 
 ### Module integration and ownership
 - Progression has its own typed Flutter repository and API adapter; Profile, badge details and Anı Ağacı read from the Progression contract. The existing /rank path remains backward-compatible.
