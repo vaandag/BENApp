@@ -56,21 +56,41 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     try {
       var rows = await repository.list();
 
-      // Legacy collections had no account owner. Ask before assigning them
-      // to the active account; the original device records are never deleted.
+      // Legacy collections had no account owner. Ask before assigning new
+      // local collections to the active account; keep device data untouched.
+      // Already imported collections are reconciled again so memories that
+      // finish syncing later can be attached without creating duplicate rows.
       final localRepository = widget.localMemoryRepository;
-      if (rows.isEmpty && localRepository != null) {
+      if (localRepository != null) {
         final legacy = await localRepository.getCollections();
-        if (legacy.isNotEmpty && mounted) {
-          final accepted = await _confirmLegacyImport(legacy.length);
-          if (accepted == true) {
-            await repository.importLegacyCollections(
-              userId: userId,
-              collections: legacy,
-              memories: await localRepository.getAll(),
-            );
-            rows = await repository.list();
-          }
+        final importedIds = rows
+            .map((item) => item.legacyId)
+            .whereType<String>()
+            .toSet();
+        final notYetImported = legacy
+            .where((item) => !importedIds.contains(item.id))
+            .toList(growable: false);
+
+        var includeNewLegacy = notYetImported.isEmpty;
+        if (notYetImported.isNotEmpty && mounted) {
+          includeNewLegacy =
+              await _confirmLegacyImport(notYetImported.length) == true;
+        }
+
+        final previouslyApproved = legacy
+            .where((item) => importedIds.contains(item.id))
+            .toList(growable: false);
+        final approvedForSync = includeNewLegacy
+            ? legacy
+            : previouslyApproved;
+
+        if (approvedForSync.isNotEmpty) {
+          await repository.importLegacyCollections(
+            userId: userId,
+            collections: approvedForSync,
+            memories: await localRepository.getAll(),
+          );
+          rows = await repository.list();
         }
       }
 
