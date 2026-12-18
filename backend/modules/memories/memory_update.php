@@ -46,7 +46,7 @@ function ben_update_memory(PDO $pdo, int $memoryId, int $userId, array $input): 
     $tags[] = $normalized;
   }
 
-  $owner = $pdo->prepare('SELECT id,text_card_style,entry_format FROM memories WHERE id=? AND user_id=?');
+  $owner = $pdo->prepare('SELECT id,text_card_style,entry_format,privacy FROM memories WHERE id=? AND user_id=?');
   $owner->execute([$memoryId, $userId]);
   $ownerRow = $owner->fetch(PDO::FETCH_ASSOC);
   if (!$ownerRow) {
@@ -55,6 +55,9 @@ function ben_update_memory(PDO $pdo, int $memoryId, int $userId, array $input): 
 
   if (($ownerRow['entry_format'] ?? 'post') === 'journal') {
     $privacy = 'private';
+  } elseif ($privacy !== 'private') {
+    ben_trust_moderation_check_text($title, 'memory title');
+    ben_trust_moderation_check_text($body, 'memory body');
   }
 
   $textCardStyle = strtolower(trim((string)($input['text_card_style'] ?? ($ownerRow['text_card_style'] ?? 'paper'))));
