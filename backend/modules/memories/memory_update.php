@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../modules/trust/content_filter.php';
+
 /**
  * Update editable fields on a memory after verifying the authenticated owner.
  * Media, coordinates, post type and expiry are intentionally immutable here.
