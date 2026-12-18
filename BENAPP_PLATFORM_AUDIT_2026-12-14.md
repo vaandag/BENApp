@@ -1,4 +1,6 @@
-# BENApp Platform Denetimi — 14 Aralık 2026
+# BENApp Platform Denetimi — 18 Aralık 2026
+
+> İlk kaynak envanteri 14 Aralık'ta hazırlanmıştır; mağaza durumu ve son doğrulama 18 Aralık 2026'da güncellenmiştir.
 
 - Denetlenen dal: \`ui/ben-design-system-v1\`
 - Denetim başlangıç commit'i: \`f7551856defb14ac5fd5596e732124bbde0ac07b\`
@@ -137,6 +139,7 @@ Bu bölüm kaynak kodu ve CI yapılandırmasının denetimidir; mağaza hesaplar
 | Bildirim teslimi | Uygulama içi bildirim listesi ve foreground polling mevcut | APNs/FCM uzaktan bildirim henüz bağlı değil; ilk sürüm kapsamı ve kullanıcıya açıklaması kararlaştırılmalı |
 | Canlı yayın | WebRTC/ICE kodu ve TURN credential üretimi testli | Gerçek TURN servisi/env ayarları ve iki farklı ağda cihaz testi |
 | Parola kurtarma | Resend entegrasyonu kodda | BEN_RESEND_API_KEY, doğrulanmış BEN_MAIL_FROM ve gerçek e-posta kabul testi |
+| Coin paketi satın alma | Native mağaza arayüzü var; API purchases_enabled=false döndürüyor ve doğrulama endpoint'i 503 ile fail-closed | Apple/Google makbuz/transaction doğrulaması, refund/revocation reconciliation ve sandbox testleri; ilk sürümde gerçek para ile jeton satışı kapalı kalmalı |
 | Backend üretim operasyonu | Yerel geliştirme/test ve migrasyon kodu mevcut | Üretim sunucusunda deploy, erişim/izinler, yedekleme, geri yükleme ve izleme kanıtı |
 | Gerçek cihaz kabulü | Bazı iPhone etkileşimleri kullanıcı tarafından daha önce doğrulandı | Güncel sürümle iPhone + Android tam kritik akış/regresyon turu |
 
@@ -146,7 +149,7 @@ Bu bölüm kaynak kodu ve CI yapılandırmasının denetimidir; mağaza hesaplar
 - Son kalite çalışması [GitHub Actions 50376899136](https://github.com/vaandag/BENApp/actions/runs/50376899136) başarılıdır.
 - Build aşaması özel upload keystore ile release AAB üretir ve imzayı doğrular. Bu workflow bu denetimde henüz imzalı AAB üretmedi; gerekli Actions secret'ları henüz doğrulanmadı.
 - GitHub, manuel workflow_dispatch iş akışını varsayılan dalda görünür/çalıştırılabilir kılar. Dosya feature branch'te bulunduğu için varsayılan dala alınmadan GitHub Actions arayüzünden başlatılamaz.
-- Geliştirme dalı ile main arasında büyük bir tarih farkı vardır. Mevcut karşılaştırma ui/ben-design-system-v1 dalını 1.292 commit önde ve 2 commit geride gösteriyor. Bu nedenle bu denetim sırasında main üzerine otomatik merge veya force update yapılmamıştır. Önce karşılaştırma/review ve açık merge kararı gerekir.
+- Geliştirme dalı ile main arasında büyük bir tarih farkı vardır. Mevcut karşılaştırma ui/ben-design-system-v1 dalını 1.298 commit önde ve 2 commit geride gösteriyor. Bu nedenle bu denetim sırasında main üzerine otomatik merge veya force update yapılmamıştır. Önce karşılaştırma/review ve açık merge kararı gerekir.
 
 ## 6. Yayın öncesi kabul listesi
 
