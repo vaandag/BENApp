@@ -1,0 +1,32 @@
+name: Validate transparent BEN in-app logo
+
+on:
+  push:
+    branches:
+      - ui/ben-design-system-v1
+    paths:
+      - .github/workflows/validate-transparent-ben-logo.yml
+
+permissions:
+  contents: read
+
+jobs:
+  transparent-logo-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Test transparent in-app logo
+        run: flutter test test/ben_mark_glyph_test.dart
