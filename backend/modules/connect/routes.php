@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../trust/content_filter.php';
+
 /**
  * Dispatch BEN Connect messaging and notification endpoints.
  *
