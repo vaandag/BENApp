@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,4 +55,25 @@ void main() {
     expect(image.width, 64);
     expect(image.height, 64);
   });
+  test('in-app logo has a transparent canvas and preserves the dark eye', () async {
+    final asset = await rootBundle.load(BENHeaderLogo.assetPath);
+    final codec = await ui.instantiateImageCodec(asset.buffer.asUint8List());
+    final frame = await codec.getNextFrame();
+    final image = frame.image;
+    final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    expect(rgba, isNotNull);
+
+    int alphaAt(int x, int y) =>
+        rgba!.getUint8((y * image.width + x) * 4 + 3);
+
+    expect(alphaAt(0, 0), 0);
+    expect(
+      alphaAt(image.width ~/ 2, (image.height * .38).round()),
+      greaterThan(200),
+    );
+
+    image.dispose();
+    codec.dispose();
+  });
+
 }
