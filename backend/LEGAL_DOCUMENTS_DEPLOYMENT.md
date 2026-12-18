@@ -13,6 +13,7 @@ Bu belgeler uygulamadaki gözlemlenebilir veri akışlarına göre hazırlanmı�
 
 - Geliştiricinin gerçek yasal adı
 - BEN destek e-postası ve kişisel veri başvuru kanalı
+- Google Play dış hesap silme kaynağı: `https://api.bicanem.store/account-deletion.html` (API public web root'unda yayımlanmalı; hesap e-postasına doğrulama kodu gönderip doğrulama sonrası kalıcı silme yapar)
 - Kamuya açık adres gerekip gerekmediği; gerekiyorsa uygun yasal iletişim adresi
 - Sunucu ülkesi, barındırma şirketi ve alt hizmet sağlayıcıları
 - Yedekleme, güvenlik kayıtları ve içeriklerin gerçek saklama/silme süreleri
@@ -25,7 +26,8 @@ Bu belgeler uygulamadaki gözlemlenebilir veri akışlarına göre hazırlanmı�
 1. Köşeli parantezli alanları gerçek geliştirici ve veri işleme bilgileriyle doldur.
 2. Sağlayıcıları canlı yapılandırma ve sözleşmelerle karşılaştır.
 3. Saklama sürelerini, yedekleme politikasını ve KVKK başvuru sürecini hukuk danışmanıyla doğrula.
-4. Gizlilik politikası ve kullanım koşullarını HTTPS altında herkese açık kalıcı URL'lerde yayımla.
-5. URL'leri uygulama içi yasal bilgi ekranı ve mağaza kayıtlarıyla eşleştir.
+4. Hesap silme sayfasını `https://api.bicanem.store/account-deletion.html` adresinde HTTPS üzerinden yayımla ve gerçek cihaz/tarayıcı ile isteği doğrula.
+5. Gizlilik politikası ve kullanım koşullarını HTTPS altında herkese açık kalıcı URL'lerde yayımla.
+6. URL'leri uygulama içi yasal bilgi ekranı ve mağaza kayıtlarıyla eşleştir.
 
 Taslak uyarısı, bilgiler doğrulanmadan kaldırılmamalıdır.
