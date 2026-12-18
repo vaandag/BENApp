@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/identity/domain/identity_repository_contract.dart';
@@ -73,8 +75,8 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
       setState(() => _error = 'E-postana gelen 8 haneli kodu gir.');
       return;
     }
-    if (password.length < 8 || password.length > 72) {
-      setState(() => _error = 'Yeni şifre 8-72 karakter arasında olmalı.');
+    if (password.runes.length < 8 || utf8.encode(password).length > 72) {
+      setState(() => _error = 'Yeni şifre en az 8 karakter olmalı ve 72 baytı geçmemeli.');
       return;
     }
     if (password != _confirmationController.text) {

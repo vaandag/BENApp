@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -41,8 +43,8 @@ class SettingsScreen extends StatelessWidget {
                 setDialogState(() => errorMessage = 'Mevcut şifreni gir.');
                 return;
               }
-              if (newPassword.length < 8 || newPassword.length > 72) {
-                setDialogState(() => errorMessage = 'Yeni şifre 8-72 karakter olmalı.');
+              if (newPassword.runes.length < 8 || utf8.encode(newPassword).length > 72) {
+                setDialogState(() => errorMessage = 'Yeni şifre en az 8 karakter olmalı ve 72 baytı geçmemeli.');
                 return;
               }
               if (newPassword != confirmation) {

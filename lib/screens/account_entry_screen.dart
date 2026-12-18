@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -176,7 +178,12 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
               obscureText: true,
               onFieldSubmitted: (_) => _submit(),
               decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline_rounded)),
-              validator: (v) => (v == null || v.length < 6) ? 'En az 6 karakter' : null,
+              validator: (v) {
+                  if (v == null || v.length < 6) return 'En az 6 karakter';
+                  if (_register && v.runes.length < 8) return 'Kayıt için en az 8 karakter gerekli';
+                  if (_register && utf8.encode(v).length > 72) return 'Şifre 72 baytı geçmemeli';
+                  return null;
+                },
             ),
             if (!_register)
               Align(
