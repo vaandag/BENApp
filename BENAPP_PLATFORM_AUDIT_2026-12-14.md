@@ -139,7 +139,7 @@ Bu bölüm kaynak kodu ve CI yapılandırmasının denetimidir; mağaza hesaplar
 | Bildirim teslimi | Uygulama içi bildirim listesi ve foreground polling mevcut | APNs/FCM uzaktan bildirim henüz bağlı değil; ilk sürüm kapsamı ve kullanıcıya açıklaması kararlaştırılmalı |
 | Canlı yayın | WebRTC/ICE kodu ve TURN credential üretimi testli | Gerçek TURN servisi/env ayarları ve iki farklı ağda cihaz testi |
 | Parola kurtarma | Resend entegrasyonu kodda | BEN_RESEND_API_KEY, doğrulanmış BEN_MAIL_FROM ve gerçek e-posta kabul testi |
-| Hesap silme | Profilde şifre onaylı uygulama içi kalıcı hesap silme akışı mevcut | Google Play için herkese açık web hesap silme talep URL'si; placeholder kaldırma ve uçtan uca silme doğrulaması |
+| Hesap silme | Uygulama içinde parola onaylı silme + herkese açık e-posta kodlu web silme sayfası ve API akışı | Üretim public root'una dağıtım, Resend env ayarları, HTTPS tarayıcı testi ve Play Console URL kaydı |
 | UGC moderasyonu | Kullanıcı/Anı/yorum/canlı içerik şikâyeti, kullanıcı engelleme ve yönetici şikâyet kuyruğu mevcut | Yayın öncesi içerik filtreleme, şikâyetlere operasyonel yanıt süresi, yayımlanmış destek/iletişim bilgisi ve cihaz kabulü doğrulanmalı |
 | Coin paketi satın alma | Native mağaza arayüzü var; API purchases_enabled=false döndürüyor ve doğrulama endpoint'i 503 ile fail-closed | Apple/Google makbuz/transaction doğrulaması, refund/revocation reconciliation ve sandbox testleri; ilk sürümde gerçek para ile jeton satışı kapalı kalmalı |
 | Backend üretim operasyonu | Yerel geliştirme/test ve migrasyon kodu mevcut | Üretim sunucusunda deploy, erişim/izinler, yedekleme, geri yükleme ve izleme kanıtı |
@@ -151,7 +151,9 @@ Bu bölüm kaynak kodu ve CI yapılandırmasının denetimidir; mağaza hesaplar
 - Uygulama içi Gizlilik Politikası ve Kullanım Koşulları ekranları bulunur, ancak mevcut metinler açıkça YAYIN ÖNCESİ TASLAK uyarısı gösterir.
 - Trust modülü içerik/kullanıcı şikâyeti, kullanıcı engelleme ve admin kuyruğunda open/resolved/rejected durumlarını destekler.
 - Bu denetimde gönderim öncesi içerik filtreleme kuralı veya şikâyetlere ayrılmış insan moderasyon/yanıt süreci doğrulanmadı. UGC mağaza kabulü için ürün ve operasyon sorumlusu, yanıt süresi ve yayımlanmış iletişim kanalı belirlenmeli.
-- Google Play için uygulama içi silmeye ek olarak herkese açık web hesap silme talep URL'si gereklidir; mevcut yasal belgede bu alan placeholder durumundadır. Web talep akışı ve gerçek silme sonucu test edilmeden bu URL yayınlanmamalıdır.
+- Google Play için uygulama içi silmeye ek olarak uygulamayı yeniden yüklemeyi gerektirmeyen herkese açık web silme kaynağı gerekir. `backend/public/account-deletion.html` artık e-posta doğrulama kodu ve kalıcı silme akışını sunar; beklenen adres `https://api.bicanem.store/account-deletion.html`.
+- Yeni `/api/account/deletion/request` ve `/api/account/deletion/confirm` uçları 15 dakikalık, tek kullanımlık, hash saklanan 8 haneli kod ve beş deneme sınırı kullanır; doğrulama sonrası mevcut `ben_delete_account_data()` temizliği çalışır. E-posta gönderimi mevcut Resend env anahtarlarını kullanır.
+- Kalan kanıt: backend'i üretim public root'una dağıt, `BEN_RESEND_API_KEY` ve doğrulanmış `BEN_MAIL_FROM` ayarla, gerçek HTTPS sayfasından istek/doğrulama/silme akışını test et ve URL'yi Play Console Data Safety alanına gir. Bu denetimde canlı sunucuda henüz çalıştırılmadı.
 
 ### 5.1 Güncel mağaza paketi hattı
 
