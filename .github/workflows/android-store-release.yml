@@ -147,12 +147,22 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          for name in KEYSTORE_BASE64 STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
-            if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing GitHub Actions secret: ${name/KEYSTORE_BASE64/BEN_ANDROID_KEYSTORE_BASE64}"
-              missing=1
-            fi
-          done
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Missing GitHub Actions secret: BEN_ANDROID_KEYSTORE_BASE64"
+            missing=1
+          fi
+          if [[ -z "$STORE_PASSWORD" ]]; then
+            echo "::error::Missing GitHub Actions secret: BEN_ANDROID_STORE_PASSWORD"
+            missing=1
+          fi
+          if [[ -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Missing GitHub Actions secret: BEN_ANDROID_KEY_PASSWORD"
+            missing=1
+          fi
+          if [[ -z "$KEY_ALIAS" ]]; then
+            echo "::error::Missing GitHub Actions secret: BEN_ANDROID_KEY_ALIAS"
+            missing=1
+          fi
           if [[ "$missing" -ne 0 ]]; then
             echo "::error::Add BEN_ANDROID_KEYSTORE_BASE64, BEN_ANDROID_STORE_PASSWORD, BEN_ANDROID_KEY_PASSWORD and BEN_ANDROID_KEY_ALIAS before running a store build."
             exit 1
