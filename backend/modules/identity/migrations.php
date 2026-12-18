@@ -22,5 +22,9 @@ function ben_identity_schema_migrations(): array {
       1 => "CREATE TABLE IF NOT EXISTS password_recovery_codes (user_id INTEGER PRIMARY KEY, code_hash TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)",
       2 => 'CREATE INDEX IF NOT EXISTS idx_password_recovery_expiry ON password_recovery_codes(expires_at)',
     ],
+    '018_external_account_deletion' => [
+      1 => "CREATE TABLE IF NOT EXISTS account_deletion_codes (user_id INTEGER PRIMARY KEY, code_hash TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)",
+      2 => 'CREATE INDEX IF NOT EXISTS idx_account_deletion_codes_expiry ON account_deletion_codes(expires_at)',
+    ],
   ];
 }
