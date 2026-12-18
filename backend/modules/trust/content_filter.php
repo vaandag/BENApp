@@ -115,9 +115,8 @@ function ben_trust_moderation_check_text(string $text, string $field = 'content'
 
   foreach ($terms as $term) {
     $quoted = preg_quote($term, '~');
-    $phrase = preg_replace('/\\s+/u', '\\s+', $quoted);
-    if (!is_string($phrase)) continue;
-    $pattern = '~(?<![\\p{L}\\p{N}])' . $phrase . '(?![\\p{L}\\p{N}])~iu';
+    // Text and terms share the same single-space normalization.
+    $pattern = '~(?<![\p{L}\p{N}])' . $quoted . '(?![\p{L}\p{N}])~iu';
     if (preg_match($pattern, $normalizedText) === 1) {
       throw new DomainException(
         'Bu metin BEN topluluk kurallarına uygun görünmüyor. İfadeyi düzenleyip tekrar dene.',
