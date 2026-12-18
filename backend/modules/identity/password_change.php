@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../core/auth.php';
+
 /**
  * Change an account password after verifying both the current password and
  * the still-active bearer session. Other sessions are revoked atomically.
@@ -22,15 +24,7 @@ function ben_change_account_password(
     throw new DomainException('Yeni şifre 8-72 karakter arasında olmalı.', 422);
   }
 
-  $activeSession = $pdo->prepare(
-    'SELECT 1 FROM sessions
-     WHERE token=? AND user_id=? AND expires_at>CURRENT_TIMESTAMP
-     LIMIT 1'
-  );
-  $activeSession->execute([$currentSessionToken, $userId]);
-  if (!$activeSession->fetchColumn()) {
-    throw new DomainException('Oturum süresi dolmuş. Yeniden giriş yap.', 401);
-  }
+  if (ben_session_user_id($pdo, $currentSessionToken) !== $userId) {
 
   $user = $pdo->prepare('SELECT password_hash FROM users WHERE id=? LIMIT 1');
   $user->execute([$userId]);
@@ -60,8 +54,9 @@ function ben_change_account_password(
       throw new DomainException('Şifre aynı anda başka bir oturumda değiştirilmiş.', 409);
     }
 
+    $currentDigest = ben_session_token_digest($currentSessionToken);
     $revoke = $pdo->prepare('DELETE FROM sessions WHERE user_id=? AND token<>?');
-    $revoke->execute([$userId, $currentSessionToken]);
+    $revoke->execute([$userId, $currentDigest]);
     $revokedSessions = $revoke->rowCount();
 
     $pdo->commit();

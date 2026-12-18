@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../core/auth.php';
 require_once __DIR__ . '/password_change.php';
 require_once __DIR__ . '/password_recovery.php';
 require_once __DIR__ . '/account_deletion_requests.php';
@@ -179,12 +180,13 @@ if ($path === 'account/password' && $method === 'POST') {
 if ($path === 'auth/me' && $method === 'GET') {
     $h=$_SERVER['HTTP_AUTHORIZATION']??'';
     if (!preg_match('/Bearer\s+(.+)/i',$h,$mm)) { http_response_code(401); echo json_encode(['ok'=>false,'message'=>'Oturum gerekli.']); exit; }
-    $st=$pdo->prepare('SELECT user_id FROM sessions WHERE token=? AND expires_at>CURRENT_TIMESTAMP'); $st->execute([trim($mm[1])]); $uid=(int)$st->fetchColumn();
+    $token = ben_bearer_token();
+    $uid = $token === null ? 0 : ben_session_user_id($pdo, $token);
     if (!$uid) { http_response_code(401); echo json_encode(['ok'=>false,'message'=>'Oturum süresi dolmuş.']); exit; }
     $st=$pdo->prepare('SELECT id,username,email,xp,coins,bio,avatar_url,bio_font,bio_color,created_at FROM users WHERE id=?'); $st->execute([$uid]); $u=$st->fetch(); echo json_encode(['ok'=>true,'user'=>$u]); exit;
   }
 
-if ($path === 'auth/logout' && $method === 'POST') { $h=$_SERVER['HTTP_AUTHORIZATION']??''; if (preg_match('/Bearer\s+(.+)/i',$h,$mm)) { $pdo->prepare('DELETE FROM sessions WHERE token=?')->execute([trim($mm[1])]); } echo json_encode(['ok'=>true]); exit; }
+if ($path === 'auth/logout' && $method === 'POST') { $token = ben_bearer_token(); if ($token !== null) ben_revoke_session($pdo, $token); echo json_encode(['ok'=>true]); exit; }
 
 if ($path === 'auth/register' && $method === 'POST') {
     $username = trim((string)($input['username'] ?? ''));
@@ -202,7 +204,7 @@ if ($path === 'auth/register' && $method === 'POST') {
     if ($check->fetchColumn()) { http_response_code(409); echo json_encode(['ok'=>false,'message'=>'E-posta veya kullanıcı adı zaten kayıtlı.']); exit; }
     $s=$pdo->prepare('INSERT INTO users(username,email,password_hash) VALUES(?,?,?)'); $s->execute([$username,$email,password_hash($password,PASSWORD_DEFAULT)]);
     $id=(int)$pdo->lastInsertId();
-    $token=bin2hex(random_bytes(32)); $pdo->prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")->execute([$token,$id]); echo json_encode(['ok'=>true,'token'=>$token,'user'=>['id'=>$id,'username'=>$username,'email'=>$email,'xp'=>0,'coins'=>0,'bio'=>'','avatar_url'=>'','bio_font'=>'default','bio_color'=>12307199]]); exit;
+    $token=ben_create_session($pdo,$id); echo json_encode(['ok'=>true,'token'=>$token,'user'=>['id'=>$id,'username'=>$username,'email'=>$email,'xp'=>0,'coins'=>0,'bio'=>'','avatar_url'=>'','bio_font'=>'default','bio_color'=>12307199]]); exit;
   }
 
 if ($path === 'auth/login' && $method === 'POST') {
@@ -213,6 +215,6 @@ if ($path === 'auth/login' && $method === 'POST') {
     $s=$pdo->prepare('SELECT id,username,email,password_hash,xp,coins,bio,avatar_url,bio_font,bio_color FROM users WHERE email=?'); $s->execute([$email]); $u=$s->fetch();
     if (!$u || !password_verify($password,$u['password_hash'])) { http_response_code(401); echo json_encode(['ok'=>false,'message'=>'E-posta veya şifre hatalı.']); exit; }
     unset($u['password_hash']);
-    $token=bin2hex(random_bytes(32)); $pdo->prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")->execute([$token,(int)$u['id']]); echo json_encode(['ok'=>true,'token'=>$token,'user'=>$u]); exit;
+    $token=ben_create_session($pdo,(int)$u['id']); echo json_encode(['ok'=>true,'token'=>$token,'user'=>$u]); exit;
   }
 }

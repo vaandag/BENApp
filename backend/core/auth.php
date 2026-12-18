@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Bearer tokens are returned to clients once but stored as SHA-256 digests.
+ * Legacy plaintext sessions are upgraded on their first successful use.
+ */
 function ben_bearer_token(): ?string {
   $header = trim((string)($_SERVER['HTTP_AUTHORIZATION'] ?? ''));
   if ($header === '' || !preg_match('/^Bearer\s+([A-Za-z0-9._~-]{20,512})$/i', $header, $m)) {
@@ -9,14 +13,92 @@ function ben_bearer_token(): ?string {
   return $m[1];
 }
 
+function ben_session_token_digest(string $token): string {
+  return hash('sha256', $token);
+}
+
+/**
+ * Resolve a session using its digest first. A still-valid legacy plaintext
+ * token is migrated in place after it has been authenticated.
+ */
+function ben_session_user_id(PDO $pdo, string $token): int {
+  $token = trim($token);
+  if ($token === '' || !preg_match('/^[A-Za-z0-9._~-]{20,512}$/D', $token)) {
+    return 0;
+  }
+
+  $digest = ben_session_token_digest($token);
+  $statement = $pdo->prepare(
+    'SELECT token, user_id FROM sessions
+     WHERE token IN (?, ?)
+       AND expires_at > CURRENT_TIMESTAMP
+     ORDER BY CASE WHEN token = ? THEN 0 ELSE 1 END
+     LIMIT 1'
+  );
+  $statement->execute([$digest, $token, $digest]);
+  $session = $statement->fetch(PDO::FETCH_ASSOC);
+  if (!is_array($session)) return 0;
+
+  $userId = (int)$session['user_id'];
+  $storedToken = (string)$session['token'];
+  if ($userId <= 0) return 0;
+
+  if (hash_equals($token, $storedToken)) {
+    try {
+      $upgrade = $pdo->prepare(
+        'UPDATE sessions SET token=?
+         WHERE token=? AND user_id=? AND expires_at>CURRENT_TIMESTAMP'
+      );
+      $upgrade->execute([$digest, $token, $userId]);
+      if ($upgrade->rowCount() < 1) {
+        // Another request may have upgraded or revoked the legacy row first.
+        $check = $pdo->prepare(
+          'SELECT 1 FROM sessions
+           WHERE token=? AND user_id=? AND expires_at>CURRENT_TIMESTAMP'
+        );
+        $check->execute([$digest, $userId]);
+        if (!$check->fetchColumn()) return 0;
+      }
+    } catch (PDOException $error) {
+      // Never expose a token in logs. Fail closed if migration cannot complete.
+      error_log('BEN legacy session token upgrade failed: ' . $error->getCode());
+      return 0;
+    }
+  }
+
+  return $userId;
+}
+
+/** Create a fresh opaque session and persist only its one-way digest. */
+function ben_create_session(PDO $pdo, int $userId, int $lifetimeDays = 30): string {
+  if ($userId <= 0) throw new InvalidArgumentException('A positive user ID is required.');
+  if ($lifetimeDays < 1 || $lifetimeDays > 365) {
+    throw new InvalidArgumentException('Session lifetime is outside the supported range.');
+  }
+
+  $token = bin2hex(random_bytes(32));
+  $pdo->prepare(
+    "INSERT INTO sessions(token,user_id,expires_at)
+     VALUES(?,?,datetime('now','+' || ? || ' days'))"
+  )->execute([ben_session_token_digest($token), $userId, $lifetimeDays]);
+  return $token;
+}
+
+/** Revoke both a digest-backed session and a legacy plaintext session. */
+function ben_revoke_session(PDO $pdo, string $token): int {
+  $token = trim($token);
+  if ($token === '' || !preg_match('/^[A-Za-z0-9._~-]{20,512}$/D', $token)) return 0;
+  $statement = $pdo->prepare('DELETE FROM sessions WHERE token IN (?, ?)');
+  $statement->execute([ben_session_token_digest($token), $token]);
+  return $statement->rowCount();
+}
+
 function ben_optional_user_id(PDO $pdo): int {
   static $resolved;
   if ($resolved !== null) return $resolved;
   $token = ben_bearer_token();
   if ($token === null) return $resolved = 0;
-  $st = $pdo->prepare('SELECT user_id FROM sessions WHERE token=? AND expires_at>CURRENT_TIMESTAMP');
-  $st->execute([$token]);
-  return $resolved = (int)$st->fetchColumn();
+  return $resolved = ben_session_user_id($pdo, $token);
 }
 
 function ben_require_user_id(PDO $pdo): int {

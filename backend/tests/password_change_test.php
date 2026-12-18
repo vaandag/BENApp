@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../public/lib/schema.php';
+require __DIR__ . '/../core/auth.php';
 require __DIR__ . '/../modules/identity/password_change.php';
 
 function password_expect(bool $condition, string $message): void {
@@ -80,7 +81,7 @@ password_expect(
   'Other sessions for the account must be revoked.'
 );
 password_expect(
-  (int)$pdo->query("SELECT COUNT(*) FROM sessions WHERE token='$currentToken'")->fetchColumn() === 1,
+  (int)$pdo->query("SELECT COUNT(*) FROM sessions WHERE token='" . ben_session_token_digest($currentToken) . "'")->fetchColumn() === 1,
   'The current session must remain active.'
 );
 password_expect(

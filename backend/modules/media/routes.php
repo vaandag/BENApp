@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../core/auth.php';
+
 /**
  * Dispatch authenticated avatar and media upload endpoints.
  * MIME allowlists, per-file limits, rate limits and URL behavior are preserved.
@@ -13,7 +15,7 @@ function ben_dispatch_media_upload_routes(
 ): void {
 if ($path === 'uploads/avatar' && $method === 'POST') {
     $uid=0; $h=$_SERVER['HTTP_AUTHORIZATION']??'';
-    if(preg_match('/Bearer\s+(.+)/i',$h,$mm)){ $st=$pdo->prepare('SELECT user_id FROM sessions WHERE token=? AND expires_at>CURRENT_TIMESTAMP');$st->execute([trim($mm[1])]);$uid=(int)$st->fetchColumn(); }
+    $uid = ben_session_user_id($pdo, ben_bearer_token() ?? '');
     if($uid<=0){http_response_code(401);echo json_encode(['ok'=>false,'message'=>'Oturum gerekli.']);exit;}
     ben_enforce_rate_limit($pdo, 'avatar-upload-user:'.$uid, 12, 3600);
     if(!isset($_FILES['avatar'])||$_FILES['avatar']['error']!==UPLOAD_ERR_OK){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Profil fotoğrafı alınamadı.']);exit;}
@@ -32,7 +34,7 @@ if ($path === 'uploads/avatar' && $method === 'POST') {
     $scheme=(!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https':'http';$url=$scheme.'://'.($_SERVER['HTTP_HOST']??'localhost').'/uploads/avatars/'.rawurlencode($name);echo json_encode(['ok'=>true,'url'=>$url]);exit;
   }
   if ($path === 'uploads/media' && $method === 'POST') {
-    $uid=0;$h=$_SERVER['HTTP_AUTHORIZATION']??'';if(preg_match('/Bearer\s+(.+)/i',$h,$mm)){ $st=$pdo->prepare('SELECT user_id FROM sessions WHERE token=? AND expires_at>CURRENT_TIMESTAMP');$st->execute([trim($mm[1])]);$uid=(int)$st->fetchColumn(); }
+    $uid = ben_session_user_id($pdo, ben_bearer_token() ?? '');
     if($uid<=0){http_response_code(401);echo json_encode(['ok'=>false,'message'=>'Oturum gerekli.']);exit;}
     ben_enforce_rate_limit($pdo, 'media-upload-user:'.$uid, 20, 3600);
     if(!isset($_FILES['media'])||$_FILES['media']['error']!==UPLOAD_ERR_OK){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Medya alınamadı.']);exit;}
