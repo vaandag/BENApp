@@ -15,6 +15,8 @@ sudo nano /etc/benapp/benapp.env
 Use the following keys only when the corresponding service is configured:
 
 ```ini
+BEN_MODERATION_REQUIRED=1
+BEN_MODERATION_BLOCKED_TERMS_JSON='["<operator-reviewed term 1>","<operator-reviewed phrase 2>"]'
 BEN_TURN_URLS=turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp
 BEN_TURN_SHARED_SECRET=REPLACE_WITH_COTURN_SHARED_SECRET
 BEN_RESEND_API_KEY=re_REPLACE_WITH_RESEND_API_KEY
@@ -41,6 +43,8 @@ EnvironmentFile=/etc/benapp/benapp.env
 Then edit `/etc/php/8.3/fpm/pool.d/www.conf` and add these lines inside the existing `[www]` pool:
 
 ```ini
+env[BEN_MODERATION_REQUIRED] = $BEN_MODERATION_REQUIRED
+env[BEN_MODERATION_BLOCKED_TERMS_JSON] = $BEN_MODERATION_BLOCKED_TERMS_JSON
 env[BEN_TURN_URLS] = $BEN_TURN_URLS
 env[BEN_TURN_SHARED_SECRET] = $BEN_TURN_SHARED_SECRET
 env[BEN_RESEND_API_KEY] = $BEN_RESEND_API_KEY
@@ -56,6 +60,13 @@ sudo systemctl daemon-reload
 sudo php-fpm8.3 -t
 sudo systemctl reload php8.3-fpm
 ```
+
+## User-generated content pre-filter
+
+- Production must keep `BEN_MODERATION_REQUIRED=1` and provide `BEN_MODERATION_BLOCKED_TERMS_JSON` as a JSON array of operator-reviewed words/phrases for the languages BEN supports.
+- The list accepts 1–250 phrases, each 2–120 characters. Unicode letters/numbers and whole-token phrase boundaries are used; punctuation is normalized so inserting punctuation does not bypass a match.
+- The API fails closed (HTTP 503 on new/edit content) when production requires moderation but the list is missing or invalid. The local `backend/start_ben_server.bat` launcher explicitly defaults to `BEN_MODERATION_REQUIRED=0`; CI also sets this development/test bypass.
+- This is a baseline text pre-filter, not image/video classification, contextual abuse detection or staffed moderation. It does not replace user reports, blocking, timely review, published contact details or a tested escalation process.
 
 ## Safe verification
 
