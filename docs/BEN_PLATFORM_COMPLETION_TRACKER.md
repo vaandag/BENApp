@@ -45,6 +45,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Audit persistent bottom navigation and safe-area behavior across full-screen/detail routes.
 - Compare iOS and Android logo, typography, profile/map surfaces, and create flow on devices.
 - Verify accessibility labels, focus order, dynamic text sizing, loading/empty/error states, and offline draft resync.
+- Host live studio pauses foreground-only signaling/earnings polling while backgrounded, retains heartbeat eligibility where the OS permits, and refreshes peers/signals on resume. Physical-device lifecycle and TURN tests remain.
 - Complete live broadcast end-to-end; production transport still needs TURN and an appropriate media/SFU layer. Native APNs/FCM push delivery remains a separate unfinished task.
 
 
