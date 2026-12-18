@@ -24,6 +24,14 @@ function ben_trust_moderation_required(): bool {
  */
 function ben_trust_moderation_normalize(string $value): string {
   $value = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+  // Turkish dotted capital İ lowercases to i + combining dot in Unicode.
+  // Collapse that form explicitly so reviewed lowercase phrases still match.
+  $value = str_replace("\u{0130}", 'i', $value);
+  if (function_exists('mb_strtolower')) {
+    $value = mb_strtolower($value, 'UTF-8');
+  } else {
+    $value = strtolower($value);
+  }
   $normalized = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $value);
   if (!is_string($normalized)) {
     throw new DomainException(
