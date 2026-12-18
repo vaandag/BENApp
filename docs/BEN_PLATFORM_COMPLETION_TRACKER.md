@@ -46,6 +46,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Compare iOS and Android logo, typography, profile/map surfaces, and create flow on devices.
 - Verify accessibility labels, focus order, dynamic text sizing, loading/empty/error states, and offline draft resync.
 - Host live studio pauses foreground-only signaling/earnings polling while backgrounded, retains heartbeat eligibility where the OS permits, and refreshes peers/signals on resume. Physical-device lifecycle and TURN tests remain.
+- Direct-message history uses backward-compatible cursor paging: first page is the latest 50 messages; scrolling to the top fetches older `before_id` pages, preserves the visible scroll anchor, and merges incoming refreshes without discarding already loaded history. Verify a long conversation on iOS and Android.
 - Complete live broadcast end-to-end; production transport still needs TURN and an appropriate media/SFU layer. Native APNs/FCM push delivery remains a separate unfinished task.
 
 

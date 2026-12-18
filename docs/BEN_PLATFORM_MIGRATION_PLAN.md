@@ -58,6 +58,7 @@
 - [x] Move live-session, live-chat, peer/signaling, regional chat, ICE and admin announcement route groups into the Connect backend module.
 - [x] Add focused client-boundary tests for message ownership, notification unread/read behavior, live-chat routes and live cleanup.
 - [x] Align LiveStudio host lifecycle with LiveViewer: pause peer/signal and earnings polling offscreen, retain heartbeat where the OS permits, and refresh on resume.
+- [x] Add backward-compatible cursor pagination for direct-message history, retaining full-history responses for older clients and bounded 50-message pages for the updated app.
 - [ ] Add native APNs/FCM transport, token lifecycle, delivery/retry handling and background notification acceptance; current inbox/chat refresh remains foreground polling.
 
 ## Stage 4 — Trust + Intelligence
