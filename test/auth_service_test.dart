@@ -32,7 +32,6 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AuthService.currentUser = null;
-    ApiClient.token = null;
   });
 
   Future<void> seedCachedUser() async {

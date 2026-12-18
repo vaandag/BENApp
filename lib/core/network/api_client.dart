@@ -39,14 +39,14 @@ class ApiClient {
   final Duration _requestTimeout;
   final Duration _uploadTimeout;
 
-  static String? token;
+  String? _token;
 
-  String? get currentToken => token;
+  String? get currentToken => _token;
 
   /// Headers used by image/video widgets loading protected media.
   Map<String, String> get authorizationHeaders => <String, String>{
         'Accept': '*/*',
-        if (token?.isNotEmpty == true) 'Authorization': 'Bearer $token',
+        if (_token?.isNotEmpty == true) 'Authorization': 'Bearer $_token',
       };
 
   /// Resolve a stored media URL on this configured API origin only.
@@ -80,11 +80,11 @@ class ApiClient {
   }
 
   Future<void> setToken(String? value) async {
-    token = value?.trim().isEmpty == true ? null : value?.trim();
+    _token = value?.trim().isEmpty == true ? null : value?.trim();
     final store = _tokenStore;
     if (store == null) return;
 
-    final next = token;
+    final next = _token;
     if (next == null) {
       await store.clear();
     } else {
@@ -237,11 +237,11 @@ class ApiClient {
   }
 
   Future<Map<String, String>> _headers() async {
-    var authToken = token;
+    var authToken = _token;
     final tokenStore = _tokenStore;
     if ((authToken == null || authToken.isEmpty) && tokenStore != null) {
       authToken = await tokenStore.read();
-      token = authToken;
+      _token = authToken;
     }
 
     return <String, String>{

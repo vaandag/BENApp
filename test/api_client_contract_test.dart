@@ -7,6 +7,37 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('bearer token state is isolated between API client instances', () async {
+    final first = ApiClient(
+      client: MockClient((request) async {
+        expect(request.headers['authorization'], 'Bearer first-account-token');
+        return http.Response('{"ok":true}', 200,
+            headers: {'content-type': 'application/json'});
+      }),
+      baseUrl: 'https://first.example.test/api',
+    );
+    final second = ApiClient(
+      client: MockClient((request) async {
+        expect(request.headers['authorization'], 'Bearer second-account-token');
+        return http.Response('{"ok":true}', 200,
+            headers: {'content-type': 'application/json'});
+      }),
+      baseUrl: 'https://second.example.test/api',
+    );
+
+    try {
+      await first.setToken('first-account-token');
+      await second.setToken('second-account-token');
+      await Future.wait([first.get('health'), second.get('health')]);
+      await second.setToken(null);
+      expect(first.currentToken, 'first-account-token');
+      expect(second.currentToken, isNull);
+    } finally {
+      await first.close();
+      await second.close();
+    }
+  });
+
   test('server errors preserve backend code and response request ID', () async {
     final api = ApiClient(
       client: MockClient((request) async {
