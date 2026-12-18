@@ -176,7 +176,7 @@ jobs:
             printf 'storePassword=%s\n' "$STORE_PASSWORD"
             printf 'keyPassword=%s\n' "$KEY_PASSWORD"
             printf 'keyAlias=%s\n' "$KEY_ALIAS"
-            printf 'storeFile=%s\\n' "$GITHUB_WORKSPACE/android/upload-keystore.jks"
+            echo "storeFile=$GITHUB_WORKSPACE/android/upload-keystore.jks"
           } > android/key.properties
           chmod 600 android/key.properties
 
