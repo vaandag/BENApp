@@ -51,6 +51,7 @@ class ProfileScreen extends StatefulWidget {
   final BenUser? currentUser;
   final VoidCallback onOpenMap;
   final VoidCallback onOpenNotifications;
+  final VoidCallback onOpenCollections;
   final Uint8List? mapPreviewImage;
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
@@ -72,6 +73,7 @@ class ProfileScreen extends StatefulWidget {
     this.currentUser,
     required this.onOpenMap,
     required this.onOpenNotifications,
+    required this.onOpenCollections,
     this.mapPreviewImage,
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
@@ -264,6 +266,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
       onOpenMap: widget.onOpenMap,
       onOpenNotifications: widget.onOpenNotifications,
+      onOpenCollections: widget.onOpenCollections,
       mapPreviewImage: widget.mapPreviewImage,
       useLiveMapBackground: widget.useLiveMapBackground,
       onDeleteMemory: widget.onDeleteMemory,
@@ -290,6 +293,7 @@ class _ProfileExperience extends StatefulWidget {
   final int? currentUserId;
   final VoidCallback onOpenMap;
   final VoidCallback onOpenNotifications;
+  final VoidCallback onOpenCollections;
   final Uint8List? mapPreviewImage;
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
@@ -313,6 +317,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.currentUserId,
     required this.onOpenMap,
     required this.onOpenNotifications,
+    required this.onOpenCollections,
     this.mapPreviewImage,
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
@@ -1435,6 +1440,13 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                               );
                             }
                           },
+                        ),
+                        const SizedBox(height: 10),
+                        _EconomyEntryCard(
+                          icon: Icons.collections_bookmark_outlined,
+                          title: 'Koleksiyonlar',
+                          subtitle: 'Anılarını temalara göre düzenle',
+                          onTap: widget.onOpenCollections,
                         ),
                         const SizedBox(height: 18),
                         BenMemoryTreeSection(

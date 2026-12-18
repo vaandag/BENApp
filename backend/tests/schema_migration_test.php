@@ -30,6 +30,7 @@ $expectedVersions = [
   '023_journal_entry_format',
   '024_clans',
   '025_clan_activities',
+  '026_memory_collections',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -66,6 +67,10 @@ $checks = [
   'clan events table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_events'")->fetchColumn(),
   'clan event attendees table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_event_attendees'")->fetchColumn(),
   'clan missions table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_missions'")->fetchColumn(),
+  'memory collections table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_collections'")->fetchColumn(),
+  'memory collection items table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_collection_items'")->fetchColumn(),
+  'memory collection legacy index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_memory_collections_user_legacy'")->fetchColumn(),
+  'memory collection item index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_memory_collection_items_memory'")->fetchColumn(),
   'clan mission contributions table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_mission_contributions'")->fetchColumn(),
   'clan events index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_events_clan_start'")->fetchColumn(),
   'clan missions index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_missions_clan_status_end'")->fetchColumn(),

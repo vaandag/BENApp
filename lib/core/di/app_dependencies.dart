@@ -1,4 +1,6 @@
 import '../events/app_event_bus.dart';
+import '../../features/collections/data/api_collection_repository.dart';
+import '../../features/collections/domain/collection_repository_contract.dart';
 import '../network/api_client.dart';
 import '../network/auth_token_store.dart';
 import '../../features/memories/data/php_memory_repository.dart';
@@ -34,6 +36,7 @@ final class AppDependencies {
     required this.eventBus,
     required this.auth,
     required this.memories,
+    required this.collections,
     required this.connect,
     required this.social,
     required this.trust,
@@ -56,6 +59,7 @@ final class AppDependencies {
       eventBus: eventBus,
       currentUserId: () => AuthService.currentUser?.id,
     );
+    final collections = ApiCollectionRepository(api);
     final connect = ApiConnectRepository(api);
     final social = ApiSocialRepository(api);
     final trust = ApiTrustRepository(api);
@@ -67,6 +71,7 @@ final class AppDependencies {
       eventBus: eventBus,
       auth: auth,
       memories: memories,
+      collections: collections,
       connect: connect,
       social: social,
       trust: trust,
@@ -88,6 +93,7 @@ final class AppDependencies {
   final AppEventBus eventBus;
   final IdentityRepositoryContract auth;
   final MemoryRepositoryContract memories;
+  final CollectionRepositoryContract collections;
   final ConnectRepositoryContract connect;
   final SocialRepositoryContract social;
   final TrustRepositoryContract trust;

@@ -61,6 +61,8 @@ jobs:
         run: php backend/tests/coins_test.php
       - name: PHP comments
         run: php backend/tests/comments_test.php
+      - name: PHP collections
+        run: php backend/tests/collections_test.php
       - name: PHP live chat
         run: php backend/tests/live_chat_test.php
       - name: PHP live sessions

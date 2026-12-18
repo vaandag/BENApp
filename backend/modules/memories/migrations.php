@@ -35,6 +35,13 @@ function ben_memories_schema_migrations(): array {
     '023_journal_entry_format' => [
       1 => "ALTER TABLE memories ADD COLUMN entry_format TEXT NOT NULL DEFAULT 'post'",
     ],
+    '026_memory_collections' => [
+      1 => "CREATE TABLE IF NOT EXISTS memory_collections (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, description TEXT NULL, is_favorite INTEGER NOT NULL DEFAULT 0, legacy_id TEXT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)",
+      2 => 'CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_collections_user_legacy ON memory_collections(user_id, legacy_id) WHERE legacy_id IS NOT NULL',
+      3 => "CREATE TABLE IF NOT EXISTS memory_collection_items (collection_id INTEGER NOT NULL, memory_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(collection_id,memory_id), FOREIGN KEY(collection_id) REFERENCES memory_collections(id) ON DELETE CASCADE, FOREIGN KEY(memory_id) REFERENCES memories(id) ON DELETE CASCADE)",
+      4 => 'CREATE INDEX IF NOT EXISTS idx_memory_collection_items_memory ON memory_collection_items(memory_id)',
+      5 => 'CREATE INDEX IF NOT EXISTS idx_memory_collections_user_updated ON memory_collections(user_id, updated_at DESC, id DESC)',
+    ],
   ];
 }
 

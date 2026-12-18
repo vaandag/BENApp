@@ -36,6 +36,7 @@ import 'settings_screen.dart';
 import 'live_screen.dart';
 import 'global_search_screen.dart';
 import 'trust_safety_screen.dart';
+import 'collections_screen.dart';
 
 class MainScreen extends StatefulWidget {
   final VoidCallback onLogout;
@@ -199,6 +200,28 @@ class _MainScreenState
     } catch (_) {
       // Keep the last successful count during temporary connection problems.
     }
+  }
+
+  Future<void> _openCollections() async {
+    final userId = _activeUserId;
+    if (userId == null) {
+      _showMessage('Koleksiyonlarını görmek için tekrar giriş yapmalısın.');
+      return;
+    }
+
+    // Complete queued offline publishes before resolving legacy client IDs.
+    await _syncPendingMemories();
+    if (!mounted) return;
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CollectionsScreen(
+          collectionRepository: widget.dependencies.collections,
+          localMemoryRepository: _repository,
+          userId: userId,
+        ),
+      ),
+    );
   }
 
   Future<void> _openNotifications() async {
@@ -964,6 +987,7 @@ class _MainScreenState
         BENNavigationBridge.select(1);
       },
       onOpenNotifications: () => unawaited(_openNotifications()),
+      onOpenCollections: () => unawaited(_openCollections()),
       onDeleteMemory: _deleteMemory,
       onRefreshMemories: _refreshMemories,
       useLiveMapBackground: true,

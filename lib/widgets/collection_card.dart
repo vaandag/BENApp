@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../models/memory_collection.dart';
 import '../core/theme/app_tokens.dart';
+import '../models/memory_collection.dart';
 
-class CollectionCard
-    extends StatelessWidget {
+class CollectionCard extends StatelessWidget {
   final MemoryCollection collection;
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
@@ -22,18 +21,14 @@ class CollectionCard
     final dark = theme.brightness == Brightness.dark;
     return Material(
       color: theme.colorScheme.surface,
-      borderRadius:
-          BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
-        borderRadius:
-            BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(22),
         child: Container(
-          padding:
-              const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius:
-                BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: theme.colorScheme.outlineVariant.withValues(alpha: .55),
             ),
@@ -43,56 +38,30 @@ class CollectionCard
               Container(
                 width: 64,
                 height: 64,
-                decoration:
-                    BoxDecoration(
+                decoration: BoxDecoration(
                   color: dark ? BenTokens.panel2 : BenTokens.paper,
-                  borderRadius:
-                      BorderRadius.circular(
-                    18,
-                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
                 ),
-                child: Icon(
-                  Icons.folder_rounded,
-                  size: 30,
-                  color: BenTokens.gold,
-                ),
+                child: const Icon(Icons.folder_rounded, size: 30, color: BenTokens.cyan),
               ),
-              const SizedBox(
-                width: 14,
-              ),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment
-                          .start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       collection.name,
                       maxLines: 1,
-                      overflow:
-                          TextOverflow.ellipsis,
-                      style:
-                          const TextStyle(
-                        fontSize: 16,
-                        fontWeight:
-                            FontWeight.w800,
-                      ),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                     ),
-                    if (collection
-                            .description !=
-                        null &&
-                        collection
-                            .description!
-                            .isNotEmpty) ...[
-                      const SizedBox(
-                        height: 5,
-                      ),
+                    if (collection.description?.isNotEmpty == true) ...[
+                      const SizedBox(height: 5),
                       Text(
-                        collection
-                            .description!,
+                        collection.description!,
                         maxLines: 2,
-                        overflow:
-                            TextOverflow.ellipsis,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13,
                           color: theme.colorScheme.onSurface.withValues(alpha: .58),
@@ -100,33 +69,30 @@ class CollectionCard
                         ),
                       ),
                     ],
+                    const SizedBox(height: 7),
+                    Text(
+                      '${collection.itemCount} anı',
+                      style: const TextStyle(
+                        color: BenTokens.cyan,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ],
                 ),
               ),
               PopupMenuButton<String>(
-                onSelected:
-                    (value) {
-                  if (value ==
-                      'delete') {
-                    onDelete?.call();
-                  }
+                tooltip: 'Koleksiyon seçenekleri',
+                onSelected: (value) {
+                  if (value == 'delete') onDelete?.call();
                 },
-                itemBuilder:
-                    (_) => const [
-                  PopupMenuItem<
-                      String>(
+                itemBuilder: (_) => const [
+                  PopupMenuItem<String>(
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(
-                          Icons
-                              .delete_outline_rounded,
-                          color:
-                              Colors.red,
-                        ),
-                        SizedBox(
-                          width: 10,
-                        ),
+                        Icon(Icons.delete_outline_rounded, color: Colors.red),
+                        SizedBox(width: 10),
                         Text('Sil'),
                       ],
                     ),

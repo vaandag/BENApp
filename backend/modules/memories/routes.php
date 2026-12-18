@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/map_discovery.php';
+require_once __DIR__ . '/collections.php';
 
 /**
  * Build the visibility clause for a feed scope. Liked content is always
@@ -33,6 +34,7 @@ function ben_dispatch_memory_routes(
   array $query,
   string $privateMediaDir
 ): void {
+  ben_dispatch_collection_routes($pdo, $path, $method, $input, $query);
 if ($path === 'memories/map-density' && $method === 'GET') {
     $uid = ben_optional_user_id($pdo);
     $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));

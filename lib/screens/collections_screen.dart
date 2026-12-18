@@ -1,306 +1,298 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/ben_secondary_bottom_nav.dart';
 import '../core/theme/app_tokens.dart';
-
+import '../features/collections/domain/collection_repository_contract.dart';
 import '../models/memory_collection.dart';
 import '../services/memory_repository.dart';
+import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/collection_card.dart';
 
-class CollectionsScreen
-    extends StatefulWidget {
+class CollectionsScreen extends StatefulWidget {
+  final CollectionRepositoryContract? collectionRepository;
+  final MemoryRepository? localMemoryRepository;
+  final int? userId;
+
   const CollectionsScreen({
     super.key,
+    this.collectionRepository,
+    this.localMemoryRepository,
+    this.userId,
   });
 
   @override
-  State<CollectionsScreen>
-      createState() =>
-          _CollectionsScreenState();
+  State<CollectionsScreen> createState() => _CollectionsScreenState();
 }
 
-class _CollectionsScreenState
-    extends State<CollectionsScreen> {
-  final MemoryRepository _repository =
-      MemoryRepository();
-
-  List<MemoryCollection>
-      _collections = [];
-
+class _CollectionsScreenState extends State<CollectionsScreen> {
+  List<MemoryCollection> _collections = [];
   bool _loading = true;
+  bool _working = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-
     _load();
   }
 
   Future<void> _load() async {
-    await _repository.initialize();
-
-    final collections =
-        await _repository
-            .getCollections();
-
-    if (!mounted) return;
+    final repository = widget.collectionRepository;
+    final userId = widget.userId;
+    if (repository == null || userId == null || userId <= 0) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Koleksiyon hizmeti bu ekrandan açılamıyor.';
+        });
+      }
+      return;
+    }
 
     setState(() {
-      _collections =
-          collections;
-      _loading = false;
+      _loading = true;
+      _error = null;
     });
+
+    try {
+      var rows = await repository.list();
+
+      // Legacy collections had no account owner. Ask before assigning them
+      // to the active account; the original device records are never deleted.
+      final localRepository = widget.localMemoryRepository;
+      if (rows.isEmpty && localRepository != null) {
+        final legacy = await localRepository.getCollections();
+        if (legacy.isNotEmpty && mounted) {
+          final accepted = await _confirmLegacyImport(legacy.length);
+          if (accepted == true) {
+            await repository.importLegacyCollections(
+              userId: userId,
+              collections: legacy,
+              memories: await localRepository.getAll(),
+            );
+            rows = await repository.list();
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _collections = rows;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Koleksiyonlar yüklenemedi. Bağlantını kontrol edip yeniden dene.';
+      });
+    }
   }
 
-  Future<void> _createCollection() async {
-    final result =
-        await _showCollectionDialog();
-
-    if (result == null) return;
-
-    final name = result.$1;
-    final description =
-        result.$2;
-
-    await _repository
-        .createCollection(
-      name: name,
-      description: description,
-    );
-
-    await _load();
-  }
-
-  Future<(String, String?)?>
-      _showCollectionDialog() async {
-    final nameController =
-        TextEditingController();
-
-    final descriptionController =
-        TextEditingController();
-
-    return showDialog<
-        (String, String?)>(
+  Future<bool?> _confirmLegacyImport(int count) {
+    return showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text(
-            'Yeni koleksiyon',
-            style: TextStyle(
-              fontWeight:
-                  FontWeight.w800,
-            ),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eski koleksiyonlarını aktar'),
+        content: Text(
+          'Bu cihazda $count eski koleksiyon bulundu. Bir kopyası bu hesaba aktarılacak. '
+          'Anılar yalnızca sunucuda bu hesaba ait olduğu doğrulanırsa bağlanır. '
+          'Cihazdaki eski kayıtlar silinmez.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Şimdi değil'),
           ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Aktar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<(String, String?)?> _showCollectionDialog() async {
+    final name = TextEditingController();
+    final description = TextEditingController();
+    try {
+      return await showDialog<(String, String?)>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Yeni koleksiyon'),
           content: Column(
-            mainAxisSize:
-                MainAxisSize.min,
+            mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller:
-                    nameController,
+                controller: name,
                 autofocus: true,
-                decoration:
-                    const InputDecoration(
-                  labelText:
-                      'Koleksiyon adı',
-                  hintText:
-                      'Örn. Giresun',
-                ),
+                maxLength: 80,
+                decoration: const InputDecoration(labelText: 'Koleksiyon adı'),
               ),
-              const SizedBox(
-                height: 12,
-              ),
+              const SizedBox(height: 12),
               TextField(
-                controller:
-                    descriptionController,
-                decoration:
-                    const InputDecoration(
-                  labelText:
-                      'Açıklama',
-                  hintText:
-                      'İsteğe bağlı',
-                ),
+                controller: description,
+                maxLength: 500,
                 maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Açıklama (isteğe bağlı)'),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                );
-              },
-              child:
-                  const Text('Vazgeç'),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Vazgeç'),
             ),
             FilledButton(
               onPressed: () {
-                final name =
-                    nameController
-                        .text
-                        .trim();
-
-                if (name.isEmpty) {
-                  return;
-                }
-
-                final description =
-                    descriptionController
-                        .text
-                        .trim();
-
+                final cleanName = name.text.trim();
+                if (cleanName.isEmpty) return;
+                final cleanDescription = description.text.trim();
                 Navigator.pop(
                   dialogContext,
-                  (
-                    name,
-                    description
-                            .isEmpty
-                        ? null
-                        : description,
-                  ),
+                  (cleanName, cleanDescription.isEmpty ? null : cleanDescription),
                 );
               },
-              child:
-                  const Text('Oluştur'),
+              child: const Text('Oluştur'),
             ),
           ],
-        );
-      },
-    );
+        ),
+      );
+    } finally {
+      name.dispose();
+      description.dispose();
+    }
   }
 
-  Future<void> _deleteCollection(
-    MemoryCollection collection,
-  ) async {
-    final confirmed =
-        await showDialog<bool>(
+  Future<void> _createCollection() async {
+    final repository = widget.collectionRepository;
+    if (repository == null || _working) return;
+    final result = await _showCollectionDialog();
+    if (result == null) return;
+
+    setState(() => _working = true);
+    try {
+      await repository.create(name: result.$1, description: result.$2);
+      await _load();
+    } catch (_) {
+      _showMessage('Koleksiyon oluşturulamadı. Yeniden deneyebilirsin.');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _deleteCollection(MemoryCollection collection) async {
+    final repository = widget.collectionRepository;
+    if (repository == null || _working) return;
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) =>
-          AlertDialog(
-        title: const Text(
-          'Koleksiyon silinsin mi?',
-        ),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Koleksiyon silinsin mi?'),
         content: Text(
           '"${collection.name}" koleksiyonu silinecek. Anıların kendisi silinmez.',
         ),
         actions: [
           TextButton(
-            onPressed: () =>
-                Navigator.pop(
-              context,
-              false,
-            ),
-            child:
-                const Text('Vazgeç'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Vazgeç'),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.pop(
-              context,
-              true,
-            ),
-            child:
-                const Text('Sil'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sil'),
           ),
         ],
       ),
     );
+    if (confirmed != true) return;
 
-    if (confirmed != true) {
-      return;
+    setState(() => _working = true);
+    try {
+      await repository.delete(collection.id);
+      await _load();
+    } catch (_) {
+      _showMessage('Koleksiyon silinemedi. Yeniden deneyebilirsin.');
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
+  }
 
-    await _repository
-        .deleteCollection(
-      collection.id,
-    );
-
-    await _load();
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(message),
+      ));
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: theme.scaffoldBackgroundColor,
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        surfaceTintColor:
-            Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
-          'Koleksiyonlar',
-          style: TextStyle(
-            fontWeight:
-                FontWeight.w800,
+        title: const Text('Koleksiyonlar', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(
+            tooltip: 'Yenile',
+            onPressed: _loading || _working ? null : _load,
+            icon: const Icon(Icons.refresh_rounded),
           ),
-        ),
+        ],
       ),
-      floatingActionButton:
-          FloatingActionButton(
-        backgroundColor: BenTokens.gold,
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: BenTokens.cyan,
         foregroundColor: BenTokens.ink,
-        onPressed:
-            _createCollection,
-        child: const Icon(
-          Icons.add_rounded,
-        ),
+        onPressed: _loading || _working ? null : _createCollection,
+        child: const Icon(Icons.add_rounded),
       ),
       body: _loading
-          ? const Center(
-              child:
-                  CircularProgressIndicator(),
-            )
-          : _collections.isEmpty
-              ? _EmptyCollections(
-                  onCreate:
-                      _createCollection,
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.cloud_off_rounded, color: BenTokens.cyan, size: 38),
+                        const SizedBox(height: 14),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Yeniden dene'),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
-              : ListView.separated(
-                  padding:
-                      const EdgeInsets
-                          .fromLTRB(
-                    16,
-                    16,
-                    16,
-                    110,
-                  ),
-                  itemCount:
-                      _collections.length,
-                  separatorBuilder:
-                      (_, _) =>
-                          const SizedBox(
-                    height: 12,
-                  ),
-                  itemBuilder:
-                      (context, index) {
-                    final collection =
-                        _collections[
-                            index];
-
-                    return CollectionCard(
-                      collection:
-                          collection,
-                      onDelete: () =>
-                          _deleteCollection(
-                        collection,
-                      ),
-                    );
-                  },
-                ),
+              : _collections.isEmpty
+                  ? const _EmptyCollections()
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+                      itemCount: _collections.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final collection = _collections[index];
+                        return CollectionCard(
+                          collection: collection,
+                          onDelete: () => _deleteCollection(collection),
+                        );
+                      },
+                    ),
     );
   }
 }
 
-class _EmptyCollections
-    extends StatelessWidget {
-  final VoidCallback onCreate;
-
-  const _EmptyCollections({
-    required this.onCreate,
-  });
+class _EmptyCollections extends StatelessWidget {
+  const _EmptyCollections();
 
   @override
   Widget build(BuildContext context) {
@@ -308,63 +300,29 @@ class _EmptyCollections
     final dark = theme.brightness == Brightness.dark;
     return Center(
       child: Padding(
-        padding:
-            const EdgeInsets.all(40),
+        padding: const EdgeInsets.all(40),
         child: Column(
-          mainAxisAlignment:
-              MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               width: 82,
               height: 82,
-              decoration:
-                  BoxDecoration(
+              decoration: BoxDecoration(
                 color: dark ? BenTokens.panel2 : BenTokens.paper,
-                borderRadius:
-                    BorderRadius.circular(
-                  26,
-                ),
+                borderRadius: BorderRadius.circular(26),
               ),
-              child: const Icon(
-                Icons.folder_outlined,
-                size: 38,
-                color: BenTokens.gold,
-              ),
+              child: const Icon(Icons.folder_outlined, size: 38, color: BenTokens.cyan),
             ),
-            const SizedBox(
-              height: 20,
-            ),
-            const Text(
-              'Henüz koleksiyon yok',
-              style: TextStyle(
-                fontSize: 21,
-                fontWeight:
-                    FontWeight.w800,
-              ),
-            ),
-            const SizedBox(
-              height: 8,
-            ),
+            const SizedBox(height: 20),
+            const Text('Henüz koleksiyon yok',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
             Text(
-              'Anılarını istediğin gibi gruplamak için ilk koleksiyonunu oluştur.',
-              textAlign:
-                  TextAlign.center,
+              'Anılarını şehir, dönem veya tema gibi başlıklarla düzenlemek için ilk koleksiyonunu oluştur.',
+              textAlign: TextAlign.center,
               style: TextStyle(
-                color:
-                    theme.colorScheme.onSurface.withValues(alpha: .58),
+                color: theme.colorScheme.onSurface.withValues(alpha: .58),
                 height: 1.45,
-              ),
-            ),
-            const SizedBox(
-              height: 22,
-            ),
-            FilledButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(
-                Icons.add_rounded,
-              ),
-              label: const Text(
-                'Koleksiyon oluştur',
               ),
             ),
           ],

@@ -6,6 +6,8 @@ class MemoryCollection {
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isFavorite;
+  final int itemCount;
+  final String? legacyId;
 
   const MemoryCollection({
     required this.id,
@@ -15,30 +17,32 @@ class MemoryCollection {
     required this.createdAt,
     required this.updatedAt,
     this.isFavorite = false,
+    this.itemCount = 0,
+    this.legacyId,
   });
 
   MemoryCollection copyWith({
     String? id,
     String? name,
     String? description,
+    bool clearDescription = false,
     String? coverMemoryId,
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? isFavorite,
+    int? itemCount,
+    String? legacyId,
   }) {
     return MemoryCollection(
       id: id ?? this.id,
       name: name ?? this.name,
-      description:
-          description ?? this.description,
-      coverMemoryId:
-          coverMemoryId ?? this.coverMemoryId,
-      createdAt:
-          createdAt ?? this.createdAt,
-      updatedAt:
-          updatedAt ?? DateTime.now(),
-      isFavorite:
-          isFavorite ?? this.isFavorite,
+      description: clearDescription ? null : (description ?? this.description),
+      coverMemoryId: coverMemoryId ?? this.coverMemoryId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? DateTime.now(),
+      isFavorite: isFavorite ?? this.isFavorite,
+      itemCount: itemCount ?? this.itemCount,
+      legacyId: legacyId ?? this.legacyId,
     );
   }
 
@@ -48,39 +52,39 @@ class MemoryCollection {
       'name': name,
       'description': description,
       'coverMemoryId': coverMemoryId,
-      'createdAt':
-          createdAt.toIso8601String(),
-      'updatedAt':
-          updatedAt.toIso8601String(),
+      'createdAt': createdAt.toIso8601String(),
+      'updatedAt': updatedAt.toIso8601String(),
       'isFavorite': isFavorite,
+      'itemCount': itemCount,
+      'legacyId': legacyId,
     };
   }
 
-  factory MemoryCollection.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory MemoryCollection.fromJson(Map<String, dynamic> json) {
     final now = DateTime.now();
+    final id = json['id']?.toString().trim() ?? '';
+    if (id.isEmpty) throw const FormatException('Koleksiyon kimliği eksik.');
+    final rawFavorite = json['isFavorite'] ?? json['is_favorite'];
+    final rawCount = json['itemCount'] ?? json['item_count'] ?? 0;
 
     return MemoryCollection(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      description:
-          json['description'] as String?,
-      coverMemoryId:
-          json['coverMemoryId'] as String?,
+      id: id,
+      name: (json['name'] ?? '').toString(),
+      description: (json['description'] as String?)?.trim().isEmpty == true
+          ? null
+          : json['description'] as String?,
+      coverMemoryId: (json['coverMemoryId'] ?? json['cover_memory_id'])?.toString(),
       createdAt: DateTime.tryParse(
-            json['createdAt'] as String? ??
-                '',
+            (json['createdAt'] ?? json['created_at'] ?? '').toString(),
           ) ??
           now,
       updatedAt: DateTime.tryParse(
-            json['updatedAt'] as String? ??
-                '',
+            (json['updatedAt'] ?? json['updated_at'] ?? '').toString(),
           ) ??
           now,
-      isFavorite:
-          json['isFavorite'] as bool? ??
-              false,
+      isFavorite: rawFavorite == true || rawFavorite == 1 || rawFavorite == '1',
+      itemCount: rawCount is num ? rawCount.toInt() : int.tryParse('$rawCount') ?? 0,
+      legacyId: (json['legacyId'] ?? json['legacy_id'])?.toString(),
     );
   }
 
@@ -89,14 +93,10 @@ class MemoryCollection {
     String? description,
   }) {
     final now = DateTime.now();
-
     return MemoryCollection(
-      id: now
-          .microsecondsSinceEpoch
-          .toString(),
+      id: now.microsecondsSinceEpoch.toString(),
       name: name.trim(),
-      description:
-          description?.trim(),
+      description: description?.trim(),
       createdAt: now,
       updatedAt: now,
     );
