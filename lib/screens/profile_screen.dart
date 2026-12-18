@@ -14,6 +14,7 @@ import '../features/memories/domain/memory_events.dart';
 import '../core/events/app_event.dart';
 import '../core/events/app_event_bus.dart';
 import '../features/progression/domain/progression_preview.dart';
+import '../features/progression/domain/progression_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/identity/domain/identity_repository_contract.dart';
@@ -65,6 +66,7 @@ class ProfileScreen extends StatefulWidget {
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
   final EconomyRepositoryContract economyRepository;
+  final ProgressionRepositoryContract progressionRepository;
 
   const ProfileScreen({
     super.key,
@@ -87,6 +89,7 @@ class ProfileScreen extends StatefulWidget {
     required this.connectRepository,
     required this.worldRepository,
     required this.economyRepository,
+    required this.progressionRepository,
   });
 
   @override
@@ -257,6 +260,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       connectRepository: widget.connectRepository,
       worldRepository: widget.worldRepository,
       economyRepository: widget.economyRepository,
+      progressionRepository: widget.progressionRepository,
       followers: followers,
       followingCount: followingCount,
       onLogout: widget.onLogout,
@@ -286,6 +290,7 @@ class _ProfileExperience extends StatefulWidget {
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
   final EconomyRepositoryContract economyRepository;
+  final ProgressionRepositoryContract progressionRepository;
   final int followers;
   final int followingCount;
   final VoidCallback onLogout;
@@ -310,6 +315,7 @@ class _ProfileExperience extends StatefulWidget {
     required this.connectRepository,
     required this.worldRepository,
     required this.economyRepository,
+    required this.progressionRepository,
     required this.followers,
     required this.followingCount,
     required this.onLogout,
@@ -967,7 +973,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       backgroundColor: _panel,
       builder: (_) => SizedBox(
         height: 560,
-        child: _BadgesTab(repository: widget.socialRepository),
+        child: _BadgesTab(repository: widget.progressionRepository),
       ),
     );
   }
@@ -1454,7 +1460,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           mediaRepository: widget.mediaRepository,
                           onOpenMemory: _showMemory,
                           onOpenMap: widget.onOpenMap,
-                          progressionRepository: widget.socialRepository,
+                          progressionRepository: widget.progressionRepository,
                         ),
                         const SizedBox(height: 20),
                         _SectionHeading(
@@ -1567,7 +1573,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           onTap: _showBadges,
                         ),
                         const SizedBox(height: 11),
-                        _BadgePreview(onTap: _showBadges, repository: widget.socialRepository),
+                        _BadgePreview(onTap: _showBadges, repository: widget.progressionRepository),
                         const SizedBox(height: 18),
                         Align(
                           alignment: Alignment.center,
@@ -3210,7 +3216,7 @@ IconData _progressionBadgeIcon(String id) => switch (id) {
 
 class _BadgePreview extends StatefulWidget {
   final VoidCallback onTap;
-  final SocialRepositoryContract repository;
+  final ProgressionRepositoryContract repository;
 
   const _BadgePreview({
     required this.onTap,
@@ -3241,7 +3247,7 @@ class _BadgePreviewState extends State<_BadgePreview> {
       final result = await widget.repository.getProgression();
       if (!mounted) return;
       setState(() {
-        _summary = ProgressionPreview.fromJson(result);
+        _summary = result;
         _loading = false;
       });
     } catch (_) {
@@ -3687,7 +3693,7 @@ class _BioEditorPageState extends State<_BioEditorPage> {
 }
 
 class _BadgesTab extends StatefulWidget {
-  final SocialRepositoryContract repository;
+  final ProgressionRepositoryContract repository;
 
   const _BadgesTab({required this.repository});
 
@@ -3696,7 +3702,7 @@ class _BadgesTab extends StatefulWidget {
 }
 
 class _BadgesTabState extends State<_BadgesTab> {
-  Map<String, dynamic>? _rank;
+  ProgressionPreview? _rank;
   bool _loading = true;
   String? _error;
 
@@ -3729,23 +3735,14 @@ class _BadgesTabState extends State<_BadgesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final xp = _number(_rank?['xp']);
-    final level = _number(_rank?['level']);
-    final nextXp = _number(_rank?['next_xp']);
-    final rawProgress = _rank?['progress'];
-    final progress = rawProgress is num
-        ? rawProgress.toDouble().clamp(0.0, 1.0)
-        : 0.0;
-    final counts = _rank?['counts'] is Map
-        ? Map<String, dynamic>.from(_rank!['counts'] as Map)
-        : <String, dynamic>{};
-    final badges = _rank?['badges'] is List
-        ? (_rank!['badges'] as List).whereType<Map>().toList()
-        : <Map>[];
-    final earnedBadges = badges.where((badge) => badge['earned'] == true).length;
-    final xpBreakdown = _rank?['xp_breakdown'] is Map
-        ? Map<String, dynamic>.from(_rank!['xp_breakdown'] as Map)
-        : <String, dynamic>{};
+    final xp = _rank?.xp ?? 0;
+    final level = _rank?.level ?? 0;
+    final nextXp = _rank?.nextXp ?? 0;
+    final progress = _rank?.progress ?? 0.0;
+    final counts = _rank?.counts ?? const <String, int>{};
+    final badges = _rank?.badges ?? const <ProgressionBadgePreview>[];
+    final earnedBadges = _rank?.earnedBadges ?? 0;
+    final xpBreakdown = _rank?.xpBreakdown ?? const <String, int>{};
 
     return Material(
       color: _panel,
@@ -3922,16 +3919,13 @@ class _BadgesTabState extends State<_BadgesTab> {
               ),
               itemBuilder: (context, index) {
                 final badge = badges[index];
-                final badgeId = badge['id']?.toString() ?? '';
-                final name = badge['name']?.toString() ?? 'BEN rozeti';
-                final description = badge['description']?.toString() ?? '';
-                final earned = badge['earned'] == true;
-                final current = _number(badge['current']);
-                final target = _number(badge['target']);
-                final rawBadgeProgress = badge['progress'];
-                final badgeProgress = rawBadgeProgress is num
-                    ? rawBadgeProgress.toDouble().clamp(0.0, 1.0)
-                    : (target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0);
+                final badgeId = badge.id;
+                final name = badge.name;
+                final description = badge.description;
+                final earned = badge.earned;
+                final current = badge.current;
+                final target = badge.target;
+                final badgeProgress = badge.progress;
                 return Container(
                   padding: const EdgeInsets.fromLTRB(8, 11, 8, 9),
                   decoration: BoxDecoration(

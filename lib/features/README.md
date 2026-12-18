@@ -20,7 +20,7 @@ Product capabilities live under this directory. A feature may contain:
 | Intelligence | `DiscoverySearchService` | Global discovery combines Social and Memory independently, deduplicates results, excludes the current user/expired memories and preserves partial results when one source fails |
 | Media | `MediaCaptureContract` | Memory creation uses the device capture adapter through app dependencies; backend media visibility is in `backend/modules/media/` |
 | Economy | `EconomyRepositoryContract`, `ApiEconomyRepository` | Coin transfers and live gifts use the existing Economy API routes through the shared app dependency graph |
-| Progression | Profile XP, levels and badges currently presented by Social | `/rank` route is dispatched by the Social backend module |
+| Progression | `ProgressionRepositoryContract`, `ProgressionPreview`, `ApiProgressionRepository` | XP, levels and badge summaries use the dedicated Progression API module; profile and memory tree depend on this boundary |
 
 The current Connect implementation lives under `features/messages/` for compatibility with the existing folder and imports. It is a Connect capability; the directory can be renamed after call sites are migrated safely.
 

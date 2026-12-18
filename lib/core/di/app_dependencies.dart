@@ -9,6 +9,8 @@ import '../../features/memories/domain/memory_repository_contract.dart';
 import '../../features/messages/data/api_connect_repository.dart';
 import '../../features/messages/domain/connect_repository_contract.dart';
 import '../../features/social/data/api_social_repository.dart';
+import '../../features/progression/data/api_progression_repository.dart';
+import '../../features/progression/domain/progression_repository_contract.dart';
 import '../../features/social/domain/social_repository_contract.dart';
 import '../../features/trust/data/api_trust_repository.dart';
 import '../../features/trust/domain/trust_repository_contract.dart';
@@ -39,6 +41,7 @@ final class AppDependencies {
     required this.collections,
     required this.connect,
     required this.social,
+    required this.progression,
     required this.trust,
     required this.economy,
     required this.world,
@@ -62,6 +65,7 @@ final class AppDependencies {
     final collections = ApiCollectionRepository(api);
     final connect = ApiConnectRepository(api);
     final social = ApiSocialRepository(api);
+    final progression = ApiProgressionRepository(api);
     final trust = ApiTrustRepository(api);
     final economy = ApiEconomyRepository(api);
     final world = ApiWorldRepository(api);
@@ -74,6 +78,7 @@ final class AppDependencies {
       collections: collections,
       connect: connect,
       social: social,
+      progression: progression,
       trust: trust,
       economy: economy,
       world: world,
@@ -96,6 +101,7 @@ final class AppDependencies {
   final CollectionRepositoryContract collections;
   final ConnectRepositoryContract connect;
   final SocialRepositoryContract social;
+  final ProgressionRepositoryContract progression;
   final TrustRepositoryContract trust;
   final EconomyRepositoryContract economy;
   final WorldRepositoryContract world;

@@ -20,8 +20,6 @@ abstract interface class SocialRepositoryContract {
     required int bioColor,
   });
 
-  Future<Map<String, dynamic>> getProgression();
-
   Future<List<Map<String, dynamic>>> listClans({
     String query = '',
     String scope = 'all',

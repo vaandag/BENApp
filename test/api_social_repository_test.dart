@@ -112,26 +112,6 @@ void main() {
     }
   });
 
-  test('getProgression maps the current account rank endpoint', () async {
-    final client = MockClient((request) async {
-      expect(request.method, 'GET');
-      expect(request.url.path, '/api/rank');
-      return http.Response(
-        jsonEncode({'xp': 800, 'level': 2, 'badges': []}),
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      );
-    });
-    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
-    try {
-      final rank = await ApiSocialRepository(api).getProgression();
-      expect(rank['xp'], 800);
-      expect(rank['level'], 2);
-    } finally {
-      await api.close();
-    }
-  });
-
   test('comment operations preserve existing routes and payloads', () async {
     final calls = <String>[];
     final client = MockClient((request) async {

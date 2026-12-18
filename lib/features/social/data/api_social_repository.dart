@@ -61,15 +61,6 @@ final class ApiSocialRepository implements SocialRepositoryContract {
   }
 
   @override
-  Future<Map<String, dynamic>> getProgression() async {
-    final result = await _api.get('rank');
-    if (result is! Map) {
-      throw const FormatException('İlerleme bilgisi geçersiz biçimde döndü.');
-    }
-    return Map<String, dynamic>.from(result);
-  }
-
-  @override
   Future<List<Map<String, dynamic>>> listClans({
     String query = '',
     String scope = 'all',

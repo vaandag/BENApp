@@ -979,6 +979,7 @@ class _MainScreenState
       connectRepository: widget.dependencies.connect,
       worldRepository: widget.dependencies.world,
       economyRepository: widget.dependencies.economy,
+      progressionRepository: widget.dependencies.progression,
       onLogout: widget.onLogout,
       onOpenMap: () {
         setState(() {

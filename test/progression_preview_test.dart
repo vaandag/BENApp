@@ -8,6 +8,10 @@ void main() {
         'xp': 533,
         'level': 2,
         'progress': 0.066,
+        'base_xp': 500,
+        'next_xp': 1000,
+        'counts': {'memories': 3, 'stories': 2},
+        'xp_breakdown': {'memories': 300, 'stories': 80},
         'earned_badges': 4,
         'total_badges': 10,
         'badges': [
@@ -24,6 +28,10 @@ void main() {
       expect(preview.earnedBadges, 4);
       expect(preview.totalBadges, 10);
       expect(preview.progress, closeTo(0.066, 0.000001));
+      expect(preview.baseXp, 500);
+      expect(preview.nextXp, 1000);
+      expect(preview.counts['memories'], 3);
+      expect(preview.xpBreakdown['stories'], 80);
       expect(preview.badges.map((badge) => badge.name), [
         'İlk Anı',
         'Anı Avcısı',

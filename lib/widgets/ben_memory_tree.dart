@@ -4,7 +4,7 @@ import '../core/theme/app_tokens.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../features/memories/domain/memory_tree_projection.dart';
 import '../features/progression/domain/progression_preview.dart';
-import '../features/social/domain/social_repository_contract.dart';
+import '../features/progression/domain/progression_repository_contract.dart';
 import '../models/memory.dart';
 import 'ben_cosmic_backdrop.dart';
 
@@ -22,7 +22,7 @@ class BenMemoryTreeSection extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final ValueChanged<Memory> onOpenMemory;
   final VoidCallback onOpenMap;
-  final SocialRepositoryContract progressionRepository;
+  final ProgressionRepositoryContract progressionRepository;
 
   @override
   State<BenMemoryTreeSection> createState() => _BenMemoryTreeSectionState();
@@ -43,7 +43,7 @@ class _BenMemoryTreeSectionState extends State<BenMemoryTreeSection> {
       final payload = await widget.progressionRepository.getProgression();
       if (!mounted) return;
       setState(() {
-        _progression = ProgressionPreview.fromJson(payload);
+        _progression = payload;
         _progressionLoading = false;
       });
     } catch (_) {
