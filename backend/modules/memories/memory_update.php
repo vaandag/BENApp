@@ -58,6 +58,7 @@ function ben_update_memory(PDO $pdo, int $memoryId, int $userId, array $input): 
   } elseif ($privacy !== 'private') {
     ben_trust_moderation_check_text($title, 'memory title');
     ben_trust_moderation_check_text($body, 'memory body');
+    foreach ($tags as $tag) ben_trust_moderation_check_text($tag, 'memory tag');
   }
 
   $textCardStyle = strtolower(trim((string)($input['text_card_style'] ?? ($ownerRow['text_card_style'] ?? 'paper'))));
