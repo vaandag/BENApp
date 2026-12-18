@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -17,20 +19,55 @@ class LiveScreen extends StatefulWidget {
   State<LiveScreen> createState() => _LiveScreenState();
 }
 
-class _LiveScreenState extends State<LiveScreen> {
+class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   ConnectRepositoryContract get _connect => widget.connect;
   bool _loading = true;
+  bool _refreshing = false;
+  bool _isForeground = false;
+  Timer? _pollTimer;
   String? _error;
   List<dynamic> _lives = const [];
 
   @override
   void initState() {
     super.initState();
-    _loadLives();
+    _isForeground = WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_loadLives());
+    _startPolling();
   }
 
-  Future<void> _loadLives() async {
-    if (mounted) {
+  void _startPolling() {
+    _pollTimer?.cancel();
+    if (!_isForeground) {
+      _pollTimer = null;
+      return;
+    }
+    _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted && _isForeground && !_refreshing) {
+        unawaited(_loadLives(silent: true));
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    _isForeground = state == AppLifecycleState.resumed;
+    if (_isForeground) {
+      _startPolling();
+      if (!_refreshing) unawaited(_loadLives(silent: true));
+    } else {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    }
+  }
+
+  Future<void> _loadLives({bool silent = false}) async {
+    if (_refreshing) return;
+    _refreshing = true;
+    if (!silent && mounted) {
       setState(() {
         _loading = true;
         _error = null;
@@ -47,15 +84,25 @@ class _LiveScreenState extends State<LiveScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        // A temporary refresh failure must not blank a previously visible room.
+        if (_lives.isEmpty) _error = error.toString();
         _loading = false;
       });
+    } finally {
+      _refreshing = false;
     }
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _openStudio() async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveStudioScreen(connect: widget.connect, economy: widget.economy)));
-    if (mounted) _loadLives();
+    if (mounted) unawaited(_loadLives(silent: true));
   }
 
   @override
@@ -83,7 +130,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
                 sliver: _loading
                     ? const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())))
-                    : _error != null
+                    : _error != null && _lives.isEmpty
                         ? SliverToBoxAdapter(
                             child: Container(
                               padding: const EdgeInsets.all(24),
