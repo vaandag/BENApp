@@ -1,0 +1,143 @@
+name: Prepare transparent BEN in-app logo
+
+on:
+  push:
+    branches:
+      - ui/ben-design-system-v1
+    paths:
+      - .github/workflows/prepare-transparent-ben-header.yml
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-transparent-logo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Create transparent in-app logo from approved artwork
+        run: |
+          python -m pip install --disable-pip-version-check pillow numpy scipy
+          python - <<'PY'
+          from pathlib import Path
+          import numpy as np
+          from PIL import Image, ImageFilter
+          from scipy import ndimage
+
+          source_path = Path('assets/branding/benapp_icon_approved.png')
+          output_path = Path('assets/branding/benapp_header_mark.png')
+          image = Image.open(source_path).convert('RGB')
+          rgb = np.asarray(image)
+          height, width = rgb.shape[:2]
+
+          # The opaque launcher artwork has a near-black neutral backdrop.
+          # Flood only backdrop regions connected to the outer canvas; the
+          # enclosed black eye/pupil stays opaque as part of the logo.
+          hi = rgb.max(axis=2).astype(np.int16)
+          lo = rgb.min(axis=2).astype(np.int16)
+          saturation = hi - lo
+          backdrop = (hi <= 188) & (saturation <= 92)
+
+          labels, count = ndimage.label(
+              backdrop,
+              structure=np.ones((3, 3), dtype=np.uint8),
+          )
+          border_labels = np.unique(np.concatenate((
+              labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]
+          )))
+          border_labels = border_labels[border_labels != 0]
+          remove = np.isin(labels, border_labels)
+
+          # Also remove the dark interior of the ground target ring. It is
+          # a separate enclosed backdrop pocket; the yellow target ring itself
+          # and the central yellow marker remain untouched.
+          seed_y, seed_x = int(height * 0.80), width // 2
+          interior_label = int(labels[seed_y, seed_x])
+          if interior_label:
+              remove |= labels == interior_label
+
+          alpha_mask = Image.fromarray(
+              (remove.astype(np.uint8) * 255), mode='L'
+          ).filter(ImageFilter.GaussianBlur(radius=1.35))
+          alpha = Image.eval(alpha_mask, lambda value: 255 - value)
+
+          rgba = image.convert('RGBA')
+          rgba.putalpha(alpha)
+
+          alpha_array = np.asarray(alpha)
+          visible = np.argwhere(alpha_array > 8)
+          if visible.size == 0:
+              raise SystemExit('Transparent extraction removed the whole logo.')
+
+          y0, x0 = visible.min(axis=0)
+          y1, x1 = visible.max(axis=0) + 1
+          margin = int(max(y1 - y0, x1 - x0) * 0.055)
+          x0 = max(0, int(x0) - margin)
+          y0 = max(0, int(y0) - margin)
+          x1 = min(width, int(x1) + margin)
+          y1 = min(height, int(y1) + margin)
+          cropped = rgba.crop((x0, y0, x1, y1))
+          cropped.save(output_path, format='PNG', optimize=True)
+
+          check = Image.open(output_path).convert('RGBA')
+          check_alpha = np.asarray(check.getchannel('A'))
+          if check_alpha.min() != 0 or check_alpha.max() < 240:
+              raise SystemExit('Expected both transparent and opaque logo pixels.')
+          if check.width >= width or check.height >= height:
+              raise SystemExit('Transparent logo did not crop its outer square.')
+          print(
+              f'Created {output_path}: {check.width}x{check.height}; '
+              f'transparent={int((check_alpha == 0).sum())}; '
+              f'opaque={int((check_alpha >= 240).sum())}'
+          )
+          PY
+
+      - name: Point in-app marks to transparent artwork
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          widget = Path('lib/widgets/ben_mark.dart')
+          source = widget.read_text()
+          old = "assets/branding/benapp_icon_approved.png"
+          new = "assets/branding/benapp_header_mark.png"
+          if source.count(old) != 1:
+              raise SystemExit('Unexpected BENHeaderLogo asset reference count.')
+          widget.write_text(source.replace(old, new))
+
+          test = Path('test/ben_mark_glyph_test.dart')
+          test_source = test.read_text()
+          if test_source.count(old) != 2:
+              raise SystemExit('Unexpected BEN mark test asset reference count.')
+          test_source = test_source.replace(old, new)
+          test_source = test_source.replace(
+              'all BEN marks use the exact same launcher asset',
+              'all BEN marks use the transparent in-app artwork',
+          )
+          test.write_text(test_source)
+
+          # Launcher configuration intentionally stays on the opaque artwork.
+          launcher = Path('flutter_launcher_icons.yaml').read_text()
+          if launcher.count(old) != 2:
+              raise SystemExit('Launcher icon source changed unexpectedly.')
+          print('In-app marks use transparent PNG; launcher config remains opaque.')
+          PY
+
+      - name: Commit transparent in-app logo
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/branding/benapp_header_mark.png lib/widgets/ben_mark.dart test/ben_mark_glyph_test.dart
+          git commit -m 'Use transparent BEN artwork inside the app'
+          git push origin "HEAD:${GITHUB_REF_NAME}"
