@@ -13,7 +13,7 @@ void main() {
       client: MockClient((_) async => http.Response('{}', 200)),
       baseUrl: 'https://api.example.test/api',
     );
-    ApiClient.token = 'media-test-token';
+    await api.setToken('media-test-token');
     try {
       final request = ApiMediaRepository(api).resolveProtectedMedia(
         'https://untrusted.example/old-prefix/media/photo_123.webp?download=1',
@@ -29,7 +29,7 @@ void main() {
         'Bearer media-test-token',
       );
     } finally {
-      ApiClient.token = null;
+      await api.setToken(null);
       await api.close();
     }
   });
