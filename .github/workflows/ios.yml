@@ -17,6 +17,8 @@ jobs:
   test:
     name: Analyze and test
     runs-on: ubuntu-latest
+    env:
+      BEN_MODERATION_REQUIRED: "0"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
