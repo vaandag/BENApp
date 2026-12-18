@@ -24,6 +24,8 @@ function ben_dispatch_social_routes(
   if ($path === 'users/profile' && $method === 'POST') {
     $uid=ben_require_user_id($pdo); $username=trim((string)($input['username']??'')); $bio=trim((string)($input['bio']??'')); $avatar=trim((string)($input['avatar_url']??'')); $bioFont=trim((string)($input['bio_font']??'default')); $bioColor=(int)($input['bio_color']??12307199);
     if ($uid<=0 || strlen($username)<3) { http_response_code(422); echo json_encode(['ok'=>false,'message'=>'Geçerli kullanıcı adı gerekli.']); exit; }
+    ben_trust_moderation_enforce($username, 'profile username');
+    ben_trust_moderation_enforce($bio, 'profile bio');
     try { $st=$pdo->prepare('UPDATE users SET username=?, bio=?, avatar_url=?, bio_font=?, bio_color=? WHERE id=?'); $st->execute([$username,$bio,$avatar,$bioFont,$bioColor,$uid]); } catch (Throwable $e) { http_response_code(409); echo json_encode(['ok'=>false,'message'=>'Kullanıcı adı kullanılıyor.']); exit; }
     $st=$pdo->prepare('SELECT id,username,email,xp,coins,bio,avatar_url,bio_font,bio_color,created_at FROM users WHERE id=?'); $st->execute([$uid]); echo json_encode(['ok'=>true,'user'=>$st->fetch()]); exit;
   }
@@ -177,6 +179,7 @@ if (preg_match('#^memories/(\d+)/comments$#',$path,$m) && $method==='GET') {
     if ($body === '' || strlen($body) > 5000) {
       ben_error('Yorum 1-5000 karakter arasında olmalı.', 422, 'INVALID_COMMENT');
     }
+    ben_trust_moderation_enforce($body, 'comment');
     $owner = $pdo->prepare('SELECT user_id FROM comments WHERE id=?');
     $owner->execute([$commentId]);
     $ownerId = $owner->fetchColumn();
