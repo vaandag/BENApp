@@ -23,6 +23,25 @@ void main() {
         createdAt: now,
       );
 
+  test('personal memories exclude other and ownerless local records', () {
+    final entries = [
+      memory(id: 'mine', ownerId: 10),
+      memory(id: 'other-account', ownerId: 20),
+      memory(id: 'legacy-unowned'),
+    ];
+
+    final result = LocalMemoryVisibility.ownedByAccount(
+      memories: entries,
+      userId: 10,
+    );
+
+    expect(result.map((item) => item.id), ['mine']);
+    expect(
+      LocalMemoryVisibility.ownedByAccount(memories: entries, userId: null),
+      isEmpty,
+    );
+  });
+
   test('offline feed only exposes non-expired memories owned by active account', () {
     final entries = [
       memory(id: 'mine', ownerId: 10),

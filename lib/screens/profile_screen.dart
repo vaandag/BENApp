@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/memories/domain/local_memory_visibility.dart';
 import '../features/memories/domain/memory_events.dart';
 import '../core/events/app_event.dart';
 import '../core/events/app_event_bus.dart';
@@ -369,11 +370,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     _bioColor = user?.bioColor ?? 0xFFF4F4F4;
   }
 
-  List<Memory> get _personalMemories => widget.memories
-      .where((memory) =>
-          memory.ownerId == null || memory.ownerId == widget.currentUserId)
-      .toList()
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  List<Memory> get _personalMemories =>
+      LocalMemoryVisibility.ownedByAccount(
+        memories: widget.memories,
+        userId: widget.currentUserId,
+      )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   List<Memory> get _pins => _personalMemories.where((memory) {
     if (!memory.hasLocation ||
@@ -383,9 +384,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
         memory.longitude!.abs() > 180) {
       return false;
     }
-    // The profile receives the discover feed too. Keep other people's pins
-    // off this personal map while retaining unsynced local drafts.
-    return memory.ownerId == null || memory.ownerId == widget.currentUserId;
+    // The profile receives the discover feed too. Only account-owned pins
+    // belong on this private map; drafts are saved with their owner ID.
+    return memory.ownerId == widget.currentUserId;
   }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   List<_RouteGroup> get _routes {

@@ -8,19 +8,20 @@ import '../../../models/memory.dart';
 final class LocalMemoryVisibility {
   const LocalMemoryVisibility._();
 
-  static List<Memory> offlineFeed({
+  static List<Memory> ownedByAccount({
     required Iterable<Memory> memories,
     required int? userId,
   }) {
     if (userId == null || userId <= 0) return const <Memory>[];
-
     return memories
-        .where(
-          (memory) =>
-              memory.ownerId == userId &&
-              !memory.isJournalEntry &&
-              !memory.isExpired,
-        )
+        .where((memory) => memory.ownerId == userId)
         .toList(growable: false);
   }
+
+  static List<Memory> offlineFeed({
+    required Iterable<Memory> memories,
+    required int? userId,
+  }) => ownedByAccount(memories: memories, userId: userId)
+      .where((memory) => !memory.isJournalEntry && !memory.isExpired)
+      .toList(growable: false);
 }
