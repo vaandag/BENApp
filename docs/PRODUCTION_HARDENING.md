@@ -64,6 +64,15 @@ On Windows PowerShell, create the Base64 value locally with:
 
 Paste the output directly into the GitHub Actions secret. Do not send keystore files or passwords in chat, issues, or commits. Keep a separate offline backup of the upload keystore and its passwords. Google Play App Signing and the upload key have different roles; follow the Play Console's app-signing setup and retain the original upload key securely.
 
+## User-generated content filtering
+
+The Trust module now applies a shared server-side text pre-filter to public memory text, profile text, comments, direct messages, live/regional chat, clan names/descriptions/messages and clan events/missions. Private Journal entries are excluded from the public-content filter. The filter is configurable through the PHP environment:
+
+- `BEN_MODERATION_REQUIRED=1` in production (the default when unset).
+- `BEN_MODERATION_BLOCKED_TERMS_JSON` containing a JSON array of reviewed words/phrases. Keep the list owned and reviewed by the BEN moderation operator; do not add guesses or unreviewed language lists to source control.
+
+When required moderation is not configured or the JSON is malformed, new/edit user content fails closed with HTTP 503. Local development defaults to `BEN_MODERATION_REQUIRED=0`, and CI sets this explicit test bypass. The text pre-filter is only one safeguard; it does not inspect image/video content or replace report handling, human response targets, published support contact, or an operational appeals process. Those remain App Store UGC release gates.
+
 ## Local verification
 
 Run from the `mobile` project directory:
