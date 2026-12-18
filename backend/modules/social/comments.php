@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../modules/trust/content_filter.php';
+
 /**
  * Toggle a user's like on a comment after re-checking access to both the
  * parent memory and comment author. Comment reactions are account-scoped.
