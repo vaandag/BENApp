@@ -1,12 +1,14 @@
 import '../../../core/network/api_client.dart';
 import '../../../models/memory.dart';
 import '../../../models/memory_collection.dart';
+import '../../memories/data/php_memory_repository.dart';
 import '../domain/collection_repository_contract.dart';
 
 final class ApiCollectionRepository implements CollectionRepositoryContract {
   ApiCollectionRepository(this._api);
 
   final ApiClient _api;
+  late final PhpMemoryRepository _memoryParser = PhpMemoryRepository(_api);
 
   @override
   Future<List<MemoryCollection>> list() async {
@@ -52,6 +54,33 @@ final class ApiCollectionRepository implements CollectionRepositoryContract {
     final id = int.tryParse(collectionId);
     if (id == null || id <= 0) throw ArgumentError('Sunucu koleksiyon kimliği geçersiz.');
     await _api.delete('collections/$id');
+  }
+
+  @override
+  Future<List<Memory>> listMemories({
+    required String collectionId,
+    int limit = 100,
+    int? beforeId,
+  }) async {
+    final id = int.tryParse(collectionId);
+    if (id == null || id <= 0 || limit < 1 || limit > 100 ||
+        (beforeId != null && beforeId <= 0)) {
+      throw ArgumentError('Koleksiyon anı sorgusu geçersiz.');
+    }
+    final response = await _api.get(
+      'collections/$id/memories',
+      query: {
+        'limit': '$limit',
+        if (beforeId != null) 'before_id': '$beforeId',
+      },
+    );
+    if (response is! List) {
+      throw const FormatException('BEN koleksiyon anıları yanıtı geçersiz.');
+    }
+    return response
+        .whereType<Map>()
+        .map(_memoryParser.memoryFromApiJson)
+        .toList(growable: false);
   }
 
   @override

@@ -2,21 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/collections/domain/collection_repository_contract.dart';
+import '../features/memories/domain/memory_repository_contract.dart';
 import '../models/memory_collection.dart';
 import '../services/memory_repository.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/collection_card.dart';
+import 'collection_detail_screen.dart';
 
 class CollectionsScreen extends StatefulWidget {
   final CollectionRepositoryContract? collectionRepository;
-  final MemoryRepository? localMemoryRepository;
+  final MemoryRepositoryContract? memoryRepository;
   final int? userId;
+  final MemoryRepository? localMemoryRepository;
 
   const CollectionsScreen({
     super.key,
     this.collectionRepository,
-    this.localMemoryRepository,
+    this.memoryRepository,
     this.userId,
+    this.localMemoryRepository,
   });
 
   @override
@@ -132,14 +136,16 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     );
   }
 
-  Future<(String, String?)?> _showCollectionDialog() async {
-    final name = TextEditingController();
-    final description = TextEditingController();
+  Future<(String, String?)?> _showCollectionDialog({
+    MemoryCollection? existing,
+  }) async {
+    final name = TextEditingController(text: existing?.name ?? '');
+    final description = TextEditingController(text: existing?.description ?? '');
     try {
       return await showDialog<(String, String?)>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Yeni koleksiyon'),
+          title: Text(existing == null ? 'Yeni koleksiyon' : 'Koleksiyonu düzenle'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -173,7 +179,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
                   (cleanName, cleanDescription.isEmpty ? null : cleanDescription),
                 );
               },
-              child: const Text('Oluştur'),
+              child: Text(existing == null ? 'Oluştur' : 'Kaydet'),
             ),
           ],
         ),
@@ -199,6 +205,61 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     } finally {
       if (mounted) setState(() => _working = false);
     }
+  }
+
+  Future<void> _editCollection(MemoryCollection collection) async {
+    if (_working) return;
+    final result = await _showCollectionDialog(existing: collection);
+    if (result == null) return;
+    setState(() => _working = true);
+    try {
+      await widget.collectionRepository!.update(collection.copyWith(
+        name: result.$1,
+        description: result.$2,
+        clearDescription: result.$2 == null,
+      ));
+      await _load();
+    } catch (_) {
+      _showMessage('Koleksiyon güncellenemedi. Yeniden deneyebilirsin.');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _toggleFavorite(MemoryCollection collection) async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      await widget.collectionRepository!.update(collection.copyWith(
+        isFavorite: !collection.isFavorite,
+      ));
+      await _load();
+    } catch (_) {
+      _showMessage('Koleksiyon tercihi kaydedilemedi.');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _openCollection(MemoryCollection collection) async {
+    final repository = widget.collectionRepository;
+    final memories = widget.memoryRepository;
+    final userId = widget.userId;
+    if (repository == null || memories == null || userId == null || userId <= 0) {
+      _showMessage('Koleksiyon detayları şu anda açılamıyor.');
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CollectionDetailScreen(
+          collection: collection,
+          collectionRepository: repository,
+          memoryRepository: memories,
+          userId: userId,
+        ),
+      ),
+    );
+    await _load();
   }
 
   Future<void> _deleteCollection(MemoryCollection collection) async {
@@ -303,6 +364,9 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
                         final collection = _collections[index];
                         return CollectionCard(
                           collection: collection,
+                          onTap: () => _openCollection(collection),
+                          onEdit: () => _editCollection(collection),
+                          onToggleFavorite: () => _toggleFavorite(collection),
                           onDelete: () => _deleteCollection(collection),
                         );
                       },

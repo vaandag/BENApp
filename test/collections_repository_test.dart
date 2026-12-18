@@ -41,6 +41,52 @@ void main() {
     }
   });
 
+  test('collection detail loads server memories through the canonical PHP mapper', () async {
+    final api = ApiClient(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/collections/19/memories');
+        expect(request.url.queryParameters['limit'], '100');
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 71,
+              'user_id': 5,
+              'username': 'owner',
+              'title': 'Sahil yürüyüşü',
+              'body': 'Gün batımında',
+              'media_type': 'text',
+              'privacy': 'private',
+              'entry_format': 'post',
+              'post_type': 'memory',
+              'created_at': '2026-12-17 18:30:00',
+              'likes_count': 2,
+              'comments_count': 1,
+              'saves_count': 0,
+            }
+          ]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      final rows = await ApiCollectionRepository(api).listMemories(
+        collectionId: '19',
+      );
+      expect(rows, hasLength(1));
+      expect(rows.single.id, '71');
+      expect(rows.single.ownerId, 5);
+      expect(rows.single.title, 'Sahil yürüyüşü');
+      expect(rows.single.text, 'Gün batımında');
+      expect(rows.single.privacy, 'private');
+      expect(rows.single.likesCount, 2);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('legacy import sends only active-account memories and ignores journals', () async {
     Map<String, dynamic>? sent;
     final api = ApiClient(

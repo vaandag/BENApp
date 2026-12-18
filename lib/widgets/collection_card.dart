@@ -6,12 +6,16 @@ import '../models/memory_collection.dart';
 class CollectionCard extends StatelessWidget {
   final MemoryCollection collection;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onToggleFavorite;
   final VoidCallback? onDelete;
 
   const CollectionCard({
     super.key,
     required this.collection,
     this.onTap,
+    this.onEdit,
+    this.onToggleFavorite,
     this.onDelete,
   });
 
@@ -43,7 +47,13 @@ class CollectionCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
                 ),
-                child: const Icon(Icons.folder_rounded, size: 30, color: BenTokens.cyan),
+                child: Icon(
+                  collection.isFavorite
+                      ? Icons.folder_special_rounded
+                      : Icons.folder_rounded,
+                  size: 30,
+                  color: BenTokens.cyan,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -71,7 +81,7 @@ class CollectionCard extends StatelessWidget {
                     ],
                     const SizedBox(height: 7),
                     Text(
-                      '${collection.itemCount} anı',
+                      collection.itemCount.toString() + ' anı',
                       style: const TextStyle(
                         color: BenTokens.cyan,
                         fontSize: 11,
@@ -84,10 +94,45 @@ class CollectionCard extends StatelessWidget {
               PopupMenuButton<String>(
                 tooltip: 'Koleksiyon seçenekleri',
                 onSelected: (value) {
-                  if (value == 'delete') onDelete?.call();
+                  switch (value) {
+                    case 'favorite':
+                      onToggleFavorite?.call();
+                      break;
+                    case 'edit':
+                      onEdit?.call();
+                      break;
+                    case 'delete':
+                      onDelete?.call();
+                      break;
+                  }
                 },
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem<String>(
+                    value: 'favorite',
+                    child: Row(
+                      children: [
+                        Icon(
+                          collection.isFavorite
+                              ? Icons.star_outline_rounded
+                              : Icons.star_rounded,
+                          color: BenTokens.cyan,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(collection.isFavorite ? 'Öne çıkarmayı kaldır' : 'Öne çıkar'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined),
+                        SizedBox(width: 10),
+                        Text('Düzenle'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem<String>(
                     value: 'delete',
                     child: Row(
                       children: [

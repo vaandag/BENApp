@@ -161,6 +161,9 @@ class PhpMemoryRepository
     return _memoryFromJson(row);
   }
 
+  /// Converts an API row with the shared BEN memory serialization rules.
+  Memory memoryFromApiJson(Map row) => _memoryFromJson(row);
+
   @override
   Future<bool> toggleLike(int memoryId) => _toggleReaction(memoryId, 'like');
 

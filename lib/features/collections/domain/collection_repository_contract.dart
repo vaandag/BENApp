@@ -14,6 +14,12 @@ abstract interface class CollectionRepositoryContract {
 
   Future<void> delete(String collectionId);
 
+  Future<List<Memory>> listMemories({
+    required String collectionId,
+    int limit = 100,
+    int? beforeId,
+  });
+
   Future<void> addMemory({
     required String collectionId,
     required String memoryId,

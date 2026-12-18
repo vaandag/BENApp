@@ -217,8 +217,9 @@ class _MainScreenState
       MaterialPageRoute<void>(
         builder: (_) => CollectionsScreen(
           collectionRepository: widget.dependencies.collections,
-          localMemoryRepository: _repository,
+          memoryRepository: widget.dependencies.memories,
           userId: userId,
+          localMemoryRepository: _repository,
         ),
       ),
     );
