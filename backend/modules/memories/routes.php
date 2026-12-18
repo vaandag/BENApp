@@ -206,6 +206,10 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     $lat=$input['lat']??null;
     $lng=$input['lng']??null;
     if($title===''||strlen($title)>160||strlen($body)>10000){ben_error('Anı başlığı veya metni geçersiz.',422,'INVALID_MEMORY');}
+    if ($entryFormat !== 'journal' && $privacy !== 'private') {
+      ben_trust_moderation_enforce($title, 'memory title');
+      ben_trust_moderation_enforce($body, 'memory body');
+    }
     if(!in_array($type,['photo','text','video','music','location'],true)){ben_error('Anı türü geçersiz.',422,'INVALID_MEMORY_TYPE');}
     if(!in_array($privacy,['public','followers','private'],true)){ben_error('Gizlilik seçimi geçersiz.',422,'INVALID_PRIVACY');}
     if(!in_array($postType,['memory','story'],true)){ben_error('Paylaşım türü geçersiz.',422,'INVALID_POST_TYPE');}
