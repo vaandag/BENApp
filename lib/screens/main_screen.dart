@@ -6,6 +6,7 @@ import 'dart:ui';
 import '../core/theme/app_tokens.dart';
 import '../core/di/app_dependencies.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/memories/domain/local_memory_visibility.dart';
 import '../features/messages/presentation/messages_screen.dart';
 import '../features/messages/domain/notification_destination.dart';
 
@@ -396,7 +397,10 @@ class _MainScreenState
       final local = await _repository.getAll();
       if (!mounted) return;
       setState(() {
-        _memories = local.where((m) => !m.isExpired && !m.isJournalEntry).toList();
+        _memories = LocalMemoryVisibility.offlineFeed(
+          memories: local,
+          userId: _activeUserId,
+        );
         _connectionMemories = const [];
         _loadingMemories = false;
       });
@@ -451,7 +455,10 @@ class _MainScreenState
       final local = await _repository.getAll();
       if (mounted) {
         setState(() {
-          _memories = local.where((m) => !m.isExpired && !m.isJournalEntry).toList();
+          _memories = LocalMemoryVisibility.offlineFeed(
+            memories: local,
+            userId: _activeUserId,
+          );
         });
         unawaited(_syncPendingMemories());
       }
