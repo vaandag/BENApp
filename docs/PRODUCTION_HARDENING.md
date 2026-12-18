@@ -43,6 +43,27 @@ The Android release build no longer uses the debug signing key. Create a private
 
 Do not share the keystore or its passwords. Release build tasks intentionally stop until a complete signing configuration is present. Debug builds remain unaffected.
 
+## Google Play signed App Bundle workflow
+
+Run **BENApp Google Play Store Bundle** manually from the `ui/ben-design-system-v1` branch after the quality gate is green. The workflow runs PHP syntax/backend tests, Flutter Analyze and Flutter tests, then builds and verifies a signed release `.aab`. It does not upload to Play Console; download the `BENApp-Android-Play-AAB` artifact and complete the Play Console review/submission steps there.
+
+Configure these repository Actions secrets before running the build:
+
+- `BEN_ANDROID_KEYSTORE_BASE64` — the upload keystore file encoded as one Base64 value.
+- `BEN_ANDROID_STORE_PASSWORD` — keystore password.
+- `BEN_ANDROID_KEY_PASSWORD` — upload-key password.
+- `BEN_ANDROID_KEY_ALIAS` — upload-key alias.
+- `BEN_API_URL` — optional override for the production HTTPS API root; otherwise the workflow uses the current `https://api.bicanem.store/api` default.
+- `BEN_MAPTILER_KEY` — optional MapTiler key when that provider is enabled.
+
+On Windows PowerShell, create the Base64 value locally with:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("android\upload-keystore.jks"))
+```
+
+Paste the output directly into the GitHub Actions secret. Do not send keystore files or passwords in chat, issues, or commits. Keep a separate offline backup of the upload keystore and its passwords. Google Play App Signing and the upload key have different roles; follow the Play Console's app-signing setup and retain the original upload key securely.
+
 ## Local verification
 
 Run from the `mobile` project directory:
