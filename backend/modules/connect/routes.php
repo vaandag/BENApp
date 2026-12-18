@@ -85,6 +85,7 @@ if ($path === 'messages/conversations' && $method === 'GET') {
     $uid=ben_require_user_id($pdo);
     $body=trim((string)($input['body']??''));
     if($body===''||strlen($body)>5000){ben_error('Mesaj 1-5000 karakter arasında olmalı.',422,'INVALID_MESSAGE');}
+    ben_trust_moderation_enforce($body, 'direct message');
     $s=$pdo->prepare('UPDATE messages SET body=?,edited_at=CURRENT_TIMESTAMP WHERE id=? AND sender_id=? AND deleted_at IS NULL');
     $s->execute([$body,(int)$m[1],$uid]);
     if($s->rowCount()===0){ben_error('Mesaj bulunamadı veya düzenleme yetkin yok.',404,'MESSAGE_NOT_FOUND');}
@@ -205,7 +206,13 @@ if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     $liveId = (int)$m[1];
     ben_enforce_rate_limit($pdo, 'live-chat-user:'.$uid, 180, 3600);
-    $message = ben_create_live_chat_message($pdo, $liveId, $uid, (string)($input['body'] ?? ''));
+    try {
+      $message = ben_create_live_chat_message($pdo, $liveId, $uid, (string)($input['body'] ?? ''));
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error($error->getMessage(), $status, $status === 403 ? 'LIVE_CHAT_FORBIDDEN' : 'INVALID_LIVE_CHAT');
+    }
     ben_json(['ok'=>true,'message'=>$message]);
   }
 
@@ -222,6 +229,8 @@ if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
     if (!$check->fetchColumn()) { http_response_code(401); echo json_encode(['ok'=>false,'message'=>'Kullanıcı bulunamadı.']); exit; }
     $hostPeer=trim((string)($input['host_peer_id']??''));
     if ($hostPeer==='' || strlen($hostPeer)>100) { http_response_code(422); echo json_encode(['ok'=>false,'message'=>'Canlı yayın oturumu oluşturulamadı.']); exit; }
+    ben_trust_moderation_enforce((string)($input['title']??'BEN CANLI'), 'live title');
+    ben_trust_moderation_enforce((string)($input['place']??''), 'live place');
     $pdo->prepare("UPDATE lives SET status='ended' WHERE user_id=? AND status='live'")->execute([$uid]);
     $s=$pdo->prepare('INSERT INTO lives(user_id,title,place,status,host_peer_id) VALUES(?,?,?,?,?)');
     $s->execute([$uid,(string)($input['title']??'BEN CANLI'),(string)($input['place']??''),'live',$hostPeer]);
@@ -342,7 +351,16 @@ function ben_dispatch_connect_aux_routes(
   array $query
 ): void {
 if ($path === 'regional/messages' && $method === 'GET') { $viewer=ben_require_user_id($pdo); $rid=(int)($query['room_id']??0); $q=$pdo->prepare('SELECT rm.*,u.username,u.avatar_url FROM regional_messages rm LEFT JOIN users u ON u.id=rm.user_id WHERE rm.room_id=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=rm.user_id) OR (b.blocker_id=rm.user_id AND b.blocked_id=?)) ORDER BY rm.id DESC LIMIT 100');$q->execute([$rid,$viewer,$viewer]);echo json_encode(array_reverse($q->fetchAll()));exit; }
-  if ($path === 'regional/messages' && $method === 'POST') { $rid=(int)($input['room_id']??0);$uid=ben_require_user_id($pdo);$body=trim((string)($input['body']??''));if($rid<=0||$uid<=0||$body===''){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Geçerli oda ve mesaj gerekli.']);exit;}$q=$pdo->prepare('INSERT INTO regional_messages(room_id,user_id,body) VALUES(?,?,?)');$q->execute([$rid,$uid,$body]);echo json_encode(['ok'=>true,'id'=>$pdo->lastInsertId()]);exit; }
+  if ($path === 'regional/messages' && $method === 'POST') {
+    $rid = (int)($input['room_id'] ?? 0);
+    $uid = ben_require_user_id($pdo);
+    $body = trim((string)($input['body'] ?? ''));
+    if ($rid <= 0 || $body === '') ben_error('Geçerli oda ve mesaj gerekli.', 422, 'INVALID_REGIONAL_MESSAGE');
+    ben_trust_moderation_enforce($body, 'regional chat');
+    $insert = $pdo->prepare('INSERT INTO regional_messages(room_id,user_id,body) VALUES(?,?,?)');
+    $insert->execute([$rid, $uid, $body]);
+    ben_json(['ok' => true, 'id' => (int)$pdo->lastInsertId()]);
+  }
 
 if ($path === 'live/ice-servers' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
