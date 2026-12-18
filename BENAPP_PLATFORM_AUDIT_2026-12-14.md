@@ -78,9 +78,9 @@ Denetim başlangıç commit'i \`f755185\` için GitHub Actions Quality Gate çal
 
 ## 4. Önemli tutarlılık ve kullanılabilirlik bulguları
 
-### P1 — Tema seçimi ile gerçek tasarım davranışı aynı değil
+### Çözüldü — Tema seçimi ve tek tasarım sistemi
 
-Ayarlar ekranında Açık tema, Koyu tema ve Sistem seçenekleri gösteriliyor; ancak \`AppTheme.light()\` de \`Brightness.dark\` üretiyor. Yani “Açık tema” gerçek bir açık tema sağlamıyor. Uygulamanın mevcut ürün dili tek ve koyu/turkuaz bir tasarım sistemi üzerine kuruluysa bu seçimler gizlenmeli veya açık tema bütün ekranlarda gerçekten uygulanmalıdır. Kısmi tema değişimi yeni görsel tutarsızlık yaratacağından ayrı bir tasarım kararı ve ekran kabul testi gerektirir.
+18 Aralık 2026 kontrolünde Ayarlar ekranında gerçekte bulunmayan Açık/Koyu/Sistem seçenekleri kaldırılmış; tek koyu/turkuaz BEN görünümü korunmuştur. AppTheme.light() ve AppTheme.dark() aynı koyu tasarım sistemini döndürmektedir. Eski denetimdeki “Açık tema seçeneği yanlış davranıyor” bulgusu artık güncel değildir. Bu ürün yönü korunacak; tam açık tema ayrı ve kapsamlı bir çalışma olmadan seçenek olarak sunulmayacaktır.
 
 ### P1 — Üretim backend dağıtımı CI'dan bağımsız
 
@@ -95,9 +95,9 @@ Kaynakta WebRTC ve ICE yapılandırması bulunur. TURN adresleri ve paylaşılan
 
 Canlı sohbet API'si kullanıcı başına saatte 900 okuma ile sınırlandırılmışken istemci eski durumda her 2 saniyede bir sorgu yapıyordu (yaklaşık 1.800 okuma/saat). Bu, tek bir açık yayında bile yaklaşık yarım saat sonra 429 yanıtlarına yol açabilirdi. İstemci sorgusu 6 saniyeye (yaklaşık 600/saat) indirildi; 429 durumunda 20 saniyelik geçici geri çekilme uygulanıyor. Bu davranış `LiveChatPollingPolicy` testleriyle sabitlendi.
 
-### P2 — Tema sistemi kararının netleştirilmesi
+### P2 — Koyu/turkuaz tema tutarlılığı
 
-BEN'in harita, profil ve ana akışta aynı koyu/turkuaz görsel dilini sürdürmesi mevcut ürün yönüyle uyumludur. Bu nedenle açık tema ya bütün uygulamada eksiksiz uygulanmalı ya da gerçek bir özellik olana kadar ayarlardaki seçenek olarak sunulmamalıdır.
+Tek tema tercihi netleştirildi. Kalan görsel iş, farklı ekran ve gerçek cihaz boyutlarında aynı renk/typography/component kurallarının bozulmadığını doğrulamaktır; yeni bir tema seçici eklenmemelidir.
 
 ### P2 — Dünya/ülke/şehir/mekân seviyeleri veri sağlayıcısına bağlı
 
@@ -122,7 +122,33 @@ Klavye/ekran okuyucu, metin büyütme, kontrast, büyük dokunma hedefi ve harit
 
 Kalan iş: her gerçek bildirim üreticisi → API feed → bildirim listesi → hedef ekran akışını iki hesapla uçtan uca çalıştırmak. Bu denetimde gerçek push teslimi veya fiziksel cihaz navigasyonu test edilmedi.
 
-## 5. Yayın öncesi kabul listesi
+## 5. Mağaza yayın durumu — 18 Aralık 2026
+
+Bu bölüm kaynak kodu ve CI yapılandırmasının denetimidir; mağaza hesaplarında gönderim yapıldığı veya imzalı paket alındığı anlamına gelmez.
+
+| Alan | Şu an doğrulanan durum | Kalan yayın işi |
+|---|---|---|
+| Android uygulama kimliği | com.ben.app | Play Console kaydıyla aynı olduğunun hesabında teyidi |
+| Android hedef API | targetSdk = 36 | Mağaza yüklemesi öncesi son politika kontrolü |
+| Android mağaza paketi | İmzalı Google Play AAB iş akışı eklendi: .github/workflows/android-store-release.yml | Keystore ve dört Actions secret girilmeli; iş akışı varsayılan main dalına alındıktan sonra çalıştırılmalı; AAB Play Console'a gönderilmeli |
+| iOS Bundle ID | Hâlâ com.example.mobile | Apple Developer hesabında rezerve edilen BEN Bundle ID ile değiştirme |
+| iOS paketi | Mevcut iş akışı imzasız SideStore IPA üretir | Apple Distribution sertifikası, provisioning profile, Team ID/App Store Connect bağlantısı ve imzalı App Store arşivi |
+| Gizlilik ve koşullar | Her iki HTML belge de placeholder içeren yayın öncesi taslak | Gerçek veri sorumlusu, destek, alt işleyen/ülke, saklama ve silme bilgileri; hukuki inceleme; herkese açık HTTPS URL |
+| Bildirim teslimi | Uygulama içi bildirim listesi ve foreground polling mevcut | APNs/FCM uzaktan bildirim henüz bağlı değil; ilk sürüm kapsamı ve kullanıcıya açıklaması kararlaştırılmalı |
+| Canlı yayın | WebRTC/ICE kodu ve TURN credential üretimi testli | Gerçek TURN servisi/env ayarları ve iki farklı ağda cihaz testi |
+| Parola kurtarma | Resend entegrasyonu kodda | BEN_RESEND_API_KEY, doğrulanmış BEN_MAIL_FROM ve gerçek e-posta kabul testi |
+| Backend üretim operasyonu | Yerel geliştirme/test ve migrasyon kodu mevcut | Üretim sunucusunda deploy, erişim/izinler, yedekleme, geri yükleme ve izleme kanıtı |
+| Gerçek cihaz kabulü | Bazı iPhone etkileşimleri kullanıcı tarafından daha önce doğrulandı | Güncel sürümle iPhone + Android tam kritik akış/regresyon turu |
+
+### 5.1 Güncel mağaza paketi hattı
+
+- Google Play iş akışı kaynak dalına eklendi; kalite aşamasında PHP sözdizimi ve tüm backend/tests/*_test.php dosyaları, Flutter Analyze ve Flutter testleri çalıştırılır.
+- Son kalite çalışması [GitHub Actions 50376899136](https://github.com/vaandag/BENApp/actions/runs/50376899136) başarılıdır.
+- Build aşaması özel upload keystore ile release AAB üretir ve imzayı doğrular. Bu workflow bu denetimde henüz imzalı AAB üretmedi; gerekli Actions secret'ları henüz doğrulanmadı.
+- GitHub, manuel workflow_dispatch iş akışını varsayılan dalda görünür/çalıştırılabilir kılar. Dosya feature branch'te bulunduğu için varsayılan dala alınmadan GitHub Actions arayüzünden başlatılamaz.
+- Geliştirme dalı ile main arasında büyük bir tarih farkı vardır. Mevcut karşılaştırma ui/ben-design-system-v1 dalını 1.292 commit önde ve 2 commit geride gösteriyor. Bu nedenle bu denetim sırasında main üzerine otomatik merge veya force update yapılmamıştır. Önce karşılaştırma/review ve açık merge kararı gerekir.
+
+## 6. Yayın öncesi kabul listesi
 
 - [ ] iOS ve Android'de kayıt, giriş, oturum geri yükleme, parola kurtarma ve hesap silme
 - [ ] Fotoğraf/video/müzik seçme, yükleme, tekrar deneme ve oynatma
@@ -135,7 +161,7 @@ Kalan iş: her gerçek bildirim üreticisi → API feed → bildirim listesi →
 - [ ] Üretim API dağıtımı, veritabanı yedeği ve geri alma senaryosu
 - [ ] App Store/Google Play imza, gizlilik beyanı, izin metinleri, mağaza görselleri ve yayın yapılandırması
 
-## 6. Korunacak ürün kararları
+## 7. Korunacak ürün kararları
 
 - Ana navigasyon: **BEN | Harita | + | Mesajlar | Profil**
 - 3D MapLibre ana haritası korunur; 2D harita ile değiştirilmez.
@@ -145,9 +171,9 @@ Kalan iş: her gerçek bildirim üreticisi → API feed → bildirim listesi →
 - Koyu/turkuaz BEN kimliği, harita pinleri, kümeler ve alt menü korunur.
 - Üretim sunucusunda doğrulanmamış özellik çalışıyor olarak işaretlenmez.
 
-## 7. Önerilen geliştirme sırası
+## 8. Önerilen geliştirme sırası
 
-1. Koyu BEN görünümünü tek ve tutarlı tema olarak koru; tam açık tema ayrı bir tasarım projesi olarak ele alınmalı.
+1. Tek koyu/turkuaz BEN görünümünü koru; tasarım tutarlılığını cihazlarda doğrula.
 2. Erişilebilirlik etiketlerini ana ekranın dışındaki tüm özel kartlara, menülere ve harita kontrollerine genişlet.
 3. Bildirim kaynaklarını iki gerçek hesapla uçtan uca hedef ekranlara bağlayıp cihaz kabul testlerini tamamla.
 4. Haritada ülke sınırları/merkezleri, şehir bounds ve yer/anı kümesi sıralamasını veri sağlayıcısının gerçek kapsamına göre iyileştir.
