@@ -3,7 +3,7 @@ import 'package:benapp/models/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final now = DateTime(2026, 12, 18, 12);
+  final now = DateTime.now();
 
   Memory memory({
     required String id,
