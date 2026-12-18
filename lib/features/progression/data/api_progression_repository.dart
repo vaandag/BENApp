@@ -10,7 +10,10 @@ final class ApiProgressionRepository implements ProgressionRepositoryContract {
   @override
   Future<ProgressionPreview> getProgression() async {
     final result = await _api.get('rank');
-    if (result is! Map) {
+    if (result is! Map ||
+        result['xp'] is! num ||
+        result['level'] is! num ||
+        result['badges'] is! List) {
       throw const FormatException('BEN ilerleme özeti geçersiz.');
     }
     return ProgressionPreview.fromJson(Map<String, dynamic>.from(result));
