@@ -259,7 +259,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           collectionRepository: repository,
           memoryRepository: memories,
           userId: userId,
-          onOpenMemory: widget.onOpenMemory ?? (_) {},
+          onOpenMemory: widget.onOpenMemory ?? (_) async {},
         ),
       ),
     );
