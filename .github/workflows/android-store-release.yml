@@ -132,7 +132,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Eq 'applicationId = "com\.ben\.app"' android/app/build.gradle.kts || {
+          grep -Fq 'applicationId = "com.ben.app"' android/app/build.gradle.kts || {
             echo "::error::Unexpected Android applicationId. Review the Play Console app identity before release."
             exit 1
           }
@@ -176,7 +176,7 @@ jobs:
             printf 'storePassword=%s\n' "$STORE_PASSWORD"
             printf 'keyPassword=%s\n' "$KEY_PASSWORD"
             printf 'keyAlias=%s\n' "$KEY_ALIAS"
-            printf 'storeFile=upload-keystore.jks\n'
+            printf 'storeFile=%s\\n' "$GITHUB_WORKSPACE/android/upload-keystore.jks"
           } > android/key.properties
           chmod 600 android/key.properties
 
