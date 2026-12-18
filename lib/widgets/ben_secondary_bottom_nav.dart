@@ -212,7 +212,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
                   _item(context, BENNavIconType.ben, 'BEN', 0, selectedTab),
                   _item(context, BENNavIconType.map, 'Harita', 1, selectedTab),
                   _createItem(context),
-                  const Expanded(child: SizedBox.shrink()),
+                  _item(context, BENNavIconType.messages, 'Mesajlar', 3, selectedTab),
                   _item(context, BENNavIconType.profile, 'Profil', 4, selectedTab),
                 ],
               ),

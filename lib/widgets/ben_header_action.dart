@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 import 'ben_social_icons.dart';
 
-enum BenHeaderActionType { notifications, messages, search, more }
+enum BenHeaderActionType { notifications, search, more }
 
 class BenHeaderAction extends StatelessWidget {
   final BenHeaderActionType type;
@@ -17,7 +17,6 @@ class BenHeaderAction extends StatelessWidget {
 
   String get _tooltip => switch (type) {
         BenHeaderActionType.notifications => 'Bildirimler',
-        BenHeaderActionType.messages => 'Mesajlar',
         BenHeaderActionType.search => 'Ara',
         BenHeaderActionType.more => 'Daha fazla',
       };
@@ -32,11 +31,6 @@ class BenHeaderAction extends StatelessWidget {
             size: 22,
             color: BenTokens.white,
             accentColor: BenTokens.cyanBright,
-          ),
-        BenHeaderActionType.messages => const Icon(
-            Icons.forum_outlined,
-            size: 21,
-            color: BenTokens.cyanBright,
           ),
         BenHeaderActionType.more => const Icon(
             Icons.more_horiz_rounded,

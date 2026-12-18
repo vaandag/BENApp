@@ -200,17 +200,6 @@ class _MainScreenState
     }
   }
 
-  void _openMessages() {
-    if (!mounted) return;
-    if (_mapSearchActive) _closeMapPlaceSearch();
-    setState(() {
-      _selectedIndex = 3;
-      _mapSearchActive = false;
-    });
-    BENNavigationBridge.select(3);
-    unawaited(_loadUnreadMessages());
-  }
-
   Future<void> _openNotifications() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -1080,7 +1069,11 @@ class _MainScreenState
                     1,
                   ),
                   _createNavigationItem(),
-                  const Expanded(child: SizedBox.shrink()),
+                  _navigationItem(
+                    BENNavIconType.messages,
+                    'Mesajlar',
+                    3,
+                  ),
                   _navigationItem(
                     BENNavIconType.profile,
                     'Profil',
@@ -1217,7 +1210,6 @@ class _MainScreenState
     final dark = Theme.of(context).brightness == Brightness.dark;
     final showSearch = _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
     final showNotifications = _selectedIndex == 0;
-    final showMessages = _selectedIndex == 1;
     final showMenu = _selectedIndex == 4;
 
     if (_selectedIndex == 0) {
@@ -1242,7 +1234,6 @@ class _MainScreenState
               const SizedBox(width: 4),
               _liveFeedAction(),
               _topAction(BenHeaderActionType.search, () => _showGlobalSearch(context)),
-              _topAction(BenHeaderActionType.messages, _openMessages),
               _topAction(BenHeaderActionType.notifications, _openNotifications),
             ],
           ),
@@ -1335,9 +1326,7 @@ class _MainScreenState
                           ? _openMapPlaceSearch
                           : () => _showGlobalSearch(context),
                     ),
-                  if (showMessages)
-                    _topAction(BenHeaderActionType.messages, _openMessages),
-                  if (showMenu)
+                        if (showMenu)
                     _topAction(BenHeaderActionType.more, () => _showGlobalMenu(context)),
                 ],
               ],
@@ -1499,6 +1488,10 @@ class _MainScreenState
 
   Widget _navigationItem(BENNavIconType type, String label, int index) {
     final selected = _selectedIndex == index;
+    final unreadMessages = type == BENNavIconType.messages ? _unreadMessages : 0;
+    final semanticsLabel = unreadMessages > 0
+        ? '$label, $unreadMessages okunmamış mesaj'
+        : label;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final selectedColor = BenTokens.cyan;
     final mutedColor = dark
@@ -1511,6 +1504,7 @@ class _MainScreenState
         return;
       }
       if (_selectedIndex == index || !mounted) return;
+      if (index == 3) unawaited(_loadUnreadMessages());
       if (index != 1 && _mapSearchActive) _closeMapPlaceSearch();
       setState(() {
         if (index != 1) _mapSearchActive = false;
@@ -1524,7 +1518,7 @@ class _MainScreenState
       child: Semantics(
         button: true,
         selected: selected,
-        label: label,
+        label: semanticsLabel,
         hint: selected ? 'Seçili sekme.' : '$label sekmesini açar.',
         onTap: activate,
         child: ExcludeSemantics(
@@ -1554,12 +1548,50 @@ class _MainScreenState
                             ),
                           )
                         : null,
-                    child: Center(
-                      child: BENNavIcon(
-                        type: type,
-                        selected: selected,
-                        size: 24,
-                      ),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Center(
+                          child: BENNavIcon(
+                            type: type,
+                            selected: selected,
+                            size: 24,
+                          ),
+                        ),
+                        if (unreadMessages > 0)
+                          Positioned(
+                            right: -5,
+                            top: -4,
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 15,
+                                minHeight: 15,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: BenTokens.danger,
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: BenTokens.night,
+                                  width: 1.2,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                unreadMessages > 99 ? '99+' : '$unreadMessages',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 8,
+                                  height: 1,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 3),
