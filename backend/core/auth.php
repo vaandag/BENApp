@@ -17,6 +17,12 @@ function ben_session_token_digest(string $token): string {
   return hash('sha256', $token);
 }
 
+/** Count UTF-8 characters while respecting bcrypt's 72-byte input ceiling. */
+function ben_password_meets_policy(string $password): bool {
+  $characters = preg_match_all('/./us', $password);
+  return $characters !== false && $characters >= 8 && strlen($password) <= 72;
+}
+
 /**
  * Resolve a session using its digest first. A still-valid legacy plaintext
  * token is migrated in place after it has been authenticated.

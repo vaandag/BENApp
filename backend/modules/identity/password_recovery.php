@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../core/auth.php';
+
 /**
  * Password recovery uses short-lived one-time codes. Only password hashes are
  * persisted; the clear code is sent once through the configured mail provider.
@@ -108,8 +110,8 @@ function ben_complete_password_recovery(PDO $pdo, string $email, string $code, s
   if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^\d{8}$/D', $code)) {
     throw new DomainException('Kod hatalı veya süresi dolmuş.', 422);
   }
-  if (strlen($newPassword) < 8 || strlen($newPassword) > 72) {
-    throw new DomainException('Yeni şifre 8-72 karakter arasında olmalı.', 422);
+  if (!ben_password_meets_policy($newPassword)) {
+    throw new DomainException('Yeni şifre en az 8 karakter olmalı ve 72 baytı geçmemeli.', 422);
   }
 
   $pdo->beginTransaction();

@@ -56,6 +56,8 @@ jobs:
         run: php backend/tests/trust_content_filter_test.php
       - name: PHP password change
         run: php backend/tests/password_change_test.php
+      - name: PHP password policy
+        run: php backend/tests/password_policy_test.php
       - name: PHP session token security
         run: php backend/tests/session_token_security_test.php
       - name: PHP password recovery

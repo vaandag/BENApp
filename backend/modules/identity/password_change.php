@@ -20,8 +20,8 @@ function ben_change_account_password(
   if ($currentPassword === '') {
     throw new DomainException('Mevcut şifreni girmelisin.', 422);
   }
-  if (strlen($newPassword) < 8 || strlen($newPassword) > 72) {
-    throw new DomainException('Yeni şifre 8-72 karakter arasında olmalı.', 422);
+  if (!ben_password_meets_policy($newPassword)) {
+    throw new DomainException('Yeni şifre en az 8 karakter olmalı ve 72 baytı geçmemeli.', 422);
   }
 
   if (ben_session_user_id($pdo, $currentSessionToken) !== $userId) {

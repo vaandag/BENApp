@@ -199,7 +199,7 @@ if ($path === 'auth/register' && $method === 'POST') {
     }
     if (strlen($username) < 3) { http_response_code(422); echo json_encode(['ok'=>false,'message'=>'Kullanıcı adı en az 3 karakter olmalı.']); exit; }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { http_response_code(422); echo json_encode(['ok'=>false,'message'=>'Geçerli bir e-posta gir.']); exit; }
-    if (strlen($password) < 6) { http_response_code(422); echo json_encode(['ok'=>false,'message'=>'Şifre en az 6 karakter olmalı.']); exit; }
+    if (!ben_password_meets_policy($password)) { http_response_code(422); echo json_encode(['ok'=>false,'message'=>'Şifre en az 8 karakter olmalı ve 72 baytı geçmemeli.']); exit; }
     $check=$pdo->prepare('SELECT id FROM users WHERE email=? OR username=?'); $check->execute([$email,$username]);
     if ($check->fetchColumn()) { http_response_code(409); echo json_encode(['ok'=>false,'message'=>'E-posta veya kullanıcı adı zaten kayıtlı.']); exit; }
     $s=$pdo->prepare('INSERT INTO users(username,email,password_hash) VALUES(?,?,?)'); $s->execute([$username,$email,password_hash($password,PASSWORD_DEFAULT)]);
