@@ -199,6 +199,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
       $tag=trim(preg_replace('/^#+/u','',$rawTag)??'');
       if($tag==='')continue;
       if(!preg_match('/^[\p{L}\p{N}_-]{1,32}$/u',$tag)){ben_error('Etiketler 1-32 karakter olmalı.',422,'INVALID_MEMORY_TAGS');}
+      if ($entryFormat !== 'journal' && $privacy !== 'private') ben_trust_moderation_enforce($tag, 'memory tag');
       $normalized=function_exists('mb_strtolower')?mb_strtolower($tag,'UTF-8'):strtolower($tag);
       if(isset($seenTags[$normalized]))continue;
       $seenTags[$normalized]=true;$tags[]=$normalized;
