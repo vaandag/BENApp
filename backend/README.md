@@ -63,6 +63,14 @@ and block visibility rules as the feed endpoint and is used to resolve memory
 deep links when the memory is not already loaded in the current feed.
 
 
+Before opening production traffic, run the one-time bulk migration from the backend root:
+
+```bash
+php backend/tools/migrate_session_tokens.php
+```
+
+The command processes sessions in bounded batches and can be re-run safely. Active legacy sessions are also upgraded automatically on first use.
+
 ## Password recovery email
 
 The Identity module sends an 8-digit one-time recovery code through Resend. Codes expire after 15 minutes, allow at most five incorrect attempts and are rate-limited by both IP and email. A successful recovery updates the password and revokes all active sessions.

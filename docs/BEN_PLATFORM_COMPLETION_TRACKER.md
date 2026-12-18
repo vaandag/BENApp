@@ -68,3 +68,11 @@ This is the working source of truth for implementation and verification. It sepa
 ## Completion rule
 
 A module is complete only after its domain rules, API persistence, navigation, loading/error/empty states, automated tests, and iOS/Android real-device behavior have been checked. Build packaging and Runflow execution are tracked separately.
+
+
+## Session and password security hardening
+
+- New bearer sessions are stored as prefixed SHA-256 digests, never as raw bearer values.
+- Existing sessions upgrade on first successful use; run `php backend/tools/migrate_session_tokens.php` after deployment to migrate inactive legacy rows in safe batches.
+- Registration, password change and password recovery share one minimum-eight-Unicode-character policy and a 72-byte bcrypt ceiling. Login remains backward compatible with older passwords.
+- Dedicated backend tests cover legacy upgrade, bulk migration, digest-backed sessions, expiry/revocation and password-policy boundaries.

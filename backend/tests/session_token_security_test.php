@@ -28,13 +28,32 @@ session_expect(
 );
 $legacyStored = (string)$pdo->query('SELECT token FROM sessions')->fetchColumn();
 session_expect(
-  hash_equals(hash('sha256', $legacyToken), $legacyStored),
+  hash_equals(ben_session_token_digest($legacyToken), $legacyStored),
   'The legacy session token must be replaced by its SHA-256 digest.'
 );
 session_expect(
   !hash_equals($legacyToken, $legacyStored),
   'The original bearer token must not remain in the database.'
 );
+
+// A bounded deployment migration also upgrades sessions whose users have not
+// returned since the new code was deployed.
+$bulkLegacyTokens = [bin2hex(random_bytes(32)), bin2hex(random_bytes(32))];
+$insertLegacy = $pdo->prepare(
+  "INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+1 day'))"
+);
+foreach ($bulkLegacyTokens as $legacy) $insertLegacy->execute([$legacy, 1]);
+session_expect(
+  ben_migrate_legacy_session_token_batch($pdo, 10) === 2,
+  'The deployment migration should process all remaining legacy rows in its batch.'
+);
+foreach ($bulkLegacyTokens as $legacy) {
+  $lookup = $pdo->prepare('SELECT 1 FROM sessions WHERE token=?');
+  $lookup->execute([$legacy]);
+  session_expect(!$lookup->fetchColumn(), 'A bulk-migrated plaintext token must not remain stored.');
+  $lookup->execute([ben_session_token_digest($legacy)]);
+  session_expect((bool)$lookup->fetchColumn(), 'The bulk-migrated digest must remain active.');
+}
 
 // Newly issued sessions return the bearer token only to the caller.
 $newToken = ben_create_session($pdo, 1);

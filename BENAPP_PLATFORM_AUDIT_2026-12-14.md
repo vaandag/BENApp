@@ -197,3 +197,11 @@ Bu bölüm kaynak kodu ve CI yapılandırmasının denetimidir; mağaza hesaplar
 5. Canlı yayın ve medya için iki cihazlı iOS/Android kabul testleri oluştur.
 6. Reklam için ticari doğrulama, bütçe/ödeme ve performans raporlamasını ayrı bir ürün alanı olarak tasarla.
 7. Üretim backend deploy, yedekleme ve geri alma prosedürünü hosting koşulları netleşince ele al.
+
+
+## Session and password security hardening
+
+- New bearer sessions are stored as prefixed SHA-256 digests, never as raw bearer values.
+- Existing sessions upgrade on first successful use; run `php backend/tools/migrate_session_tokens.php` after deployment to migrate inactive legacy rows in safe batches.
+- Registration, password change and password recovery share one minimum-eight-Unicode-character policy and a 72-byte bcrypt ceiling. Login remains backward compatible with older passwords.
+- Dedicated backend tests cover legacy upgrade, bulk migration, digest-backed sessions, expiry/revocation and password-policy boundaries.

@@ -14,7 +14,7 @@ function ben_bearer_token(): ?string {
 }
 
 function ben_session_token_digest(string $token): string {
-  return hash('sha256', $token);
+  return 'sha256:' . hash('sha256', $token);
 }
 
 /** Count UTF-8 characters while respecting bcrypt's 72-byte input ceiling. */
@@ -88,6 +88,54 @@ function ben_create_session(PDO $pdo, int $userId, int $lifetimeDays = 30): stri
      VALUES(?,?,datetime('now','+' || ? || ' days'))"
   )->execute([ben_session_token_digest($token), $userId, $lifetimeDays]);
   return $token;
+}
+
+
+/**
+ * Migrate a bounded batch of remaining legacy plaintext session tokens.
+ * The prefix distinguishes digests from legacy 64-character hex tokens.
+ * Safe to run while the API is online: updates only the exact legacy value
+ * selected, so a concurrent first-use migration is not overwritten.
+ */
+function ben_migrate_legacy_session_token_batch(PDO $pdo, int $limit = 500): int {
+  if ($limit < 1 || $limit > 5000) {
+    throw new InvalidArgumentException('Session migration batch size is outside the supported range.');
+  }
+
+  $select = $pdo->prepare(
+    "SELECT token, user_id FROM sessions
+     WHERE token NOT LIKE 'sha256:%'
+     ORDER BY created_at ASC
+     LIMIT ?"
+  );
+  $select->bindValue(1, $limit, PDO::PARAM_INT);
+  $select->execute();
+  $rows = $select->fetchAll(PDO::FETCH_ASSOC);
+  if ($rows === []) return 0;
+
+  $pdo->beginTransaction();
+  try {
+    $update = $pdo->prepare(
+      'UPDATE sessions SET token=? WHERE token=? AND user_id=?'
+    );
+    foreach ($rows as $row) {
+      $legacyToken = (string)$row['token'];
+      $userId = (int)$row['user_id'];
+      $update->execute([
+        ben_session_token_digest($legacyToken),
+        $legacyToken,
+        $userId,
+      ]);
+    }
+    $pdo->commit();
+  } catch (Throwable $error) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    throw $error;
+  }
+
+  // Return scanned rows, not only affected rows, so a concurrent migration
+  // cannot leave later batches unprocessed by the CLI loop.
+  return count($rows);
 }
 
 /** Revoke both a digest-backed session and a legacy plaintext session. */
