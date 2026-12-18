@@ -60,6 +60,8 @@ jobs:
         run: php backend/tests/account_deletion_test.php
       - name: PHP external account deletion
         run: php backend/tests/account_deletion_request_test.php
+      - name: PHP Trust content filter
+        run: php backend/tests/trust_content_filter_test.php
       - name: PHP admin access configuration
         run: php backend/tests/admin_access_test.php
       - name: PHP admin report context
