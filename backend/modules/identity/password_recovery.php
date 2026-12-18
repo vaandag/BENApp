@@ -9,7 +9,7 @@ function ben_password_recovery_mail_config(): array {
   $apiKey = trim((string)(getenv('BEN_RESEND_API_KEY') ?: ''));
   $from = trim((string)(getenv('BEN_MAIL_FROM') ?: ''));
   if ($apiKey === '' || $from === '') {
-    throw new DomainException('Şifre kurtarma e-posta hizmeti sunucuda henüz yapılandırılmadı.', 503);
+    throw new DomainException('BEN e-posta gönderim hizmeti sunucuda henüz yapılandırılmadı.', 503);
   }
   return ['api_key' => $apiKey, 'from' => $from];
 }
