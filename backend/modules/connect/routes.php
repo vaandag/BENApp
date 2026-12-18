@@ -42,11 +42,15 @@ if ($path === 'messages/conversations' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     $rawOther = trim((string)($query['with_user_id'] ?? ''));
     $other = $rawOther === '' ? null : (int)$rawOther;
+    $rawBeforeId = trim((string)($query['before_id'] ?? ''));
+    $beforeId = $rawBeforeId === '' ? null : (int)$rawBeforeId;
+    $rawLimit = trim((string)($query['limit'] ?? ''));
+    $limit = $rawLimit === '' ? null : (int)$rawLimit;
     if ($other !== null && $other <= 0) {
       ben_error('Geçerli kullanıcı bulunamadı.', 422, 'INVALID_RECIPIENT');
     }
     try {
-      ben_json(ben_list_messages($pdo, $uid, $other));
+      ben_json(ben_list_messages($pdo, $uid, $other, $beforeId, $limit));
     } catch (DomainException $error) {
       $status = (int)$error->getCode();
       ben_error(

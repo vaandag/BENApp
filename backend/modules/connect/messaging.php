@@ -81,9 +81,19 @@ function ben_send_message(PDO $pdo, int $senderId, int $receiverId, string $body
  *
  * @return array<int, array<string, mixed>>
  */
-function ben_list_messages(PDO $pdo, int $userId, ?int $otherUserId = null): array {
+function ben_list_messages(
+  PDO $pdo,
+  int $userId,
+  ?int $otherUserId = null,
+  ?int $beforeId = null,
+  ?int $limit = null
+): array {
   if ($userId <= 0) {
     throw new DomainException('Oturum gerekli.', 401);
+  }
+  if (($beforeId !== null && $beforeId <= 0) ||
+      ($limit !== null && ($limit < 1 || $limit > 100))) {
+    throw new DomainException('Mesaj sayfalama bilgisi geçersiz.', 422);
   }
 
   if ($otherUserId !== null && $otherUserId > 0) {
@@ -100,6 +110,24 @@ function ben_list_messages(PDO $pdo, int $userId, ?int $otherUserId = null): arr
     if ($blocked->fetchColumn()) {
       throw new DomainException('Bu kullanıcıyla mesajlaşma engellendi.', 403);
     }
+    // Older app versions omit pagination and retain the historical
+    // full chronological response. New clients request bounded pages.
+    if ($limit !== null || $beforeId !== null) {
+      $sql = 'SELECT * FROM messages
+              WHERE ((sender_id=? AND receiver_id=?)
+                 OR (sender_id=? AND receiver_id=?))';
+      $params = [$userId, $otherUserId, $otherUserId, $userId];
+      if ($beforeId !== null) {
+        $sql .= ' AND id < ?';
+        $params[] = $beforeId;
+      }
+      $sql .= ' ORDER BY id DESC LIMIT ?';
+      $params[] = $limit ?? 50;
+      $statement = $pdo->prepare($sql);
+      $statement->execute($params);
+      return array_reverse($statement->fetchAll(PDO::FETCH_ASSOC));
+    }
+
     $statement = $pdo->prepare(
       'SELECT * FROM messages
        WHERE (sender_id=? AND receiver_id=?)

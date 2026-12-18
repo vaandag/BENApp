@@ -139,6 +139,120 @@ class _MessagesScreenState extends State<MessagesScreen>
     }
   }
 
+  List<_Message> _decodeMessageRows(
+    List<Map<String, dynamic>> rows,
+    int userId,
+  ) {
+    return rows
+        .map((row) {
+          final sender = int.tryParse('${row['sender_id']}') ?? 0;
+          return _Message(
+            int.tryParse('${row['id']}') ?? 0,
+            '${row['body'] ?? ''}',
+            mine: sender == userId,
+            read: _messageIsRead(row['is_read']),
+            deleted: row['deleted_at'] != null,
+          );
+        })
+        .where((message) => message.id > 0 && message.text.isNotEmpty)
+        .toList();
+  }
+
+  List<_Message> _mergeMessagePages(
+    Iterable<_Message> current,
+    Iterable<_Message> incoming,
+  ) {
+    final byId = <int, _Message>{
+      for (final message in current) message.id: message,
+    };
+    for (final message in incoming) {
+      byId[message.id] = message;
+    }
+    final merged = byId.values.toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    return merged;
+  }
+
+  void _handleMessageScroll() {
+    if (!_scrollController.hasClients ||
+        !_isForeground ||
+        _loading ||
+        _loadingOlder ||
+        !_hasOlderMessages) {
+      return;
+    }
+    if (_scrollController.position.pixels <= _olderMessageThreshold) {
+      unawaited(_loadOlderMessages());
+    }
+  }
+
+  Future<void> _loadOlderMessages() async {
+    if (!mounted ||
+        !_isForeground ||
+        _loading ||
+        _loadingOlder ||
+        !_hasOlderMessages ||
+        _messages.isEmpty) {
+      return;
+    }
+
+    final beforeId = _messages.first.id;
+    if (beforeId <= 0) return;
+    setState(() => _loadingOlder = true);
+
+    try {
+      final rows = await _repository.listMessages(
+        widget.chat.id,
+        beforeId: beforeId,
+        limit: _messagePageSize,
+      );
+      if (!mounted || !_isForeground) return;
+
+      final currentUserId = AuthService.currentUser?.id;
+      if (currentUserId == null) return;
+      final older = _decodeMessageRows(rows, currentUserId)
+          .where((message) => message.id < beforeId)
+          .toList();
+      final existingIds = _messages.map((message) => message.id).toSet();
+      final additions = older
+          .where((message) => !existingIds.contains(message.id))
+          .toList()
+        ..sort((a, b) => a.id.compareTo(b.id));
+
+      if (additions.isEmpty) {
+        setState(() => _hasOlderMessages = false);
+        return;
+      }
+
+      final previousOffset = _scrollController.hasClients
+          ? _scrollController.position.pixels
+          : 0.0;
+      final previousMaxExtent = _scrollController.hasClients
+          ? _scrollController.position.maxScrollExtent
+          : 0.0;
+
+      setState(() {
+        _messages.insertAll(0, additions);
+        _hasOlderMessages = rows.length >= _messagePageSize;
+      });
+
+      // Keep the currently visible message anchored after prepending a page.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scrollController.hasClients) return;
+        final position = _scrollController.position;
+        final addedExtent = position.maxScrollExtent - previousMaxExtent;
+        final target = (previousOffset + addedExtent)
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble();
+        _scrollController.jumpTo(target);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _connectionIssue = true);
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
+  }
+
   Future<void> _load() async {
     if (_refreshing) return;
     final uid = AuthService.currentUser?.id;
@@ -805,8 +919,12 @@ class _ChatScreenState extends State<_ChatScreen>
   late final ConnectRepositoryContract _repository;
   final ScrollController _scrollController = ScrollController();
   Timer? _pollTimer;
+  static const int _messagePageSize = 50;
+  static const double _olderMessageThreshold = 120;
 
   List<_Message> _messages = [];
+  bool _loadingOlder = false;
+  bool _hasOlderMessages = false;
   bool _loading = true;
   bool _sending = false;
   bool _polling = false;
@@ -821,6 +939,7 @@ class _ChatScreenState extends State<_ChatScreen>
     _isForeground =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
+    _scrollController.addListener(_handleMessageScroll);
     _load();
     _startPolling();
   }
@@ -875,26 +994,21 @@ class _ChatScreenState extends State<_ChatScreen>
     _polling = true;
 
     try {
-      final rows = await _repository.listMessages(widget.chat.id);
-      final loaded = rows.map((row) {
-        final sender = int.tryParse('${row['sender_id']}') ?? 0;
-        return _Message(
-          int.tryParse('${row['id']}') ?? 0,
-          '${row['body'] ?? ''}',
-          mine: sender == uid,
-          read: _messageIsRead(row['is_read']),
-          deleted: row['deleted_at'] != null,
-        );
-      }).where((message) => message.id > 0 && message.text.isNotEmpty).toList();
+      final rows = await _repository.listMessages(
+        widget.chat.id,
+        limit: _messagePageSize,
+      );
+      final loaded = _decodeMessageRows(rows, uid);
 
       if (!mounted || !_isForeground) return;
       final hasUnreadIncoming = loaded.any(
         (message) => !message.mine && !message.read,
       );
-      var changed = loaded.length != _messages.length;
+      final merged = _mergeMessagePages(_messages, loaded);
+      var changed = merged.length != _messages.length;
       if (!changed) {
-        for (var i = 0; i < loaded.length; i++) {
-          final incoming = loaded[i];
+        for (var i = 0; i < merged.length; i++) {
+          final incoming = merged[i];
           final current = _messages[i];
           if (incoming.id != current.id ||
               incoming.text != current.text ||
@@ -909,7 +1023,7 @@ class _ChatScreenState extends State<_ChatScreen>
       _pollFailures = 0;
       if (changed || _connectionIssue) {
         setState(() {
-          _messages = loaded;
+          _messages = merged;
           _connectionIssue = false;
         });
         if (changed && wasAtLatest) _scrollToLatest();
@@ -951,25 +1065,17 @@ class _ChatScreenState extends State<_ChatScreen>
     }
 
     try {
-      final list = await _repository.listMessages(widget.chat.id);
-
-      final loaded = list.map((m) {
-            final sender =
-                int.tryParse('${m['sender_id']}') ?? 0;
-
-            return _Message(
-              int.tryParse('${m['id']}') ?? 0,
-              '${m['body'] ?? ''}',
-              mine: sender == uid,
-              read: _messageIsRead(m['is_read']),
-              deleted: m['deleted_at'] != null,
-            );
-          })
-          .where((m) => m.text.isNotEmpty)
-          .toList();
+      final list = await _repository.listMessages(
+        widget.chat.id,
+        limit: _messagePageSize,
+      );
+      final loaded = _decodeMessageRows(list, uid);
 
       if (mounted) {
-        setState(() => _messages = loaded);
+        setState(() {
+          _messages = loaded;
+          _hasOlderMessages = list.length >= _messagePageSize;
+        });
       }
 
       if (mounted && _isForeground) {
@@ -1232,9 +1338,45 @@ class _ChatScreenState extends State<_ChatScreen>
                       : ListView.builder(
                           controller: _scrollController,
                           padding: EdgeInsets.fromLTRB(18, _connectionIssue ? 8 : 88, 18, 18),
-                          itemCount: _messages.length,
+                          itemCount: _messages.length + 1,
                           itemBuilder: (_, i) {
-                            final m = _messages[i];
+                            if (i == 0) {
+                              if (_loadingOlder) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 14),
+                                  child: Center(
+                                    child: SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                  ),
+                                );
+                              }
+                              if (_hasOlderMessages) {
+                                return Center(
+                                  child: TextButton.icon(
+                                    onPressed: _loadOlderMessages,
+                                    icon: const Icon(Icons.history_rounded, size: 16),
+                                    label: const Text('Daha eski mesajları yükle'),
+                                  ),
+                                );
+                              }
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 12),
+                                child: Center(
+                                  child: Text(
+                                    'Konuşmanın başlangıcı',
+                                    style: TextStyle(
+                                      color: BenTokens.muted,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            final m = _messages[i - 1];
                             return GestureDetector(
                               onLongPress:
                                   m.mine && !m.deleted ? () => _menu(m) : null,

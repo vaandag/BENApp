@@ -158,6 +158,57 @@ $checks['message notification previews preserve complete UTF-8 characters'] =
 $count = (int)$pdo->query('SELECT COUNT(*) FROM messages')->fetchColumn();
 $checks['rejected sends do not create messages'] = $count === 5;
 
+// Cursor pages remain chronological, bounded and disjoint. Calls without
+// pagination keep the historical full-history response for older app builds.
+$conversationBefore = ben_list_messages($pdo, $receiverId, $thirdId);
+$paginationIds = [];
+for ($index = 1; $index <= 65; $index++) {
+  $paginationIds[] = ben_send_message(
+    $pdo,
+    $thirdId,
+    $receiverId,
+    'Sayfalı mesaj '.$index
+  );
+}
+$newestPage = ben_list_messages($pdo, $receiverId, $thirdId, null, 20);
+$olderPage = ben_list_messages(
+  $pdo,
+  $receiverId,
+  $thirdId,
+  (int)$newestPage[0]['id'],
+  20
+);
+$newestIds = array_map(static fn(array $row): int => (int)$row['id'], $newestPage);
+$olderIds = array_map(static fn(array $row): int => (int)$row['id'], $olderPage);
+$checks['message history returns latest bounded page in chronological order'] =
+  count($newestPage) === 20 &&
+  $newestIds[0] < $newestIds[19] &&
+  $newestIds[19] === $paginationIds[64];
+$checks['before_id returns an older non-overlapping chronological page'] =
+  count($olderPage) === 20 &&
+  $olderIds[0] < $olderIds[19] &&
+  $olderIds[19] < $newestIds[0] &&
+  count(array_intersect($olderIds, $newestIds)) === 0;
+$legacyConversation = ben_list_messages($pdo, $receiverId, $thirdId);
+$checks['legacy message calls without paging retain full conversation'] =
+  count($legacyConversation) === count($conversationBefore) + 65 &&
+  (int)$legacyConversation[0]['id'] === (int)$conversationBefore[0]['id'] &&
+  (int)$legacyConversation[count($legacyConversation) - 1]['id'] === $paginationIds[64];
+$badCursorRejected = false;
+try {
+  ben_list_messages($pdo, $receiverId, $thirdId, 0, 20);
+} catch (DomainException $error) {
+  $badCursorRejected = (int)$error->getCode() === 422;
+}
+$badLimitRejected = false;
+try {
+  ben_list_messages($pdo, $receiverId, $thirdId, null, 101);
+} catch (DomainException $error) {
+  $badLimitRejected = (int)$error->getCode() === 422;
+}
+$checks['invalid message cursor and page limits are rejected'] =
+  $badCursorRejected && $badLimitRejected;
+
 foreach ($checks as $name => $passed) {
   if (!$passed) throw new RuntimeException("Messaging test failed: $name");
 }

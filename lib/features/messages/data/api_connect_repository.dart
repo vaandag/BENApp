@@ -208,11 +208,24 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> listMessages(int otherUserId) async {
-    if (otherUserId <= 0) throw ArgumentError('Geçerli kullanıcı kimliği gerekli.');
+  Future<List<Map<String, dynamic>>> listMessages(
+    int otherUserId, {
+    int? beforeId,
+    int limit = 50,
+  }) async {
+    if (otherUserId <= 0 ||
+        limit < 1 ||
+        limit > 100 ||
+        (beforeId != null && beforeId <= 0)) {
+      throw ArgumentError('Mesaj sayfalama bilgisi geçersiz.');
+    }
     final result = await _api.get(
       'messages',
-      query: {'with_user_id': '$otherUserId'},
+      query: {
+        'with_user_id': '$otherUserId',
+        'limit': '$limit',
+        if (beforeId != null) 'before_id': '$beforeId',
+      },
     );
     return _asRows(result);
   }

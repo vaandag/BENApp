@@ -232,6 +232,39 @@ void main() {
       expect(requests[0].url.queryParameters['user_id'], '4');
       expect(requests[2].url.queryParameters['q'], 'ada');
       expect(requests[3].url.queryParameters['with_user_id'], '7');
+      expect(requests[3].url.queryParameters['limit'], '50');
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('message history requests a bounded older page by cursor', () async {
+    final api = ApiClient(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/messages');
+        expect(request.url.queryParameters, {
+          'with_user_id': '7',
+          'before_id': '21',
+          'limit': '20',
+        });
+        return http.Response(
+          jsonEncode([
+            {'id': 18, 'sender_id': 7, 'body': 'Eski mesaj'},
+          ]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      final page = await ApiConnectRepository(api).listMessages(
+        7,
+        beforeId: 21,
+        limit: 20,
+      );
+      expect(page.single['id'], 18);
     } finally {
       await api.close();
     }
@@ -246,6 +279,8 @@ void main() {
     try {
       await expectLater(repository.getUser(0), throwsArgumentError);
       await expectLater(repository.listMessages(-1), throwsArgumentError);
+      await expectLater(repository.listMessages(7, beforeId: 0), throwsArgumentError);
+      await expectLater(repository.listMessages(7, limit: 101), throwsArgumentError);
       await expectLater(repository.markConversationRead(0), throwsArgumentError);
       await expectLater(
         repository.sendMessage(receiverId: 0, body: 'Merhaba'),

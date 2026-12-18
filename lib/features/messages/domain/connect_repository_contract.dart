@@ -53,7 +53,11 @@ abstract interface class ConnectRepositoryContract {
 
   Future<List<Map<String, dynamic>>> searchUsers(String query);
 
-  Future<List<Map<String, dynamic>>> listMessages(int otherUserId);
+  Future<List<Map<String, dynamic>>> listMessages(
+    int otherUserId, {
+    int? beforeId,
+    int limit = 50,
+  });
 
   Future<void> markConversationRead(int otherUserId);
 
