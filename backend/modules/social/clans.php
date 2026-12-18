@@ -188,6 +188,8 @@ function ben_dispatch_clan_routes(
     $description = trim((string)($input['description'] ?? ''));
     $category = trim((string)($input['category'] ?? 'Genel'));
     $joinPolicy = (string)($input['join_policy'] ?? 'open');
+    ben_trust_moderation_enforce($name, 'clan name');
+    ben_trust_moderation_enforce($description, 'clan description');
 
     if (!preg_match('/^.{3,40}$/us', $name)) {
       ben_error('Klan adı 3-40 karakter arasında olmalı.', 422, 'INVALID_CLAN_NAME');
@@ -323,6 +325,7 @@ function ben_dispatch_clan_routes(
 
     if ($method === 'POST') {
       $body = trim((string)($input['body'] ?? ''));
+      ben_trust_moderation_enforce($body, 'clan message');
       if (!preg_match('/^.{1,1000}$/us', $body)) {
         ben_error('Klan mesajı 1-1000 karakter arasında olmalı.', 422, 'INVALID_CLAN_MESSAGE');
       }
