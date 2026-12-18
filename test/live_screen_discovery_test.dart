@@ -10,7 +10,7 @@ class _FakeConnectRepository implements ConnectRepositoryContract {
   List<Map<String, dynamic>> sessions = const [];
 
   @override
-  Future<List<dynamic>> listLiveSessions() async {
+  Future<List<Map<String, dynamic>>> listLiveSessions() async {
     liveListCalls++;
     return sessions;
   }
