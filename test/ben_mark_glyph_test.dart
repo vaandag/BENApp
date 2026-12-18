@@ -28,7 +28,7 @@ void main() {
     final image = tester.widget<Image>(logoFinder);
     expect(image.image, isA<AssetImage>());
     expect((image.image as AssetImage).assetName,
-        'assets/branding/benapp_icon_approved.png');
+        'assets/branding/benapp_header_mark.png');
     expect(image.width, BENHeaderLogo.displayWidth);
     expect(image.height, BENHeaderLogo.displayHeight);
     expect(image.filterQuality, FilterQuality.high);
@@ -36,7 +36,7 @@ void main() {
     semanticsHandle.dispose();
   });
 
-  testWidgets('all BEN marks use the exact same launcher asset',
+  testWidgets('all BEN marks use the transparent in-app artwork',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -49,7 +49,7 @@ void main() {
     final image = tester.widget<Image>(find.byType(Image));
     expect(image.image, isA<AssetImage>());
     expect((image.image as AssetImage).assetName,
-        'assets/branding/benapp_icon_approved.png');
+        'assets/branding/benapp_header_mark.png');
     expect(image.width, 64);
     expect(image.height, 64);
   });

@@ -7,7 +7,7 @@ class BENHeaderLogo extends StatelessWidget {
 
   static const double displayWidth = 42;
   static const double displayHeight = 42;
-  static const String assetPath = 'assets/branding/benapp_icon_approved.png';
+  static const String assetPath = 'assets/branding/benapp_header_mark.png';
 
   @override
   Widget build(BuildContext context) {
