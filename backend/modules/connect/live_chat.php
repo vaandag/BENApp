@@ -81,6 +81,7 @@ function ben_create_live_chat_message(PDO $pdo, int $liveId, int $userId, string
       preg_match('/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]/', $body)) {
     throw new DomainException('Canlı yorumu 1-300 karakter olmalı.', 422);
   }
+  ben_trust_moderation_check_text($body, 'live chat');
 
   $active = $pdo->prepare(
     "SELECT 1 FROM live_peers p JOIN lives l ON l.id=p.live_id
