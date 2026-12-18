@@ -134,7 +134,7 @@ class LegalInformationScreen extends StatelessWidget {
     ),
     _LegalSection(
       '8. Saklama ve silme',
-      'Hesabını Profil ayarlarından veya [DIŞ HESAP SİLME URL’Sİ] adresinden silebilirsin. Hesap silme işlemi hesabınla ilişkili profil, anı, Story, yorum, mesaj, takip, bildirim, moderasyon ve medya kayıtlarının silinmesini başlatır. Yedeklerde, güvenlik kayıtlarında veya mevzuat gereği tutulabilecek veriler için kesin saklama süresi ve silme takvimi [SAKLAMA / YEDEK SÜRELERİ] alanında açıklanmalıdır.',
+      'Hesabını Profil ayarlarından veya https://api.bicanem.store/account-deletion.html adresinden silebilirsin. Hesap silme işlemi hesabınla ilişkili profil, anı, Story, yorum, mesaj, takip, bildirim, moderasyon ve medya kayıtlarının silinmesini başlatır. Yedeklerde, güvenlik kayıtlarında veya mevzuat gereği tutulabilecek veriler için kesin saklama süresi ve silme takvimi [SAKLAMA / YEDEK SÜRELERİ] alanında açıklanmalıdır.',
     ),
     _LegalSection(
       '9. Hakların ve başvuru',
