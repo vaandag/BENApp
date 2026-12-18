@@ -957,7 +957,6 @@ class _MainScreenState
         BENNavigationBridge.select(1);
       },
       onOpenNotifications: () => unawaited(_openNotifications()),
-      onOpenMessages: _openMessages,
       onDeleteMemory: _deleteMemory,
       onRefreshMemories: _refreshMemories,
       useLiveMapBackground: true,
@@ -1341,7 +1340,6 @@ class _MainScreenState
     final action = BenHeaderAction(type: type, onTap: onTap);
     final badgeCount = switch (type) {
       BenHeaderActionType.notifications => _unreadNotifications,
-      BenHeaderActionType.messages => _unreadMessages,
       _ => 0,
     };
     if (badgeCount <= 0) return action;
