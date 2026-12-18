@@ -13,6 +13,7 @@ function ben_send_message(PDO $pdo, int $senderId, int $receiverId, string $body
       $body === '' || strlen($body) > 5000) {
     throw new DomainException('Geçerli bir alıcı ve 1-5000 karakterlik mesaj gerekli.', 422);
   }
+  ben_trust_moderation_check_text($body, 'direct message');
 
   // Keep account, block and persistence checks in the same transaction so a
   // stale pre-transaction block check cannot authorize a message after a block.
