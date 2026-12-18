@@ -52,6 +52,8 @@ jobs:
 
       - name: PHP external account deletion
         run: php backend/tests/account_deletion_request_test.php
+      - name: PHP Trust content filter
+        run: php backend/tests/trust_content_filter_test.php
       - name: PHP password change
         run: php backend/tests/password_change_test.php
       - name: PHP password recovery
