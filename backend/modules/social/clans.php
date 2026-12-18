@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../modules/trust/content_filter.php';
+require_once __DIR__ . '/../trust/content_filter.php';
 
 /**
  * BEN Clans: membership, moderation and member-only conversations.
