@@ -39,9 +39,6 @@ final class _FakeSocialRepository implements SocialRepositoryContract {
   }) async => {'id': 1, 'username': username};
 
   @override
-  Future<Map<String, dynamic>> getProgression() async => {'xp': 0, 'level': 1};
-
-  @override
   Future<List<Map<String, dynamic>>> listClans({
     String query = '',
     String scope = 'all',
