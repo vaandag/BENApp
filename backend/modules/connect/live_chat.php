@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../modules/trust/content_filter.php';
+
 /**
  * Read a live room's recent chat and gifts for an authenticated participant.
  * The caller is responsible for rate limiting.
