@@ -40,6 +40,8 @@
 - [x] Coarsen density cells adaptively when sparse clusters exceed the response-cell limit; preserve all authorized counts.
 - [x] Extract camera-idle region debounce, coordinate-bucket de-duplication and stale-response handling into the testable `WorldRegionResolver`.
 - [x] Add World resolver regression tests for rapid camera movement, duplicate buckets, late responses, invalid coordinates and retry.
+- [x] Add account-scoped cloud Collections with owner-checked membership, idempotent legacy import and collection detail/add/remove flows.
+- [ ] Verify cross-device collection visibility, legacy data migration and late offline-memory reconciliation on iOS/Android.
 - [ ] Finish physical-device map lifecycle and pin reconciliation. Place search result selection and location jump to Galata Kulesi were confirmed on iPhone on 13 Dec 2026.
 
 ## Stage 3 — Social + Connect
@@ -55,10 +57,12 @@
 - [x] Apply bilateral block filtering and rate limits to server-side user discovery.
 - [x] Move live-session, live-chat, peer/signaling, regional chat, ICE and admin announcement route groups into the Connect backend module.
 - [x] Add focused client-boundary tests for message ownership, notification unread/read behavior, live-chat routes and live cleanup.
+- [ ] Add native APNs/FCM transport, token lifecycle, delivery/retry handling and background notification acceptance; current inbox/chat refresh remains foreground polling.
 
 ## Stage 4 — Trust + Intelligence
 
 - [x] Centralize report, block/unblock, blocked-user list and admin status behind Trust contracts.
+- [x] Extract XP, levels, activity counters and badges behind a dedicated Progression contract and API adapter; preserve the existing /rank endpoint.
 - [x] Fail closed when admin status cannot be verified.
 - [x] Consolidate user + memory search orchestration behind Intelligence.
 - [x] Add server-backed Trust search-visibility preference and enforce it in authenticated and anonymous Social search.
@@ -74,7 +78,7 @@
 
 ## Stage 7 — Native feature integration
 
-- [x] Route profile editing, progression, account deletion, password change and avatar uploads through Social, Identity and Media.
+- [x] Route profile editing, account deletion and password change through Social and Identity; route XP, levels and badge summaries through the dedicated Progression contract; avatar uploads remain on Media.
 - [x] Route notification inbox, direct messages, regional chat, live chat and admin announcements through Connect.
 - [x] Route reports, block actions and moderation through Trust.
 - [x] Route regional-room creation and the single 3D map through World.
