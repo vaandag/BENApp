@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:benapp/widgets/ben_mark.dart';
@@ -8,7 +9,7 @@ import 'package:benapp/widgets/ben_mark.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('app header displays the approved original BEN icon asset',
+  testWidgets('app header displays the transparent approved BEN artwork',
       (tester) async {
     final semanticsHandle = tester.ensureSemantics();
     await tester.pumpWidget(
