@@ -99,6 +99,7 @@ function ben_delete_account_data(
     $pdo->prepare('DELETE FROM notification_devices WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM user_privacy_settings WHERE user_id=?')->execute([$userId]);
     $pdo->prepare('DELETE FROM password_recovery_codes WHERE user_id=?')->execute([$userId]);
+    $pdo->prepare('DELETE FROM account_deletion_codes WHERE user_id=?')->execute([$userId]);
     $pdo->prepare(
       'DELETE FROM admin_announcements WHERE admin_user_id=? OR target_user_id=?'
     )->execute([$userId, $userId]);
