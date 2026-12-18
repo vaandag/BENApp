@@ -22,6 +22,7 @@ $expectedVersions = [
   '016_coin_idempotency',
   '016_privacy_settings',
   '017_password_recovery',
+  '018_external_account_deletion',
   '018_live_gift_quantity',
   '019_creator_earnings_ledger',
   '020_coin_purchase_ledger',
