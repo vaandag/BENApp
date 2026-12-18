@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/password_change.php';
 require_once __DIR__ . '/password_recovery.php';
+require_once __DIR__ . '/account_deletion_requests.php';
 
 /**
  * Dispatch BEN Identity and session endpoints.
@@ -15,6 +16,62 @@ function ben_dispatch_identity_routes(
   string $method,
   array $input
 ): void {
+if ($path === 'account/deletion/request' && $method === 'POST') {
+    $email = strtolower(trim((string)($input['email'] ?? '')));
+    $ipHash = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    ben_enforce_rate_limit($pdo, 'account-deletion-request-ip:' . $ipHash, 5, 3600);
+    if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      ben_enforce_rate_limit(
+        $pdo,
+        'account-deletion-request-email:' . hash('sha256', $email),
+        3,
+        3600
+      );
+    }
+    try {
+      $result = ben_request_external_account_deletion($pdo, $email);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 503,
+        $status === 422 ? 'INVALID_EMAIL' : 'ACCOUNT_DELETION_UNAVAILABLE'
+      );
+    }
+    ben_ok($result);
+  }
+
+if ($path === 'account/deletion/confirm' && $method === 'POST') {
+    $email = strtolower(trim((string)($input['email'] ?? '')));
+    $ipHash = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    ben_enforce_rate_limit($pdo, 'account-deletion-confirm-ip:' . $ipHash, 12, 3600);
+    if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      ben_enforce_rate_limit(
+        $pdo,
+        'account-deletion-confirm-email:' . hash('sha256', $email),
+        8,
+        900
+      );
+    }
+    try {
+      $result = ben_complete_external_account_deletion(
+        $pdo,
+        $email,
+        (string)($input['code'] ?? ''),
+        dirname(__DIR__, 2) . '/public/uploads/avatars',
+        dirname(__DIR__, 2) . '/storage/media'
+      );
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      ben_error(
+        $error->getMessage(),
+        $status >= 400 && $status <= 599 ? $status : 422,
+        'INVALID_ACCOUNT_DELETION_CODE'
+      );
+    }
+    ben_ok($result);
+  }
+
 if ($path === 'auth/password/recovery/request' && $method === 'POST') {
     $email = strtolower(trim((string)($input['email'] ?? '')));
     $ipHash = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
