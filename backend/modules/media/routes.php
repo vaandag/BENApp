@@ -14,8 +14,7 @@ function ben_dispatch_media_upload_routes(
   array $input
 ): void {
 if ($path === 'uploads/avatar' && $method === 'POST') {
-    $uid=0; $h=$_SERVER['HTTP_AUTHORIZATION']??'';
-    $uid = ben_session_user_id($pdo, ben_bearer_token() ?? '');
+        $uid = ben_session_user_id($pdo, ben_bearer_token() ?? '');
     if($uid<=0){http_response_code(401);echo json_encode(['ok'=>false,'message'=>'Oturum gerekli.']);exit;}
     ben_enforce_rate_limit($pdo, 'avatar-upload-user:'.$uid, 12, 3600);
     if(!isset($_FILES['avatar'])||$_FILES['avatar']['error']!==UPLOAD_ERR_OK){http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Profil fotoğrafı alınamadı.']);exit;}

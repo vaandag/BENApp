@@ -25,6 +25,8 @@ function ben_change_account_password(
   }
 
   if (ben_session_user_id($pdo, $currentSessionToken) !== $userId) {
+    throw new DomainException('Oturum süresi dolmuş. Yeniden giriş yap.', 401);
+  }
 
   $user = $pdo->prepare('SELECT password_hash FROM users WHERE id=? LIMIT 1');
   $user->execute([$userId]);
