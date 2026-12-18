@@ -139,9 +139,19 @@ Bu bölüm kaynak kodu ve CI yapılandırmasının denetimidir; mağaza hesaplar
 | Bildirim teslimi | Uygulama içi bildirim listesi ve foreground polling mevcut | APNs/FCM uzaktan bildirim henüz bağlı değil; ilk sürüm kapsamı ve kullanıcıya açıklaması kararlaştırılmalı |
 | Canlı yayın | WebRTC/ICE kodu ve TURN credential üretimi testli | Gerçek TURN servisi/env ayarları ve iki farklı ağda cihaz testi |
 | Parola kurtarma | Resend entegrasyonu kodda | BEN_RESEND_API_KEY, doğrulanmış BEN_MAIL_FROM ve gerçek e-posta kabul testi |
+| Hesap silme | Profilde şifre onaylı uygulama içi kalıcı hesap silme akışı mevcut | Google Play için herkese açık web hesap silme talep URL'si; placeholder kaldırma ve uçtan uca silme doğrulaması |
+| UGC moderasyonu | Kullanıcı/Anı/yorum/canlı içerik şikâyeti, kullanıcı engelleme ve yönetici şikâyet kuyruğu mevcut | Yayın öncesi içerik filtreleme, şikâyetlere operasyonel yanıt süresi, yayımlanmış destek/iletişim bilgisi ve cihaz kabulü doğrulanmalı |
 | Coin paketi satın alma | Native mağaza arayüzü var; API purchases_enabled=false döndürüyor ve doğrulama endpoint'i 503 ile fail-closed | Apple/Google makbuz/transaction doğrulaması, refund/revocation reconciliation ve sandbox testleri; ilk sürümde gerçek para ile jeton satışı kapalı kalmalı |
 | Backend üretim operasyonu | Yerel geliştirme/test ve migrasyon kodu mevcut | Üretim sunucusunda deploy, erişim/izinler, yedekleme, geri yükleme ve izleme kanıtı |
 | Gerçek cihaz kabulü | Bazı iPhone etkileşimleri kullanıcı tarafından daha önce doğrulandı | Güncel sürümle iPhone + Android tam kritik akış/regresyon turu |
+
+### 5.2 Kullanıcı içeriği ve hesap silme kabulü
+
+- Profil ekranında parolayla doğrulanan kalıcı hesap silme akışı vardır; backend hesapla ilişkili verileri temizleyen ve test edilen bir API sunar.
+- Uygulama içi Gizlilik Politikası ve Kullanım Koşulları ekranları bulunur, ancak mevcut metinler açıkça YAYIN ÖNCESİ TASLAK uyarısı gösterir.
+- Trust modülü içerik/kullanıcı şikâyeti, kullanıcı engelleme ve admin kuyruğunda open/resolved/rejected durumlarını destekler.
+- Bu denetimde gönderim öncesi içerik filtreleme kuralı veya şikâyetlere ayrılmış insan moderasyon/yanıt süreci doğrulanmadı. UGC mağaza kabulü için ürün ve operasyon sorumlusu, yanıt süresi ve yayımlanmış iletişim kanalı belirlenmeli.
+- Google Play için uygulama içi silmeye ek olarak herkese açık web hesap silme talep URL'si gereklidir; mevcut yasal belgede bu alan placeholder durumundadır. Web talep akışı ve gerçek silme sonucu test edilmeden bu URL yayınlanmamalıdır.
 
 ### 5.1 Güncel mağaza paketi hattı
 
