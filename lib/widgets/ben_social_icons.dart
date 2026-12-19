@@ -87,16 +87,85 @@ class BENPinIcon extends StatelessWidget {
 Paint _stroke(Color color,{double width=1.7})=>Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=width..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
 
 class _SearchPainter extends CustomPainter {
-  const _SearchPainter(this.color,this.accent);
-  final Color color,accent;
-  @override void paint(Canvas c,Size s){c.save();c.scale(s.width/24,s.height/24);c.drawCircle(const Offset(9.8,9.8),6.6,_stroke(color,width:1.65));c.drawLine(const Offset(14.7,14.7),const Offset(20.3,20.3),_stroke(color,width:1.9));c.drawLine(const Offset(7.1,9.8),const Offset(11.2,9.8),_stroke(accent.withValues(alpha:.78),width:1.35));c.restore();}
-  @override bool shouldRepaint(covariant _SearchPainter o)=>o.color!=color||o.accent!=accent;
+  const _SearchPainter(this.color, this.accent);
+
+  final Color color;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+
+    const lens = Offset(9.8, 9.8);
+    canvas.drawCircle(lens, 6.55, _stroke(color, width: 1.65));
+    canvas.drawCircle(lens, 2.25, _stroke(accent, width: 1.25));
+    canvas.drawCircle(lens, .85, Paint()..color = accent);
+    canvas.drawLine(
+      const Offset(14.6, 14.6),
+      const Offset(20.2, 20.2),
+      _stroke(color, width: 1.9),
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _SearchPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.accent != accent;
 }
 class _BellPainter extends CustomPainter {
-  const _BellPainter(this.color,this.accent);
-  final Color color,accent;
-  @override void paint(Canvas c,Size s){c.save();c.scale(s.width/24,s.height/24);final p=_stroke(color,width:1.65);final bell=Path()..moveTo(5.3,17.3)..cubicTo(6.5,16,7,14.8,7,12.6)..lineTo(7,9.9)..cubicTo(7,6.7,8.9,4.7,12,4.7)..cubicTo(15.1,4.7,17,6.7,17,9.9)..lineTo(17,12.6)..cubicTo(17,14.8,17.5,16,18.7,17.3)..close();c.drawPath(bell,p);c.drawLine(const Offset(5.3,17.3),const Offset(18.7,17.3),p);c.drawArc(Rect.fromCenter(center:const Offset(12,18.8),width:4.2,height:3),0,3.1415926,false,p);c.drawLine(const Offset(12,2.5),const Offset(12,3.6),_stroke(accent,width:1.5));c.restore();}
-  @override bool shouldRepaint(covariant _BellPainter o)=>o.color!=color||o.accent!=accent;
+  const _BellPainter(this.color, this.accent);
+
+  final Color color;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+
+    final outline = _stroke(color, width: 1.65);
+    final bell = Path()
+      ..moveTo(5.3, 17.3)
+      ..cubicTo(6.5, 16, 7, 14.8, 7, 12.6)
+      ..lineTo(7, 9.9)
+      ..cubicTo(7, 6.7, 8.9, 4.7, 12, 4.7)
+      ..cubicTo(15.1, 4.7, 17, 6.7, 17, 9.9)
+      ..lineTo(17, 12.6)
+      ..cubicTo(17, 14.8, 17.5, 16, 18.7, 17.3)
+      ..close();
+
+    canvas.drawPath(bell, outline);
+    canvas.drawLine(const Offset(5.3, 17.3), const Offset(18.7, 17.3), outline);
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: const Offset(12, 18.8),
+        width: 4.2,
+        height: 3,
+      ),
+      0,
+      3.1415926,
+      false,
+      _stroke(accent, width: 1.45),
+    );
+    canvas.drawLine(
+      const Offset(12, 2.5),
+      const Offset(12, 3.6),
+      _stroke(accent, width: 1.5),
+    );
+    canvas.drawCircle(
+      const Offset(12, 20.1),
+      .8,
+      Paint()..color = accent,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _BellPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.accent != accent;
 }
 class _DartPainter extends CustomPainter {
   const _DartPainter(this.color); final Color color;
