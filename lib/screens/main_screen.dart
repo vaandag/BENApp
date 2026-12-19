@@ -89,6 +89,8 @@ class _MainScreenState
   bool _mapInitialized = false;
   bool _mapSearchActive = false;
   final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
+  final FocusNode _messagesSearchFocusNode =
+      FocusNode(debugLabel: 'ben-messages-search');
   final GlobalKey<Ben3DMapScreenState> _mapScreenKey =
       GlobalKey<Ben3DMapScreenState>(debugLabel: 'ben-world-map-3d');
 
@@ -129,6 +131,7 @@ class _MainScreenState
     if (BENNavigationBridge.openCreate == _openMemoryMenu) BENNavigationBridge.openCreate = null;
     WidgetsBinding.instance.removeObserver(this);
     _mapSearchFocusNode.dispose();
+    _messagesSearchFocusNode.dispose();
     super.dispose();
   }
 
@@ -981,6 +984,8 @@ class _MainScreenState
     final messagesPage = MessagesScreen(
       key: const PageStorageKey('ben-messages'),
       repository: widget.dependencies.connect,
+      searchFocusNode: _messagesSearchFocusNode,
+      showSectionHeader: false,
     );
     final profilePage = ProfileScreen(
       key: const PageStorageKey('ben-profile'),
@@ -1019,7 +1024,7 @@ class _MainScreenState
           children: [
             // Profil ekranı kendi harita üstü profil başlığını çizer.
             // Ortak BEN başlığını burada gizlemek, iki başlığın üst üste binmesini önler.
-            if (_selectedIndex != 4 && _selectedIndex != 3) _globalTopBar(context),
+            if (_selectedIndex != 4) _globalTopBar(context),
             Expanded(
               child: _loadingMemories
                   ? Center(
@@ -1040,7 +1045,10 @@ class _MainScreenState
                           ),
                         Offstage(
                           offstage: _selectedIndex != 0,
-                          child: homePage,
+                          child: TickerMode(
+                            enabled: _selectedIndex == 0,
+                            child: homePage,
+                          ),
                         ),
                         Offstage(
                           offstage: _selectedIndex != 3,
@@ -1203,6 +1211,11 @@ class _MainScreenState
     final showSearch = _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
     final showNotifications = _selectedIndex == 0;
     final showMenu = _selectedIndex == 4;
+    final showSectionTitle = _selectedIndex == 1 || _selectedIndex == 3;
+    final sectionTitle = _selectedIndex == 1 ? 'Harita' : 'Mesajlar';
+    final sectionSubtitle = _selectedIndex == 1
+        ? 'BEN WORLD · Keşfet'
+        : 'Konuşmaların ve bağlantıların';
 
     if (_selectedIndex == 0) {
       return Padding(
@@ -1305,7 +1318,42 @@ class _MainScreenState
                 ] else ...[
                   const SizedBox(width: 6),
                   const BENBrandHeader(),
-                  const Spacer(),
+                  if (showSectionTitle) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sectionTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: BenTokens.white,
+                              fontSize: 15,
+                              height: 1.05,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -.2,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            sectionSubtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: BenTokens.muted,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: .1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else
+                    const Spacer(),
                   if (showNotifications)
                     _topAction(
                       BenHeaderActionType.notifications,
@@ -1316,7 +1364,9 @@ class _MainScreenState
                       BenHeaderActionType.search,
                       _selectedIndex == 1
                           ? _openMapPlaceSearch
-                          : () => _showGlobalSearch(context),
+                          : _selectedIndex == 3
+                              ? _messagesSearchFocusNode.requestFocus
+                              : () => _showGlobalSearch(context),
                     ),
                         if (showMenu)
                     _topAction(BenHeaderActionType.more, () => _showGlobalMenu(context)),
