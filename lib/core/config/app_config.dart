@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 /// API address can be overridden at build time with BEN_API_URL.
-/// Release builds only accept an explicit HTTPS API endpoint. Local HTTP
-/// defaults remain available for debug builds and emulator development.
+/// Every client build must receive the API root (ending in /api), not only
+/// the host root; otherwise every relative endpoint path would resolve to a
+/// different URL and appear as an endpoint-not-found response.
 class AppConfig {
   static const String _configuredApiUrl =
       String.fromEnvironment('BEN_API_URL');
@@ -14,12 +15,20 @@ class AppConfig {
   }) {
     final value = configured.trim().replaceFirst(RegExp(r'/+$'), '');
     if (value.isNotEmpty) {
-      if (debugMode) return value;
       final uri = Uri.tryParse(value);
       if (uri == null ||
-          uri.scheme.toLowerCase() != 'https' ||
+          !uri.hasAuthority ||
           uri.host.isEmpty ||
           uri.userInfo.isNotEmpty ||
+          uri.hasQuery ||
+          uri.hasFragment ||
+          !uri.path.toLowerCase().endsWith('/api')) {
+        return '';
+      }
+
+      if (debugMode) return value;
+
+      if (uri.scheme.toLowerCase() != 'https' ||
           uri.host.toLowerCase() == 'localhost' ||
           uri.host.toLowerCase().endsWith('.local')) {
         return '';
