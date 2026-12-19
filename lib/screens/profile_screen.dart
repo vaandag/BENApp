@@ -1008,7 +1008,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: _teal, width: 2),
+        border: Border.all(color: _teal.withValues(alpha: .72), width: 1.6),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1021,6 +1021,126 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       child: provider == null
           ? Icon(Icons.person_rounded, size: size * .55, color: _teal)
           : null,
+    );
+  }
+
+  Widget _profileIdentityCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: BenTokens.white.withValues(alpha: .07),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: _showPhotoOptions,
+                child: _avatar(size: 54),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _editing ? 'Profili düzenliyorsun' : _name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '@${_name.toLowerCase()}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _tealSoft,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _profileMiniAction(
+                icon: Icons.edit_outlined,
+                tooltip: 'Profili düzenle',
+                onTap: () => setState(() => _editing = true),
+              ),
+              const SizedBox(width: 6),
+              _profileMiniAction(
+                icon: Icons.tune_rounded,
+                tooltip: 'Profil ayarları',
+                onTap: _showProfileOptions,
+              ),
+            ],
+          ),
+          if (_bio.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              _bio,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: _bioStyle(size: 12),
+            ),
+          ],
+          if (_editing)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _showBioEditor,
+                icon: const Icon(Icons.edit_note_rounded, size: 16),
+                label: const Text('Bioyu düzenle'),
+                style: TextButton.styleFrom(
+                  foregroundColor: _tealSoft,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileMiniAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        onPressed: onTap,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          foregroundColor: _tealSoft,
+          backgroundColor: _teal.withValues(alpha: .075),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(11),
+            side: BorderSide(
+              color: _teal.withValues(alpha: .14),
+            ),
+          ),
+        ),
+        icon: Icon(icon, size: 18),
+      ),
     );
   }
 
@@ -1129,101 +1249,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
             ),
           Positioned(
-            left: 12,
-            right: 12,
-            top: 8,
-            child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: _editing ? _showPhotoOptions : _showProfileOptions,
-                      child: Container(
-                        height: 62,
-                        padding: const EdgeInsets.symmetric(horizontal: 9),
-                        decoration: BoxDecoration(
-                          color: BenTokens.panel.withValues(alpha: .92),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: _line.withValues(alpha: .58)),
-                        ),
-                        child: Row(
-                          children: [
-                            _avatar(size: 46),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _editing ? 'Profili düzenliyorsun' : _name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: _white,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  Text(
-                                    '@${_name.toLowerCase()}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: _tealSoft,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: _teal.withValues(alpha: .10),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: _teal.withValues(alpha: .58)),
-                              ),
-                              child: const Text(
-                                'BEN',
-                                style: TextStyle(
-                                  color: _tealSoft,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 10,
-                                  letterSpacing: 1,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  _RoundAction(
-                    icon: Icons.edit_rounded,
-                    tooltip: 'Profili düzenle',
-                    onTap: () => setState(() => _editing = true),
-                  ),
-                  const SizedBox(width: 7),
-                  _RoundAction(
-                    icon: Icons.settings_outlined,
-                    tooltip: 'Profil ayarları',
-                    onTap: _showProfileOptions,
-                  ),
-                  const SizedBox(width: 7),
-                  _RoundAction(
-                    icon: Icons.notifications_none_rounded,
-                    tooltip: 'Bildirimler',
-                    onTap: widget.onOpenNotifications,
-                  ),
-                ],
-              ),
-          ),
-          Positioned(
             left: 46,
             right: 24,
-            top: 91,
+            top: 14,
             child: _ProfileMapLegend(
               pinCount: pins.length,
             ),
@@ -1281,6 +1309,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           ),
                         ),
                         const SizedBox(height: 14),
+                        _profileIdentityCard(),
+                        const SizedBox(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
@@ -1329,58 +1359,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 15,
-                          ),
-                          decoration: BoxDecoration(
-                            color: BenTokens.panel,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.only(right: _editing ? 22 : 0),
-                                child: GestureDetector(
-                                  onTap: _editing ? _showBioEditor : null,
-                                  child: SizedBox(
-                                    width: double.infinity,
-                                    child: Text(
-                                      _bio.trim().isEmpty
-                                          ? '$_name’in dünyası'
-                                          : _bio,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: _bioStyle(size: 14),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (_editing)
-                                Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  child: InkWell(
-                                    onTap: _showBioEditor,
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(4),
-                                      child: Icon(
-                                        Icons.edit_rounded,
-                                        size: 15,
-                                        color: _teal,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
                         const SizedBox(height: 14),
                         if (_editing) ...[
                           _ProfileEditPanel(
