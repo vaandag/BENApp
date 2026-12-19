@@ -2,9 +2,15 @@
 setlocal
 set "PHP_EXE=D:\php\php.exe"
 set "PUBLIC_DIR=%~dp0public"
+set "ROUTER=%PUBLIC_DIR%\router.php"
 if not exist "%PHP_EXE%" (
   echo PHP bulunamadi: %PHP_EXE%
   echo PHP yolunu bu dosyada duzenleyin.
+  pause
+  exit /b 1
+)
+if not exist "%ROUTER%" (
+  echo API router bulunamadi: %ROUTER%
   pause
   exit /b 1
 )
@@ -21,5 +27,6 @@ if not defined BEN_MODERATION_REQUIRED (
 
 echo BEN yonetici kullanici ID'leri: %BEN_ADMIN_USER_IDS%
 echo BEN API baslatiliyor: http://0.0.0.0:8080
-"%PHP_EXE%" -d upload_max_filesize=32M -d post_max_size=40M -d max_execution_time=120 -d max_input_time=120 -S 0.0.0.0:8080 -t "%PUBLIC_DIR%"
+echo API sanal yollari router.php uzerinden index.php dosyasina yonlendirilecek.
+"%PHP_EXE%" -d upload_max_filesize=32M -d post_max_size=40M -d max_execution_time=120 -d max_input_time=120 -S 0.0.0.0:8080 -t "%PUBLIC_DIR%" "%ROUTER%"
 endlocal
