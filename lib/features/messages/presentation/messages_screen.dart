@@ -17,12 +17,16 @@ class MessagesScreen extends StatefulWidget {
   final Memory? memoryToShare;
   final ConnectRepositoryContract repository;
   final int? initialUserId;
+  final FocusNode? searchFocusNode;
+  final bool showSectionHeader;
 
   const MessagesScreen({
     super.key,
     this.memoryToShare,
     required this.repository,
     this.initialUserId,
+    this.searchFocusNode,
+    this.showSectionHeader = true,
   });
 
   @override
@@ -91,6 +95,9 @@ class _MessagesScreenState extends State<MessagesScreen>
   }
 
   bool _isForeground = false;
+
+  FocusNode get _effectiveSearchFocus =>
+      widget.searchFocusNode ?? _searchFocus;
 
   void _pauseInboxPolling() {
     _chatIsOpen = true;
@@ -341,6 +348,7 @@ class _MessagesScreenState extends State<MessagesScreen>
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
+          if (widget.showSectionHeader)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
@@ -375,7 +383,7 @@ class _MessagesScreenState extends State<MessagesScreen>
                     ),
                   ),
                   _RoundAction(
-                    onTap: () => _searchFocus.requestFocus(),
+                    onTap: () => _effectiveSearchFocus.requestFocus(),
                   ),
                 ],
               ),
@@ -408,7 +416,7 @@ class _MessagesScreenState extends State<MessagesScreen>
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
               child: TextField(
                 controller: _search,
-                focusNode: _searchFocus,
+                focusNode: _effectiveSearchFocus,
                 onChanged: _searchPeople,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search_rounded),
