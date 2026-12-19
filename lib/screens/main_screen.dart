@@ -1024,7 +1024,7 @@ class _MainScreenState
           children: [
             // Profil ekranı kendi harita üstü profil başlığını çizer.
             // Ortak BEN başlığını burada gizlemek, iki başlığın üst üste binmesini önler.
-            if (_selectedIndex != 4) _globalTopBar(context),
+            _globalTopBar(context),
             Expanded(
               child: _loadingMemories
                   ? Center(
@@ -1250,197 +1250,226 @@ class _MainScreenState
     );
   }
 
-  Widget _globalTopBar(BuildContext context) {
+  Widget _headerSurface({required Widget child}) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final showSearch = _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
-    final showNotifications = _selectedIndex == 0;
-    final showMenu = _selectedIndex == 4;
-    final showSectionTitle = _selectedIndex == 1 || _selectedIndex == 3;
-    final sectionTitle = _selectedIndex == 1 ? 'Harita' : 'Mesajlar';
-    final sectionSubtitle = _selectedIndex == 1
-        ? 'BEN WORLD · Keşfet'
-        : 'Konuşmaların ve bağlantıların';
-
-    if (_selectedIndex == 0) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(10, 2, 10, 1),
-        child: SizedBox(
-          height: 58,
-          child: Row(
-            children: [
-              const BENHeaderLogo(),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [BenTokens.panel, BenTokens.ink],
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: BenTokens.white.withValues(alpha: .07),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(child: _homeFeedTabButton('Topluluk', 0)),
-                      Expanded(child: _homeFeedTabButton('Takipte', 1)),
-                      Expanded(child: _homeFeedTabButton('Sizin İçin', 2)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 5),
-              _liveFeedAction(),
-              const SizedBox(width: 4),
-              _topAction(
-                BenHeaderActionType.search,
-                () => _showGlobalSearch(context),
-              ),
-              const SizedBox(width: 3),
-              _topAction(
-                BenHeaderActionType.notifications,
-                _openNotifications,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+      padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            height: 58,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [BenTokens.panel, BenTokens.navy, BenTokens.ink],
               ),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: BenTokens.cyan.withValues(alpha: .24)),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: BenTokens.cyan.withValues(alpha: .22),
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? .18 : .06),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+                  color: Colors.black.withValues(alpha: dark ? .16 : .05),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
                 ),
               ],
             ),
-            child: Row(
-              children: [
-                if (_selectedIndex == 1 && _mapSearchActive) ...[
-                  const SizedBox(width: 8),
-                  const BENSearchIcon(size:20,color:BenTokens.white,accentColor:BenTokens.cyan),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _mapScreenKey.currentState?.placeSearchController,
-                      focusNode: _mapSearchFocusNode,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _submitMapPlaceSearch(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'Şehir, yer veya mekan ara',
-                        hintStyle: TextStyle(
-                          color: Colors.white.withValues(alpha: .48),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Ara',
-                    onPressed: _submitMapPlaceSearch,
-                    visualDensity: VisualDensity.compact,
-                    splashRadius: 20,
-                    icon: const Icon(Icons.arrow_forward_rounded, color: BenTokens.cyan, size: 20),
-                  ),
-                  IconButton(
-                    tooltip: 'Aramayı kapat',
-                    onPressed: _closeMapPlaceSearch,
-                    visualDensity: VisualDensity.compact,
-                    splashRadius: 20,
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 19),
-                  ),
-                ] else ...[
-                  const SizedBox(width: 6),
-                  const BENBrandHeader(),
-                  if (showSectionTitle) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            sectionTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: BenTokens.white,
-                              fontSize: 15,
-                              height: 1.05,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -.2,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            sectionSubtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: BenTokens.muted,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: .1,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ] else
-                    const Spacer(),
-                  if (showNotifications)
-                    _topAction(
-                      BenHeaderActionType.notifications,
-                      _openNotifications,
-                    ),
-                  if (showSearch)
-                    _topAction(
-                      BenHeaderActionType.search,
-                      _selectedIndex == 1
-                          ? _openMapPlaceSearch
-                          : _selectedIndex == 3
-                              ? _messagesSearchFocusNode.requestFocus
-                              : () => _showGlobalSearch(context),
-                    ),
-                        if (showMenu)
-                    _topAction(BenHeaderActionType.more, () => _showGlobalMenu(context)),
-                ],
-              ],
-            ),
+            child: child,
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _globalTopBar(BuildContext context) {
+    final showSearch =
+        _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
+    final showNotifications = _selectedIndex == 0 || _selectedIndex == 4;
+    final showMenu = _selectedIndex == 4;
+    final showSectionTitle =
+        _selectedIndex == 1 || _selectedIndex == 3 || _selectedIndex == 4;
+    final sectionTitle = switch (_selectedIndex) {
+      1 => 'Harita',
+      3 => 'Mesajlar',
+      4 => 'Profil',
+      _ => 'BEN',
+    };
+    final sectionSubtitle = switch (_selectedIndex) {
+      1 => 'BEN WORLD · Keşfet',
+      3 => 'Konuşmaların ve bağlantıların',
+      4 => 'Anıların ve izlerin',
+      _ => '',
+    };
+
+    if (_selectedIndex == 0) {
+      return _headerSurface(
+        child: Row(
+          children: [
+            const BENHeaderLogo(),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [BenTokens.panel, BenTokens.ink],
+                  ),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: BenTokens.white.withValues(alpha: .07),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: _homeFeedTabButton('Topluluk', 0)),
+                    Expanded(child: _homeFeedTabButton('Takipte', 1)),
+                    Expanded(child: _homeFeedTabButton('Sizin İçin', 2)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+            _liveFeedAction(),
+            const SizedBox(width: 4),
+            _topAction(
+              BenHeaderActionType.search,
+              () => _showGlobalSearch(context),
+            ),
+            const SizedBox(width: 3),
+            _topAction(
+              BenHeaderActionType.notifications,
+              _openNotifications,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return _headerSurface(
+      child: Row(
+        children: [
+          if (_selectedIndex == 1 && _mapSearchActive) ...[
+            const SizedBox(width: 8),
+            const BENSearchIcon(
+              size: 20,
+              color: BenTokens.white,
+              accentColor: BenTokens.cyan,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _mapScreenKey.currentState?.placeSearchController,
+                focusNode: _mapSearchFocusNode,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _submitMapPlaceSearch(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Şehir, yer veya mekan ara',
+                  hintStyle: TextStyle(
+                    color: Colors.white.withValues(alpha: .48),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Ara',
+              onPressed: _submitMapPlaceSearch,
+              visualDensity: VisualDensity.compact,
+              splashRadius: 20,
+              icon: const Icon(
+                Icons.arrow_forward_rounded,
+                color: BenTokens.cyan,
+                size: 20,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Aramayı kapat',
+              onPressed: _closeMapPlaceSearch,
+              visualDensity: VisualDensity.compact,
+              splashRadius: 20,
+              icon: const Icon(
+                Icons.close_rounded,
+                color: Colors.white70,
+                size: 19,
+              ),
+            ),
+          ] else ...[
+            const SizedBox(width: 4),
+            const BENBrandHeader(),
+            if (showSectionTitle) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sectionTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BenTokens.white,
+                        fontSize: 15,
+                        height: 1.05,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      sectionSubtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BenTokens.muted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else
+              const Spacer(),
+            if (showNotifications)
+              _topAction(
+                BenHeaderActionType.notifications,
+                _openNotifications,
+              ),
+            if (showSearch)
+              _topAction(
+                BenHeaderActionType.search,
+                _selectedIndex == 1
+                    ? _openMapPlaceSearch
+                    : _selectedIndex == 3
+                        ? _messagesSearchFocusNode.requestFocus
+                        : () => _showGlobalSearch(context),
+              ),
+            if (showMenu)
+              _topAction(
+                BenHeaderActionType.more,
+                () => _showGlobalMenu(context),
+              ),
+          ],
+        ],
       ),
     );
   }
