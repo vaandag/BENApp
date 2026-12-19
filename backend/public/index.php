@@ -43,6 +43,12 @@ try {
 
   if ($path === 'health' || $path === '') { echo json_encode(['ok'=>true,'service'=>'BEN API','version'=>'200']); exit; }
   ben_dispatch_api_routes($pdo, $path, $method, $input, $_GET, $_POST, $privateMediaDir);
+  error_log(sprintf(
+    '[BEN API %s] ROUTE_NOT_FOUND %s /%s',
+    $requestId,
+    $method,
+    $path
+  ));
   if (ben_env('BEN_DEBUG', '0') === '1') {
     ben_error(sprintf('Endpoint bulunamadı: %s /%s', $method, $path), 404, 'ENDPOINT_NOT_FOUND');
   }
