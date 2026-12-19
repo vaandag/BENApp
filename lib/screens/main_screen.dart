@@ -1130,22 +1130,36 @@ class _MainScreenState
         color: Colors.transparent,
         child: InkWell(
           onTap: _openLiveScreen,
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            width: 34,
-            height: 42,
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  BenTokens.cyan.withValues(alpha: .16),
+                  BenTokens.navy.withValues(alpha: .76),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: BenTokens.cyan.withValues(alpha: .24),
+              ),
+            ),
             child: Center(
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
                   const Icon(
                     Icons.live_tv_rounded,
-                    size: 22,
+                    size: 21,
                     color: BenTokens.cyanBright,
                   ),
                   Positioned(
-                    right: -2,
-                    top: -2,
+                    right: -3,
+                    top: -3,
                     child: Container(
                       width: 7,
                       height: 7,
@@ -1166,41 +1180,71 @@ class _MainScreenState
 
   Widget _homeFeedTabButton(String label, int index) {
     final selected = _homeFeedTab == index;
-    return InkWell(
-      onTap: () {
-        if (_homeFeedTab == index || !mounted) return;
-        setState(() => _homeFeedTab = index);
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              maxLines: 1,
-              style: TextStyle(
-                color: selected ? Colors.white : Colors.white.withValues(alpha: .58),
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                letterSpacing: -.25,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            if (_homeFeedTab == index || !mounted) return;
+            setState(() => _homeFeedTab = index);
+          },
+          borderRadius: BorderRadius.circular(11),
+          splashColor: BenTokens.cyan.withValues(alpha: .12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 210),
+            curve: Curves.easeOutCubic,
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+            decoration: BoxDecoration(
+              gradient: selected
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        BenTokens.cyan.withValues(alpha: .22),
+                        BenTokens.cyan.withValues(alpha: .09),
+                      ],
+                    )
+                  : null,
+              color: selected ? null : Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(
+                color: selected
+                    ? BenTokens.cyan.withValues(alpha: .38)
+                    : Colors.transparent,
+              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: BenTokens.cyan.withValues(alpha: .10),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : const [],
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: selected
+                        ? BenTokens.white
+                        : BenTokens.white.withValues(alpha: .58),
+                    fontSize: 9.6,
+                    fontWeight:
+                        selected ? FontWeight.w900 : FontWeight.w700,
+                    letterSpacing: -.28,
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 6),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: selected ? 24 : 0,
-              height: 2.5,
-              decoration: BoxDecoration(
-                color: BenTokens.cyanBright,
-                borderRadius: BorderRadius.circular(99),
-                boxShadow: selected
-                    ? [BoxShadow(color: BenTokens.cyan.withValues(alpha: .55), blurRadius: 8)]
-                    : const [],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -1219,27 +1263,49 @@ class _MainScreenState
 
     if (_selectedIndex == 0) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 2, 8, 0),
+        padding: const EdgeInsets.fromLTRB(10, 2, 10, 1),
         child: SizedBox(
-          height: 56,
+          height: 58,
           child: Row(
             children: [
               const BENHeaderLogo(),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    Flexible(child: _homeFeedTabButton('Topluluk', 0)),
-                    Flexible(child: _homeFeedTabButton('Takipte', 1)),
-                    Flexible(child: _homeFeedTabButton('Sizin İçin', 2)),
-                  ],
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [BenTokens.panel, BenTokens.ink],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: BenTokens.white.withValues(alpha: .07),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: _homeFeedTabButton('Topluluk', 0)),
+                      Expanded(child: _homeFeedTabButton('Takipte', 1)),
+                      Expanded(child: _homeFeedTabButton('Sizin İçin', 2)),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 5),
               _liveFeedAction(),
-              _topAction(BenHeaderActionType.search, () => _showGlobalSearch(context)),
-              _topAction(BenHeaderActionType.notifications, _openNotifications),
+              const SizedBox(width: 4),
+              _topAction(
+                BenHeaderActionType.search,
+                () => _showGlobalSearch(context),
+              ),
+              const SizedBox(width: 3),
+              _topAction(
+                BenHeaderActionType.notifications,
+                _openNotifications,
+              ),
             ],
           ),
         ),
