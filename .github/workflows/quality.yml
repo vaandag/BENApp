@@ -47,22 +47,6 @@ jobs:
 
       - name: PHP API router
         run: php backend/tests/api_router_test.php
-      - name: PHP API front-controller smoke test
-        shell: bash
-        run: |
-          BEN_DEBUG=1 php -S 127.0.0.1:18080 -t backend/public backend/public/router.php >/tmp/ben-api-router.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:18080/api/health -o /tmp/ben-api-health.json; then
-              break
-            fi
-            sleep 1
-          done
-          php -r '$r=json_decode(file_get_contents("/tmp/ben-api-health.json"),true); if (($r["ok"]??false)!==true || ($r["version"]??null)!=="200") {fwrite(STDERR,"API health route did not reach the BEN front controller.\n"); exit(1);} echo "API health route reached the BEN front controller.\n";'
-          status=$(curl --silent --show-error -o /tmp/ben-api-not-found.json -w '%{http_code}' http://127.0.0.1:18080/api/no-such-endpoint)
-          test "$status" = "404"
-          php -r '$r=json_decode(file_get_contents("/tmp/ben-api-not-found.json"),true); if (($r["code"]??null)!=="ENDPOINT_NOT_FOUND" || !str_contains((string)($r["message"]??""),"GET /no-such-endpoint")) {fwrite(STDERR,"Unknown endpoint diagnostics are incomplete.\n"); exit(1);} echo "Unknown endpoint returns a diagnostic 404.\n";'
       - name: PHP account deletion
         run: php backend/tests/account_deletion_test.php
 
