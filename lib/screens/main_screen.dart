@@ -31,10 +31,8 @@ import 'ben_3d_map_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'notification_detail_screen.dart';
-import 'settings_screen.dart';
 import 'live_screen.dart';
 import 'global_search_screen.dart';
-import 'trust_safety_screen.dart';
 import 'collections_screen.dart';
 
 class MainScreen extends StatefulWidget {
@@ -1519,42 +1517,7 @@ class _MainScreenState
     );
   }
 
-  void _showGlobalMenu(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Ayarlar'), onTap: () { Navigator.pop(sheetContext); Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(
-                      trustRepository: widget.dependencies.trust,
-                      connectRepository: widget.dependencies.connect,
-                      identityRepository: widget.dependencies.auth,
-                    ))); }),
-            ListTile(
-              leading: const Icon(Icons.lock_outline_rounded),
-              title: const Text('Gizlilik ve güvenlik'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => TrustSafetyScreen(
-                      repository: widget.dependencies.trust,
-                      connectRepository: widget.dependencies.connect,
-                    ),
-                  ),
-                );
-              },
-            ),
-            ListTile(leading: const Icon(Icons.logout_rounded), title: const Text('Çıkış yap'), onTap: () { Navigator.pop(sheetContext); widget.onLogout(); }),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
+
 
 
 }
