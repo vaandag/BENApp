@@ -1287,10 +1287,6 @@ class _MainScreenState
   }
 
   Widget _globalTopBar(BuildContext context) {
-    final showSearch =
-        _selectedIndex == 0 || _selectedIndex == 1 || _selectedIndex == 3;
-    final showNotifications = _selectedIndex == 0 || _selectedIndex == 4;
-    final showMenu = _selectedIndex == 4;
     final showSectionTitle =
         _selectedIndex == 1 || _selectedIndex == 3 || _selectedIndex == 4;
     final sectionTitle = switch (_selectedIndex) {
@@ -1449,25 +1445,21 @@ class _MainScreenState
               ),
             ] else
               const Spacer(),
-            if (showNotifications)
-              _topAction(
-                BenHeaderActionType.notifications,
-                _openNotifications,
-              ),
-            if (showSearch)
-              _topAction(
-                BenHeaderActionType.search,
-                _selectedIndex == 1
-                    ? _openMapPlaceSearch
-                    : _selectedIndex == 3
-                        ? _messagesSearchFocusNode.requestFocus
-                        : () => _showGlobalSearch(context),
-              ),
-            if (showMenu)
-              _topAction(
-                BenHeaderActionType.more,
-                () => _showGlobalMenu(context),
-              ),
+            _liveFeedAction(),
+            const SizedBox(width: 4),
+            _topAction(
+              BenHeaderActionType.search,
+              _selectedIndex == 1
+                  ? _openMapPlaceSearch
+                  : _selectedIndex == 3
+                      ? _messagesSearchFocusNode.requestFocus
+                      : () => _showGlobalSearch(context),
+            ),
+            const SizedBox(width: 3),
+            _topAction(
+              BenHeaderActionType.notifications,
+              _openNotifications,
+            ),
           ],
         ],
       ),
