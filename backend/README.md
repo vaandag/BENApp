@@ -5,7 +5,7 @@ PHP + SQLite development backend for BENApp. V192 adds a production-oriented fou
 ## Local run
 
 ```bat
-D:\php\php.exe -S 0.0.0.0:8080 -t D:\BENApp\mobileackend\public
+D:\php\php.exe -S 0.0.0.0:8080 -t D:\BENApp\mobile\backend\public D:\BENApp\mobile\backend\public\router.php
 ```
 
 Health:
