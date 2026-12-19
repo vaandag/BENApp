@@ -463,7 +463,7 @@ class _MessagesScreenState extends State<MessagesScreen>
                 actionLabel: _query.isEmpty ? 'Kişi bul' : 'Aramayı temizle',
                 onAction: () {
                   if (_query.isEmpty) {
-                    _searchFocus.requestFocus();
+                    _effectiveSearchFocus.requestFocus();
                   } else {
                     _peopleSearchDebounce?.cancel();
                     _peopleSearchGeneration++;
