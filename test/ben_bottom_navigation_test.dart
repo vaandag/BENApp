@@ -10,7 +10,6 @@ void main() {
   testWidgets('shows the five BEN destinations and accessible create action',
       (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     int? selectedIndex;
     var createCount = 0;
@@ -51,12 +50,12 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Yeni anı oluştur'));
     await tester.pump();
     expect(createCount, 1);
+    semantics.dispose();
   });
 
   testWidgets('secondary navigation updates the shared tab bridge',
       (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -70,5 +69,6 @@ void main() {
     await tester.pump();
 
     expect(BENNavigationBridge.selectedTab.value, 4);
+    semantics.dispose();
   });
 }
