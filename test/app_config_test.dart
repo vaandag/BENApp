@@ -23,7 +23,7 @@ void main() {
       );
     });
 
-    test('debug builds may use an explicit local HTTP API', () {
+    test('debug builds may use an explicit local HTTP API root', () {
       expect(
         AppConfig.resolveApiBaseUrl(
           debugMode: true,
@@ -34,7 +34,18 @@ void main() {
       );
     });
 
-    test('release builds accept a public HTTPS API and normalize trailing slash', () {
+    test('debug builds reject a host root that omits the /api prefix', () {
+      expect(
+        AppConfig.resolveApiBaseUrl(
+          debugMode: true,
+          targetPlatform: TargetPlatform.iOS,
+          configured: 'http://192.168.1.24:8080',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('release builds accept a public HTTPS API root and normalize trailing slash', () {
       expect(
         AppConfig.resolveApiBaseUrl(
           debugMode: false,
@@ -45,16 +56,38 @@ void main() {
       );
     });
 
-    test('release builds reject missing, HTTP and local API addresses', () {
+    test('release builds reject missing, HTTP, local or non-API addresses', () {
       for (final value in [
         '',
         'http://api.ben.example/api',
         'https://localhost/api',
         'https://ben.local/api',
+        'https://api.ben.example',
+        'https://api.ben.example/v1',
+        'https://user:pass@api.ben.example/api',
+        'https://api.ben.example/api?x=1',
+        'https://api.ben.example/api#fragment',
       ]) {
         expect(
           AppConfig.resolveApiBaseUrl(
             debugMode: false,
+            targetPlatform: TargetPlatform.android,
+            configured: value,
+          ),
+          isEmpty,
+          reason: 'Should reject $value',
+        );
+      }
+    });
+
+    test('debug builds also reject query and fragment in the API root', () {
+      for (final value in [
+        'http://192.168.1.24:8080/api?x=1',
+        'http://192.168.1.24:8080/api#fragment',
+      ]) {
+        expect(
+          AppConfig.resolveApiBaseUrl(
+            debugMode: true,
             targetPlatform: TargetPlatform.android,
             configured: value,
           ),
