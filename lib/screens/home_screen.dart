@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:video_player/video_player.dart';
+import 'package:just_audio/just_audio.dart';
 import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
 import '../widgets/ben_text_share_card.dart';
@@ -1405,6 +1406,10 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
     final photoRequest = memory?.type == MemoryType.photo
         ? _resolveMedia(memory?.mediaUrl)
         : null;
+    final videoSource = memory?.type == MemoryType.video
+        ? (memory?.video ?? memory?.mediaUrl)?.trim()
+        : null;
+    final mediaActive = widget.isActive && TickerMode.of(context);
     return Container(
         clipBehavior: Clip.antiAlias,
         decoration: widget.immersive
@@ -1475,18 +1480,25 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                         painter: _MemoryVisualPainter(base: widget.item.visualColor, icon: widget.item.visualIcon),
                       ),
                     )
-                  else if (memory?.hasVideo == true && memory!.video != null)
+                  else if (videoSource != null && videoSource.isNotEmpty)
                     _LocalVideoPreview(
+                      key: ValueKey<String>('feed-video-${memory!.id}'),
                       mediaRepository: widget.mediaRepository,
-                      path: memory.video!,
-                      enabled: widget.isActive,
+                      path: videoSource,
+                      enabled: mediaActive,
                       fallbackColor: widget.item.visualColor,
                       icon: widget.item.visualIcon,
                     )
                   else if (memory?.type == MemoryType.text)
                     Positioned.fill(child: _FeedTextArtwork(memory: memory!))
                   else if (memory?.type == MemoryType.music)
-                    Positioned.fill(child: _FeedMusicArtwork(memory: memory!))
+                    Positioned.fill(
+                      child: _FeedMusicArtwork(
+                        memory: memory!,
+                        mediaRepository: widget.mediaRepository,
+                        enabled: mediaActive,
+                      ),
+                    )
                   else if (memory?.type == MemoryType.location)
                     Positioned.fill(child: _FeedPlaceArtwork(memory: memory!))
                   else
@@ -2062,58 +2074,124 @@ class _FeedTextArtwork extends StatelessWidget {
     final style = MemoryTextCardStyle.fromKey(memory.textCardStyle);
     final title = memory.title?.trim() ?? '';
     final body = (memory.text ?? '').trim();
-    return BENTextCardFrame(
-      backgroundColor: style.background,
-      showAuthorLabel: false,
-      padding: const EdgeInsets.fromLTRB(23, 88, 84, 78),
-      expandContent: true,
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            style.background,
+            Color.lerp(style.background, style.accent, .10) ?? style.background,
+            Color.lerp(style.background, Colors.black, .14) ?? style.background,
+          ],
+        ),
+      ),
       child: Stack(
+        fit: StackFit.expand,
         children: [
           Positioned(
-            right: -5,
-            top: 10,
-            child: Icon(
-              Icons.format_quote_rounded,
-              size: 124,
-              color: style.accent.withValues(alpha: .10),
+            right: -36,
+            top: 96,
+            child: Container(
+              width: 230,
+              height: 230,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    style.accent.withValues(alpha: .18),
+                    style.accent.withValues(alpha: .06),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (title.isNotEmpty) ...[
-                Text(
-                  title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: style.foreground,
-                    fontSize: 25,
-                    height: 1.12,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -.5,
+          Positioned(
+            right: 16,
+            top: 106,
+            child: Icon(
+              Icons.format_quote_rounded,
+              size: 100,
+              color: style.accent.withValues(alpha: .11),
+            ),
+          ),
+          Positioned(
+            left: 23,
+            top: 88,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: style.accent.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(color: style.accent.withValues(alpha: .30)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.notes_rounded, size: 13, color: style.accent),
+                  const SizedBox(width: 6),
+                  Text(
+                    'YAZI ANI',
+                    style: TextStyle(
+                      color: style.accent,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.1,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 17),
-              ],
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: Text(
-                    body,
-                    maxLines: 9,
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 132, 24, 30),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title.isNotEmpty) ...[
+                  Text(
+                    title,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: style.foreground,
-                      fontSize: title.isEmpty ? 25 : 20,
-                      height: 1.48,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -.25,
+                      fontSize: 26,
+                      height: 1.12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -.55,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Text(
+                      body,
+                      maxLines: 12,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: style.foreground,
+                        fontSize: title.isEmpty ? 23 : 18,
+                        height: 1.48,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.18,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+                Container(
+                  width: 46,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: style.accent.withValues(alpha: .78),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -2121,17 +2199,153 @@ class _FeedTextArtwork extends StatelessWidget {
   }
 }
 
-class _FeedMusicArtwork extends StatelessWidget {
-  const _FeedMusicArtwork({required this.memory});
+class _FeedMusicArtwork extends StatefulWidget {
+  const _FeedMusicArtwork({
+    required this.memory,
+    required this.mediaRepository,
+    required this.enabled,
+  });
 
   final Memory memory;
+  final MediaRepositoryContract mediaRepository;
+  final bool enabled;
+
+  @override
+  State<_FeedMusicArtwork> createState() => _FeedMusicArtworkState();
+}
+
+class _FeedMusicArtworkState extends State<_FeedMusicArtwork> {
+  final AudioPlayer _player = AudioPlayer();
+  bool _loading = false;
+  bool _ready = false;
+  bool _failed = false;
+  int _generation = 0;
+
+  String get _title => widget.memory.title?.trim().isNotEmpty == true
+      ? widget.memory.title!.trim()
+      : 'Bir sesin hikâyesi';
+
+  String get _story =>
+      (widget.memory.text ?? widget.memory.description ?? '').trim();
+
+  String? get _source =>
+      (widget.memory.music ?? widget.memory.mediaUrl)?.trim();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.enabled) unawaited(_prepareAndPlay());
+  }
+
+  @override
+  void didUpdateWidget(covariant _FeedMusicArtwork oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final sourceChanged = oldWidget.memory.music != widget.memory.music ||
+        oldWidget.memory.mediaUrl != widget.memory.mediaUrl;
+    if (sourceChanged) {
+      _generation++;
+      unawaited(_player.stop());
+      _ready = false;
+      _failed = false;
+      _loading = false;
+      if (widget.enabled) unawaited(_prepareAndPlay());
+      return;
+    }
+    if (oldWidget.enabled == widget.enabled) return;
+    if (widget.enabled) {
+      if (_ready) {
+        unawaited(_resumePlayback());
+      } else {
+        unawaited(_prepareAndPlay());
+      }
+    } else {
+      _generation++;
+      unawaited(_player.pause());
+    }
+  }
+
+  Future<void> _prepareAndPlay() async {
+    if (!widget.enabled || _loading || _ready) return;
+    final source = _source;
+    if (source == null || source.isEmpty) {
+      if (mounted) setState(() => _failed = true);
+      return;
+    }
+
+    final generation = ++_generation;
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _failed = false;
+      });
+    }
+
+    try {
+      final file = File(source);
+      if (await file.exists()) {
+        await _player.setFilePath(source);
+      } else {
+        final request = widget.mediaRepository.resolveProtectedMedia(source);
+        await _player.setUrl(
+          request.uri.toString(),
+          headers: request.headers,
+        );
+      }
+      if (!mounted || generation != _generation || !widget.enabled) return;
+      await _player.setLoopMode(LoopMode.off);
+      setState(() {
+        _loading = false;
+        _ready = true;
+        _failed = false;
+      });
+      unawaited(_player.play());
+    } catch (_) {
+      if (mounted && generation == _generation) {
+        setState(() {
+          _loading = false;
+          _ready = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _resumePlayback() async {
+    if (!_ready || !widget.enabled) return;
+    try {
+      if (_player.processingState == ProcessingState.completed) {
+        await _player.seek(Duration.zero);
+      }
+      unawaited(_player.play());
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    if (!_ready) return;
+    if (_player.playing) {
+      await _player.pause();
+    } else {
+      await _resumePlayback();
+    }
+  }
+
+  String _formatDuration(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    unawaited(_player.dispose());
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final title = memory.title?.trim().isNotEmpty == true
-        ? memory.title!.trim()
-        : 'Bir sesin hikâyesi';
-    final story = (memory.text ?? memory.description ?? '').trim();
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -2151,7 +2365,11 @@ class _FeedMusicArtwork extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [BenTokens.cyan.withValues(alpha: .22), BenTokens.cyanDeep.withValues(alpha: .08), Colors.transparent],
+                  colors: [
+                    BenTokens.cyan.withValues(alpha: .22),
+                    BenTokens.cyanDeep.withValues(alpha: .08),
+                    Colors.transparent,
+                  ],
                 ),
               ),
             ),
@@ -2165,12 +2383,23 @@ class _FeedMusicArtwork extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: const RadialGradient(
-                  colors: [Color(0xFF4A5968), Color(0xFF171C27), Color(0xFF070B11)],
+                  colors: [
+                    Color(0xFF4A5968),
+                    Color(0xFF171C27),
+                    Color(0xFF070B11),
+                  ],
                   stops: [0, .50, 1],
                 ),
-                border: Border.all(color: BenTokens.cyan.withValues(alpha: .38), width: 1.4),
+                border: Border.all(
+                  color: BenTokens.cyan.withValues(alpha: .38),
+                  width: 1.4,
+                ),
                 boxShadow: [
-                  BoxShadow(color: BenTokens.cyan.withValues(alpha: .16), blurRadius: 28, spreadRadius: 2),
+                  BoxShadow(
+                    color: BenTokens.cyan.withValues(alpha: .16),
+                    blurRadius: 28,
+                    spreadRadius: 2,
+                  ),
                 ],
               ),
               child: Center(
@@ -2179,9 +2408,15 @@ class _FeedMusicArtwork extends StatelessWidget {
                   height: 43,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: [BenTokens.cyanBright, BenTokens.cyanDeep]),
+                    gradient: LinearGradient(
+                      colors: [BenTokens.cyanBright, BenTokens.cyanDeep],
+                    ),
                   ),
-                  child: const Icon(Icons.music_note_rounded, color: BenTokens.ink, size: 24),
+                  child: const Icon(
+                    Icons.music_note_rounded,
+                    color: BenTokens.ink,
+                    size: 24,
+                  ),
                 ),
               ),
             ),
@@ -2191,32 +2426,151 @@ class _FeedMusicArtwork extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(children: [
-                  Icon(Icons.graphic_eq_rounded, color: BenTokens.cyan, size: 17),
-                  SizedBox(width: 7),
-                  Text('BEN MUSIC', style: TextStyle(color: BenTokens.cyan, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
-                ]),
+                const Row(
+                  children: [
+                    Icon(Icons.graphic_eq_rounded,
+                        color: BenTokens.cyan, size: 17),
+                    SizedBox(width: 7),
+                    Text(
+                      'BEN MUSIC',
+                      style: TextStyle(
+                        color: BenTokens.cyan,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.6,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 36),
                 SizedBox(
                   width: 205,
                   child: Text(
-                    title,
+                    _title,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -.5),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 25,
+                      height: 1.08,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -.5,
+                    ),
                   ),
                 ),
-                if (story.isNotEmpty) ...[
+                if (_story.isNotEmpty) ...[
                   const SizedBox(height: 9),
                   SizedBox(
                     width: 205,
-                    child: Text(story, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFB9CBD2), fontSize: 12, height: 1.42)),
+                    child: Text(
+                      _story,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFB9CBD2),
+                        fontSize: 12,
+                        height: 1.42,
+                      ),
+                    ),
                   ),
                 ],
                 const Spacer(),
-                const SizedBox(width: 150, height: 26, child: CustomPaint(painter: _FeedWaveformPainter())),
+                const SizedBox(
+                  width: 150,
+                  height: 26,
+                  child: CustomPaint(painter: _FeedWaveformPainter()),
+                ),
                 const SizedBox(height: 8),
-                const Text('BU ANI DİNLE', style: TextStyle(color: BenTokens.cyanSoft, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                Row(
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: _player.playing ? 'Duraklat' : 'Oynat',
+                      onPressed: _ready ? _togglePlayback : null,
+                      style: IconButton.styleFrom(
+                        backgroundColor: BenTokens.cyan,
+                        foregroundColor: BenTokens.ink,
+                        disabledBackgroundColor:
+                            BenTokens.cyan.withValues(alpha: .20),
+                        disabledForegroundColor:
+                            BenTokens.white.withValues(alpha: .48),
+                      ),
+                      icon: _loading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: BenTokens.ink,
+                              ),
+                            )
+                          : StreamBuilder<PlayerState>(
+                              stream: _player.playerStateStream,
+                              builder: (context, snapshot) {
+                                final playing =
+                                    snapshot.data?.playing ?? _player.playing;
+                                return Icon(
+                                  playing
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  size: 23,
+                                );
+                              },
+                            ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: StreamBuilder<Duration?>(
+                        stream: _player.durationStream,
+                        builder: (context, durationSnapshot) {
+                          final duration =
+                              durationSnapshot.data ?? Duration.zero;
+                          return StreamBuilder<Duration>(
+                            stream: _player.positionStream,
+                            builder: (context, positionSnapshot) {
+                              final position =
+                                  positionSnapshot.data ?? Duration.zero;
+                              final progress = duration.inMilliseconds > 0
+                                  ? (position.inMilliseconds /
+                                          duration.inMilliseconds)
+                                      .clamp(0.0, 1.0)
+                                  : 0.0;
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: LinearProgressIndicator(
+                                      value: progress,
+                                      minHeight: 3,
+                                      backgroundColor: Colors.white24,
+                                      valueColor:
+                                          const AlwaysStoppedAnimation(
+                                        BenTokens.cyan,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    _failed
+                                        ? 'Ses dosyası açılamadı'
+                                        : _loading
+                                            ? 'Ses yükleniyor…'
+                                            : '${_formatDuration(position)} / ${_formatDuration(duration)}',
+                                    style: const TextStyle(
+                                      color: BenTokens.cyanSoft,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
