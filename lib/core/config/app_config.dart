@@ -22,7 +22,8 @@ class AppConfig {
           uri.userInfo.isNotEmpty ||
           uri.hasQuery ||
           uri.hasFragment ||
-          !uri.path.toLowerCase().endsWith('/api')) {
+          !uri.path.endsWith('/api') ||
+          !['http', 'https'].contains(uri.scheme.toLowerCase())) {
         return '';
       }
 
