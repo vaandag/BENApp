@@ -47,12 +47,33 @@ class BenHeaderAction extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          customBorder: const CircleBorder(),
-          splashColor: BenTokens.cyan.withValues(alpha: .12),
-          highlightColor: BenTokens.cyan.withValues(alpha: .045),
-          child: SizedBox(
+          borderRadius: BorderRadius.circular(13),
+          splashColor: BenTokens.cyan.withValues(alpha: .16),
+          highlightColor: BenTokens.cyan.withValues(alpha: .06),
+          child: Ink(
             width: 36,
-            height: 42,
+            height: 36,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  BenTokens.panel2.withValues(alpha: .88),
+                  BenTokens.ink.withValues(alpha: .94),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: BenTokens.cyan.withValues(alpha: .22),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: BenTokens.cyan.withValues(alpha: .055),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
             child: Center(child: _icon()),
           ),
         ),
