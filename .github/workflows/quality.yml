@@ -114,6 +114,8 @@ jobs:
         run: php backend/tests/world_region_test.php
       - name: PHP World map ads
         run: php backend/tests/map_ads_test.php
+      - name: PHP World map-ad route wiring
+        run: php backend/tests/world_routes_test.php
       - name: PHP World place search
         run: php backend/tests/world_place_search_test.php
 
