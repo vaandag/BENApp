@@ -15,7 +15,6 @@ import '../services/auth_service.dart';
 import '../services/memory_repository.dart';
 import '../services/pending_memory_sync.dart';
 import '../widgets/memory_menu.dart';
-import '../widgets/ben_nav_icons.dart';
 import '../widgets/ben_brand_header.dart';
 import '../widgets/ben_mark.dart';
 import '../widgets/ben_header_action.dart';
@@ -931,8 +930,6 @@ class _MainScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-
     final homePage = HomeScreen(
       key: const PageStorageKey('ben-home'),
       memories: _memories,
@@ -1059,84 +1056,28 @@ class _MainScreenState
           ],
         ),
       ),
-            bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(
-          10,
-          0,
-          10,
-          8,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(
-            BenTokens.radiusXl,
-          ),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: 22,
-              sigmaY: 22,
-            ),
-            child: Container(
-              height: 70,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 6,
-                vertical: 2,
-              ),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [BenTokens.panel, BenTokens.navy, BenTokens.ink],
-                ),
-                borderRadius: BorderRadius.circular(
-                  BenTokens.radiusXl,
-                ),
-                border: Border.all(
-                  color: BenTokens.cyan.withValues(
-                    alpha: dark ? .14 : .10,
-                  ),
-                  width: BenTokens.borderThin,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(
-                      alpha: dark ? .26 : .08,
-                    ),
-                    blurRadius: 30,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  _navigationItem(
-                    BENNavIconType.ben,
-                    'BEN',
-                    0,
-                  ),
-                  _navigationItem(
-                    BENNavIconType.map,
-                    'Harita',
-                    1,
-                  ),
-                  _createNavigationItem(),
-                  _navigationItem(
-                    BENNavIconType.messages,
-                    'Mesajlar',
-                    3,
-                  ),
-                  _navigationItem(
-                    BENNavIconType.profile,
-                    'Profil',
-                    4,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      bottomNavigationBar: BENSecondaryBottomNav(
+        activeIndex: _selectedIndex,
+        unreadMessages: _unreadMessages,
+        onSelect: _selectMainTab,
+        onCreate: _openMemoryMenu,
       ),
     );
+  }
+
+  Future<void> _selectMainTab(int index) async {
+    if (index < 0 || index > 4 || index == 2 || !mounted) return;
+    if (_selectedIndex == index) return;
+
+    if (index == 3) unawaited(_loadUnreadMessages());
+    if (index != 1 && _mapSearchActive) _closeMapPlaceSearch();
+
+    setState(() {
+      if (index != 1) _mapSearchActive = false;
+      _selectedIndex = index;
+      if (index == 1 || index == 4) _mapInitialized = true;
+    });
+    BENNavigationBridge.select(index);
   }
 
   void _openMapPlaceSearch() {
@@ -1478,189 +1419,5 @@ class _MainScreenState
     );
   }
 
-  Widget _createNavigationItem() {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: Semantics(
-        button: true,
-        label: 'Yeni anı oluştur',
-        hint: 'Anı, Story veya canlı yayın oluşturma seçeneklerini açar.',
-        onTap: _openMemoryMenu,
-        child: ExcludeSemantics(
-          child: Center(
-            child: GestureDetector(
-              onTap: _openMemoryMenu,
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      BenTokens.cyanSoft,
-                      BenTokens.cyanBright,
-                      BenTokens.cyanDeep,
-                    ],
-                  ),
-                  border: Border.all(
-                    color: BenTokens.cyanSoft.withValues(alpha: .72),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: BenTokens.cyan.withValues(
-                        alpha: dark ? .32 : .22,
-                      ),
-                      blurRadius: 22,
-                      spreadRadius: 1.5,
-                    ),
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .34),
-                      blurRadius: 10,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.add_rounded,
-                  color: BenTokens.ink,
-                  size: 30,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _navigationItem(BENNavIconType type, String label, int index) {
-    final selected = _selectedIndex == index;
-    final unreadMessages = type == BENNavIconType.messages ? _unreadMessages : 0;
-    final semanticsLabel = unreadMessages > 0
-        ? '$label, $unreadMessages okunmamış mesaj'
-        : label;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final selectedColor = BenTokens.cyan;
-    final mutedColor = dark
-        ? Colors.white.withValues(alpha: .48)
-        : Colors.black.withValues(alpha: .42);
-
-    void activate() {
-      if (type == BENNavIconType.create) {
-        _openMemoryMenu();
-        return;
-      }
-      if (_selectedIndex == index || !mounted) return;
-      if (index == 3) unawaited(_loadUnreadMessages());
-      if (index != 1 && _mapSearchActive) _closeMapPlaceSearch();
-      setState(() {
-        if (index != 1) _mapSearchActive = false;
-        _selectedIndex = index;
-        if (index == 1 || index == 4) _mapInitialized = true;
-      });
-      BENNavigationBridge.select(index);
-    }
-
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: semanticsLabel,
-        hint: selected ? 'Seçili sekme.' : '$label sekmesini açar.',
-        onTap: activate,
-        child: ExcludeSemantics(
-          child: InkWell(
-            onTap: activate,
-            borderRadius: BorderRadius.circular(18),
-            child: SizedBox(
-              height: 64,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: selected ? 48 : 42,
-                    height: 31,
-                    decoration: selected
-                        ? BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                BenTokens.cyanDeep.withValues(alpha: .20),
-                                BenTokens.cyan.withValues(alpha: .13),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: BenTokens.cyan.withValues(alpha: .26),
-                            ),
-                          )
-                        : null,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Center(
-                          child: BENNavIcon(
-                            type: type,
-                            selected: selected,
-                            size: 24,
-                          ),
-                        ),
-                        if (unreadMessages > 0)
-                          Positioned(
-                            right: -5,
-                            top: -4,
-                            child: Container(
-                              constraints: const BoxConstraints(
-                                minWidth: 15,
-                                minHeight: 15,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 3,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: BenTokens.danger,
-                                borderRadius: BorderRadius.circular(99),
-                                border: Border.all(
-                                  color: BenTokens.night,
-                                  width: 1.2,
-                                ),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                unreadMessages > 99 ? '99+' : '$unreadMessages',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 8,
-                                  height: 1,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: selected ? selectedColor : mutedColor,
-                      fontWeight:
-                          selected ? FontWeight.w900 : FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
 }
