@@ -17,7 +17,7 @@ Expected service version: `200`.
 
 **Important:** the PHP built-in server must be started with `public/router.php` as its router script. Without it, virtual API paths such as `/api/auth/login` can return a web-server 404 before the BEN API front controller is reached. Use `start_ben_server.bat`, which supplies this router automatically.
 
-For local route diagnostics, set `BEN_DEBUG=1`. An application-level `ENDPOINT_NOT_FOUND` response includes the HTTP method and normalized path in the message; an HTML/plain web-server 404 means the request did not reach the BEN front controller.
+For local route diagnostics, set `BEN_DEBUG=1`. An application-level `ENDPOINT_NOT_FOUND` response includes the HTTP method and normalized path in the message; an HTML/plain web-server 404 means the request did not reach the BEN front controller. For production, deploy `public/.htaccess` on Apache with `mod_rewrite` enabled; for Nginx, configure `try_files $uri $uri/ /index.php?$query_string;` in the public document-root location. See `docs/PRODUCTION_HARDENING.md`.
 
 ## Environment
 - `BEN_ALLOWED_ORIGIN` — production CORS origin; when unset, development remains `*`.
