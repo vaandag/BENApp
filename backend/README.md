@@ -22,6 +22,15 @@ curl -i https://YOUR_API_HOST/api/health
 
 Expected JSON contains `ok: true` and `version: "200"`. An application-level unmatched route returns HTTP 404 with code `ENDPOINT_NOT_FOUND`. A generic Nginx 404 indicates the request did not reach the BEN PHP front controller.
 
+Run the endpoint reachability check from the repository root after deployment:
+
+```bash
+bash backend/tools/check_api_routes.sh https://api.bicanem.store/api
+```
+
+The script checks the health route and several protected routes without credentials. HTTP 401 on protected routes is expected and proves that the matching application route was reached; HTTP 404 is not expected.
+
+
 For local Windows-only development, `start_ben_server.bat` remains available; it is not the Ubuntu production startup procedure.
 
 ## Environment
