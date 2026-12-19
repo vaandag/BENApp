@@ -21,6 +21,8 @@ class BENFeatherIcon extends StatelessWidget {
   final double size; final bool active; final Color? color;
   @override Widget build(BuildContext context)=>CustomPaint(size:Size.square(size),painter:_FeatherPainter(color??(active?BenTokens.cyanBright:BenTokens.muted)));
 }
+/// BEN paylaşım işareti: tek yönlü bir gönderme oku yerine,
+/// anıların insanlar arasında bağ kurmasını anlatan üç düğümlü sembol.
 class BENShareIcon extends StatelessWidget {
   const BENShareIcon({super.key, this.size = 20, this.color});
 
@@ -30,12 +32,12 @@ class BENShareIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size.square(size),
-        painter: _ShareFlightPainter(color ?? BenTokens.muted),
+        painter: _ShareConnectionPainter(color ?? BenTokens.muted),
       );
 }
 
-class _ShareFlightPainter extends CustomPainter {
-  const _ShareFlightPainter(this.color);
+class _ShareConnectionPainter extends CustomPainter {
+  const _ShareConnectionPainter(this.color);
 
   final Color color;
 
@@ -44,29 +46,36 @@ class _ShareFlightPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 24, size.height / 24);
 
-    final line = _stroke(color, width: 1.65);
-    final flight = Path()
-      ..moveTo(3.8, 19.6)
-      ..cubicTo(6.8, 13.2, 12.5, 7.6, 20.1, 4.1)
-      ..cubicTo(18.4, 11.5, 13.4, 17.0, 3.8, 19.6);
-    canvas.drawPath(flight, line);
+    final line = _stroke(color, width: 1.75);
+    const origin = Offset(6.6, 12);
+    const upper = Offset(17.2, 5.5);
+    const lower = Offset(17.2, 18.5);
 
-    final tip = Path()
-      ..moveTo(13.8, 4.0)
-      ..lineTo(20.1, 4.1)
-      ..lineTo(18.3, 10.3);
-    canvas.drawPath(tip, line);
+    canvas.drawLine(const Offset(8.9, 10.6), const Offset(14.7, 7.0), line);
+    canvas.drawLine(const Offset(8.9, 13.4), const Offset(14.7, 17.0), line);
 
-    canvas.drawLine(const Offset(7.1, 16.9), const Offset(7.0, 12.6), line);
-    canvas.drawLine(const Offset(10.7, 13.1), const Offset(10.6, 9.7), line);
-    canvas.drawLine(const Offset(14.1, 9.4), const Offset(15.1, 6.8), line);
-    canvas.drawCircle(const Offset(3.8, 19.6), 1.1, Paint()..color = color);
+    final nodes = [origin, upper, lower];
+    for (var index = 0; index < nodes.length; index++) {
+      final node = nodes[index];
+      canvas.drawCircle(
+        node,
+        3.05,
+        Paint()..color = BenTokens.ink.withValues(alpha: .92),
+      );
+      canvas.drawCircle(node, 3.05, line);
+      canvas.drawCircle(
+        node,
+        1.05,
+        Paint()
+          ..color = index == 0 ? BenTokens.cyanBright : color,
+      );
+    }
 
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _ShareFlightPainter oldDelegate) =>
+  bool shouldRepaint(covariant _ShareConnectionPainter oldDelegate) =>
       oldDelegate.color != color;
 }
 
