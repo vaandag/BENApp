@@ -15,6 +15,10 @@ curl http://127.0.0.1:8080/api/health
 
 Expected service version: `200`.
 
+**Important:** the PHP built-in server must be started with `public/router.php` as its router script. Without it, virtual API paths such as `/api/auth/login` can return a web-server 404 before the BEN API front controller is reached. Use `start_ben_server.bat`, which supplies this router automatically.
+
+For local route diagnostics, set `BEN_DEBUG=1`. An application-level `ENDPOINT_NOT_FOUND` response includes the HTTP method and normalized path in the message; an HTML/plain web-server 404 means the request did not reach the BEN front controller.
+
 ## Environment
 - `BEN_ALLOWED_ORIGIN` — production CORS origin; when unset, development remains `*`.
 - `BEN_DEBUG=1` — returns the internal exception text for local debugging. Leave unset/0 outside local development.
