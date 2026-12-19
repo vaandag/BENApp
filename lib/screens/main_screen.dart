@@ -1022,8 +1022,8 @@ class _MainScreenState
         bottom: false,
         child: Column(
           children: [
-            // Profil ekranı kendi harita üstü profil başlığını çizer.
-            // Ortak BEN başlığını burada gizlemek, iki başlığın üst üste binmesini önler.
+            // Tüm ana sekmeler aynı BEN üst kabuğunu kullanır.
+            // Sayfaya özgü kontroller yalnızca başlık içeriğini değiştirir.
             _globalTopBar(context),
             Expanded(
               child: _loadingMemories
