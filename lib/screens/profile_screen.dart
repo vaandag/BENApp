@@ -343,6 +343,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   bool _editing = false;
   bool _isAdmin = false;
   bool _saving = false;
+  int _profileSection = 0;
   String _avatarPath = '';
   String _bio = '';
   String _bioFont = 'default';
@@ -1024,6 +1025,99 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     );
   }
 
+  Widget _profileSectionSelector() {
+    const labels = ['Anılar', 'Harita', 'Gelişim'];
+    const icons = [
+      Icons.auto_awesome_mosaic_rounded,
+      Icons.public_rounded,
+      Icons.insights_rounded,
+    ];
+    return Container(
+      height: 45,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: BenTokens.ink.withValues(alpha: .76),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: BenTokens.white.withValues(alpha: .065),
+        ),
+      ),
+      child: Row(
+        children: [
+          for (var index = 0; index < labels.length; index++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: _profileSection == index,
+                label: labels[index],
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      if (_profileSection == index) return;
+                      setState(() => _profileSection = index);
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        gradient: _profileSection == index
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  BenTokens.cyan.withValues(alpha: .19),
+                                  BenTokens.cyan.withValues(alpha: .075),
+                                ],
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _profileSection == index
+                              ? BenTokens.cyan.withValues(alpha: .25)
+                              : Colors.transparent,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            icons[index],
+                            size: 14,
+                            color: _profileSection == index
+                                ? BenTokens.cyanBright
+                                : BenTokens.muted,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              labels[index],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _profileSection == index
+                                    ? BenTokens.white
+                                    : BenTokens.muted,
+                                fontSize: 10,
+                                fontWeight: _profileSection == index
+                                    ? FontWeight.w900
+                                    : FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _profileIdentityCard() {
     return Container(
       width: double.infinity,
@@ -1397,6 +1491,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           ],
                         ),
 
+                        const SizedBox(height: 15),
+                        _profileSectionSelector(),
+                        const SizedBox(height: 14),
+                        if (_profileSection == 0) ...[
+
                         const SizedBox(height: 12),
                         _MemoryTypeSummary(
                           storyCount: storyMemories.length,
@@ -1457,6 +1556,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           onOpenMap: widget.onOpenMap,
                           progressionRepository: widget.progressionRepository,
                         ),
+                        ],
+                        if (_profileSection == 2) ...[
                         const SizedBox(height: 20),
                         _SectionHeading(
                           title: 'BEN EKONOMİ',
@@ -1497,6 +1598,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             ),
                           ],
                         ),
+                        ],
+                        if (_profileSection == 1) ...[
                         const SizedBox(height: 23),
                         _SectionHeading(
                           title: 'Anı rotaları',
@@ -1560,6 +1663,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                               },
                             ),
                           ),
+                        ],
+                        if (_profileSection == 2) ...[
                         const SizedBox(height: 23),
                         _SectionHeading(
                           title: 'Rozetler',
@@ -1569,6 +1674,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         ),
                         const SizedBox(height: 11),
                         _BadgePreview(onTap: _showBadges, repository: widget.progressionRepository),
+                        ],
                         const SizedBox(height: 18),
                         Align(
                           alignment: Alignment.center,
