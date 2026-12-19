@@ -13,6 +13,16 @@ The iOS SideStore package workflow is started manually after CI analysis and tes
 
 For local Android development, the debug build uses the emulator URL `http://10.0.2.2:8080/api`; the iOS simulator uses `http://127.0.0.1:8080/api`. Set `BEN_API_URL` explicitly to your computer's LAN address when testing on a physical Android or iPhone device.
 
+## API front-controller routing
+
+Every virtual API path (for example `/api/auth/login` or `/api/memories/map`) must be sent to `backend/public/index.php`. A server that only serves existing files will return 404 before BEN's endpoint dispatcher can run.
+
+- **PHP built-in server:** start it with `backend/public/router.php` as the router script. The repository launcher `backend/start_ben_server.bat` now does this and keeps existing public files directly accessible.
+- **Apache:** deploy `backend/public/.htaccess`, enable `mod_rewrite`, and allow `AllowOverride All` for the public document root.
+- **Nginx:** inside the public document-root location, use `try_files $uri $uri/ /index.php?$query_string;`. Keep the host's existing PHP-FPM location and socket configuration.
+
+After deployment, verify `GET /api/health` returns JSON with `ok: true` and `version: "200"`. In local development, `BEN_DEBUG=1` adds the HTTP method and normalized path to an application-level `ENDPOINT_NOT_FOUND` response. An HTML/plain 404 indicates the request did not reach the PHP front controller.
+
 ## PHP storage permissions
 
 The PHP process must be able to write to:
