@@ -53,12 +53,10 @@ void main() {
     expect(createCount, 1);
   });
 
-  testWidgets('secondary navigation follows the shared selected-tab bridge',
+  testWidgets('secondary navigation updates the shared tab bridge',
       (tester) async {
     final semantics = tester.ensureSemantics();
     addTearDown(semantics.dispose);
-
-    BENNavigationBridge.select(4);
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -68,9 +66,9 @@ void main() {
       ),
     );
 
-    final semantics = tester.getSemantics(
-      find.bySemanticsLabel('Profil'),
-    );
-    expect(semantics.hasFlag(SemanticsFlag.isSelected), isTrue);
+    await tester.tap(find.bySemanticsLabel('Profil'));
+    await tester.pump();
+
+    expect(BENNavigationBridge.selectedTab.value, 4);
   });
 }
