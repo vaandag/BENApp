@@ -9,6 +9,9 @@ void main() {
 
   testWidgets('shows the five BEN destinations and accessible create action',
       (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+
     int? selectedIndex;
     var createCount = 0;
 
@@ -52,6 +55,9 @@ void main() {
 
   testWidgets('secondary navigation follows the shared selected-tab bridge',
       (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+
     BENNavigationBridge.select(4);
 
     await tester.pumpWidget(
