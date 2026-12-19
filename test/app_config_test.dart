@@ -84,6 +84,8 @@ void main() {
       for (final value in [
         'http://192.168.1.24:8080/api?x=1',
         'http://192.168.1.24:8080/api#fragment',
+        'ftp://192.168.1.24:8080/api',
+        'http://192.168.1.24:8080/API',
       ]) {
         expect(
           AppConfig.resolveApiBaseUrl(
