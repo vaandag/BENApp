@@ -2,22 +2,27 @@
 
 PHP + SQLite development backend for BENApp. V192 adds a production-oriented foundation while keeping the existing endpoint contract compatible with the current Flutter client.
 
-## Local run
+## Ubuntu Server / Nginx
 
-```bat
-D:\php\php.exe -S 0.0.0.0:8080 -t D:\BENApp\mobile\backend\public D:\BENApp\mobile\backend\public\router.php
+The production BEN API is served from the Ubuntu host's public document root through Nginx and PHP-FPM. Route virtual API paths such as `/api/health`, `/api/auth/login`, and `/api/memories/map` to the PHP front controller at `backend/public/index.php`.
+
+The Nginx public-root location must include the equivalent of:
+
+```nginx
+try_files $uri $uri/ /index.php?$query_string;
 ```
 
-Health:
-```bat
-curl http://127.0.0.1:8080/api/health
+Keep the existing PHP-FPM upstream/socket configuration. The exact Nginx site file and deployed path must be checked on the Ubuntu server before changing or reloading it.
+
+Health check:
+
+```bash
+curl -i https://YOUR_API_HOST/api/health
 ```
 
-Expected service version: `200`.
+Expected JSON contains `ok: true` and `version: "200"`. An application-level unmatched route returns HTTP 404 with code `ENDPOINT_NOT_FOUND`. A generic Nginx 404 indicates the request did not reach the BEN PHP front controller.
 
-**Important:** the PHP built-in server must be started with `public/router.php` as its router script. Without it, virtual API paths such as `/api/auth/login` can return a web-server 404 before the BEN API front controller is reached. Use `start_ben_server.bat`, which supplies this router automatically.
-
-For local route diagnostics, set `BEN_DEBUG=1`. An application-level `ENDPOINT_NOT_FOUND` response includes the HTTP method and normalized path in the message; an HTML/plain web-server 404 means the request did not reach the BEN front controller. For production, deploy `public/.htaccess` on Apache with `mod_rewrite` enabled; for Nginx, configure `try_files $uri $uri/ /index.php?$query_string;` in the public document-root location. See `docs/PRODUCTION_HARDENING.md`.
+For local Windows-only development, `start_ben_server.bat` remains available; it is not the Ubuntu production startup procedure.
 
 ## Environment
 - `BEN_ALLOWED_ORIGIN` — production CORS origin; when unset, development remains `*`.
