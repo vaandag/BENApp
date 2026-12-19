@@ -1358,7 +1358,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
                         const SizedBox(height: 14),
                         if (_editing) ...[
                           _ProfileEditPanel(
@@ -1412,25 +1411,43 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        _PrivateLikesEntry(
-                          count: widget.likedMemories.length,
-                          onTap: () {
-                            if (widget.likedMemories.isEmpty) {
-                              _snack('Henüz beğendiğin bir paylaşım yok.');
-                            } else {
-                              _showMemoryGroup(
-                                'Beğendiklerim',
-                                widget.likedMemories,
-                              );
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        _EconomyEntryCard(
-                          icon: Icons.collections_bookmark_outlined,
-                          title: 'Koleksiyonlar',
-                          subtitle: 'Anılarını temalara göre düzenle',
-                          onTap: widget.onOpenCollections,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _CompactProfileAction(
+                                icon: const BENDartIcon(
+                                  size: 21,
+                                  active: true,
+                                  color: BenTokens.cyanBright,
+                                ),
+                                title: 'Beğendiklerim',
+                                detail: '${widget.likedMemories.length} kayıt · Gizli',
+                                onTap: () {
+                                  if (widget.likedMemories.isEmpty) {
+                                    _snack('Henüz beğendiğin bir paylaşım yok.');
+                                  } else {
+                                    _showMemoryGroup(
+                                      'Beğendiklerim',
+                                      widget.likedMemories,
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _CompactProfileAction(
+                                icon: const Icon(
+                                  Icons.collections_bookmark_outlined,
+                                  size: 20,
+                                  color: BenTokens.cyanBright,
+                                ),
+                                title: 'Koleksiyonlar',
+                                detail: 'Anılarını düzenle',
+                                onTap: widget.onOpenCollections,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 18),
                         BenMemoryTreeSection(
@@ -1604,7 +1621,7 @@ class _EconomyEntryCard extends StatelessWidget {
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _teal.withValues(alpha: .22)),
+            border: Border.all(color: _teal.withValues(alpha: .13)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1776,91 +1793,6 @@ class _CosmicAtmospherePainter extends CustomPainter {
   bool shouldRepaint(covariant _CosmicAtmospherePainter oldDelegate) => false;
 }
 
-class _RoundAction extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _RoundAction({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: tooltip,
-      child: Tooltip(
-        message: tooltip,
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    BenTokens.panel2,
-                    BenTokens.panel,
-                    BenTokens.night,
-                  ],
-                ),
-                border: Border.all(
-                  color: _teal.withValues(alpha: .62),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: _teal.withValues(alpha: .22),
-                    blurRadius: 11,
-                    offset: const Offset(0, 4),
-                  ),
-                  const BoxShadow(
-                    color: Color(0x55FFFFFF),
-                    blurRadius: 2,
-                    offset: Offset(-1, -1),
-                  ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    top: 4,
-                    left: 9,
-                    right: 9,
-                    child: Container(
-                      height: 1.2,
-                      color: Colors.white24,
-                    ),
-                  ),
-                  Icon(
-                    icon,
-                    color: _tealSoft,
-                    size: 19,
-                    semanticLabel: tooltip,
-                    shadows: const [
-                      Shadow(color: BenTokens.cyanGlow, blurRadius: 7),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ProfileMapLegend extends StatelessWidget {
   final int pinCount;
 
@@ -1925,101 +1857,77 @@ class _ProfileMapLegend extends StatelessWidget {
   }
 }
 
-class _PrivateLikesEntry extends StatelessWidget {
-  const _PrivateLikesEntry({
-    required this.count,
+class _CompactProfileAction extends StatelessWidget {
+  const _CompactProfileAction({
+    required this.icon,
+    required this.title,
+    required this.detail,
     required this.onTap,
   });
 
-  final int count;
+  final Widget icon;
+  final String title;
+  final String detail;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          constraints: const BoxConstraints(minHeight: 72),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
+            color: BenTokens.panel2.withValues(alpha: .72),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: BenTokens.white.withValues(alpha: .065),
             ),
-            borderRadius: BorderRadius.circular(19),
-            border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
           ),
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: BenTokens.cyan.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: BenTokens.cyan.withValues(alpha: .22),
-                  ),
+                  color: BenTokens.cyan.withValues(alpha: .08),
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Center(
-                  child: BENDartIcon(
-                    size: 25,
-                    active: true,
-                    color: BenTokens.cyanBright,
-                  ),
-                ),
+                child: Center(child: icon),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Beğendiklerim',
-                      style: TextStyle(
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
                         color: BenTokens.white,
-                        fontSize: 14,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.lock_outline_rounded,
-                          color: BenTokens.cyanBright,
-                          size: 12,
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          'Yalnızca sen görebilirsin',
-                          style: TextStyle(
-                            color: BenTokens.muted,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BenTokens.muted,
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              Text(
-                '$count',
-                style: const TextStyle(
-                  color: BenTokens.cyanBright,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(width: 7),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: BenTokens.muted,
-                size: 20,
               ),
             ],
           ),
@@ -2045,13 +1953,11 @@ class _StatsPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 13),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
+        color: BenTokens.panel,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: BenTokens.white.withValues(alpha: .065),
         ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
       ),
       child: Row(
         children: [
@@ -2310,13 +2216,13 @@ class _MemoryGroupSheetState extends State<_MemoryGroupSheet> {
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(
-                      color: BenTokens.cyan.withValues(alpha: .18),
+                      color: BenTokens.cyan.withValues(alpha: .11),
                     ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(
-                      color: BenTokens.cyan.withValues(alpha: .18),
+                      color: BenTokens.cyan.withValues(alpha: .11),
                     ),
                   ),
                 ),
@@ -2597,7 +2503,7 @@ class _MemoryTypeSummary extends StatelessWidget {
           colors: [Color(0xFF17323A), BenTokens.panel, BenTokens.night2],
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .11)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
