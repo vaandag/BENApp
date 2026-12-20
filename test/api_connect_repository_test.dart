@@ -400,6 +400,44 @@ void main() {
     }
   });
 
+  test('admin map ad creation sends UTC campaign timestamps', () async {
+    http.Request? captured;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({'ok': true, 'id': 91, 'status': 'draft'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      final repository = ApiConnectRepository(api);
+      final endsAt = DateTime.now().add(const Duration(days: 7));
+      await repository.createAdminMapAd(
+        businessName: 'BEN UTC Test',
+        category: 'Kafe',
+        address: 'Beylikdüzü, Istanbul, Türkiye',
+        description: 'UTC schedule test',
+        latitude: 41.003815,
+        longitude: 28.637288,
+        endsAt: endsAt,
+      );
+
+      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+      final start = DateTime.parse(body['starts_at'] as String);
+      final end = DateTime.parse(body['ends_at'] as String);
+      expect(start.isUtc, isTrue);
+      expect(end.isUtc, isTrue);
+      expect((body['starts_at'] as String).endsWith('Z'), isTrue);\n      expect((body['ends_at'] as String).endsWith('Z'), isTrue);
+      expect(captured!.url.path, '/api/admin/map-ads');
+    } finally {
+      await api.close();
+    }
+  });
+
   test('admin map ads list parses items envelope and publishes selected campaign', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
