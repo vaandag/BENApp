@@ -444,9 +444,11 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
   List<Map<String, dynamic>> _asRows(dynamic value) {
     final rows = value is List
         ? value
-        : value is Map && value['data'] is List
-            ? value['data'] as List
-            : const <dynamic>[];
+        : value is Map && value['items'] is List
+            ? value['items'] as List
+            : value is Map && value['data'] is List
+                ? value['data'] as List
+                : const <dynamic>[];
     return rows
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
