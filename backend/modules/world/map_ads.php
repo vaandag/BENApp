@@ -5,6 +5,22 @@ declare(strict_types=1);
  * BEN World sponsored map campaigns. Only administrators can create or
  * activate campaigns; public map discovery returns active, in-date campaigns.
  */
+/**
+ * BEN map-ad campaign timestamps are stored and compared as UTC.
+ * Timestamp strings with an explicit offset are converted to UTC; strings
+ * without one are treated as UTC rather than inheriting the server timezone.
+ */
+function ben_world_map_ad_utc_datetime(string $value): ?DateTimeImmutable {
+  $value = trim($value);
+  if ($value === '') return null;
+  try {
+    return (new DateTimeImmutable($value, new DateTimeZone('UTC')))
+      ->setTimezone(new DateTimeZone('UTC'));
+  } catch (Throwable $error) {
+    return null;
+  }
+}
+
 function ben_world_map_ad_validate(array $input): array {
   $name = trim((string)($input['business_name'] ?? ''));
   $category = trim((string)($input['category'] ?? ''));
@@ -36,13 +52,14 @@ function ben_world_map_ad_validate(array $input): array {
       throw new DomainException($label . ' adresi HTTPS olmalı.', 422);
     }
   }
-  $startTimestamp = $startsAt === '' ? time() : strtotime($startsAt);
-  $endTimestamp = $endsAt === '' ? false : strtotime($endsAt);
-  if ($startTimestamp === false || $endTimestamp === false ||
-      $endTimestamp <= $startTimestamp) {
+  $startDate = $startsAt === ''
+    ? new DateTimeImmutable('now', new DateTimeZone('UTC'))
+    : ben_world_map_ad_utc_datetime($startsAt);
+  $endDate = ben_world_map_ad_utc_datetime($endsAt);
+  if ($startDate === null || $endDate === null || $endDate <= $startDate) {
     throw new DomainException('Geçerli başlangıç ve bitiş tarihleri gerekli; bitiş başlangıçtan sonra olmalı.', 422);
   }
-  $start = date('Y-m-d H:i:s', $startTimestamp);
+  $start = $startDate->format('Y-m-d H:i:s');
   return [
     'business_name' => $name,
     'category' => $category,
@@ -53,7 +70,7 @@ function ben_world_map_ad_validate(array $input): array {
     'image_url' => $imageUrl,
     'website_url' => $websiteUrl,
     'starts_at' => $start,
-    'ends_at' => date('Y-m-d H:i:s', $endTimestamp),
+    'ends_at' => $endDate->format('Y-m-d H:i:s'),
   ];
 }
 
