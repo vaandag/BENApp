@@ -181,8 +181,9 @@ echo "The live database, public uploads and private media directory will not be 
 
 if [[ "$MODE" == "--dry-run" ]]; then
   echo
-  echo "DRY RUN ONLY — no files or database rows were changed."
-  echo "Re-run with --apply to create backups and install the route patch."
+  echo "DRY RUN ONLY — the route patch and map-ad migration were not installed."
+  echo "HTTP probes can still invoke the live API's existing startup logic."
+  echo "Re-run with --apply to back up the target files and install the route patch."
   exit 0
 fi
 
