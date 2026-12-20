@@ -57,14 +57,14 @@ git clone --depth 1 --branch ui/ben-design-system-v1 \
 cd /tmp/benapp-api-patch
 ```
 
-Önce salt okunur kontrolü çalıştır:
+Önce salt okunur dağıtım kontrolünü çalıştır. Betik kod yammasını yüklemez ve yeni harita reklamı migration'ını çalıştırmaz; ancak mevcut API'ye GET kontrolleri gönderir. Mevcut PHP front controller normal başlangıç migration/legacy-medya mantığını çalıştırabilir:
 
 ```bash
 bash backend/deploy_world_map_ads.sh /var/www/benapp \
   https://api.bicanem.store/api --dry-run
 ```
 
-`/var/www/benapp` yerine sunucudaki gerçek API kökünü yaz. Dry-run bütün ön kontrolleri, izole PHP testlerini ve bekleyen migration durumunu gösterir; hiçbir dosya veya veritabanı satırı değiştirmez.
+`/var/www/benapp` yerine sunucudaki gerçek API kökünü yaz. Dry-run bütün ön kontrolleri, izole PHP testlerini ve bekleyen migration durumunu gösterir. Dağıtım dosyalarını değiştirmez ve harita reklamı migration'ını uygulamaz; buna rağmen GET istekleri mevcut API'nin kendi başlangıç mantığını tetikleyebilir.
 
 Dry-run başarıyla biterse ve sunucu dizinine yazma yetkin varsa gerçek dağıtımı çalıştır:
 
