@@ -32,8 +32,8 @@ if [[ "$MODE" != "--dry-run" && "$MODE" != "--apply" ]]; then
 fi
 
 REPO_ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-BRANCH="$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null || true)"
-COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)"
+BRANCH="$(git -c safe.directory="$REPO_ROOT" -C "$REPO_ROOT" branch --show-current 2>/dev/null || true)"
+COMMIT="$(git -c safe.directory="$REPO_ROOT" -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)"
 
 if [[ "$BRANCH" != "ui/ben-design-system-v1" ]]; then
   echo "ABORT: expected branch ui/ben-design-system-v1, found '${BRANCH:-detached HEAD}'." >&2
