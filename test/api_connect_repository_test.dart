@@ -400,6 +400,55 @@ void main() {
     }
   });
 
+  test('admin map ads list parses items envelope and publishes selected campaign', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET') {
+        expect(request.url.path, '/api/admin/map-ads');
+        expect(request.url.queryParameters['limit'], '100');
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'items': [
+              {
+                'id': 31,
+                'business_name': 'BEN Test Cafe',
+                'status': 'draft',
+                'lat': 41.0082,
+                'lng': 28.9784,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.url.path, '/api/admin/map-ads/31/status');
+      expect(jsonDecode(request.body), {'status': 'active'});
+      return http.Response(
+        jsonEncode({'ok': true, 'updated': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiConnectRepository(api);
+      final campaigns = await repository.listAdminMapAds();
+      expect(campaigns, hasLength(1));
+      expect(campaigns.single['id'], 31);
+      expect(campaigns.single['status'], 'draft');
+      await repository.setAdminMapAdStatus(31, 'active');
+      expect(requests.map((r) => '${r.method} ${r.url.path}').toList(), [
+        'GET /api/admin/map-ads',
+        'POST /api/admin/map-ads/31/status',
+      ]);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('admin announcements list and send through Connect', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
