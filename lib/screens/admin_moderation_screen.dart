@@ -172,32 +172,34 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
     return Scaffold(
       bottomNavigationBar: widget.showBenBottomNav ? const BENSecondaryBottomNav() : null,
       appBar: AppBar(
-        title: const Text('Yönetim paneli',
+        title: const Text('İçerik moderasyonu',
             style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [
-          IconButton(
-            tooltip: 'Harita reklamları',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => AdminMapAdsScreen(
-                  repository: widget.connectRepository,
-                  placeSearchRepository: widget.placeSearchRepository,
+          if (widget.showBenBottomNav)
+            IconButton(
+              tooltip: 'Harita reklamları',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => AdminMapAdsScreen(
+                    repository: widget.connectRepository,
+                    placeSearchRepository: widget.placeSearchRepository,
+                  ),
                 ),
               ),
+              icon: const Icon(Icons.place_rounded),
             ),
-            icon: const Icon(Icons.place_rounded),
-          ),
-          IconButton(
-            tooltip: 'Duyuru geçmişi',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => AdminAnnouncementHistoryScreen(
-                  repository: widget.connectRepository,
+          if (widget.showBenBottomNav)
+            IconButton(
+              tooltip: 'Duyuru geçmişi',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => AdminAnnouncementHistoryScreen(
+                    repository: widget.connectRepository,
+                  ),
                 ),
               ),
+              icon: const Icon(Icons.history_rounded),
             ),
-            icon: const Icon(Icons.history_rounded),
-          ),
           IconButton(
             tooltip: 'Duyuru gönder',
             onPressed: _sendingAnnouncement ? null : _composeAnnouncement,
