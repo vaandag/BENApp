@@ -45,12 +45,26 @@ if [[ ! "$API_BASE" =~ ^https://[^/]+(/.+)?/api$ ]]; then
   exit 3
 fi
 
-for command_name in php curl git realpath; do
+for command_name in php curl git realpath systemctl; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "ABORT: required command not found: $command_name" >&2
     exit 3
   }
 done
+
+FPM_SERVICE="${BEN_PHP_FPM_SERVICE:-}"
+if [[ -z "$FPM_SERVICE" ]]; then
+  for candidate in php8.5-fpm php8.4-fpm php8.3-fpm php8.2-fpm php8.1-fpm php8.0-fpm; do
+    if systemctl is-active --quiet "$candidate"; then
+      FPM_SERVICE="$candidate"
+      break
+    fi
+  done
+fi
+if [[ -z "$FPM_SERVICE" ]] || ! systemctl is-active --quiet "$FPM_SERVICE"; then
+  echo "ABORT: no active PHP-FPM service found. Set BEN_PHP_FPM_SERVICE explicitly." >&2
+  exit 3
+fi
 
 API_ROOT="$(realpath "$API_ROOT_INPUT")"
 DB_FILE="$API_ROOT/data/ben.sqlite"
@@ -217,6 +231,9 @@ restore_code() {
       install -D -m 0644 "$saved" "$API_ROOT/$relative_path"
     fi
   done
+  if ! systemctl reload "$FPM_SERVICE"; then
+    echo "WARNING: PHP-FPM reload failed after code rollback; cached opcodes may remain active." >&2
+  fi
   echo "Code rollback finished. The additive map-ad database migration, if applied, is retained."
 }
 
@@ -224,6 +241,13 @@ echo "Installing the World map-ad route patch..."
 for relative_path in "${PATCH_FILES[@]}"; do
   install -D -m 0644 "$REPO_ROOT/backend/$relative_path" "$API_ROOT/$relative_path"
 done
+
+echo "Reloading PHP-FPM service: $FPM_SERVICE"
+if ! systemctl reload "$FPM_SERVICE"; then
+  echo "ABORT: PHP-FPM reload failed; restoring previous code files." >&2
+  restore_code
+  exit 6
+fi
 
 echo "Applying only the 021_world_map_ads migration..."
 if ! php -r '
