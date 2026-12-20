@@ -113,6 +113,13 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
     return '$day.$month.${local.year} · $hour:$minute';
   }
 
+  String _label(String status) => switch (status) {
+    'active' => 'Yayında',
+    'paused' => 'Duraklatıldı',
+    'ended' => 'Sonlandırıldı',
+    _ => 'Taslak',
+  };
+
   @override Widget build(BuildContext context)=>Scaffold(
     bottomNavigationBar:widget.showBenBottomNav?const BENSecondaryBottomNav():null,
     appBar:AppBar(title:const Text('Harita reklamları',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),
