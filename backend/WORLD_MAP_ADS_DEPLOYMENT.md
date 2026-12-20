@@ -33,13 +33,13 @@ Canlı sunucuda yer arama, bölge çözümleme ve bölgesel oda rotaları zaten 
 - `modules/world/map_ads.php`
 - `modules/world/migrations.php`
 
-Betik; canlı API'nin V200 olduğunu, mevcut modüler World altyapısını ve SQLite veritabanı konumunu doğrular. Veritabanı migration tablosunu inceleyerek yalnızca `021_world_map_ads` migration'ının beklemede olmasına izin verir. Başka bekleyen migration varsa durur.
+Betik; canlı API'nin V200 olduğunu, mevcut modüler World altyapısını ve SQLite veritabanı konumunu doğrular. Migration tablosunda yalnızca `021_world_map_ads` kaydını ve `map_ad_campaigns` tablosunun birbiriyle tutarlı olup olmadığını kontrol eder. Tüm GitHub migration planını canlı veritabanıyla karşılaştırmaz; çünkü canlı sunucudaki modül tanımları GitHub dalından eski olabilir.
 
 `--apply` aşamasında:
 1. Dört mevcut kod dosyasını yedekler.
 2. SQLite veritabanının tutarlı bir `VACUUM INTO` kopyasını alır.
 3. Dört hedefli kod dosyasını kurar.
-4. `ben_migrate()` ile yalnızca beklenen ek migration'ı uygular.
+4. Kurulu `modules/world/migrations.php` içinden yalnızca üç SQL ifadesi bulunan `021_world_map_ads` migration'ını tek SQLite transaction'ında uygular ve migration kaydını ekler. Diğer modüllerin bekleyen geçişlerini çalıştırmaz.
 5. Admin endpoint'inin oturumsuz HTTP 401/403 verdiğini ve public map endpoint'inin HTTP 200 döndürdüğünü doğrular.
 6. Doğrulama başarısız olursa önceki dört kod dosyasını geri yükler. Güvenli olmak için eklenen veritabanı tablosunu otomatik silmez.
 
