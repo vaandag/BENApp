@@ -68,6 +68,50 @@ void main() {
     }
   });
 
+  test('map ad discovery reads sponsored items for the visible viewport', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/map/ads');
+      expect(request.url.queryParameters, {
+        'south': '40.950000',
+        'west': '28.550000',
+        'north': '41.080000',
+        'east': '28.750000',
+        'limit': '60',
+      });
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'items': [
+            {
+              'id': 9,
+              'business_name': 'BEN Beylikdüzü',
+              'lat': 41.003815,
+              'lng': 28.637288,
+              'is_sponsored': true,
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final ads = await ApiWorldRepository(api).listMapAds(
+        south: 40.95,
+        west: 28.55,
+        north: 41.08,
+        east: 28.75,
+      );
+      expect(ads, hasLength(1));
+      expect(ads.single['business_name'], 'BEN Beylikdüzü');
+      expect(ads.single['is_sponsored'], isTrue);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('place search sends a bounded query and parses named places', () async {
     final client = MockClient((request) async {
       expect(request.method, 'GET');
