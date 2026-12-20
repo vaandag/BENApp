@@ -132,8 +132,11 @@ final class ApiConnectRepository implements ConnectRepositoryContract {
         'lng': longitude,
         'image_url': imageUrl.trim(),
         'website_url': websiteUrl.trim(),
-        'starts_at': DateTime.now().toIso8601String(),
-        'ends_at': endsAt.toIso8601String(),
+        // The API and SQLite compare campaign dates in UTC.
+        // Sending a local timestamp without its offset makes an active ad
+        // appear scheduled in the future on UTC servers.
+        'starts_at': DateTime.now().toUtc().toIso8601String(),
+        'ends_at': endsAt.toUtc().toIso8601String(),
       }),
       'Harita reklamı oluşturma yanıtı geçersiz.',
     );
