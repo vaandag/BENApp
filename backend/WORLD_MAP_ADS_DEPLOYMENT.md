@@ -1,52 +1,92 @@
 # BEN World — Harita reklamları API dağıtımı
 
-Bu dalda **Profil → Yönetim paneli → Harita reklamları** ekranı aşağıdaki API yollarını kullanır:
+## Canlı sunucu kontrolü (20 Aralık 2026)
+
+Canlı API'ye doğrudan istekle şu sonuçlar doğrulandı:
+
+- `GET /api/health` → HTTP 200, `version: "200"`
+- `GET /api/places/search?q=ist` → HTTP 200
+- `GET /api/regions/resolve?lat=41.0082&lng=28.9784` → HTTP 200
+- `GET /api/regional/rooms?lat=41.0082&lng=28.9784` → HTTP 200
+- `GET /api/map/ads?south=40.9&west=28.8&north=41.2&east=29.1` → HTTP 404, `Endpoint bulunamadı`
+- `GET /api/admin/map-ads` → HTTP 404, `Endpoint bulunamadı`
+
+Bu sonuç, API'nin ve World modülünün geri kalanının çalıştığını; yalnızca harita reklamı rotalarının canlı backend'de bulunmadığını gösteriyor.
+
+## Uygulamanın kullandığı endpoint'ler
 
 - `GET /api/admin/map-ads` — kampanyaları listeleme
 - `POST /api/admin/map-ads` — yeni kampanyayı taslak kaydetme
 - `POST /api/admin/map-ads/{id}/status` — kampanya durumunu değiştirme
+- `GET /api/map/ads?south=...&west=...&north=...&east=...` — görünür harita alanındaki aktif kampanyalar
 
-Mobil ekranın çağırdığı yol `POST admin/map-ads` ile PHP World yönlendiricisindeki yol birebir aynıdır. Bu dalda POST route'u ve veritabanı migration'ı bulunur. Sunucudan `ENDPOINT_NOT_FOUND` / `Endpoint bulunamadı` dönüyorsa canlı API aynı backend sürümünü çalıştırmıyor veya istek PHP front controller'a ulaşmıyordur.
+Mobil istemcinin `admin/map-ads` yolu, bu geliştirme dalındaki World router ile eşleşiyor. Canlıda aynı yolun 404 dönmesi, mobil koddan ziyade sunucu dosyalarının geride kaldığını kanıtlıyor.
 
-## Önemli sürüm notu
+## Neden tam backend dağıtımı yerine hedefli yama?
 
-Bu özellik `ui/ben-design-system-v1` dalındaki modüler BEN API yapısına bağlıdır. Mevcut `main` dalında `backend/modules/world`, `backend/public/lib/world.php` ve ilgili modüler router bağlantısı bulunmadığından, yalnızca `map_ads.php` dosyasını sunucuya kopyalamak yeterli değildir.
+Canlı sunucuda yer arama, bölge çözümleme ve bölgesel oda rotaları zaten çalışıyor. Bu nedenle bütün API'yi değiştirmek gereksiz risk olur.
 
-Backend'i dağıtırken bu dalın **birbiriyle uyumlu backend sürümünü** kullan. Yalnızca World dosyalarını rastgele eski bir front controller'a ekleme; `public/index.php`, `core/api_router.php`, şema yükleyicisi ve modül yükleyicileri birlikte çalışır.
+`backend/deploy_world_map_ads.sh` yalnızca şu dört kod dosyasını günceller:
 
-## Güvenli dağıtım sırası
+- `core/api_router.php`
+- `modules/world/routes.php`
+- `modules/world/map_ads.php`
+- `modules/world/migrations.php`
 
-1. Önce canlı backend dizininin ve SQLite veritabanının yedeğini al.
-2. Aynı commit'ten gelen `backend/` paketini staging ortamında çalıştır. Mevcut veritabanı dosyasını, kullanıcı medya dosyalarını, yüklemeleri, PHP ortam değişkenlerini ve sunucu sırlarını üzerine yazma.
-3. Nginx'in public root'unun `backend/public` olduğundan ve API yollarının PHP front controller'a yönlendirildiğinden emin ol. Mevcut Nginx/PHP-FPM ayarlarını kontrol etmeden değiştirme.
-4. Üretim PHP ortamında `BEN_ADMIN_USER_IDS` değişkenine yönetici hesabının pozitif kullanıcı kimliğini tanımla. `BEN_DEBUG` üretimde kapalı kalmalı.
-5. Yedek alındıktan ve staging doğrulandıktan sonra eş sürüm backend'i yayınla. İlk API isteğinde `ben_migrate()` World şemasındaki `map_ad_campaigns` tablosunu ve indekslerini oluşturur.
-6. PHP-FPM worker'larını mevcut barındırma prosedürüne göre yenile ve endpoint kontrollerini yap.
+Betik; canlı API'nin V200 olduğunu, mevcut modüler World altyapısını ve SQLite veritabanı konumunu doğrular. Veritabanı migration tablosunu inceleyerek yalnızca `021_world_map_ads` migration'ının beklemede olmasına izin verir. Başka bekleyen migration varsa durur.
 
-## Endpoint doğrulaması
+`--apply` aşamasında:
+1. Dört mevcut kod dosyasını yedekler.
+2. SQLite veritabanının tutarlı bir `VACUUM INTO` kopyasını alır.
+3. Dört hedefli kod dosyasını kurar.
+4. `ben_migrate()` ile yalnızca beklenen ek migration'ı uygular.
+5. Admin endpoint'inin oturumsuz HTTP 401/403 verdiğini ve public map endpoint'inin HTTP 200 döndürdüğünü doğrular.
+6. Doğrulama başarısız olursa önceki dört kod dosyasını geri yükler. Güvenli olmak için eklenen veritabanı tablosunu otomatik silmez.
 
-Sağlık kontrolü:
+Veritabanı, kullanıcı yüklemeleri, public uploads ve private media klasörleri hiçbir zaman üzerine yazılmaz. Yedekler API kökünün içindeki `.deploy-backups/world-map-ads-<tarih>/` dizininde tutulur.
 
-```bash
-curl -i https://YOUR_API_HOST/api/health
-```
+## Sunucuda çalıştırma
 
-Yönetici kimlik bilgisi olmadan:
+Sunucuya SSH ile bağlan. API projesinin bulunduğu dizin, `public/index.php`, `core/`, `modules/` ve `data/ben.sqlite` dosyalarını içeren kök dizindir. Nginx'in `root` değeri genellikle bu dizinin `public` alt klasörünü gösterir. Örneğin Nginx root `/var/www/benapp/public` ise betiğe verilecek API kökü `/var/www/benapp` olur. Bu yalnızca örnektir; gerçek yolu sunucuda doğrula.
 
-```bash
-curl -i https://YOUR_API_HOST/api/admin/map-ads
-```
-
-İkinci istekte **401 veya 403**, uygulama rotasının bulunduğunu ve yetkilendirme katmanına ulaşıldığını gösterir. **404 / ENDPOINT_NOT_FOUND**, route'un canlı backend'e henüz alınmadığını veya URL'nin front controller'a yönlenmediğini gösterir.
-
-Yönetici oturumu ile gerçek taslak oluşturmayı da staging ortamında doğrula. Başarılı cevapta pozitif bir `id` ve `status: "draft"` dönmelidir. Kampanyalar otomatik yayına çıkmaz; yönetici ayrıca yayına almalıdır.
-
-Repo kökünden genel rota tanılaması:
+Önce güncel dalı geçici klasöre al:
 
 ```bash
-bash backend/tools/check_api_routes.sh https://YOUR_API_HOST/api
+git clone --depth 1 --branch ui/ben-design-system-v1 \
+  https://github.com/vaandag/BENApp.git /tmp/benapp-api-patch
+cd /tmp/benapp-api-patch
 ```
 
-## Kalite kontrolü
+Önce salt okunur kontrolü çalıştır:
 
-`backend/tests/map_ads_test.php` veri doğrulama ve kampanya servislerini; `backend/tests/world_routes_test.php` ise GET, POST, durum güncelleme ve yönetici yetkisi route bağlantısını kontrol eder. Dağıtımdan önce kalite iş akışında her ikisi de yeşil olmalıdır.
+```bash
+bash backend/deploy_world_map_ads.sh /var/www/benapp \
+  https://api.bicanem.store/api --dry-run
+```
+
+`/var/www/benapp` yerine sunucudaki gerçek API kökünü yaz. Dry-run bütün ön kontrolleri, izole PHP testlerini ve bekleyen migration durumunu gösterir; hiçbir dosya veya veritabanı satırı değiştirmez.
+
+Dry-run başarıyla biterse ve sunucu dizinine yazma yetkin varsa gerçek dağıtımı çalıştır:
+
+```bash
+bash backend/deploy_world_map_ads.sh /var/www/benapp \
+  https://api.bicanem.store/api --apply
+```
+
+Dizin için yükseltilmiş yetki gerekiyorsa aynı komutu `sudo bash ...` ile çalıştırabilirsin. SSH parolanı veya özel anahtarını sohbete gönderme.
+
+## Başarı ölçütü
+
+Dağıtımdan sonra:
+
+- `GET /api/admin/map-ads` oturumsuz istekle HTTP 401 veya 403 vermeli. Bu, endpoint'in bulunduğunu ve yetki kontrolüne ulaşıldığını kanıtlar.
+- `GET /api/map/ads?... ` HTTP 200 ve `ok: true` içeren JSON dönmeli.
+- Yönetici hesabıyla giriş yapıp gerçek bir taslak kampanya kaydı oluşturulmalı. Başarılı yanıtta pozitif bir `id` ve `status: "draft"` dönmeli.
+
+Yeni kampanyalar otomatik olarak yayına alınmaz. Yönetici ayrıca onaylayıp yayına alır.
+
+## Kalite kontrolleri
+
+- `backend/tests/map_ads_test.php` — kampanya doğrulama, kaydetme, durum ve coğrafi kapsam.
+- `backend/tests/world_routes_test.php` — GET, POST, durum güncelleme ve yönetici yetkisi.
+- `backend/deploy_world_map_ads.sh` — dağıtım öncesi/sonrası kontroller ve geri dönüş hazırlığı.
