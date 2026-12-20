@@ -8,6 +8,7 @@ import '../services/auth_service.dart';
 import 'admin_announcement_history_screen.dart';
 import 'admin_map_ads_screen.dart';
 import 'admin_moderation_screen.dart';
+import 'admin_users_screen.dart';
 
 /// Admin-only BEN workspace. The public five-tab navigation stays untouched;
 /// this route owns a compact admin navigation while the workspace is open.
@@ -40,7 +41,8 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
   int _announcements = 0;
 
   static const _sections = [
-    _AdminSection('Genel Bakış', Icons.dashboard_rounded),
+    _AdminSection('Özet', Icons.dashboard_rounded),
+    _AdminSection('Kullanıcılar', Icons.people_alt_rounded),
     _AdminSection('Harita', Icons.map_rounded),
     _AdminSection('Moderasyon', Icons.shield_outlined),
     _AdminSection('Duyurular', Icons.campaign_outlined),
@@ -202,6 +204,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
         index: _selectedIndex,
         children: [
           _overviewPage(),
+          AdminUsersScreen(repository: widget.trustRepository),
           AdminMapAdsScreen(
             repository: widget.connectRepository,
             placeSearchRepository: widget.placeSearchRepository,
@@ -370,7 +373,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
                   value: '$_activeCampaigns',
                   icon: Icons.campaign_rounded,
                   accent: BenTokens.cyan,
-                  onTap: () => _selectSection(1),
+                  onTap: () => _selectSection(4),
                 ),
                 _MetricCard(
                   label: 'Taslak kampanya',
@@ -406,11 +409,19 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
           ),
           const SizedBox(height: 10),
           _ActionTile(
+            icon: Icons.people_alt_rounded,
+            color: BenTokens.violet,
+            title: 'Kullanıcı dizini',
+            subtitle: 'Kullanıcı adından hesap ara ve temel hesap kimliğini görüntüle.',
+            onTap: () => _selectSection(1),
+          ),
+          const SizedBox(height: 9),
+          _ActionTile(
             icon: Icons.map_rounded,
             color: BenTokens.cyan,
             title: 'Harita ve reklam yönetimi',
             subtitle: 'Kampanya oluştur, yayınla, duraklat ve konumlarını kontrol et.',
-            onTap: () => _selectSection(1),
+            onTap: () => _selectSection(2),
           ),
           const SizedBox(height: 9),
           _ActionTile(
@@ -418,7 +429,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
             color: BenTokens.redBright,
             title: 'Topluluk güvenliği',
             subtitle: 'Şikâyetleri incele ve moderasyon kararlarını yönet.',
-            onTap: () => _selectSection(2),
+            onTap: () => _selectSection(3),
           ),
           const SizedBox(height: 9),
           _ActionTile(
@@ -426,7 +437,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
             color: BenTokens.gold,
             title: 'Duyuru merkezi',
             subtitle: 'Gönderilmiş duyuruları izle; yeni duyuru moderasyon bölümünden gönderilir.',
-            onTap: () => _selectSection(3),
+            onTap: () => _selectSection(4),
           ),
           const SizedBox(height: 14),
           Container(
