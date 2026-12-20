@@ -431,7 +431,8 @@ void main() {
       final end = DateTime.parse(body['ends_at'] as String);
       expect(start.isUtc, isTrue);
       expect(end.isUtc, isTrue);
-      expect((body['starts_at'] as String).endsWith('Z'), isTrue);\n      expect((body['ends_at'] as String).endsWith('Z'), isTrue);
+      expect((body['starts_at'] as String).endsWith('Z'), isTrue);
+      expect((body['ends_at'] as String).endsWith('Z'), isTrue);
       expect(captured!.url.path, '/api/admin/map-ads');
     } finally {
       await api.close();
