@@ -692,8 +692,8 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
                 ),
                   leading: const Icon(Icons.admin_panel_settings_outlined, color: _gold),
-                  title: const Text('Yönetim paneli', style: TextStyle(color: _white)),
-                  subtitle: const Text('Şikâyetler ve kullanıcı duyuruları', style: TextStyle(color: _muted)),
+                  title: const Text('BEN Yönetim Merkezi', style: TextStyle(color: _white, fontWeight: FontWeight.w900)),
+                  subtitle: const Text('Harita kampanyaları · moderasyon · duyurular', style: TextStyle(color: _muted)),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     Navigator.of(context).push(
