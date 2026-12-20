@@ -131,31 +131,38 @@ if [[ "$HEALTH_STATUS" != "200" ]] || ! php -r '
   exit 5
 fi
 
+MAP_ADS_ALREADY_ACTIVE=false
 ADMIN_STATUS="$(curl --silent --show-error --max-time 15 \
   --output "$ROUTE_BODY" --write-out '%{http_code}' "$API_BASE/admin/map-ads")"
 
 if [[ "$ADMIN_STATUS" == "401" || "$ADMIN_STATUS" == "403" ]]; then
-  echo "Map-ad admin endpoint already reaches authorization (HTTP $ADMIN_STATUS)."
-  echo "No deployment is needed; verify the signed-in administrator account."
-  exit 0
-fi
-
-if [[ "$ADMIN_STATUS" != "404" ]]; then
+  MAP_ADS_ALREADY_ACTIVE=true
+  MAP_STATUS="$(curl --silent --show-error --max-time 15 \
+    --output "$ROUTE_BODY" --write-out '%{http_code}' \
+    "$API_BASE/map/ads?south=40.9&west=28.8&north=41.2&east=29.1")"
+  if [[ "$MAP_STATUS" != "200" ]] || ! php -r '
+    $data = json_decode(file_get_contents($argv[1]), true);
+    exit(($data["ok"] ?? false) === true && is_array($data["items"] ?? null) ? 0 : 1);
+  ' "$ROUTE_BODY"; then
+    echo "ABORT: admin route is active but the public map-ad route is unhealthy (HTTP $MAP_STATUS)." >&2
+    if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
+    exit 5
+  fi
+  echo "Existing map-ad routes are active (admin authorization HTTP $ADMIN_STATUS; public route HTTP 200)."
+elif [[ "$ADMIN_STATUS" == "404" ]]; then
+  MAP_STATUS="$(curl --silent --show-error --max-time 15 \
+    --output "$ROUTE_BODY" --write-out '%{http_code}' \
+    "$API_BASE/map/ads?south=40.9&west=28.8&north=41.2&east=29.1")"
+  if [[ "$MAP_STATUS" != "404" ]]; then
+    echo "ABORT: admin route is missing but map/ads returned unexpected HTTP $MAP_STATUS." >&2
+    if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
+    exit 5
+  fi
+else
   echo "ABORT: unexpected current admin/map-ads response: HTTP $ADMIN_STATUS." >&2
   if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
   exit 5
 fi
-
-MAP_STATUS="$(curl --silent --show-error --max-time 15 \
-  --output "$ROUTE_BODY" --write-out '%{http_code}' \
-  "$API_BASE/map/ads?south=40.9&west=28.8&north=41.2&east=29.1")"
-
-if [[ "$MAP_STATUS" != "404" ]]; then
-  echo "ABORT: unexpected current map/ads response: HTTP $MAP_STATUS." >&2
-  if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
-  exit 5
-fi
-
 MIGRATION_STATE="$(php -r '
 require $argv[1] . "/modules/world/migrations.php";
 $pdo = new PDO("sqlite:" . $argv[2]);
@@ -187,7 +194,11 @@ if ($applied && $table) {
 }
 ' "$REPO_ROOT/backend" "$DB_FILE")"
 
-echo "Live preflight: API v200, World routes present, map-ad routes missing."
+if [[ "$MAP_ADS_ALREADY_ACTIVE" == "true" ]]; then
+  echo "Live preflight: API v200, World routes and map-ad endpoints already active."
+else
+  echo "Live preflight: API v200, World routes present, map-ad routes missing."
+fi
 echo "Database preflight: $MIGRATION_STATE"
 echo "Source branch: $BRANCH"
 echo "Source commit: $COMMIT"
