@@ -38,7 +38,7 @@ Betik; canlı API'nin V200 olduğunu, mevcut modüler World altyapısını ve SQ
 `--apply` aşamasında:
 1. Dört mevcut kod dosyasını yedekler.
 2. SQLite veritabanının tutarlı bir `VACUUM INTO` kopyasını alır.
-3. Dört hedefli kod dosyasını kurar.
+3. Dört hedefli kod dosyasını kurar ve PHP-FPM servisini yeniden yükleyerek OPcache içindeki eski kodun devrede kalmasını önler. Servis bulunamaz veya yeniden yükleme başarısız olursa eski kod dosyalarını geri yükler.
 4. Kurulu `modules/world/migrations.php` içinden yalnızca üç SQL ifadesi bulunan `021_world_map_ads` migration'ını tek SQLite transaction'ında uygular ve migration kaydını ekler. Diğer modüllerin bekleyen geçişlerini çalıştırmaz.
 5. Admin endpoint'inin oturumsuz HTTP 401/403 verdiğini ve public map endpoint'inin HTTP 200 döndürdüğünü doğrular.
 6. Doğrulama başarısız olursa önceki dört kod dosyasını geri yükler. Güvenli olmak için eklenen veritabanı tablosunu otomatik silmez.
