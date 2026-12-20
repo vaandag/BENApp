@@ -20,6 +20,32 @@ $base = [
   'starts_at' => '2026-01-01 00:00:00',
   'ends_at' => '2030-01-01 00:00:00',
 ];
+// Offset-bearing timestamps are converted to UTC, independent of PHP's
+// configured timezone. This prevents local-device time from becoming a
+// false future schedule when SQLite compares against CURRENT_TIMESTAMP.
+$utc = new DateTimeZone('UTC');
+$offset = new DateTimeZone('+03:00');
+$offsetStart = (new DateTimeImmutable('now', $utc))
+  ->modify('-1 hour')->setTimezone($offset)->format('Y-m-d\\TH:i:sP');
+$offsetEnd = (new DateTimeImmutable('now', $utc))
+  ->modify('+1 day')->setTimezone($offset)->format('Y-m-d\\TH:i:sP');
+$normalizedOffset = ben_world_map_ad_validate(array_replace($base, [
+  'starts_at' => $offsetStart,
+  'ends_at' => $offsetEnd,
+]));
+$expectedStart = (new DateTimeImmutable($offsetStart))
+  ->setTimezone($utc)->format('Y-m-d H:i:s');
+if ($normalizedOffset['starts_at'] !== $expectedStart) {
+  throw new RuntimeException('Offset-bearing campaign start was not normalized to UTC.');
+}
+$normalizedNaive = ben_world_map_ad_validate(array_replace($base, [
+  'starts_at' => '2026-05-05 10:00:00',
+  'ends_at' => '2026-05-06 10:00:00',
+]));
+if ($normalizedNaive['starts_at'] !== '2026-05-05 10:00:00') {
+  throw new RuntimeException('Timezone-less campaign timestamp must be treated as UTC.');
+}
+
 $id = ben_world_admin_create_map_ad($pdo, 7, $base);
 if ($id <= 0) throw new RuntimeException('Admin map ad was not created.');
 $drafts = ben_world_admin_map_ads($pdo);
