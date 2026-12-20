@@ -5,9 +5,10 @@ import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 
 class AdminMapAdsScreen extends StatefulWidget {
-  const AdminMapAdsScreen({super.key,required this.repository,this.placeSearchRepository});
+  const AdminMapAdsScreen({super.key,required this.repository,this.placeSearchRepository,this.showBenBottomNav=true});
   final ConnectRepositoryContract repository;
   final WorldPlaceSearchRepositoryContract? placeSearchRepository;
+  final bool showBenBottomNav;
   @override State<AdminMapAdsScreen> createState()=>_AdminMapAdsScreenState();
 }
 class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
@@ -94,7 +95,7 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
   }
   String _label(String s)=>switch(s){'active'=>'Yayında','paused'=>'Duraklatıldı','ended'=>'Sonlandırıldı',_=>'Taslak'};
   @override Widget build(BuildContext context)=>Scaffold(
-    bottomNavigationBar:const BENSecondaryBottomNav(),
+    bottomNavigationBar:widget.showBenBottomNav?const BENSecondaryBottomNav():null,
     appBar:AppBar(title:const Text('Harita reklamları',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),
     body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(14),children:[
       Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
