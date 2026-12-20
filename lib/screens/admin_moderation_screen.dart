@@ -13,12 +13,14 @@ class AdminModerationScreen extends StatefulWidget {
   final TrustRepositoryContract trustRepository;
   final ConnectRepositoryContract connectRepository;
   final WorldPlaceSearchRepositoryContract? placeSearchRepository;
+  final bool showBenBottomNav;
 
   const AdminModerationScreen({
     super.key,
     required this.trustRepository,
     required this.connectRepository,
     this.placeSearchRepository,
+    this.showBenBottomNav = true,
   });
 
   @override
@@ -168,7 +170,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      bottomNavigationBar: const BENSecondaryBottomNav(),
+      bottomNavigationBar: widget.showBenBottomNav ? const BENSecondaryBottomNav() : null,
       appBar: AppBar(
         title: const Text('Yönetim paneli',
             style: TextStyle(fontWeight: FontWeight.w900)),
