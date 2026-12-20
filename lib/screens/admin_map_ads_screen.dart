@@ -94,11 +94,26 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   }
   String _formatCampaignDate(dynamic value) {
-    final raw = '${value ?? ''}'.trim();
+    final raw = (value ?? '').toString().trim();
     if (raw.isEmpty) return 'Belirtilmedi';
     final normalized = raw.replaceFirst(' ', 'T');
+    final hasOffset = normalized.endsWith('Z') ||
+        normalized.endsWith('+00:00') ||
+        RegExp(r'[+-][0-9]{2}:[0-9]{2}$').hasMatch(normalized) ||
+        RegExp(r'[+-][0-9]{4}$').hasMatch(normalized);
     final timestamp = DateTime.tryParse(
-      normalized.endsWith('Z') || RegExp(r'[+-]\\d{2}:?\\d{2}  @override Widget build(BuildContext context)=>Scaffold(
+      hasOffset ? normalized : '${normalized}Z',
+    );
+    if (timestamp == null) return raw;
+    final local = timestamp.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$day.$month.${local.year} · $hour:$minute';
+  }
+
+  @override Widget build(BuildContext context)=>Scaffold(
     bottomNavigationBar:widget.showBenBottomNav?const BENSecondaryBottomNav():null,
     appBar:AppBar(title:const Text('Harita reklamları',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),
     body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(14),children:[
