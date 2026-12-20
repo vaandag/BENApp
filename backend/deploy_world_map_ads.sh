@@ -140,36 +140,35 @@ if [[ "$MAP_STATUS" != "404" ]]; then
 fi
 
 MIGRATION_STATE="$(php -r '
-require $argv[1];
+require $argv[1] . "/modules/world/migrations.php";
 $pdo = new PDO("sqlite:" . $argv[2]);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
-$check->execute(["table", "schema_migrations"]);
-$exists = $check->fetchColumn();
-if (!$exists) {
-  fwrite(STDERR, "schema_migrations table is missing\n");
+$plan = ben_world_schema_migrations();
+if (!isset($plan["021_world_map_ads"]) || count($plan["021_world_map_ads"]) !== 3) {
+  fwrite(STDERR, "Expected exactly three statements in 021_world_map_ads\\n");
   exit(10);
 }
-$applied = $pdo->query("SELECT version FROM schema_migrations")->fetchAll(PDO::FETCH_COLUMN);
-$plan = ben_schema_migrations();
-$pending = array_values(array_diff(array_keys($plan), $applied));
-$unexpected = array_values(array_diff($pending, ["021_world_map_ads"]));
-if ($unexpected !== []) {
-  fwrite(STDERR, "Unexpected pending migrations: " . implode(", ", $unexpected) . "\n");
-  exit(11);
+$check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
+$check->execute(["table", "schema_migrations"]);
+if (!$check->fetchColumn()) {
+  fwrite(STDERR, "schema_migrations table is missing\\n");
+  exit(10);
 }
+$check = $pdo->prepare("SELECT 1 FROM schema_migrations WHERE version = ?");
+$check->execute(["021_world_map_ads"]);
+$applied = (bool)$check->fetchColumn();
 $check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
 $check->execute(["table", "map_ad_campaigns"]);
-$table = $check->fetchColumn();
-if (in_array("021_world_map_ads", $pending, true)) {
-  echo "MAP_AD_MIGRATION_PENDING";
-} elseif ($table) {
+$table = (bool)$check->fetchColumn();
+if ($applied && $table) {
   echo "MAP_AD_MIGRATION_ALREADY_APPLIED";
+} elseif (!$applied && !$table) {
+  echo "MAP_AD_MIGRATION_PENDING";
 } else {
-  fwrite(STDERR, "Migration is marked applied but map_ad_campaigns is missing\n");
+  fwrite(STDERR, "Migration record and map_ad_campaigns table are inconsistent; manual review required\\n");
   exit(12);
 }
-' "$REPO_ROOT/backend/core/schema.php" "$DB_FILE")"
+' "$REPO_ROOT/backend" "$DB_FILE")"
 
 echo "Live preflight: API v200, World routes present, map-ad routes missing."
 echo "Database preflight: $MIGRATION_STATE"
@@ -226,18 +225,57 @@ for relative_path in "${PATCH_FILES[@]}"; do
   install -D -m 0644 "$REPO_ROOT/backend/$relative_path" "$API_ROOT/$relative_path"
 done
 
-echo "Applying BEN database migrations..."
+echo "Applying only the 021_world_map_ads migration..."
 if ! php -r '
-require $argv[1] . "/public/db.php";
-require $argv[1] . "/public/lib/schema.php";
-$pdo = db();
-ben_migrate($pdo);
-$check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
-$check->execute(["table", "map_ad_campaigns"]);
-$exists = $check->fetchColumn();
-if (!$exists) throw new RuntimeException("map_ad_campaigns table was not created");
-echo "map_ad_campaigns table is ready\n";
-' "$API_ROOT"; then
+require $argv[1] . "/modules/world/migrations.php";
+$plan = ben_world_schema_migrations();
+if (!isset($plan["021_world_map_ads"]) || count($plan["021_world_map_ads"]) !== 3) {
+  throw new RuntimeException("Unexpected 021_world_map_ads migration definition");
+}
+$pdo = new PDO("sqlite:" . $argv[2]);
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec("PRAGMA busy_timeout = 5000");
+$pdo->beginTransaction();
+try {
+  $check = $pdo->prepare("SELECT 1 FROM schema_migrations WHERE version = ?");
+  $check->execute(["021_world_map_ads"]);
+  $applied = (bool)$check->fetchColumn();
+  $check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
+  $check->execute(["table", "map_ad_campaigns"]);
+  $table = (bool)$check->fetchColumn();
+
+  if ($applied && $table) {
+    $pdo->commit();
+    echo "021_world_map_ads was already applied\\n";
+    exit(0);
+  }
+  if ($applied || $table) {
+    throw new RuntimeException("Migration record and map_ad_campaigns table are inconsistent");
+  }
+
+  foreach ($plan["021_world_map_ads"] as $sql) {
+    $pdo->exec($sql);
+  }
+
+  $columns = $pdo->query("PRAGMA table_info(map_ad_campaigns)")->fetchAll(PDO::FETCH_COLUMN, 1);
+  $required = ["id", "business_name", "category", "address", "description", "lat", "lng",
+    "image_url", "website_url", "starts_at", "ends_at", "status", "created_by",
+    "created_at", "updated_at"];
+  foreach ($required as $column) {
+    if (!in_array($column, $columns, true)) {
+      throw new RuntimeException("map_ad_campaigns is missing column: " . $column);
+    }
+  }
+
+  $pdo->prepare("INSERT INTO schema_migrations(version) VALUES(?)")
+    ->execute(["021_world_map_ads"]);
+  $pdo->commit();
+  echo "Only 021_world_map_ads was applied; other module migrations were not run\\n";
+} catch (Throwable $error) {
+  if ($pdo->inTransaction()) $pdo->rollBack();
+  throw $error;
+}
+' "$API_ROOT" "$DB_FILE"; then
   restore_code
   exit 6
 fi
