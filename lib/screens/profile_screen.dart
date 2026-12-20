@@ -31,7 +31,7 @@ import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'community_screen.dart';
 import 'memory_detail_screen.dart';
-import 'admin_moderation_screen.dart';
+import 'admin_control_center_screen.dart';
 import 'trust_safety_screen.dart';
 import 'coin_wallet_screen.dart';
 import 'creator_earnings_screen.dart';
@@ -698,14 +698,14 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                     Navigator.pop(sheetContext);
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                builder: (_) => AdminModerationScreen(
-                  trustRepository: widget.trustRepository,
-                  connectRepository: widget.connectRepository,
-                  placeSearchRepository: widget.worldRepository is WorldPlaceSearchRepositoryContract
-                      ? widget.worldRepository as WorldPlaceSearchRepositoryContract
-                      : null,
-                ),
-              ),
+                        builder: (_) => AdminControlCenterScreen(
+                          trustRepository: widget.trustRepository,
+                          connectRepository: widget.connectRepository,
+                          placeSearchRepository: widget.worldRepository is WorldPlaceSearchRepositoryContract
+                              ? widget.worldRepository as WorldPlaceSearchRepositoryContract
+                              : null,
+                        ),
+                      ),
                     );
                   },
                 ),
