@@ -143,7 +143,9 @@ MIGRATION_STATE="$(php -r '
 require $argv[1];
 $pdo = new PDO("sqlite:" . $argv[2]);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$exists = $pdo->query("SELECT 1 FROM sqlite_master WHERE type=\"table\" AND name=\"schema_migrations\"")->fetchColumn();
+$check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
+$check->execute(["table", "schema_migrations"]);
+$exists = $check->fetchColumn();
 if (!$exists) {
   fwrite(STDERR, "schema_migrations table is missing\n");
   exit(10);
@@ -156,7 +158,9 @@ if ($unexpected !== []) {
   fwrite(STDERR, "Unexpected pending migrations: " . implode(", ", $unexpected) . "\n");
   exit(11);
 }
-$table = $pdo->query("SELECT 1 FROM sqlite_master WHERE type=\"table\" AND name=\"map_ad_campaigns\"")->fetchColumn();
+$check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
+$check->execute(["table", "map_ad_campaigns"]);
+$table = $check->fetchColumn();
 if (in_array("021_world_map_ads", $pending, true)) {
   echo "MAP_AD_MIGRATION_PENDING";
 } elseif ($table) {
@@ -227,7 +231,9 @@ require $argv[1] . "/public/db.php";
 require $argv[1] . "/public/lib/schema.php";
 $pdo = db();
 ben_migrate($pdo);
-$exists = $pdo->query("SELECT 1 FROM sqlite_master WHERE type=\"table\" AND name=\"map_ad_campaigns\"")->fetchColumn();
+$check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
+$check->execute(["table", "map_ad_campaigns"]);
+$exists = $check->fetchColumn();
 if (!$exists) throw new RuntimeException("map_ad_campaigns table was not created");
 echo "map_ad_campaigns table is ready\n";
 ' "$API_ROOT"; then
