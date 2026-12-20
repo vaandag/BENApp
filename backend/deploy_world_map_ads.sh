@@ -96,6 +96,9 @@ fi
 
 PATCH_FILES=(
   "core/api_router.php"
+  "modules/trust/content_filter.php"
+  "modules/progression/routes.php"
+  "modules/progression/service.php"
   "modules/world/routes.php"
   "modules/world/map_ads.php"
   "modules/world/migrations.php"
@@ -222,7 +225,7 @@ $source->exec("VACUUM INTO " . $source->quote($argv[2]));
 ' "$DB_FILE" "$BACKUP_DIR/ben.sqlite.before"
 
 restore_code() {
-  echo "Restoring the four previous code files..."
+  echo "Restoring the previous deployment code files..."
   for relative_path in "${PATCH_FILES[@]}"; do
     saved="$BACKUP_DIR/files/$relative_path"
     if [[ -f "$saved.missing" ]]; then
