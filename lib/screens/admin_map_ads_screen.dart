@@ -98,10 +98,12 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
     bottomNavigationBar:widget.showBenBottomNav?const BENSecondaryBottomNav():null,
     appBar:AppBar(title:const Text('Harita reklamları',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),
     body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(14),children:[
-      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('Yeni işletme baloncuğu',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-        const SizedBox(height:6),Text('Gerçek işletme adresini ve koordinatlarını gir. Reklam taslak kaydedilir; kontrol ettikten sonra yayına alırsın.',style:Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height:14),
+      Card(child:ExpansionTile(
+        leading:const Icon(Icons.add_business_rounded,color:Color(0xFF24CBBB)),
+        title:const Text('Yeni kampanya oluştur',style:TextStyle(fontWeight:FontWeight.w900)),
+        subtitle:const Text('İşletme, harita konumu ve yayın süresini tanımla.'),
+        childrenPadding:const EdgeInsets.fromLTRB(16,0,16,16),
+        children:[
         TextField(controller:_name,decoration:const InputDecoration(labelText:'İşletme adı')),
         const SizedBox(height:9),
         DropdownButtonFormField<String>(value:_category,decoration:const InputDecoration(labelText:'Kategori'),items:_categories.map((s)=>DropdownMenuItem(value:s,child:Text(s))).toList(),onChanged:(s)=>setState(()=>_category=s??_category)),
@@ -122,8 +124,15 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
         const SizedBox(height:8),TextField(controller:_website,keyboardType:TextInputType.url,decoration:const InputDecoration(labelText:'Web sitesi (HTTPS, isteğe bağlı)')),
         const SizedBox(height:9),OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text('Bitiş: '+_ends.day.toString()+'.'+_ends.month.toString()+'.'+_ends.year.toString())),
         const SizedBox(height:10),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_saving?null:_create,icon:_saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save),label:const Text('Taslak kaydet'))),
-      ]))),
-      const SizedBox(height:16),Text('Kampanyalar ('+_items.length.toString()+')',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17)),
+      ],
+      )),
+      const SizedBox(height:16),
+      Wrap(spacing:7,runSpacing:6,children:[
+        Chip(avatar:const Icon(Icons.check_circle,color:Color(0xFF24CBBB),size:16),label:Text('Yayında '+_items.where((item)=>item['status']=='active').length.toString())),
+        Chip(avatar:const Icon(Icons.edit_note,color:Color(0xFFFFC857),size:16),label:Text('Taslak '+_items.where((item)=>item['status']=='draft').length.toString())),
+        Chip(avatar:const Icon(Icons.pause_circle_outline,size:16),label:Text('Duraklatıldı '+_items.where((item)=>item['status']=='paused').length.toString())),
+      ]),
+      const SizedBox(height:8),Text('Kampanyalar ('+_items.length.toString()+')',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17)),
       if(_loading)const Center(child:Padding(padding:EdgeInsets.all(24),child:CircularProgressIndicator()))
       else if(_error!=null)Text(_error!)
       else if(_items.isEmpty)const Text('Henüz kampanya yok.')
