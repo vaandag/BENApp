@@ -71,9 +71,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   }
 
   void _showUser(Map<String, dynamic> user) {
-    final username = '\${user['username'] ?? 'Kullanıcı'}';
-    final id = int.tryParse('\${user['id'] ?? ''}') ?? 0;
-    final avatar = '\${user['avatar_url'] ?? ''}';
+    final username = '${user['username'] ?? 'Kullanıcı'}';
+    final id = int.tryParse('${user['id'] ?? ''}') ?? 0;
+    final avatar = '${user['avatar_url'] ?? ''}';
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: BenTokens.panel,
@@ -215,7 +215,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 )
               else
                 Text(
-                  '\${_users.length}',
+                  '${_users.length}',
                   style: const TextStyle(
                     color: BenTokens.muted,
                     fontWeight: FontWeight.w800,
@@ -274,8 +274,8 @@ class _UserRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatar = '\${user['avatar_url'] ?? ''}';
-    final username = '\${user['username'] ?? 'Kullanıcı'}';
+    final avatar = '${user['avatar_url'] ?? ''}';
+    final username = '${user['username'] ?? 'Kullanıcı'}';
     final id = user['id'] ?? '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
