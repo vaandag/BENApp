@@ -1,0 +1,275 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  bash backend/deploy_world_map_ads.sh /absolute/path/to/backend https://api.bicanem.store/api --dry-run
+  bash backend/deploy_world_map_ads.sh /absolute/path/to/backend https://api.bicanem.store/api --apply
+
+Run this on the Ubuntu API server from a checkout of:
+  vaandag/BENApp, branch ui/ben-design-system-v1
+
+The API root is the directory that contains public/index.php, core/, modules/ and data/.
+--dry-run is the default. --apply creates code + SQLite backups, updates only the
+World map-ad route files, applies the one additive map-ad migration, and verifies
+the public endpoints. It never replaces the database or media/upload directories.
+USAGE
+}
+
+if [[ $# -lt 1 || $# -gt 3 ]]; then
+  usage
+  exit 2
+fi
+
+API_ROOT_INPUT="$1"
+API_BASE="${2:-https://api.bicanem.store/api}"
+MODE="${3:---dry-run}"
+
+if [[ "$MODE" != "--dry-run" && "$MODE" != "--apply" ]]; then
+  usage
+  exit 2
+fi
+
+REPO_ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+BRANCH="$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null || true)"
+COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)"
+
+if [[ "$BRANCH" != "ui/ben-design-system-v1" ]]; then
+  echo "ABORT: expected branch ui/ben-design-system-v1, found '${BRANCH:-detached HEAD}'." >&2
+  exit 3
+fi
+
+if [[ ! "$API_BASE" =~ ^https://[^/]+(/.+)?/api$ ]]; then
+  echo "ABORT: API base must be HTTPS and end exactly in /api." >&2
+  exit 3
+fi
+
+for command_name in php curl git realpath; do
+  command -v "$command_name" >/dev/null 2>&1 || {
+    echo "ABORT: required command not found: $command_name" >&2
+    exit 3
+  }
+done
+
+API_ROOT="$(realpath "$API_ROOT_INPUT")"
+DB_FILE="$API_ROOT/data/ben.sqlite"
+
+required_server_paths=(
+  "public/index.php"
+  "public/lib/world.php"
+  "public/lib/schema.php"
+  "core/api_router.php"
+  "core/schema.php"
+  "modules/world/routes.php"
+  "modules/world/region_service.php"
+  "modules/world/migrations.php"
+)
+
+for relative_path in "${required_server_paths[@]}"; do
+  if [[ ! -f "$API_ROOT/$relative_path" ]]; then
+    echo "ABORT: live backend layout is not the expected modular BEN API; missing $API_ROOT/$relative_path" >&2
+    echo "No files have been changed. Do not apply a partial patch to a different backend layout." >&2
+    exit 4
+  fi
+done
+
+if [[ ! -f "$DB_FILE" ]]; then
+  echo "ABORT: expected SQLite database not found at $DB_FILE." >&2
+  echo "No files have been changed. Locate the active BEN database before deployment." >&2
+  exit 4
+fi
+
+PATCH_FILES=(
+  "core/api_router.php"
+  "modules/world/routes.php"
+  "modules/world/map_ads.php"
+  "modules/world/migrations.php"
+)
+
+for relative_path in "${PATCH_FILES[@]}"; do
+  if [[ ! -f "$REPO_ROOT/backend/$relative_path" ]]; then
+    echo "ABORT: patch source missing: backend/$relative_path" >&2
+    exit 4
+  fi
+  php -l "$REPO_ROOT/backend/$relative_path" >/dev/null
+done
+
+echo "Running isolated map-ad service and route tests..."
+php "$REPO_ROOT/backend/tests/map_ads_test.php"
+php "$REPO_ROOT/backend/tests/world_routes_test.php"
+
+HEALTH_BODY="$(mktemp)"
+ROUTE_BODY="$(mktemp)"
+trap 'rm -f "$HEALTH_BODY" "$ROUTE_BODY"' EXIT
+
+HEALTH_STATUS="$(curl --silent --show-error --max-time 15 \
+  --output "$HEALTH_BODY" --write-out '%{http_code}' "$API_BASE/health")"
+
+if [[ "$HEALTH_STATUS" != "200" ]] || ! php -r '
+  $data = json_decode(file_get_contents($argv[1]), true);
+  exit(($data["ok"] ?? false) === true && (string)($data["version"] ?? "") === "200" ? 0 : 1);
+' "$HEALTH_BODY"; then
+  echo "ABORT: live API health check is not BEN API v200 (HTTP $HEALTH_STATUS)." >&2
+  exit 5
+fi
+
+ADMIN_STATUS="$(curl --silent --show-error --max-time 15 \
+  --output "$ROUTE_BODY" --write-out '%{http_code}' "$API_BASE/admin/map-ads")"
+
+if [[ "$ADMIN_STATUS" == "401" || "$ADMIN_STATUS" == "403" ]]; then
+  echo "Map-ad admin endpoint already reaches authorization (HTTP $ADMIN_STATUS)."
+  echo "No deployment is needed; verify the signed-in administrator account."
+  exit 0
+fi
+
+if [[ "$ADMIN_STATUS" != "404" ]]; then
+  echo "ABORT: unexpected current admin/map-ads response: HTTP $ADMIN_STATUS." >&2
+  if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
+  exit 5
+fi
+
+MAP_STATUS="$(curl --silent --show-error --max-time 15 \
+  --output "$ROUTE_BODY" --write-out '%{http_code}' \
+  "$API_BASE/map/ads?south=40.9&west=28.8&north=41.2&east=29.1")"
+
+if [[ "$MAP_STATUS" != "404" ]]; then
+  echo "ABORT: unexpected current map/ads response: HTTP $MAP_STATUS." >&2
+  if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
+  exit 5
+fi
+
+MIGRATION_STATE="$(php -r '
+require $argv[1];
+$pdo = new PDO("sqlite:" . $argv[2]);
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$exists = $pdo->query("SELECT 1 FROM sqlite_master WHERE type=\"table\" AND name=\"schema_migrations\"")->fetchColumn();
+if (!$exists) {
+  fwrite(STDERR, "schema_migrations table is missing\n");
+  exit(10);
+}
+$applied = $pdo->query("SELECT version FROM schema_migrations")->fetchAll(PDO::FETCH_COLUMN);
+$plan = ben_schema_migrations();
+$pending = array_values(array_diff(array_keys($plan), $applied));
+$unexpected = array_values(array_diff($pending, ["021_world_map_ads"]));
+if ($unexpected !== []) {
+  fwrite(STDERR, "Unexpected pending migrations: " . implode(", ", $unexpected) . "\n");
+  exit(11);
+}
+$table = $pdo->query("SELECT 1 FROM sqlite_master WHERE type=\"table\" AND name=\"map_ad_campaigns\"")->fetchColumn();
+if (in_array("021_world_map_ads", $pending, true)) {
+  echo "MAP_AD_MIGRATION_PENDING";
+} elseif ($table) {
+  echo "MAP_AD_MIGRATION_ALREADY_APPLIED";
+} else {
+  fwrite(STDERR, "Migration is marked applied but map_ad_campaigns is missing\n");
+  exit(12);
+}
+' "$REPO_ROOT/backend/core/schema.php" "$DB_FILE")"
+
+echo "Live preflight: API v200, World routes present, map-ad routes missing."
+echo "Database preflight: $MIGRATION_STATE"
+echo "Source branch: $BRANCH"
+echo "Source commit: $COMMIT"
+echo "Only these code files will be updated:"
+printf '  - %s\n' "${PATCH_FILES[@]}"
+echo "The live database, public uploads and private media directory will not be replaced."
+
+if [[ "$MODE" == "--dry-run" ]]; then
+  echo
+  echo "DRY RUN ONLY — no files or database rows were changed."
+  echo "Re-run with --apply to create backups and install the route patch."
+  exit 0
+fi
+
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+BACKUP_DIR="$API_ROOT/.deploy-backups/world-map-ads-$STAMP"
+mkdir -p "$BACKUP_DIR/files"
+
+echo "Creating a rollback copy at: $BACKUP_DIR"
+for relative_path in "${PATCH_FILES[@]}"; do
+  destination="$BACKUP_DIR/files/$relative_path"
+  mkdir -p "$(dirname "$destination")"
+  if [[ -f "$API_ROOT/$relative_path" ]]; then
+    cp -p "$API_ROOT/$relative_path" "$destination"
+  else
+    printf 'missing\n' > "$destination.missing"
+  fi
+done
+
+php -r '
+$source = new PDO("sqlite:" . $argv[1]);
+$source->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$source->exec("VACUUM INTO " . $source->quote($argv[2]));
+' "$DB_FILE" "$BACKUP_DIR/ben.sqlite.before"
+
+restore_code() {
+  echo "Restoring the four previous code files..."
+  for relative_path in "${PATCH_FILES[@]}"; do
+    saved="$BACKUP_DIR/files/$relative_path"
+    if [[ -f "$saved.missing" ]]; then
+      rm -f "$API_ROOT/$relative_path"
+    elif [[ -f "$saved" ]]; then
+      install -D -m 0644 "$saved" "$API_ROOT/$relative_path"
+    fi
+  done
+  echo "Code rollback finished. The additive map-ad database migration, if applied, is retained."
+}
+
+echo "Installing the World map-ad route patch..."
+for relative_path in "${PATCH_FILES[@]}"; do
+  install -D -m 0644 "$REPO_ROOT/backend/$relative_path" "$API_ROOT/$relative_path"
+done
+
+echo "Applying BEN database migrations..."
+if ! php -r '
+require $argv[1] . "/public/db.php";
+require $argv[1] . "/public/lib/schema.php";
+$pdo = db();
+ben_migrate($pdo);
+$exists = $pdo->query("SELECT 1 FROM sqlite_master WHERE type=\"table\" AND name=\"map_ad_campaigns\"")->fetchColumn();
+if (!$exists) throw new RuntimeException("map_ad_campaigns table was not created");
+echo "map_ad_campaigns table is ready\n";
+' "$API_ROOT"; then
+  restore_code
+  exit 6
+fi
+
+echo "Checking the live admin route..."
+ADMIN_STATUS="$(curl --silent --show-error --max-time 20 \
+  --output "$ROUTE_BODY" --write-out '%{http_code}' "$API_BASE/admin/map-ads")"
+
+if [[ "$ADMIN_STATUS" != "401" && "$ADMIN_STATUS" != "403" ]]; then
+  echo "FAIL: admin/map-ads expected HTTP 401/403 without a session, got HTTP $ADMIN_STATUS." >&2
+  if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
+  restore_code
+  exit 7
+fi
+
+echo "Checking the public map-ad route..."
+MAP_STATUS="$(curl --silent --show-error --max-time 20 \
+  --output "$ROUTE_BODY" --write-out '%{http_code}' \
+  "$API_BASE/map/ads?south=40.9&west=28.8&north=41.2&east=29.1")"
+
+if [[ "$MAP_STATUS" != "200" ]]; then
+  echo "FAIL: map/ads expected HTTP 200, got HTTP $MAP_STATUS." >&2
+  if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
+  restore_code
+  exit 8
+fi
+
+if ! php -r '
+$data = json_decode(file_get_contents($argv[1]), true);
+exit(($data["ok"] ?? false) === true && is_array($data["items"] ?? null) ? 0 : 1);
+' "$ROUTE_BODY"; then
+  echo "FAIL: map/ads returned an unexpected JSON envelope." >&2
+  restore_code
+  exit 8
+fi
+
+echo
+echo "SUCCESS: BEN World map-ad endpoints are now active."
+echo "  GET $API_BASE/admin/map-ads -> HTTP $ADMIN_STATUS (expected without login)"
+echo "  GET $API_BASE/map/ads       -> HTTP $MAP_STATUS"
+echo "Backup retained at: $BACKUP_DIR"
+echo "No user database or media/upload directory was replaced."
