@@ -5,10 +5,12 @@ import '../features/messages/domain/connect_repository_contract.dart';
 
 class AdminAnnouncementHistoryScreen extends StatefulWidget {
   final ConnectRepositoryContract repository;
+  final bool showBenBottomNav;
 
   const AdminAnnouncementHistoryScreen({
     super.key,
     required this.repository,
+    this.showBenBottomNav = true,
   });
 
   @override
@@ -62,7 +64,7 @@ class _AdminAnnouncementHistoryScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      bottomNavigationBar: const BENSecondaryBottomNav(),
+      bottomNavigationBar: widget.showBenBottomNav ? const BENSecondaryBottomNav() : null,
       appBar: AppBar(
         title: const Text(
           'Duyuru geçmişi',
