@@ -86,7 +86,6 @@ class _MainScreenState
   int _homeFeedTab = 2;
   bool _mapInitialized = false;
   bool _mapSearchActive = false;
-  bool _scaleDemoEnabled = false;
   final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
   final FocusNode _messagesSearchFocusNode =
       FocusNode(debugLabel: 'ben-messages-search');
@@ -945,8 +944,6 @@ class _MainScreenState
       connectionMemories: _connectionMemories,
       currentUser: widget.currentUser,
       activeFeedTab: _homeFeedTab,
-      scaleDemoEnabled: _scaleDemoEnabled,
-      onScaleDemoChanged:(enabled){if(mounted)setState(()=>_scaleDemoEnabled=enabled);},
       onDelete: _deleteMemory,
       onRefresh: _refreshMemories,
       onLoadMore: _loadMoreFeed,
@@ -977,8 +974,6 @@ class _MainScreenState
             focusMemory: _mapFocusMemory,
             embedded: true,
             profilePreview: _selectedIndex == 4,
-            scaleDemoEnabled: _scaleDemoEnabled,
-            onScaleDemoChanged:(enabled){if(mounted)setState(()=>_scaleDemoEnabled=enabled);},
             onDelete: _deleteMemory,
             onRefresh: _refreshMemories,
           )
@@ -994,10 +989,6 @@ class _MainScreenState
       key: const PageStorageKey('ben-profile'),
       memories: _memories,
       currentUser: widget.currentUser,
-      scaleDemoEnabled: _scaleDemoEnabled,
-      onScaleDemoChanged: (enabled) {
-        if (mounted) setState(() => _scaleDemoEnabled = enabled);
-      },
       eventBus: widget.dependencies.eventBus,
       memoryRepository: widget.dependencies.memories,
       socialRepository: widget.dependencies.social,

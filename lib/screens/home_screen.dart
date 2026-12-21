@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import '../services/auth_service.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:video_player/video_player.dart';
@@ -23,7 +22,6 @@ import '../core/events/app_event_bus.dart';
 import '../features/memories/domain/text_card_style.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
-import '../features/world/domain/world_scale_demo_dataset.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
@@ -52,8 +50,6 @@ class HomeScreen extends StatefulWidget {
   final Future<bool?> Function(int filter)? onLoadMore;
   final BenUser? currentUser;
   final int activeFeedTab;
-  final bool scaleDemoEnabled;
-  final ValueChanged<bool>? onScaleDemoChanged;
 
   const HomeScreen({
     super.key,
@@ -74,8 +70,6 @@ class HomeScreen extends StatefulWidget {
     this.onLoadMore,
     this.currentUser,
     this.activeFeedTab = 2,
-    this.scaleDemoEnabled = false,
-    this.onScaleDemoChanged,
   });
 
   @override
@@ -95,16 +89,15 @@ class _HomeScreenState extends State<HomeScreen>
 
   final Set<String> _liked = <String>{};
 
-  List<_DemoPerson> get _people {
+  List<_StoryAuthor> get _people {
     final user = widget.currentUser;
-    if (user == null) return const <_DemoPerson>[];
+    if (user == null) return const <_StoryAuthor>[];
 
     // Following scope contains the signed-in user's own stories and stories
     // from followed accounts. Add only the current user's local/discover
     // stories from the general feed.
     final candidates = <Memory>[
       ...widget.connectionMemories,
-      if(widget.scaleDemoEnabled&&_activeFilter!=1)...WorldScaleDemoDataset.feedMemories,
       ...widget.memories.where((memory) =>
           memory.ownerId == user.id ||
           (memory.ownerId == null &&
@@ -166,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen>
           MemoryType.music => Icons.music_note_rounded,
           MemoryType.text => Icons.notes_rounded,
         };
-        return _DemoStory(storyText, place, icon, memory: memory);
+        return _StoryItem(storyText, place, icon, memory: memory);
       }).toList();
       final name = isMine
           ? user.username
@@ -176,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen>
       final avatar = latest.ownerAvatarUrl?.trim().isNotEmpty == true
           ? latest.ownerAvatarUrl!.trim()
           : (isMine ? user.avatarUrl : '');
-      return _DemoPerson(
+      return _StoryAuthor(
         name,
         _storyAge(latest.createdAt),
         Icons.person_rounded,
@@ -327,9 +320,7 @@ class _HomeScreenState extends State<HomeScreen>
     // sağlayabilir; UI yine tek ve tutarlı bir akış deneyimi sunar.
     final source = _activeFilter == 1 ? widget.connectionMemories : widget.memories;
     final real = source.map(_FeedMemory.fromReal).toList();
-    if(!widget.scaleDemoEnabled||_activeFilter==1)return real;
-    final demo=WorldScaleDemoDataset.feedMemories.map(_FeedMemory.fromReal).toList(growable:false);
-    return <_FeedMemory>[...real,...demo]..sort((a,b)=>b.memory!.createdAt.compareTo(a.memory!.createdAt));
+    return real;
   }
 
   @override
@@ -356,8 +347,6 @@ class _HomeScreenState extends State<HomeScreen>
             bottom: false,
             child: Column(
               children: [
-                if(kDebugMode)_scaleDemoControl(),
-                if(widget.scaleDemoEnabled)const Padding(padding:EdgeInsets.fromLTRB(14,0,14,6),child:Align(alignment:Alignment.centerRight,child:Text('1.000.000 SİMÜLE KULLANICI · GERÇEK HESAPLARA KAYDEDİLMEZ',style:TextStyle(color:BenTokens.gold,fontSize:8,fontWeight:FontWeight.w800)))),
                 if (_people.isNotEmpty) _stories(context),
                 Expanded(
                   child: RefreshIndicator(
@@ -416,8 +405,6 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
-
-  Widget _scaleDemoControl()=>Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.fromLTRB(12,5,14,5),child:InkWell(borderRadius:BorderRadius.circular(99),onTap:widget.onScaleDemoChanged==null?null:()=>widget.onScaleDemoChanged!(!widget.scaleDemoEnabled),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:widget.scaleDemoEnabled?BenTokens.gold.withValues(alpha:.16):BenTokens.panel.withValues(alpha:.72),borderRadius:BorderRadius.circular(99),border:Border.all(color:widget.scaleDemoEnabled?BenTokens.gold.withValues(alpha:.48):Colors.white.withValues(alpha:.12))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.public_rounded,size:13,color:widget.scaleDemoEnabled?BenTokens.gold:Colors.white60),const SizedBox(width:5),Text(widget.scaleDemoEnabled?'1M DEMO AÇIK':'1M DEMO',style:TextStyle(color:widget.scaleDemoEnabled?BenTokens.gold:Colors.white70,fontSize:9,fontWeight:FontWeight.w900))])))));
 
   Widget _stories(BuildContext context) {
     final people = _people;
@@ -712,21 +699,21 @@ class _HomeScreenState extends State<HomeScreen>
 }
 
 
-class _DemoStory {
+class _StoryItem {
   final String text;
   final String place;
   final IconData icon;
   final Memory? memory;
-  const _DemoStory(this.text, this.place, this.icon, {this.memory});
+  const _StoryItem(this.text, this.place, this.icon, {this.memory});
 }
 
-class _DemoPerson {
+class _StoryAuthor {
   final String name;
   final String time;
   final IconData icon;
-  final List<_DemoStory> stories;
+  final List<_StoryItem> stories;
   final String avatarUrl;
-  const _DemoPerson(
+  const _StoryAuthor(
     this.name,
     this.time,
     this.icon,
@@ -736,7 +723,7 @@ class _DemoPerson {
 }
 
 class _StoryViewer extends StatefulWidget {
-  final List<_DemoPerson> people;
+  final List<_StoryAuthor> people;
   final int initialIndex;
   final List<Memory> memories;
   final SocialRepositoryContract socialRepository;
@@ -791,9 +778,9 @@ class _StoryViewerState extends State<_StoryViewer> with SingleTickerProviderSta
     super.dispose();
   }
 
-  _DemoPerson? get _person => widget.people.isEmpty ? null : widget.people[_personIndex];
+  _StoryAuthor? get _person => widget.people.isEmpty ? null : widget.people[_personIndex];
 
-  _DemoStory? get _story {
+  _StoryItem? get _story {
     final person = _person;
     if (person == null || person.stories.isEmpty) return null;
     return person.stories[_storyIndex.clamp(0, person.stories.length - 1)];
