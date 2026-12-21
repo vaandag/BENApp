@@ -100,6 +100,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _viewportQueryPending = false;
   int _viewportQueryRequest = 0;
   String _viewportQuerySignature = '';
+  DateTime? _viewportQueryAt;
   String _viewportQueryPostType = 'all';
   String _viewportQueryMediaType = 'all';
   List<Memory> _viewportMemories = const <Memory>[];
@@ -112,6 +113,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _densityQueryPending = false;
   bool _densityQuerySucceeded = false;
   String _densityQuerySignature = '';
+  DateTime? _densityQueryAt;
   List<MemoryMapDensityCell> _densityCells = const <MemoryMapDensityCell>[];
   List<_MemoryDensityPosition> _densityPositions = const <_MemoryDensityPosition>[];
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
@@ -297,13 +299,17 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _worldGalleryNextCursor = null;
       _worldTilePositions = const <_WorldTilePosition>[];
       _viewportQuerySignature = '';
+      _viewportQueryAt = null;
       _densityQuerySignature = '';
+      _densityQueryAt = null;
     });
     _worldTileProjectionRequest++;
-    unawaited(_refreshViewportMemories());
-    unawaited(_refreshMemoryDensity());
-    unawaited(_refreshWorldTilePositions());
-    unawaited(_refreshVisibleDiscoveries());
+    if (widget.profilePreview) {
+      unawaited(_refreshMemoryDensity());
+      unawaited(_refreshWorldTilePositions());
+    } else {
+      _scheduleExternalMapLayerRefresh();
+    }
   }
 
   void _setMemoryLayerVisible(bool visible) {
@@ -448,8 +454,19 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
       final postType = _currentMapPostType;
       final mediaType = _currentMapMediaType;
-      final signature = '${bounds.signature}:$postType:$mediaType';
-      if (_viewportQuerySucceeded && signature == _viewportQuerySignature) {
+      final signature =
+          '${WorldMapViewportSignature.create(
+            south: bounds.south,
+            west: bounds.west,
+            north: bounds.north,
+            east: bounds.east,
+          )}:$postType:$mediaType';
+      if (WorldMapViewportQueryCache.canReuse(
+        requestedSignature: signature,
+        cachedSignature: _viewportQuerySignature,
+        cachedAt: _viewportQueryAt,
+        now: DateTime.now(),
+      )) {
         return;
       }
 
@@ -469,6 +486,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         );
         if (!mounted ||
             !_isUsableController(controller) ||
+            activeCameraRevision != _cameraMoveRevision ||
             requestId != _viewportQueryRequest ||
             !_showMemoryLayer) {
           return;
@@ -504,6 +522,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _viewportQueryPostType = postType;
         _viewportQueryMediaType = mediaType;
         _viewportQuerySignature = signature;
+        _viewportQueryAt = DateTime.now();
         _viewportQuerySucceeded = true;
       });
       _worldTileProjectionRequest++;
@@ -628,7 +647,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
             ':' +
             cellSize.toStringAsFixed(4);
         if (_densityQuerySucceeded && signature == _densityQuerySignature) {
-          await _projectMemoryDensity(controller, requestId);
+          await _projectMemoryDensity(
+            controller,
+            requestId,
+            cameraRevision: activeCameraRevision,
+          );
           return;
         }
         if (!mounted ||
@@ -643,7 +666,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           _densityQuerySignature = signature;
           _densityQuerySucceeded = true;
         });
-        await _projectMemoryDensity(controller, requestId);
+        await _projectMemoryDensity(
+            controller,
+            requestId,
+            cameraRevision: activeCameraRevision,
+          );
         return;
       }
 
@@ -675,9 +702,23 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           .clamp(0.006, 1.0)
           .toDouble();
       final signature =
-          '${bounds.signature}:$postType:$mediaType:${cellSize.toStringAsFixed(4)}';
-      if (_densityQuerySucceeded && signature == _densityQuerySignature) {
-        await _projectMemoryDensity(controller, requestId);
+          '${WorldMapViewportSignature.create(
+            south: bounds.south,
+            west: bounds.west,
+            north: bounds.north,
+            east: bounds.east,
+          )}:$postType:$mediaType:${cellSize.toStringAsFixed(4)}';
+      if (WorldMapViewportQueryCache.canReuse(
+        requestedSignature: signature,
+        cachedSignature: _densityQuerySignature,
+        cachedAt: _densityQueryAt,
+        now: DateTime.now(),
+      )) {
+        await _projectMemoryDensity(
+            controller,
+            requestId,
+            cameraRevision: activeCameraRevision,
+          );
         return;
       }
 
@@ -702,9 +743,14 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       setState(() {
         _densityCells = density.cells;
         _densityQuerySignature = signature;
+        _densityQueryAt = DateTime.now();
         _densityQuerySucceeded = true;
       });
-      await _projectMemoryDensity(controller, requestId);
+      await _projectMemoryDensity(
+            controller,
+            requestId,
+            cameraRevision: activeCameraRevision,
+          );
     } catch (_) {
       // Density is supplemental and never blocks the 3D map.
     } finally {
@@ -724,8 +770,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   Future<void> _projectMemoryDensity(
     MapLibreMapController controller,
-    int requestId,
-  ) async {
+    int requestId, {
+    int? cameraRevision,
+  }) async {
     final points = await WorldMapProjectionBatch.project(
       _densityCells.take(240),
       (cell) async {
@@ -744,6 +791,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
     if (!mounted ||
         !_isUsableController(controller) ||
+        (cameraRevision != null && cameraRevision != _cameraMoveRevision) ||
         requestId != _densityRequestId) {
       return;
     }
@@ -1331,7 +1379,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final controller = _controller;
           if (controller == null) return;
-          unawaited(_refreshViewportMemories());
+          _scheduleExternalMapLayerRefresh();
           unawaited(
             _enqueueAnnotationUpdate(
               controller,
@@ -1341,7 +1389,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               _schedulePreviewSnapshot(controller);
             }).catchError((Object _) {}),
           );
-          unawaited(_refreshVisibleDiscoveries());
         });
       }
     }
@@ -2081,7 +2128,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         }
       }
 
-      unawaited(_refreshVisibleDiscoveries());
       if (!widget.profilePreview) {
         _scheduleExternalMapLayerRefresh();
       }
@@ -2566,8 +2612,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _externalMapLayerRefreshRunning = true;
     final cameraRevision = _cameraMoveRevision;
     try {
-      // Read the viewport once. Ads, curated places and events must all query
-      // precisely the same camera snapshot after the gesture has settled.
+      // Read the viewport once. Memories, density, discovery, ads, curated
+      // places and events all consume the same settled camera snapshot.
       final visibleBounds = await controller.getVisibleRegion();
       if (!mounted ||
           cameraRevision != _cameraMoveRevision ||
@@ -2612,7 +2658,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
       await Future.wait(refreshes);
     } catch (_) {
-      // External discovery is optional; camera interaction always takes priority.
+      // Discovery layers are optional; camera interaction always takes priority.
     } finally {
       _externalMapLayerRefreshRunning = false;
       if (_externalMapLayerRefreshPending && mounted) {
