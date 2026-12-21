@@ -42,10 +42,12 @@ because the viewport is crowded.
 - Aggregated marker counts (for example, a memory tile containing twelve memories) are preserved when that tile joins a larger mixed cluster.
 - Cached sponsored and event coordinates are reprojected during camera motion;
   API refresh remains tied to camera idle/debounced viewport changes.
-- MapLibre screen-coordinate conversion is processed in bounded batches of up
-  to 32 points. Memory tiles, density cells, sponsor pins, curated places and
-  community events share the same failure-isolated projection path, preserving
-  input order without flooding the native map bridge with hundreds of calls.
+- MapLibre screen-coordinate conversion is processed in batches of up to 32
+  points, with one shared permit pool across all layers. Memory tiles, density
+  cells, sponsor pins, curated places and community events cannot multiply that
+  native bridge concurrency when their refreshes overlap. Results preserve
+  input order and isolate a failed point without flooding the native map
+  bridge with hundreds of calls.
 - Camera projection requests are single-flight and coalesced: when a projection
   is still running, the next gesture-timer tick owns the refresh instead of
   immediately launching another full pass on completion. Camera-idle requests
