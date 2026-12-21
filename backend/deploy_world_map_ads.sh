@@ -267,7 +267,7 @@ if ! systemctl reload "$FPM_SERVICE"; then
   exit 6
 fi
 
-echo "Applying the additive 021_world_map_ads and 022_world_featured_places migrations..."
+echo "Applying the additive 021_world_map_ads and 027_world_featured_places migrations..."
 if ! php -r '
 require $argv[1] . "/modules/world/migrations.php";
 $plan = ben_world_schema_migrations();
