@@ -4819,7 +4819,7 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
 }
 
 
-class _WorldMapLayerSheet extends StatelessWidget {
+class _WorldMapLayerSheet extends StatefulWidget {
   const _WorldMapLayerSheet({
     required this.showMemories,
     required this.showSponsored,
@@ -4835,6 +4835,23 @@ class _WorldMapLayerSheet extends StatelessWidget {
   final ValueChanged<bool> onMemoriesChanged;
   final ValueChanged<bool> onSponsoredChanged;
   final ValueChanged<bool> onCommunityEventsChanged;
+
+  @override
+  State<_WorldMapLayerSheet> createState() => _WorldMapLayerSheetState();
+}
+
+class _WorldMapLayerSheetState extends State<_WorldMapLayerSheet> {
+  late bool _showMemories;
+  late bool _showSponsored;
+  late bool _showCommunityEvents;
+
+  @override
+  void initState() {
+    super.initState();
+    _showMemories = widget.showMemories;
+    _showSponsored = widget.showSponsored;
+    _showCommunityEvents = widget.showCommunityEvents;
+  }
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -4919,8 +4936,11 @@ class _WorldMapLayerSheet extends StatelessWidget {
                 color: BenTokens.cyan,
                 title: 'Anılar ve kümeler',
                 subtitle: 'Story, Kalıcı Anı ve yoğunluk alanları',
-                value: showMemories,
-                onChanged: onMemoriesChanged,
+                value: _showMemories,
+                onChanged: (value) {
+                  setState(() => _showMemories = value);
+                  widget.onMemoriesChanged(value);
+                },
               ),
               const Divider(color: Color(0x1FFFFFFF), height: 1),
               _WorldMapLayerSwitch(
@@ -4928,8 +4948,11 @@ class _WorldMapLayerSheet extends StatelessWidget {
                 color: BenTokens.gold,
                 title: 'Sponsorlu işletmeler',
                 subtitle: 'Harita reklamları ve öne çıkan işletmeler',
-                value: showSponsored,
-                onChanged: onSponsoredChanged,
+                value: _showSponsored,
+                onChanged: (value) {
+                  setState(() => _showSponsored = value);
+                  widget.onSponsoredChanged(value);
+                },
               ),
               const Divider(color: Color(0x1FFFFFFF), height: 1),
               _WorldMapLayerSwitch(
@@ -4937,8 +4960,11 @@ class _WorldMapLayerSheet extends StatelessWidget {
                 color: BenTokens.cyanBright,
                 title: 'Topluluk etkinlikleri',
                 subtitle: 'Klan buluşmaları ve etkinlik noktaları',
-                value: showCommunityEvents,
-                onChanged: onCommunityEventsChanged,
+                value: _showCommunityEvents,
+                onChanged: (value) {
+                  setState(() => _showCommunityEvents = value);
+                  widget.onCommunityEventsChanged(value);
+                },
               ),
               const SizedBox(height: 4),
             ],
