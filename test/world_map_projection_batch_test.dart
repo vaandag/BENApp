@@ -27,6 +27,32 @@ void main() {
       expect(active, 0);
     });
 
+    test('enforces one global concurrency limit across simultaneous layers', () async {
+      var active = 0;
+      var maximumActive = 0;
+
+      Future<List<int?>> runLayer(int offset) =>
+          WorldMapProjectionBatch.project<int, int>(
+            List<int>.generate(96, (index) => index + offset),
+            (value) async {
+              active++;
+              if (active > maximumActive) maximumActive = active;
+              await Future<void>.delayed(Duration.zero);
+              active--;
+              return value;
+            },
+          );
+
+      final results = await Future.wait([runLayer(0), runLayer(1000)]);
+
+      expect(results.first, List<int?>.generate(96, (index) => index));
+      expect(results.last, List<int?>.generate(96, (index) => index + 1000));
+      expect(maximumActive, lessThanOrEqualTo(
+        WorldMapProjectionBatch.defaultBatchSize,
+      ));
+      expect(active, 0);
+    });
+
     test('isolates a failed projection and continues with later points', () async {
       final results = await WorldMapProjectionBatch.project<int, String>(
         [1, 2, 3, 4],
