@@ -3293,7 +3293,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     // During camera motion, refresh a smaller nearby set at a bounded cadence.
     // The settled-camera pass restores the full visible projection.
     _worldTileTimer ??= Timer.periodic(
-      const Duration(milliseconds: 180),
+      const Duration(milliseconds: 120),
       (_) => unawaited(_refreshWorldTilePositions()),
     );
   }
@@ -3323,7 +3323,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
     if (_worldTileProjectionRunning) {
-      _worldTileProjectionRequest++;
+      // Let the current native projection finish. A timer tick only records
+      // that another pass is needed; it must not invalidate the active pass.
       _worldTileProjectionPending = true;
       return;
     }
@@ -3372,7 +3373,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           !_isUsableController(controller) ||
-          activeCameraRevision != _cameraMoveRevision ||
+          (activeCameraRevision != _cameraMoveRevision && !_cameraIsMoving) ||
           requestId != _worldTileProjectionRequest ||
           !_showMemoryLayer) {
         return;
