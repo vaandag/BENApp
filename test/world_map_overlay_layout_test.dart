@@ -1,0 +1,234 @@
+import 'package:benapp/features/world/domain/map_overlay_layout.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const viewport = WorldMapOverlayViewport(
+    left: 0,
+    top: 0,
+    right: 420,
+    bottom: 820,
+  );
+
+  group('WorldMapOverlayLayout', () {
+    test('keeps the highest-priority layer at its geographic anchor', () {
+      const input = [
+        WorldMapOverlayCandidate<String>(
+          key: 'memory:1',
+          kind: WorldMapOverlayKind.memory,
+          value: 'memory',
+          anchorX: 180,
+          anchorY: 220,
+          width: 92,
+          height: 106,
+          priority: 100,
+        ),
+        WorldMapOverlayCandidate<String>(
+          key: 'sponsored:1',
+          kind: WorldMapOverlayKind.sponsored,
+          value: 'ad',
+          anchorX: 180,
+          anchorY: 220,
+          width: 64,
+          height: 72,
+          priority: 90,
+        ),
+      ];
+
+      final result = WorldMapOverlayLayout.layout(input, viewport: viewport);
+
+      expect(result, hasLength(2));
+      final memory = result.singleWhere(
+        (item) => item.candidate.value == 'memory',
+      );
+      final ad = result.singleWhere((item) => item.candidate.value == 'ad');
+      expect(memory.centerX, 180);
+      expect(memory.centerY, 220);
+      expect(ad.isDisplaced, isTrue);
+      expect(ad.hasCollision, isFalse);
+    });
+
+    test('places different layer kinds without overlapping when space exists', () {
+      const input = [
+        WorldMapOverlayCandidate<String>(
+          key: 'ad:a',
+          kind: WorldMapOverlayKind.sponsored,
+          value: 'ad',
+          anchorX: 200,
+          anchorY: 200,
+          width: 64,
+          height: 72,
+          priority: 90,
+        ),
+        WorldMapOverlayCandidate<String>(
+          key: 'event:a',
+          kind: WorldMapOverlayKind.communityEvent,
+          value: 'event',
+          anchorX: 200,
+          anchorY: 200,
+          width: 58,
+          height: 62,
+          priority: 70,
+        ),
+        WorldMapOverlayCandidate<String>(
+          key: 'density:a',
+          kind: WorldMapOverlayKind.density,
+          value: 'density',
+          anchorX: 200,
+          anchorY: 200,
+          width: 72,
+          height: 72,
+          priority: 20,
+        ),
+      ];
+
+      final result = WorldMapOverlayLayout.layout(input, viewport: viewport);
+      expect(result, hasLength(3));
+      expect(result.every((item) => !item.hasCollision), isTrue);
+
+      for (var first = 0; first < result.length; first++) {
+        for (var second = first + 1; second < result.length; second++) {
+          final a = result[first];
+          final b = result[second];
+          final overlapsX = (a.centerX - b.centerX).abs() <
+              (a.width + b.width) / 2 + 10;
+          final overlapsY = (a.centerY - b.centerY).abs() <
+              (a.height + b.height) / 2 + 10;
+          expect(overlapsX && overlapsY, isFalse);
+        }
+      }
+    });
+
+    test('keeps every candidate when the viewport is saturated', () {
+      const input = [
+        WorldMapOverlayCandidate<int>(
+          key: 'a',
+          kind: WorldMapOverlayKind.memory,
+          value: 1,
+          anchorX: 100,
+          anchorY: 100,
+          width: 80,
+          height: 80,
+          priority: 10,
+          maxDisplacement: 0,
+        ),
+        WorldMapOverlayCandidate<int>(
+          key: 'b',
+          kind: WorldMapOverlayKind.sponsored,
+          value: 2,
+          anchorX: 100,
+          anchorY: 100,
+          width: 80,
+          height: 80,
+          priority: 5,
+          maxDisplacement: 0,
+        ),
+      ];
+
+      final result = WorldMapOverlayLayout.layout(input, viewport: viewport);
+      expect(result.map((item) => item.candidate.value), [1, 2]);
+      expect(result.last.hasCollision, isTrue);
+    });
+
+    test('uses stable priority and key order for deterministic placement', () {
+      const first = WorldMapOverlayCandidate<String>(
+        key: 'b',
+        kind: WorldMapOverlayKind.custom,
+        value: 'b',
+        anchorX: 210,
+        anchorY: 300,
+        width: 50,
+        height: 50,
+        priority: 1,
+      );
+      const second = WorldMapOverlayCandidate<String>(
+        key: 'a',
+        kind: WorldMapOverlayKind.custom,
+        value: 'a',
+        anchorX: 210,
+        anchorY: 300,
+        width: 50,
+        height: 50,
+        priority: 1,
+      );
+
+      final left = WorldMapOverlayLayout.layout(
+        [first, second],
+        viewport: viewport,
+      );
+      final right = WorldMapOverlayLayout.layout(
+        [second, first],
+        viewport: viewport,
+      );
+
+      Map<String, (double, double)> positions(
+        List<WorldMapOverlayPlacement<String>> placements,
+      ) => {
+        for (final placement in placements)
+          placement.candidate.key: (placement.centerX, placement.centerY),
+      };
+
+      expect(positions(left), positions(right));
+    });
+
+    test('clamps displaced markers inside the safe viewport', () {
+      const input = [
+        WorldMapOverlayCandidate<String>(
+          key: 'edge',
+          kind: WorldMapOverlayKind.memory,
+          value: 'edge',
+          anchorX: 2,
+          anchorY: 2,
+          width: 80,
+          height: 80,
+          priority: 10,
+        ),
+      ];
+
+      final result = WorldMapOverlayLayout.layout(
+        input,
+        viewport: const WorldMapOverlayViewport(
+          left: 20,
+          top: 30,
+          right: 400,
+          bottom: 780,
+        ),
+      );
+
+      expect(result.single.centerX, greaterThanOrEqualTo(60));
+      expect(result.single.centerY, greaterThanOrEqualTo(70));
+    });
+
+    test('rejects invalid dimensions and viewport bounds', () {
+      expect(
+        () => WorldMapOverlayLayout.layout(
+          const [
+            WorldMapOverlayCandidate<String>(
+              key: 'bad',
+              kind: WorldMapOverlayKind.custom,
+              value: 'bad',
+              anchorX: 10,
+              anchorY: 10,
+              width: 0,
+              height: 20,
+              priority: 1,
+            ),
+          ],
+          viewport: viewport,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => WorldMapOverlayLayout.layout(
+          const [],
+          viewport: const WorldMapOverlayViewport(
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 800,
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+}
