@@ -52,10 +52,12 @@ because the viewport is crowded.
   is still running, the next gesture-timer tick owns the refresh instead of
   immediately launching another full pass on completion. Camera-idle requests
   still receive a follow-up pass when necessary.
-- Memory pins, density cells, discovery-shelf data, sponsored campaigns,
-  curated places and community events share one debounced viewport snapshot
-  after camera idle. That removes duplicate native visible-region reads and
-  makes every layer use the same geographic extent.
+- Memory viewport data, density cells, discovery-shelf data, sponsored
+  campaigns, curated places and community events share one debounced viewport
+  snapshot after camera idle. Server-backed layer queries therefore use the
+  same geographic extent and avoid separate bounds reads for every API layer.
+  The independent memory-pin projection still reads camera bounds for its
+  camera-specific screen placement during gestures.
 - Viewport identity is normalized to four decimal places. Successful memory,
   density and external-layer responses are cached for 45 seconds; raw records
   are reprojected for the current camera rather than reusing stale screen
