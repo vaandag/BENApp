@@ -43,6 +43,12 @@ final class MapClusterComposition {
   int get totalCount => storyCount + permanentMemoryCount;
   bool get isMixed => storyCount > 0 && permanentMemoryCount > 0;
 
+  double get storyShare =>
+      totalCount == 0 ? 0 : storyCount / totalCount;
+
+  double get permanentMemoryShare =>
+      totalCount == 0 ? 0 : permanentMemoryCount / totalCount;
+
   String get accessibilityLabel {
     if (isMixed) {
       return '$totalCount anı: $storyCount Story ve $permanentMemoryCount Kalıcı Anı';
