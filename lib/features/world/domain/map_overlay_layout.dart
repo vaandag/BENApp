@@ -107,7 +107,7 @@ final class WorldMapOverlayPlacement<T> {
   bool get isDisplaced =>
       (renderedAnchorX - anchorX) * (renderedAnchorX - anchorX) +
           (renderedAnchorY - anchorY) * (renderedAnchorY - anchorY) >
-      100;
+      1;
 }
 
 /// Deterministic priority placement with bounded radial alternatives.
