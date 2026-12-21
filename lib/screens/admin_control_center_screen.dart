@@ -4,9 +4,11 @@ import '../core/theme/app_tokens.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
+import '../features/world/domain/world_map_featured_places_repository_contract.dart';
 import '../services/auth_service.dart';
 import 'admin_announcement_history_screen.dart';
 import 'admin_map_ads_screen.dart';
+import 'admin_world_places_screen.dart';
 import 'admin_moderation_screen.dart';
 import 'admin_users_screen.dart';
 
@@ -18,11 +20,13 @@ class AdminControlCenterScreen extends StatefulWidget {
     required this.trustRepository,
     required this.connectRepository,
     this.placeSearchRepository,
+    this.featuredPlacesRepository,
   });
 
   final TrustRepositoryContract trustRepository;
   final ConnectRepositoryContract connectRepository;
   final WorldPlaceSearchRepositoryContract? placeSearchRepository;
+  final WorldMapFeaturedPlacesRepositoryContract? featuredPlacesRepository;
 
   @override
   State<AdminControlCenterScreen> createState() =>
@@ -44,6 +48,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
     _AdminSection('Özet', Icons.dashboard_rounded),
     _AdminSection('Kullanıcılar', Icons.people_alt_rounded),
     _AdminSection('Harita', Icons.map_rounded),
+    _AdminSection('Mekânlar', Icons.add_location_alt_rounded),
     _AdminSection('Moderasyon', Icons.shield_outlined),
     _AdminSection('Duyurular', Icons.campaign_outlined),
   ];
@@ -210,6 +215,14 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
             placeSearchRepository: widget.placeSearchRepository,
             showBenBottomNav: false,
           ),
+          if (widget.featuredPlacesRepository != null)
+            AdminWorldPlacesScreen(
+              repository: widget.featuredPlacesRepository!,
+              placeSearchRepository: widget.placeSearchRepository,
+              showBenBottomNav: false,
+            )
+          else
+            const _AdminWorldPlacesUnavailable(),
           AdminModerationScreen(
             trustRepository: widget.trustRepository,
             connectRepository: widget.connectRepository,
@@ -425,6 +438,14 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
           ),
           const SizedBox(height: 9),
           _ActionTile(
+            icon: Icons.add_location_alt_rounded,
+            color: BenTokens.gold,
+            title: 'BEN World mekânları',
+            subtitle: 'Öne çıkan mekânlar, kamusal noktalar ve editoryal keşif işaretleri ekle.',
+            onTap: () => _selectSection(3),
+          ),
+          const SizedBox(height: 9),
+          _ActionTile(
             icon: Icons.shield_moon_rounded,
             color: BenTokens.redBright,
             title: 'Topluluk güvenliği',
@@ -489,6 +510,22 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
               ),
             ),
           ],
+        ),
+      );
+}
+
+class _AdminWorldPlacesUnavailable extends StatelessWidget {
+  const _AdminWorldPlacesUnavailable();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'BEN World mekân yönetimi bu API yapılandırmasında kullanılamıyor.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: BenTokens.muted),
+          ),
         ),
       );
 }
