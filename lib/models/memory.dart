@@ -230,6 +230,7 @@ class Memory {
     double? latitude,
     double? longitude,
     double? locationAccuracy,
+    DateTime? locationCapturedAt,
     String? title,
     String? description,
     List<String>? tags,
