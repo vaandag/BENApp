@@ -923,6 +923,21 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
             ),
             duration: const Duration(milliseconds: 360),
           );
+        } else {
+          // A native camera read can be unavailable during style transitions.
+          // Preserve navigation and 3D even if the provider bounds cannot be
+          // queried back after fitting.
+          await controller.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target: point,
+                zoom: targetZoom,
+                tilt: targetTilt,
+                bearing: _bearing,
+              ),
+            ),
+            duration: const Duration(milliseconds: 500),
+          );
         }
       } else {
         // A result without meaningful bounds is a point (for example a venue).
