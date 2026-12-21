@@ -36,6 +36,7 @@ because the viewport is crowded.
 - Clan community events retain their existing event groups and detail flow. The separate public BEN WORLD Events feed is merged into the same 3D event overlay after source qualification; its visibility does not inherit clan membership rules. The `map/clan-events` feed still covers upcoming events from open clans and private clans only when the viewer is an active member.
 - Map event discovery uses its own partial spatial index over active, geolocated clan events; cancelled or unlocated records are excluded from that viewport index.
 - Density glows remain a low-priority city-scale discovery layer. On the public map they come from privacy-filtered `memories/map-density` aggregates; the personal preview derives density only from the signed-in user's own memories.
+- `WorldMapZoomLevelPolicy` coordinates the density → cluster → individual-pin hand-off: density begins fading at zoom 12.8, memory clusters start above 13.5, density finishes fading at 14.25, and individual memory pins appear from zoom 15. The 13.5–14.25 overlap keeps city context visible while actionable clusters take over; it does not alter sponsor identity or event/place clustering.
 - Density-glow footprints are calculated once from zoom and authorized cell count,
   bounded to 40–68 screen pixels, and shared by the rendered circle and
   collision layout. Very dense cells therefore stay readable without
