@@ -326,14 +326,20 @@ void main() {
 
       final result = WorldMapOverlayLayout.layout(
         candidates,
-        viewport: viewport,
+        viewport: const WorldMapOverlayViewport(
+          left: -200,
+          top: 0,
+          right: 420,
+          bottom: 820,
+        ),
         spacing: 10,
       );
 
       expect(result, hasLength(2));
       expect(result.first.hasCollision, isFalse);
       expect(result.last.hasCollision, isTrue);
-      expect(result.last.centerX, 60);
+      expect(result.first.centerX, -1);
+      expect(result.last.centerX, 88);
     });
 
     test('keeps separated high-density viewport overlays at their anchors', () {
