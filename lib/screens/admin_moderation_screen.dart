@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -28,10 +30,12 @@ class AdminModerationScreen extends StatefulWidget {
 }
 
 class _AdminModerationScreenState extends State<AdminModerationScreen> {
+  String _section = 'reports';
   String _status = 'open';
+  String _mediaStatus = 'review';
   bool _loading = true;
   String? _error;
-  List<Map<String, dynamic>> _reports = [];
+  List<Map<String, dynamic>> _items = [];
   bool _sendingAnnouncement = false;
 
   @override
@@ -46,10 +50,12 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
       _error = null;
     });
     try {
-      final rows = await widget.trustRepository.listReports(status: _status);
+      final rows = _section == 'reports'
+          ? await widget.trustRepository.listReports(status: _status)
+          : await widget.trustRepository.listMediaModeration(status: _mediaStatus);
       if (!mounted) return;
       setState(() {
-        _reports = rows;
+        _items = rows;
         _loading = false;
       });
     } catch (error) {
@@ -57,7 +63,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
       setState(() {
         _error = error.toString();
         _loading = false;
-        _reports = [];
+        _items = [];
       });
     }
   }
@@ -142,6 +148,132 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
     }
   }
 
+  Future<void> _resolveMediaReview(String filename, String status) async {
+    try {
+      await widget.trustRepository.resolveMediaModeration(
+        filename: filename,
+        status: status,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            status == 'approved'
+                ? 'Medya onaylandı. Kullanıcı aynı paylaşımı tekrar yükleyebilir.'
+                : 'Medya reddedildi ve karantinadan silindi.',
+          ),
+        ),
+      );
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Medya incelemesi güncellenemedi: $error')),
+      );
+    }
+  }
+
+  Widget _buildMediaReviewCard(Map<String, dynamic> item) {
+    final filename = '${item['filename'] ?? ''}';
+    final username = '${item['username'] ?? 'Silinmiş kullanıcı'}';
+    final mime = '${item['mime'] ?? ''}';
+    final categories = () {
+      final raw = item['categories'];
+      if (raw is List) return raw.map((value) => '$value').toList();
+      if (raw is String && raw.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is List) return decoded.map((value) => '$value').toList();
+        } catch (_) {
+          return <String>[];
+        }
+      }
+      return <String>[];
+    }();
+    final preview = filename.isNotEmpty
+        ? widget.trustRepository.resolveMediaModerationPreview(filename)
+        : null;
+    final isVideo = mime.startsWith('video/');
+    final canResolve = _mediaStatus == 'review' && filename.isNotEmpty;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isVideo ? 'Video incelemesi' : 'Fotoğraf incelemesi',
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+                Text('@$username'),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (preview != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: isVideo
+                    ? _AdminModerationVideoPreview(
+                        uri: preview.uri,
+                        headers: preview.headers,
+                      )
+                    : Image.network(
+                        preview.uri.toString(),
+                        headers: preview.headers,
+                        width: double.infinity,
+                        height: 220,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const SizedBox(
+                          height: 140,
+                          child: Center(
+                            child: Text('Güvenli medya önizlemesi yüklenemedi.'),
+                          ),
+                        ),
+                      ),
+              ),
+            const SizedBox(height: 10),
+            Text('Dosya türü: $mime'),
+            if (categories.isNotEmpty)
+              Text('İşaretlenen alan: ${categories.join(', ')}'),
+            if ('${item['provider'] ?? ''}'.isNotEmpty)
+              Text('Kontrol: ${item['provider']}'),
+            if (item['moderated_at'] != null)
+              Text(
+                'İnceleme zamanı: ${item['moderated_at']}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            if (canResolve) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _resolveMediaReview(filename, 'approved'),
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('Onayla ve yayınlanabilir yap'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _resolveMediaReview(filename, 'rejected'),
+                    icon: const Icon(Icons.close_rounded),
+                    label: const Text('Reddet'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   String _targetLabel(Map<String, dynamic> report) {
     final type = '${report['target_type'] ?? ''}';
     final id = '${report['target_id'] ?? ''}';
@@ -218,13 +350,43 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value: 'open', label: Text('Açık')),
-                ButtonSegment(value: 'resolved', label: Text('Çözüldü')),
-                ButtonSegment(value: 'rejected', label: Text('Reddedildi')),
+                ButtonSegment(value: 'reports', label: Text('Kullanıcı şikâyetleri')),
+                ButtonSegment(value: 'media', label: Text('Fotoğraf / video')),
               ],
-              selected: {_status},
+              selected: {_section},
               onSelectionChanged: (values) {
-                setState(() => _status = values.first);
+                setState(() {
+                  _section = values.first;
+                  _status = 'open';
+                  _mediaStatus = 'review';
+                });
+                _load();
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SegmentedButton<String>(
+              segments: _section == 'reports'
+                  ? const [
+                      ButtonSegment(value: 'open', label: Text('Açık')),
+                      ButtonSegment(value: 'resolved', label: Text('Çözüldü')),
+                      ButtonSegment(value: 'rejected', label: Text('Reddedildi')),
+                    ]
+                  : const [
+                      ButtonSegment(value: 'review', label: Text('İnceleme bekliyor')),
+                      ButtonSegment(value: 'approved', label: Text('Onaylandı')),
+                      ButtonSegment(value: 'rejected', label: Text('Reddedildi')),
+                    ],
+              selected: {_section == 'reports' ? _status : _mediaStatus},
+              onSelectionChanged: (values) {
+                setState(() {
+                  if (_section == 'reports') {
+                    _status = values.first;
+                  } else {
+                    _mediaStatus = values.first;
+                  }
+                });
                 _load();
               },
             ),
@@ -241,9 +403,11 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                             children: [
                               const Icon(Icons.lock_outline, size: 36),
                               const SizedBox(height: 10),
-                              const Text(
-                                'Şikâyet kayıtları yüklenemedi.',
-                                style: TextStyle(fontWeight: FontWeight.w800),
+                              Text(
+                                _section == 'reports'
+                                    ? 'Şikâyet kayıtları yüklenemedi.'
+                                    : 'Medya inceleme kuyruğu yüklenemedi.',
+                                style: const TextStyle(fontWeight: FontWeight.w800),
                               ),
                               const SizedBox(height: 6),
                               Text(_error!, textAlign: TextAlign.center),
@@ -257,21 +421,24 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                           ),
                         ),
                       )
-                    : _reports.isEmpty
+                    : _items.isEmpty
                         ? Center(
                             child: Text(
-                              _status == 'open'
-                                  ? 'Bekleyen şikâyet yok.'
-                                  : 'Bu bölümde kayıt yok.',
+                              _section == 'reports'
+                                  ? (_status == 'open' ? 'Bekleyen şikâyet yok.' : 'Bu bölümde kayıt yok.')
+                                  : (_mediaStatus == 'review' ? 'İnceleme bekleyen medya yok.' : 'Bu bölümde medya kaydı yok.'),
                             ),
                           )
                         : RefreshIndicator(
                             onRefresh: _load,
                             child: ListView.builder(
                               padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                              itemCount: _reports.length,
+                              itemCount: _items.length,
                               itemBuilder: (context, index) {
-                                final report = _reports[index];
+                                final report = _items[index];
+                                if (_section == 'media') {
+                                  return _buildMediaReviewCard(report);
+                                }
                                 final id = int.tryParse('${report['id']}') ?? 0;
                                 final reporter =
                                     '${report['reporter_username'] ?? 'Silinmiş kullanıcı'}';
@@ -340,7 +507,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                                                 .bodySmall,
                                           ),
                                         ],
-                                        if (_status == 'open') ...[
+                                        if (_section == 'reports' && _status == 'open') ...[
                                           const SizedBox(height: 12),
                                           Wrap(
                                             spacing: 8,
@@ -375,6 +542,92 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
     );
   }
 }
+
+class _AdminModerationVideoPreview extends StatefulWidget {
+  const _AdminModerationVideoPreview({
+    required this.uri,
+    required this.headers,
+    super.key,
+  });
+
+  final Uri uri;
+  final Map<String, String> headers;
+
+  @override
+  State<_AdminModerationVideoPreview> createState() =>
+      _AdminModerationVideoPreviewState();
+}
+
+class _AdminModerationVideoPreviewState
+    extends State<_AdminModerationVideoPreview> {
+  late final VideoPlayerController _controller;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(
+      widget.uri,
+      httpHeaders: widget.headers,
+    );
+    _controller.initialize().then((_) {
+      if (mounted) setState(() {});
+    }).catchError((Object error) {
+      if (mounted) setState(() => _error = error);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) {
+      return const SizedBox(
+        height: 150,
+        child: Center(child: Text('Video önizlemesi yüklenemedi.')),
+      );
+    }
+    if (!_controller.value.isInitialized) {
+      return const SizedBox(
+        height: 150,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: _controller.value.aspectRatio > 0
+              ? _controller.value.aspectRatio
+              : 16 / 9,
+          child: VideoPlayer(_controller),
+        ),
+        Align(
+          alignment: Alignment.center,
+          child: IconButton.filledTonal(
+            tooltip: _controller.value.isPlaying ? 'Duraklat' : 'Oynat',
+            onPressed: () {
+              setState(() {
+                _controller.value.isPlaying
+                    ? _controller.pause()
+                    : _controller.play();
+              });
+            },
+            icon: Icon(
+              _controller.value.isPlaying
+                  ? Icons.pause_rounded
+                  : Icons.play_arrow_rounded,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 
 
 class _AnnouncementDraft {
