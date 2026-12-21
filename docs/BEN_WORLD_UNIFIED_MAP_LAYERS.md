@@ -51,6 +51,7 @@ because the viewport is crowded.
 - Density glows remain a separate low-priority background layer and are not absorbed into actionable content clusters.
 - Mixed organic clusters open a regional discovery sheet that lists each
   original item/group and routes selection to its existing detail flow.
+- Mixed-cluster rings show the relative share of memories, community events, curated places and supported editorial points around the total count. The center count and existing discovery label remain unchanged; sponsored pins stay independent and are not represented in these rings.
 - From zoom 15 onward, memory aggregates expand into individual pins. The
   overlay collision layout fans co-located markers outward with leader lines.
 - Aggregated marker counts (for example, a memory tile containing twelve memories) are preserved when that tile joins a larger mixed cluster.
@@ -102,6 +103,9 @@ because the viewport is crowded.
   projection can include up to 300 points. The gesture timer is stopped at
   camera idle; the debounced settled-viewport refresh owns the final public-map
   projection, so idle maps do not continuously repeat native coordinate work.
+  Cached privacy-filtered density cells are also reprojected on that 120 ms
+  gesture cadence. This is a local MapLibre projection only: it starts no extra
+  viewport query or density API request; the settled refresh owns fresh data.
   A shared permit pool caps all concurrent MapLibre coordinate conversions at
   32, even when several map layers refresh together.
 - Camera movement revisions invalidate in-flight API responses and screen-space

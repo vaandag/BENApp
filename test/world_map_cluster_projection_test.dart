@@ -106,6 +106,29 @@ void main() {
   });
 
   group('WorldMapClusterProjection', () {
+    test('keeps density and sponsored placements out of actionable clusters', () {
+      expect(
+        WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.memory),
+        isTrue,
+      );
+      expect(
+        WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.communityEvent),
+        isTrue,
+      );
+      expect(
+        WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.place),
+        isTrue,
+      );
+      expect(
+        WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.sponsored),
+        isFalse,
+      );
+      expect(
+        WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.density),
+        isFalse,
+      );
+    });
+
     test('combines different content layers and exposes their composition', () {
       final clusters = WorldMapClusterProjection.cluster<String>(
         const [
