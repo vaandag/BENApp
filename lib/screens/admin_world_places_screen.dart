@@ -177,9 +177,16 @@ class _AdminWorldPlacesScreenState extends State<AdminWorldPlacesScreen> {
       _notice('Başlık, adres ve geçerli koordinatlar gerekli.');
       return;
     }
-    if (_actionUrl.text.trim().isNotEmpty &&
-        !Uri.tryParse(_actionUrl.text.trim())!.hasAuthority) {
-      _notice('Aksiyon bağlantısı geçerli bir HTTPS adresi olmalı.');
+    bool isHttpsUrl(String value) {
+      if (value.trim().isEmpty) return true;
+      final uri = Uri.tryParse(value.trim());
+      return uri != null &&
+          uri.hasAuthority &&
+          uri.scheme.toLowerCase() == 'https';
+    }
+
+    if (!isHttpsUrl(_image.text) || !isHttpsUrl(_actionUrl.text)) {
+      _notice('Görsel ve aksiyon bağlantıları HTTPS adresi olmalı.');
       return;
     }
 
