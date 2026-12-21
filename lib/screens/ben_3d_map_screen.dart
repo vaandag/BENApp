@@ -297,6 +297,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _worldTileProjectionRequest++;
     _densityRequestId++;
     _viewportQueryRequest++;
+    if (!visible) {
+      _worldTileTimer?.cancel();
+      _worldTileTimer = null;
+      _worldTileProjectionPending = false;
+    }
     if (visible) {
       unawaited(_refreshViewportMemories());
       unawaited(_refreshMemoryDensity());
@@ -317,7 +322,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     _mapAdsRequestId++;
     _externalOverlayProjectionRequest++;
-    if (visible) unawaited(_refreshMapAds());
+    if (visible) {
+      unawaited(_refreshMapAds());
+    } else {
+      _scheduleExternalOverlayProjection();
+    }
   }
 
   void _setCommunityEventLayerVisible(bool visible) {
@@ -336,6 +345,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     } else {
       _clanEventRefreshTimer?.cancel();
       _clanEventRefreshTimer = null;
+      _scheduleExternalOverlayProjection();
     }
   }
 
