@@ -89,8 +89,33 @@ The server re-checks administrator authorization and publication eligibility;
 the client screen is not an authorization boundary. Existing profile access
 and BEN's five primary tabs remain unchanged.
 
-Still outstanding: event editing, reminders and notifications, event chat,
-media/cover uploads, abuse reporting, moderation workflow QA in staging and
-physical device QA. No production database migration or device test is implied
-by these source changes.
+## Reminders and event group chat
+
+- Users with a `going` RSVP and the event organizer are scheduled for two
+  in-app reminders: 24 hours and one hour before the event starts.
+- Reminder rows are unique per event, account and reminder window. The worker
+  claims each due row and inserts its notification in one transaction, so
+  worker retries do not duplicate the same alert.
+- Due reminders are added to BEN's existing notification feed with a
+  `world_event` destination. The existing foreground notification polling
+  discovers them; the backend does not currently send APNs/FCM native push.
+- The reminder worker is
+  `backend/tools/dispatch_world_event_reminders.php`. Production scheduling
+  requires a server cron entry, for example:
+  `*/5 * * * * /usr/bin/php /path/to/BENApp/backend/tools/dispatch_world_event_reminders.php`.
+  The repository change does not install that cron entry on a server.
+- Event chat uses its own `world_event_chat_messages` table and API. Only the
+  organizer and users whose RSVP is `going` can read/write; interested or
+  cancelled users cannot. Event status, end time and bilateral Trust blocks
+  are checked server-side.
+- Group messages create one unread event-chat notification per recipient
+  until that person opens the event chat. Opening the chat clears the group's
+  outstanding event-chat alert, and a later message can create a fresh alert.
+- Event cancellation clears pending reminders and notifies the organizer and
+  attendees. Approval/rejection also creates an organizer status notification.
+
+Still outstanding: native APNs/FCM push transport, event editing, media/cover
+uploads, abuse reporting, moderation workflow QA in staging and physical
+device QA. No production migration or server cron installation is implied by
+these source changes.
 

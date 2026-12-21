@@ -88,6 +88,23 @@ void main() {
       );
     });
 
+    test('routes BEN World event reminders, status and chat to the event', () {
+      for (final type in [
+        'world_event_reminder',
+        'world_event_status',
+        'world_event_cancelled',
+        'world_event_chat',
+      ]) {
+        final result = NotificationDestination.fromNotification({
+          'type': type,
+          'target_type': 'world_event',
+          'target_id': 73,
+        });
+        expect(result.kind, NotificationDestinationKind.worldEvent);
+        expect(result.id, 73);
+      }
+    });
+
     test('uses unavailable fallback when a required destination ID is missing', () {
       for (final payload in [
         {'type': 'like', 'target_type': 'memory'},

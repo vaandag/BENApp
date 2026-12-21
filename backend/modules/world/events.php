@@ -203,9 +203,27 @@ function ben_world_event_detail(PDO $pdo, int $eventId, int $viewerId): array {
             (SELECT a.status FROM world_event_attendees a
              WHERE a.event_id=e.id AND a.user_id=?) AS viewer_status
      FROM world_events e JOIN users u ON u.id=e.organizer_id
-     WHERE e.id=? AND (e.status='active' OR e.organizer_id=?)"
+     WHERE e.id=?
+       AND (
+         e.status='active'
+         OR e.organizer_id=?
+         OR EXISTS(
+           SELECT 1 FROM world_event_attendees own
+           WHERE own.event_id=e.id AND own.user_id=?
+         )
+       )
+       AND (
+         ?<=0 OR NOT EXISTS(
+           SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=? AND b.blocked_id=e.organizer_id)
+              OR (b.blocker_id=e.organizer_id AND b.blocked_id=?)
+         )
+       )"
   );
-  $statement->execute([$viewerId,$eventId,$viewerId]);
+  $statement->execute([
+    $viewerId,$eventId,$viewerId,$viewerId,
+    $viewerId,$viewerId,$viewerId,
+  ]);
   $event = $statement->fetch(PDO::FETCH_ASSOC);
   if (!is_array($event)) throw new DomainException('Etkinlik bulunamadı.', 404);
   foreach (['id','organizer_id','going_count','interested_count'] as $key) {
@@ -254,6 +272,10 @@ function ben_world_event_rsvp(PDO $pdo, int $eventId, int $userId, string $statu
     if ($status === 'cancel') {
       $pdo->prepare('DELETE FROM world_event_attendees WHERE event_id=? AND user_id=?')
         ->execute([$eventId,$userId]);
+      $pdo->prepare(
+        'DELETE FROM world_event_reminders
+         WHERE event_id=? AND user_id=? AND delivered_at IS NULL'
+      )->execute([$eventId,$userId]);
       $pdo->commit();
       return ['status'=>'none'];
     }
@@ -275,6 +297,17 @@ function ben_world_event_rsvp(PDO $pdo, int $eventId, int $userId, string $statu
        ON CONFLICT(event_id,user_id) DO UPDATE SET
          status=excluded.status,updated_at=CURRENT_TIMESTAMP'
     )->execute([$eventId,$userId,$status]);
+
+    if ($status === 'going') {
+      ben_world_event_schedule_user_reminders(
+        $pdo,$eventId,$userId,(string)$event['starts_at']
+      );
+    } else {
+      $pdo->prepare(
+        'DELETE FROM world_event_reminders
+         WHERE event_id=? AND user_id=? AND delivered_at IS NULL'
+      )->execute([$eventId,$userId]);
+    }
     $pdo->commit();
     return ['status'=>$status];
   } catch (Throwable $error) {
@@ -297,6 +330,7 @@ function ben_world_event_cancel(PDO $pdo, int $eventId, int $userId, bool $isAdm
     "UPDATE world_events SET status='cancelled',updated_at=CURRENT_TIMESTAMP
      WHERE id=? AND status IN ('pending','active')"
   )->execute([$eventId]);
+  ben_world_event_cancel_side_effects($pdo,$eventId);
 }
 
 /** @return list<array<string,mixed>> */
@@ -352,6 +386,387 @@ function ben_world_admin_set_event_status(
      WHERE id=?'
   );
   $statement->execute([$status,$moderationNote,$adminId,$eventId]);
+
+  if ($status === 'active') {
+    ben_world_event_schedule_all_attendee_reminders($pdo,$eventId);
+    $organizer = $pdo->prepare('SELECT organizer_id,title FROM world_events WHERE id=?');
+    $organizer->execute([$eventId]);
+    $event = $organizer->fetch(PDO::FETCH_ASSOC);
+    if (is_array($event)) {
+      $pdo->prepare(
+        'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
+         VALUES(?,?,?,?,?,?)'
+      )->execute([
+        (int)$event['organizer_id'],
+        'world_event_status',
+        'Etkinlik önerin onaylandı ve BEN WORLD haritasında yayına alındı: ' . (string)$event['title'],
+        'world_event',
+        $eventId,
+        $adminId,
+      ]);
+    }
+  } elseif ($status === 'cancelled') {
+    ben_world_event_cancel_side_effects($pdo,$eventId);
+  } elseif ($status === 'rejected') {
+    $organizer = $pdo->prepare('SELECT organizer_id,title FROM world_events WHERE id=?');
+    $organizer->execute([$eventId]);
+    $event = $organizer->fetch(PDO::FETCH_ASSOC);
+    if (is_array($event)) {
+      $pdo->prepare(
+        'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
+         VALUES(?,?,?,?,?,?)'
+      )->execute([
+        (int)$event['organizer_id'],
+        'world_event_status',
+        'Etkinlik önerin reddedildi: ' . (string)$event['title'],
+        'world_event',
+        $eventId,
+        $adminId,
+      ]);
+    }
+  }
+}
+
+
+/**
+ * Schedule 24-hour and one-hour in-app reminders for a single going attendee.
+ * Unique(event,user,type) keys make RSVP retries harmless.
+ */
+function ben_world_event_schedule_user_reminders(
+  PDO $pdo,
+  int $eventId,
+  int $userId,
+  string $startsAt
+): void {
+  if ($eventId <= 0 || $userId <= 0) return;
+  try {
+    $start = new DateTimeImmutable($startsAt, new DateTimeZone('UTC'));
+  } catch (Throwable) {
+    return;
+  }
+  $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+  $insert = $pdo->prepare(
+    'INSERT OR IGNORE INTO world_event_reminders(
+       event_id,user_id,reminder_type,due_at
+     ) VALUES(?,?,?,?)'
+  );
+  foreach ([['24h',86400],['1h',3600]] as [$type,$seconds]) {
+    $due = $start->modify('-' . $seconds . ' seconds');
+    if ($due <= $now) continue;
+    $insert->execute([
+      $eventId,
+      $userId,
+      $type,
+      $due->format('Y-m-d H:i:s'),
+    ]);
+  }
+}
+
+/** Schedule reminders for the organizer and everyone who already RSVP'd going. */
+function ben_world_event_schedule_all_attendee_reminders(PDO $pdo, int $eventId): void {
+  $statement = $pdo->prepare(
+    "SELECT e.organizer_id AS user_id,e.starts_at
+     FROM world_events e
+     WHERE e.id=? AND e.status='active'
+     UNION
+     SELECT a.user_id,e.starts_at
+     FROM world_events e
+     JOIN world_event_attendees a ON a.event_id=e.id AND a.status='going'
+     WHERE e.id=? AND e.status='active'"
+  );
+  $statement->execute([$eventId,$eventId]);
+  foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    ben_world_event_schedule_user_reminders(
+      $pdo,$eventId,(int)$row['user_id'],(string)$row['starts_at']
+    );
+  }
+}
+
+/** Cancel pending reminders and notify current attendees about event cancellation. */
+function ben_world_event_cancel_side_effects(PDO $pdo, int $eventId): void {
+  $pdo->prepare(
+    'DELETE FROM world_event_reminders WHERE event_id=? AND delivered_at IS NULL'
+  )->execute([$eventId]);
+
+  $statement = $pdo->prepare(
+    "SELECT recipients.user_id,e.title
+     FROM world_events e
+     JOIN (
+       SELECT organizer_id AS user_id FROM world_events WHERE id=?
+       UNION
+       SELECT user_id FROM world_event_attendees
+       WHERE event_id=? AND status IN ('going','interested')
+     ) recipients ON 1=1
+     WHERE e.id=?
+       AND NOT EXISTS(
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=recipients.user_id AND b.blocked_id=e.organizer_id)
+            OR (b.blocker_id=e.organizer_id AND b.blocked_id=recipients.user_id)
+       )"
+  );
+  $statement->execute([$eventId,$eventId,$eventId]);
+  $recipients = $statement->fetchAll(PDO::FETCH_ASSOC);
+  if ($recipients === []) return;
+
+  $notify = $pdo->prepare(
+    'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
+     VALUES(?,?,?,?,?,NULL)'
+  );
+  foreach ($recipients as $recipient) {
+    $notify->execute([
+      (int)$recipient['user_id'],
+      'world_event_cancelled',
+      'Etkinlik iptal edildi: ' . (string)$recipient['title'],
+      'world_event',
+      $eventId,
+    ]);
+  }
+}
+
+/**
+ * Deliver due reminders into BEN's in-app notification feed.
+ * Delivery and notification insertion are committed together, so cron retries
+ * cannot duplicate an alert after a partial failure.
+ */
+function ben_world_event_dispatch_due_reminders(PDO $pdo, int $limit = 100): int {
+  $limit = max(1,min(200,$limit));
+  $statement = $pdo->prepare(
+    "SELECT r.id,r.event_id,r.user_id,r.reminder_type,e.title,e.organizer_id
+     FROM world_event_reminders r
+     JOIN world_events e ON e.id=r.event_id
+     WHERE r.delivered_at IS NULL
+       AND r.due_at<=CURRENT_TIMESTAMP
+       AND e.status='active'
+       AND e.ends_at>=CURRENT_TIMESTAMP
+     ORDER BY r.due_at ASC,r.id ASC
+     LIMIT $limit"
+  );
+  $statement->execute();
+  $due = $statement->fetchAll(PDO::FETCH_ASSOC);
+  $delivered = 0;
+
+  foreach ($due as $row) {
+    $pdo->beginTransaction();
+    try {
+      $claim = $pdo->prepare(
+        "UPDATE world_event_reminders
+         SET delivered_at=CURRENT_TIMESTAMP
+         WHERE id=? AND delivered_at IS NULL
+           AND EXISTS(
+             SELECT 1 FROM world_events e
+             WHERE e.id=world_event_reminders.event_id
+               AND e.status='active'
+               AND e.ends_at>=CURRENT_TIMESTAMP
+           )
+           AND NOT EXISTS(
+             SELECT 1 FROM user_blocks b
+             WHERE (b.blocker_id=? AND b.blocked_id=?)
+                OR (b.blocker_id=? AND b.blocked_id=?)
+           )"
+      );
+      $claim->execute([
+        (int)$row['id'],
+        (int)$row['user_id'],
+        (int)$row['organizer_id'],
+        (int)$row['organizer_id'],
+        (int)$row['user_id'],
+      ]);
+      if ($claim->rowCount() > 0) {
+        $label = $row['reminder_type'] === '24h' ? '24 saat' : '1 saat';
+        $notification = $pdo->prepare(
+          'INSERT INTO notifications(
+             user_id,type,text,target_type,target_id,actor_user_id
+           ) VALUES(?,?,?,?,?,NULL)'
+        );
+        $notification->execute([
+          (int)$row['user_id'],
+          'world_event_reminder',
+          'Etkinliğin ' . $label . ' içinde başlıyor: ' . (string)$row['title'],
+          'world_event',
+          (int)$row['event_id'],
+        ]);
+        $delivered++;
+      }
+      $pdo->commit();
+    } catch (Throwable $error) {
+      if ($pdo->inTransaction()) $pdo->rollBack();
+      throw $error;
+    }
+  }
+
+  // Pending reminders for ended/cancelled events can never become deliverable.
+  $pdo->exec(
+    "DELETE FROM world_event_reminders
+     WHERE delivered_at IS NULL
+       AND EXISTS(
+         SELECT 1 FROM world_events e
+         WHERE e.id=world_event_reminders.event_id
+           AND (e.status<>'active' OR e.ends_at<CURRENT_TIMESTAMP)
+       )"
+  );
+  return $delivered;
+}
+
+/** Validate the event and current account's group-chat membership. */
+function ben_world_event_require_chat_access(PDO $pdo, int $eventId, int $userId): array {
+  if ($userId <= 0) throw new DomainException('Oturum gerekli.',401);
+  $statement = $pdo->prepare(
+    "SELECT e.id,e.organizer_id,e.title,e.status,e.ends_at,u.username AS organizer_username
+     FROM world_events e JOIN users u ON u.id=e.organizer_id
+     WHERE e.id=? AND e.status='active' AND e.ends_at>=CURRENT_TIMESTAMP"
+  );
+  $statement->execute([$eventId]);
+  $event = $statement->fetch(PDO::FETCH_ASSOC);
+  if (!is_array($event)) throw new DomainException('Etkinlik sohbeti artık kullanılamıyor.',404);
+
+  $blocked = $pdo->prepare(
+    'SELECT 1 FROM user_blocks
+     WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)'
+  );
+  $blocked->execute([
+    $userId,(int)$event['organizer_id'],
+    (int)$event['organizer_id'],$userId,
+  ]);
+  if ($blocked->fetchColumn()) {
+    throw new DomainException('Bu etkinlik sohbetine erişilemiyor.',403);
+  }
+
+  if ((int)$event['organizer_id'] !== $userId) {
+    $member = $pdo->prepare(
+      "SELECT 1 FROM world_event_attendees
+       WHERE event_id=? AND user_id=? AND status='going'"
+    );
+    $member->execute([$eventId,$userId]);
+    if (!$member->fetchColumn()) {
+      throw new DomainException('Etkinlik sohbeti yalnızca düzenleyen ve katılacağını bildirenlere açık.',403);
+    }
+  }
+  return $event;
+}
+
+/** @return array{items:list<array<string,mixed>>,next_cursor:int} */
+function ben_world_event_chat_list(
+  PDO $pdo,
+  int $eventId,
+  int $userId,
+  ?int $beforeId = null,
+  int $limit = 50
+): array {
+  if ($eventId <= 0 || ($beforeId !== null && $beforeId <= 0) ||
+      $limit < 1 || $limit > 100) {
+    throw new DomainException('Etkinlik sohbeti sayfalama bilgisi geçersiz.',422);
+  }
+  ben_world_event_require_chat_access($pdo,$eventId,$userId);
+
+  $sql = 'SELECT m.id,m.event_id,m.user_id,m.body,m.created_at,
+                 u.username,u.avatar_url
+          FROM world_event_chat_messages m
+          JOIN users u ON u.id=m.user_id
+          WHERE m.event_id=? AND m.id<?
+            AND NOT EXISTS(
+              SELECT 1 FROM user_blocks b
+              WHERE (b.blocker_id=? AND b.blocked_id=m.user_id)
+                 OR (b.blocker_id=m.user_id AND b.blocked_id=?)
+            )';
+  $cursor = $beforeId ?? PHP_INT_MAX;
+  $statement = $pdo->prepare($sql . ' ORDER BY m.id DESC LIMIT ?');
+  $statement->bindValue(1,$eventId,PDO::PARAM_INT);
+  $statement->bindValue(2,$cursor,PDO::PARAM_INT);
+  $statement->bindValue(3,$userId,PDO::PARAM_INT);
+  $statement->bindValue(4,$userId,PDO::PARAM_INT);
+  $statement->bindValue(5,$limit,PDO::PARAM_INT);
+  $statement->execute();
+  $rows = array_reverse($statement->fetchAll(PDO::FETCH_ASSOC));
+  $nextCursor = $rows === [] ? 0 : (int)$rows[0]['id'];
+
+  // Opening the chat clears its single outstanding group-message alert.
+  $pdo->prepare(
+    "UPDATE notifications SET is_read=1
+     WHERE user_id=? AND type='world_event_chat'
+       AND target_type='world_event' AND target_id=? AND is_read=0"
+  )->execute([$userId,$eventId]);
+
+  return ['items'=>$rows,'next_cursor'=>$nextCursor];
+}
+
+/** Insert an event-group message and one unread chat alert per recipient. */
+function ben_world_event_chat_send(
+  PDO $pdo,
+  int $eventId,
+  int $userId,
+  string $body
+): int {
+  $body = trim($body);
+  if (ben_world_event_length($body) < 1 || ben_world_event_length($body) > 2000) {
+    throw new DomainException('Etkinlik mesajı 1-2000 karakter arasında olmalı.',422);
+  }
+  ben_trust_moderation_check_text($body,'world event chat');
+
+  $pdo->beginTransaction();
+  try {
+    // Reserve the SQLite write lock before checking current membership/blocks.
+    $pdo->prepare('UPDATE world_events SET updated_at=updated_at WHERE id=?')
+      ->execute([$eventId]);
+    $event = ben_world_event_require_chat_access($pdo,$eventId,$userId);
+
+    $sender = $pdo->prepare('SELECT username FROM users WHERE id=?');
+    $sender->execute([$userId]);
+    $username = $sender->fetchColumn();
+    if (!is_string($username)) throw new DomainException('Gönderen kullanıcı bulunamadı.',404);
+
+    $insert = $pdo->prepare(
+      'INSERT INTO world_event_chat_messages(event_id,user_id,body) VALUES(?,?,?)'
+    );
+    $insert->execute([$eventId,$userId,$body]);
+    $messageId = (int)$pdo->lastInsertId();
+
+    $preview = preg_match('/^.{0,120}/us',$body,$match) === 1
+      ? $match[0]
+      : substr($body,0,120);
+    $notify = $pdo->prepare(
+      "INSERT INTO notifications(
+         user_id,type,text,target_type,target_id,actor_user_id
+       )
+       SELECT recipients.user_id,'world_event_chat',?, 'world_event', ?, ?
+       FROM (
+         SELECT organizer_id AS user_id FROM world_events WHERE id=?
+         UNION
+         SELECT user_id FROM world_event_attendees
+         WHERE event_id=? AND status='going'
+       ) recipients
+       WHERE recipients.user_id<>?
+         AND NOT EXISTS(
+           SELECT 1 FROM user_blocks b
+           WHERE (b.blocker_id=recipients.user_id AND b.blocked_id=?)
+              OR (b.blocker_id=? AND b.blocked_id=recipients.user_id)
+         )
+         AND NOT EXISTS(
+           SELECT 1 FROM notifications n
+           WHERE n.user_id=recipients.user_id
+             AND n.type='world_event_chat'
+             AND n.target_type='world_event'
+             AND n.target_id=?
+             AND n.is_read=0
+         )"
+    );
+    $notify->execute([
+      '@' . $username . ': ' . $preview,
+      $eventId,
+      $userId,
+      $eventId,
+      $eventId,
+      $userId,
+      $userId,
+      $userId,
+      $eventId,
+    ]);
+
+    $pdo->commit();
+    return $messageId;
+  } catch (Throwable $error) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    throw $error;
+  }
 }
 
 /**
@@ -409,6 +824,48 @@ function ben_dispatch_world_event_routes(PDO $pdo, string $path, string $method,
       $status = (int)$error->getCode();
       $status = $status >= 400 && $status <= 599 ? $status : 422;
       ben_error($error->getMessage(),$status,'WORLD_EVENT_RSVP_FAILED');
+    }
+  }
+
+  if (preg_match('#^world/events/([1-9][0-9]*)/chat$#',$path,$match) && $method === 'GET') {
+    $userId = ben_require_user_id($pdo);
+    $eventId = (int)$match[1];
+    ben_enforce_rate_limit($pdo, 'world-event-chat-read:' . $userId, 900, 3600);
+    $rawBefore = trim((string)($query['before_id'] ?? ''));
+    $beforeId = $rawBefore === '' ? null : (int)$rawBefore;
+    $limit = max(1,min(100,(int)($query['limit'] ?? 50)));
+    try {
+      ben_json(['ok'=>true] + ben_world_event_chat_list(
+        $pdo,$eventId,$userId,$beforeId,$limit
+      ));
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error(
+        $error->getMessage(),
+        $status,
+        $status === 403 ? 'WORLD_EVENT_CHAT_FORBIDDEN' : 'WORLD_EVENT_CHAT_UNAVAILABLE'
+      );
+    }
+  }
+
+  if (preg_match('#^world/events/([1-9][0-9]*)/chat$#',$path,$match) && $method === 'POST') {
+    $userId = ben_require_user_id($pdo);
+    $eventId = (int)$match[1];
+    ben_enforce_rate_limit($pdo, 'world-event-chat-send:' . $userId, 120, 3600);
+    try {
+      $messageId = ben_world_event_chat_send(
+        $pdo,$eventId,$userId,(string)($input['body'] ?? '')
+      );
+      ben_json(['ok'=>true,'id'=>$messageId]);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error(
+        $error->getMessage(),
+        $status,
+        $status === 403 ? 'WORLD_EVENT_CHAT_FORBIDDEN' : 'INVALID_WORLD_EVENT_CHAT'
+      );
     }
   }
 

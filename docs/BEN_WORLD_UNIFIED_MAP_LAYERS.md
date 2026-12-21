@@ -85,6 +85,13 @@ because the viewport is crowded.
 - Public event detail supports going/interested RSVP and cancellation, displays
   organizer and attendance aggregates, and links to nearby-memory discovery.
   Attendee identities are never projected onto the public map.
+- Event organizers and going attendees can open the event-scoped group chat.
+  The server checks membership and Trust blocks on every read/send; chat
+  notifications link back to the event map detail.
+- Going attendees and the organizer receive scheduled 24-hour and one-hour
+  in-app reminders through BEN's existing notification feed. Actual delivery
+  requires the CLI reminder worker to be scheduled on the server; native
+  APNs/FCM push is not part of this source change.
 - During a pan/zoom gesture, the nearby memory projection is limited to 96
   points and refreshed on a 120 ms cadence. Once the camera settles, the final
   projection can include up to 300 points. A shared permit pool caps all

@@ -389,6 +389,100 @@ void main() {
   });
 
 
+
+  test('World Event chat reads paged group messages and sends to its own endpoint', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      if (calls == 1) {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/world/events/52/chat');
+        expect(request.url.queryParameters, {'limit': '30', 'before_id': '90'});
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'items': [
+              {
+                'id': 91,
+                'event_id': 52,
+                'user_id': 14,
+                'username': 'attendee',
+                'body': 'Etkinlikte görüşürüz!',
+              },
+            ],
+            'next_cursor': 91,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/world/events/52/chat');
+      expect(jsonDecode(request.body), {'body': 'Merhaba grup!'});
+      return http.Response(
+        jsonEncode({'ok': true, 'id': 92}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      final messages = await repository.listWorldEventChatMessages(
+        52,
+        beforeId: 90,
+        limit: 30,
+      );
+      expect(messages, hasLength(1));
+      expect(messages.single['username'], 'attendee');
+      expect(await repository.sendWorldEventChatMessage(
+        eventId: 52,
+        body: ' Merhaba grup! ',
+      ), 92);
+      expect(calls, 2);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('World Event chat rejects invalid IDs, cursors, limits and message bodies locally', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      await expectLater(
+        repository.listWorldEventChatMessages(0),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.listWorldEventChatMessages(52, beforeId: 0),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.listWorldEventChatMessages(52, limit: 101),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.sendWorldEventChatMessage(eventId: 52, body: '  '),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.sendWorldEventChatMessage(
+          eventId: 52,
+          body: List<String>.filled(2001, 'x').join(),
+        ),
+        throwsArgumentError,
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('admin World Event review reads bounded queue and records moderator decision', () async {
     var call = 0;
     final client = MockClient((request) async {

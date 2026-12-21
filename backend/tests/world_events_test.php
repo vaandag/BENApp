@@ -3,11 +3,24 @@ declare(strict_types=1);
 
 require __DIR__ . '/../public/lib/schema.php';
 class WorldEventRouteResponse extends RuntimeException {
-  public function __construct(public array $payload) { parent::__construct('Captured BEN JSON response.'); }
+  public function __construct(public array $payload, public int $status = 200) {
+    parent::__construct('Captured BEN JSON response.');
+  }
 }
+$GLOBALS['world_event_test_user'] = 0;
 function ben_optional_user_id(PDO $pdo): int { return 0; }
+function ben_require_user_id(PDO $pdo): int {
+  $id = (int)($GLOBALS['world_event_test_user'] ?? 0);
+  if ($id <= 0) throw new DomainException('Oturum gerekli.', 401);
+  return $id;
+}
+function ben_is_admin_user(int $userId): bool { return $userId === 5; }
 function ben_enforce_rate_limit(PDO $pdo, string $bucket, int $limit, int $windowSeconds): void {}
-function ben_json(array $payload): void { throw new WorldEventRouteResponse($payload); }
+function ben_json(array $payload, int $status = 200): void { throw new WorldEventRouteResponse($payload,$status); }
+function ben_ok(array $payload = []): void { throw new WorldEventRouteResponse(['ok'=>true]+$payload,200); }
+function ben_error(string $message, int $status = 400, ?string $code = null): void {
+  throw new WorldEventRouteResponse(['ok'=>false,'message'=>$message,'code'=>$code],$status);
+}
 
 require __DIR__ . '/../modules/world/routes.php';
 
@@ -44,8 +57,8 @@ $attendeeTwo = $userIds['attendee-two'];
 $attendeeThree = $userIds['attendee-three'];
 $reviewer = $userIds['reviewer'];
 
-$startsAt = gmdate('Y-m-d\TH:i:s\Z',time()+86400);
-$endsAt = gmdate('Y-m-d\TH:i:s\Z',time()+90000);
+$startsAt = gmdate('Y-m-d\TH:i:s\Z',time()+172800);
+$endsAt = gmdate('Y-m-d\TH:i:s\Z',time()+176400);
 
 $proposalId = ben_world_event_create($pdo,$organizer,[
   'title'=>'İstanbul açık hava fotoğraf buluşması',
@@ -164,6 +177,104 @@ expect_world_event(
   'The aggregate attendance counters are incorrect.'
 );
 
+// RSVP schedules one-hour and 24-hour reminders for going users and organizer.
+$reminderRows = $pdo->prepare(
+  'SELECT user_id,reminder_type,delivered_at FROM world_event_reminders WHERE event_id=?'
+);
+$reminderRows->execute([$proposalId]);
+$scheduledReminders = $reminderRows->fetchAll(PDO::FETCH_ASSOC);
+expect_world_event(count($scheduledReminders) === 6,'Reminder scheduler did not create one 24h and one 1h reminder for organizer and going users.');
+expect_world_event(
+  count(array_filter($scheduledReminders,static fn(array $row): bool =>
+    (int)$row['user_id'] === $attendeeThree
+  )) === 2,
+  'A going attendee did not receive both reminder windows.'
+);
+$pdo->prepare(
+  "UPDATE world_event_reminders
+   SET due_at=datetime('now','-1 second')
+   WHERE event_id=? AND user_id=? AND reminder_type='24h' AND delivered_at IS NULL"
+)->execute([$proposalId,$attendeeTwo]);
+$deliveredCount = ben_world_event_dispatch_due_reminders($pdo,50);
+expect_world_event($deliveredCount === 1,'A due World Event reminder was not delivered.');
+$reminderNotice = $pdo->prepare(
+  "SELECT COUNT(*) FROM notifications
+   WHERE user_id=? AND type='world_event_reminder'
+     AND target_type='world_event' AND target_id=?"
+);
+$reminderNotice->execute([$attendeeTwo,$proposalId]);
+expect_world_event((int)$reminderNotice->fetchColumn() === 1,'The reminder did not enter the in-app notification feed with an event destination.');
+expect_world_event(
+  ben_world_event_dispatch_due_reminders($pdo,50) === 0,
+  'Re-running the reminder worker duplicated an already delivered reminder.'
+);
+
+// Event group chat is restricted to the organizer and going attendees.
+$chatMessageId = ben_world_event_chat_send(
+  $pdo,$proposalId,$attendeeThree,'Etkinlikte görüşürüz!'
+);
+expect_world_event($chatMessageId > 0,'A permitted attendee could not send an event chat message.');
+$chatForTwo = ben_world_event_chat_list($pdo,$proposalId,$attendeeTwo,null,50);
+expect_world_event(
+  count($chatForTwo['items']) === 1 &&
+  (int)$chatForTwo['items'][0]['id'] === $chatMessageId &&
+  $chatForTwo['items'][0]['username'] === 'attendee-three',
+  'Event chat did not return the authorized group message with its author.'
+);
+$chatNoticeCount = $pdo->prepare(
+  "SELECT COUNT(*) FROM notifications
+   WHERE user_id=? AND type='world_event_chat'
+     AND target_type='world_event' AND target_id=? AND is_read=0"
+);
+$chatNoticeCount->execute([$attendeeTwo,$proposalId]);
+expect_world_event((int)$chatNoticeCount->fetchColumn() === 0,'Opening event chat did not clear its unread group-message alert.');
+ben_world_event_chat_send($pdo,$proposalId,$attendeeThree,'İkinci mesaj.');
+$chatNoticeCount->execute([$attendeeTwo,$proposalId]);
+expect_world_event((int)$chatNoticeCount->fetchColumn() === 1,'A new event message did not create a fresh unread alert.');
+expect_world_event_error(
+  fn() => ben_world_event_chat_list($pdo,$proposalId,$attendeeOne),
+  403,
+  'A user whose RSVP was cancelled retained event chat access.'
+);
+expect_world_event_error(
+  fn() => ben_world_event_chat_send($pdo,$proposalId,$attendeeOne,'Yetkisiz mesaj'),
+  403,
+  'A non-attendee was allowed to post to event chat.'
+);
+
+// Exercise the public event chat routes as an authenticated going attendee.
+$GLOBALS['world_event_test_user'] = $attendeeTwo;
+try {
+  ben_dispatch_world_routes(
+    $pdo,'world/events/'.$proposalId.'/chat','GET',
+    ['limit'=>'20'],[]
+  );
+  throw new RuntimeException('World event chat GET route returned without a response.');
+} catch (WorldEventRouteResponse $response) {
+  expect_world_event(
+    $response->status === 200 &&
+    ($response->payload['ok'] ?? false) === true &&
+    count($response->payload['items'] ?? []) === 2,
+    'World event chat GET route returned an invalid response.'
+  );
+}
+try {
+  ben_dispatch_world_routes(
+    $pdo,'world/events/'.$proposalId.'/chat','POST',
+    [],['body'=>'Route üzerinden mesaj']
+  );
+  throw new RuntimeException('World event chat POST route returned without a response.');
+} catch (WorldEventRouteResponse $response) {
+  expect_world_event(
+    $response->status === 200 &&
+    ($response->payload['ok'] ?? false) === true &&
+    (int)($response->payload['id'] ?? 0) > 0,
+    'World event chat POST route returned an invalid response.'
+  );
+}
+$GLOBALS['world_event_test_user'] = 0;
+
+
 $adminActiveEvents = ben_world_admin_event_list($pdo,'active');
 $adminActiveEvent = array_values(array_filter(
   $adminActiveEvents,
@@ -222,6 +333,11 @@ expect_world_event_error(
   404,
   'A blocked viewer was allowed to RSVP.'
 );
+expect_world_event_error(
+  fn() => ben_world_event_chat_list($pdo,$proposalId,$attendeeThree),
+  403,
+  'A blocked attendee retained access to event chat.'
+);
 
 // The organizer may cancel their own event; cancelled events leave public map discovery.
 ben_world_event_cancel($pdo,$proposalId,$organizer,false);
@@ -230,6 +346,45 @@ expect_world_event(
     $pdo,0,['south'=>40.9,'west'=>29.0,'north'=>41.0,'east'=>29.1]
   )) === 0,
   'A cancelled event remained on the public map.'
+);
+
+expect_world_event(
+  ben_world_event_detail($pdo,$proposalId,$attendeeTwo)['status'] === 'cancelled',
+  'A going attendee could not open the cancellation notification destination.'
+);
+expect_world_event_error(
+  fn() => ben_world_event_detail($pdo,$proposalId,$attendeeThree),
+  404,
+  'A blocked attendee opened the cancelled event detail.'
+);
+$cancelNotification = $pdo->prepare(
+  "SELECT COUNT(*) FROM notifications
+   WHERE user_id=? AND type='world_event_cancelled'
+     AND target_type='world_event' AND target_id=?"
+);
+$cancelNotification->execute([$attendeeTwo,$proposalId]);
+expect_world_event(
+  (int)$cancelNotification->fetchColumn() === 1,
+  'Event cancellation did not notify a going attendee with an event destination.'
+);
+$cancelNotification->execute([$organizer,$proposalId]);
+expect_world_event(
+  (int)$cancelNotification->fetchColumn() === 1,
+  'Event cancellation did not notify the organizer.'
+);
+$cancelNotification->execute([$attendeeThree,$proposalId]);
+expect_world_event(
+  (int)$cancelNotification->fetchColumn() === 0,
+  'Event cancellation notified an attendee blocked by the organizer.'
+);
+
+$pendingReminderCount = $pdo->prepare(
+  'SELECT COUNT(*) FROM world_event_reminders WHERE event_id=? AND delivered_at IS NULL'
+);
+$pendingReminderCount->execute([$proposalId]);
+expect_world_event(
+  (int)$pendingReminderCount->fetchColumn() === 0,
+  'Cancelling an event did not clear its pending reminders.'
 );
 
 // Validation protects the map data and the moderator queue from malformed proposals.

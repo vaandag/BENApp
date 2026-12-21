@@ -38,6 +38,7 @@ $expectedVersions = [
   '030_world_map_posts_location_index',
   '031_world_map_clan_event_spatial_index',
   '032_world_events',
+  '033_world_event_chat_reminders',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -74,6 +75,11 @@ $checks = [
   'world event spatial index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_world_events_active_location'")->fetchColumn(),
   'world event review queue index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_world_events_review_queue'")->fetchColumn(),
   'world event attendee user index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_world_event_attendees_user'")->fetchColumn(),
+  'world event chat messages table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_event_chat_messages'")->fetchColumn(),
+  'world event chat event index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_world_event_chat_messages_event'")->fetchColumn(),
+  'world event reminders table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_event_reminders'")->fetchColumn(),
+  'world event reminder due index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_world_event_reminders_due'")->fetchColumn(),
+  'world event reminder user index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_world_event_reminders_user'")->fetchColumn(),
   'clans table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clans'")->fetchColumn(),
   'clan members table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_members'")->fetchColumn(),
   'clan messages table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_messages'")->fetchColumn(),

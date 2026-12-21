@@ -344,6 +344,56 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldPlaceSea
     await _api.post('world/events/$eventId/cancel');
   }
 
+
+  @override
+  Future<List<Map<String, dynamic>>> listWorldEventChatMessages(
+    int eventId, {
+    int? beforeId,
+    int limit = 50,
+  }) async {
+    if (eventId <= 0 ||
+        (beforeId != null && beforeId <= 0) ||
+        limit < 1 ||
+        limit > 100) {
+      throw ArgumentError('BEN World etkinlik sohbeti sayfalama bilgisi geçersiz.');
+    }
+    final result = _asMap(
+      await _api.get(
+        'world/events/$eventId/chat',
+        query: {
+          'limit': '$limit',
+          if (beforeId != null) 'before_id': '$beforeId',
+        },
+      ),
+    );
+    return _asRows(
+      result['items'],
+      'BEN World etkinlik sohbeti yanıtı geçersiz.',
+    );
+  }
+
+  @override
+  Future<int> sendWorldEventChatMessage({
+    required int eventId,
+    required String body,
+  }) async {
+    final cleanBody = body.trim();
+    if (eventId <= 0 || cleanBody.isEmpty || cleanBody.runes.length > 2000) {
+      throw ArgumentError('Etkinlik mesajı 1-2000 karakter arasında olmalı.');
+    }
+    final result = _asMap(
+      await _api.post(
+        'world/events/$eventId/chat',
+        body: {'body': cleanBody},
+      ),
+    );
+    final id = int.tryParse('${result['id'] ?? ''}');
+    if (id == null || id <= 0) {
+      throw const FormatException('Etkinlik sohbeti mesaj kimliği alınamadı.');
+    }
+    return id;
+  }
+
   @override
   Future<List<Map<String, dynamic>>> listAdminWorldEvents({
     String status = 'pending',

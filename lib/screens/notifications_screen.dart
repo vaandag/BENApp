@@ -264,6 +264,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       'follow' => Icons.person_add_alt_1_rounded,
       'message' => Icons.mail_rounded,
       'announcement' => Icons.campaign_rounded,
+      'world_event_reminder' => Icons.event_available_rounded,
+      'world_event_status' => Icons.event_available_rounded,
+      'world_event_cancelled' => Icons.event_busy_rounded,
+      'world_event_chat' => Icons.forum_rounded,
       _ => Icons.notifications_rounded,
     };
   }

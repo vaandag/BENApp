@@ -62,5 +62,31 @@ function ben_world_schema_migrations(): array {
       5 => 'CREATE INDEX IF NOT EXISTS idx_world_events_organizer ON world_events(organizer_id,created_at DESC)',
       6 => 'CREATE INDEX IF NOT EXISTS idx_world_event_attendees_user ON world_event_attendees(user_id,updated_at DESC)',
     ],
+    '033_world_event_chat_reminders' => [
+      1 => "CREATE TABLE IF NOT EXISTS world_event_chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        body TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(event_id) REFERENCES world_events(id) ON DELETE CASCADE,
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )",
+      2 => 'CREATE INDEX IF NOT EXISTS idx_world_event_chat_messages_event ON world_event_chat_messages(event_id,id DESC)',
+      3 => "CREATE TABLE IF NOT EXISTS world_event_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        reminder_type TEXT NOT NULL CHECK(reminder_type IN ('24h','1h')),
+        due_at TEXT NOT NULL,
+        delivered_at TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(event_id,user_id,reminder_type),
+        FOREIGN KEY(event_id) REFERENCES world_events(id) ON DELETE CASCADE,
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )",
+      4 => 'CREATE INDEX IF NOT EXISTS idx_world_event_reminders_due ON world_event_reminders(delivered_at,due_at,id)',
+      5 => 'CREATE INDEX IF NOT EXISTS idx_world_event_reminders_user ON world_event_reminders(user_id,event_id,delivered_at)',
+    ],
   ];
 }

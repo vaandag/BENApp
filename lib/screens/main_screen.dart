@@ -319,6 +319,18 @@ class _MainScreenState
         );
         return;
 
+      case NotificationDestinationKind.worldEvent:
+        await _selectMainTab(1);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        final mapState = _mapScreenKey.currentState;
+        if (mapState == null) {
+          _showMessage('Etkinlik haritası şu anda açılamıyor. Tekrar dene.');
+          return;
+        }
+        await mapState.openWorldEvent(destination.id!);
+        return;
+
       case NotificationDestinationKind.live:
         await Navigator.of(context).push(
           MaterialPageRoute(

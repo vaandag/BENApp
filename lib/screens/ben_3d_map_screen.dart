@@ -39,6 +39,7 @@ import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'clan_hub_screen.dart';
+import 'world_event_chat_screen.dart';
 
 /// BEN WORLD V191 — Premium spatial memory explorer.
 ///
@@ -3537,6 +3538,50 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
     _showClanEventDetails(event);
+  }
+
+  Future<void> openWorldEvent(int eventId) async {
+    final worldRepository = widget.worldRepository;
+    if (worldRepository is! WorldMapEventsRepositoryContract || eventId <= 0) {
+      return;
+    }
+    try {
+      final event = await worldRepository.getWorldEvent(eventId);
+      if (!mounted) return;
+      final latitude = double.tryParse(event['latitude']?.toString() ?? '');
+      final longitude = double.tryParse(event['longitude']?.toString() ?? '');
+      final controller = _controller;
+      if (latitude != null &&
+          longitude != null &&
+          controller != null &&
+          _styleReady &&
+          _isUsableController(controller)) {
+        try {
+          await controller.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target: LatLng(latitude, longitude),
+                zoom: math.max(_zoom, 15.2).toDouble(),
+                tilt: _tilt,
+                bearing: _bearing,
+              ),
+            ),
+            duration: const Duration(milliseconds: 600),
+          );
+        } catch (_) {
+          // The selected event can still be opened if camera motion is unavailable.
+        }
+      }
+      if (!mounted) return;
+      _showWorldEventDetails(event);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bu etkinlik artık görüntülenemiyor.'),
+        ),
+      );
+    }
   }
 
   void _showWorldEventDetails(Map<String, dynamic> event) {
@@ -7460,6 +7505,25 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
     }
   }
 
+  void _openChat() {
+    final rawId = widget.event['event_id'] ?? widget.event['id'];
+    final eventId = int.tryParse(rawId?.toString() ?? '') ?? 0;
+    final userId = AuthService.currentUser?.id ?? 0;
+    if (eventId <= 0 || userId <= 0) return;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => WorldEventChatSheet(
+        eventId: eventId,
+        eventTitle: widget.event['title']?.toString() ?? 'BEN World etkinliği',
+        currentUserId: userId,
+        repository: widget.repository,
+      ),
+    );
+  }
+
   String _categoryLabel(String category) => switch (category) {
         'concert' => 'Konser',
         'festival' => 'Festival',
@@ -7489,6 +7553,14 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
     final longitude = double.tryParse(event['longitude']?.toString() ?? '');
     final placeName = location.isEmpty ? 'Etkinlik noktası' : location;
     final organizer = event['organizer_username']?.toString().trim() ?? '';
+    final currentUserId = AuthService.currentUser?.id ?? 0;
+    final organizerId =
+        int.tryParse(event['organizer_id']?.toString() ?? '') ?? 0;
+    final isOrganizer = currentUserId > 0 && currentUserId == organizerId;
+    final isActive = (event['status']?.toString() ?? 'active') == 'active';
+    final canRsvp = isActive && !isOrganizer && currentUserId > 0;
+    final canChat =
+        isActive && (isOrganizer || _viewerStatus == 'going') && currentUserId > 0;
 
     return SafeArea(
       child: Container(
@@ -7635,71 +7707,107 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
                   ),
                 ),
               ],
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _saving
-                          ? null
-                          : () => _setRsvp(
-                                _viewerStatus == 'going' ? 'cancel' : 'going',
-                              ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BenTokens.cyan,
-                        foregroundColor: BenTokens.night,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: _saving
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: BenTokens.night,
-                              ),
-                            )
-                          : Text(
-                              _viewerStatus == 'going'
-                                  ? 'Katılımı iptal et'
-                                  : 'Katılıyorum',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _saving
-                          ? null
-                          : () => _setRsvp(
-                                _viewerStatus == 'interested'
-                                    ? 'cancel'
-                                    : 'interested',
-                              ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: BenTokens.cyan,
-                        side: BorderSide(
-                          color: BenTokens.cyan.withValues(alpha: .42),
+              if (canRsvp) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _saving
+                            ? null
+                            : () => _setRsvp(
+                                  _viewerStatus == 'going' ? 'cancel' : 'going',
+                                ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: BenTokens.cyan,
+                          foregroundColor: BenTokens.night,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: Text(
-                        _viewerStatus == 'interested'
-                            ? 'İlgini kaldır'
-                            : 'İlgileniyorum',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
+                        child: _saving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: BenTokens.night,
+                                ),
+                              )
+                            : Text(
+                                _viewerStatus == 'going'
+                                    ? 'Katılımı iptal et'
+                                    : 'Katılıyorum',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _saving
+                            ? null
+                            : () => _setRsvp(
+                                  _viewerStatus == 'interested'
+                                      ? 'cancel'
+                                      : 'interested',
+                                ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: BenTokens.cyan,
+                          side: BorderSide(
+                            color: BenTokens.cyan.withValues(alpha: .42),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: Text(
+                          _viewerStatus == 'interested'
+                              ? 'İlgini kaldır'
+                              : 'İlgileniyorum',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else if (!isActive) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Etkinlik durumu: ${event['status']?.toString() ?? 'aktif değil'}',
+                  style: const TextStyle(
+                    color: BenTokens.gold,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
                   ),
-                ],
-              ),
+                ),
+              ],
+              if (canChat) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _openChat,
+                    icon: const Icon(Icons.forum_outlined, size: 15),
+                    label: const Text(
+                      'Etkinlik sohbetine katıl',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: BenTokens.cyan,
+                      side: BorderSide(
+                        color: BenTokens.cyan.withValues(alpha: .42),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,

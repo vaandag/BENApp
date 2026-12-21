@@ -5,6 +5,7 @@ enum NotificationDestinationKind {
   message,
   user,
   live,
+  worldEvent,
   memory,
   detail,
   unavailable,
@@ -93,6 +94,15 @@ final class NotificationDestination {
             ? NotificationDestinationKind.unavailable
             : NotificationDestinationKind.user,
         id: userId,
+      );
+    }
+
+    if (targetType == 'world_event' || type.startsWith('world_event_')) {
+      return NotificationDestination(
+        kind: targetId == null
+            ? NotificationDestinationKind.unavailable
+            : NotificationDestinationKind.worldEvent,
+        id: targetId,
       );
     }
 
