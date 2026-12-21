@@ -176,10 +176,73 @@ try {
     'Uncertain asset must not be attachable before moderator approval.'
   );
 
+
+  $storageRoot = dirname(__DIR__) . '/storage';
+  $mediaDirectory = $storageRoot . '/media';
+  $quarantineDirectory = $storageRoot . '/media_quarantine';
+  $createdMediaDirectory = !is_dir($mediaDirectory);
+  $createdQuarantineDirectory = !is_dir($quarantineDirectory);
+  if (!is_dir($mediaDirectory) && !mkdir($mediaDirectory, 0775, true) && !is_dir($mediaDirectory)) {
+    throw new RuntimeException('Could not create private media test directory.');
+  }
+  if (!is_dir($quarantineDirectory) && !mkdir($quarantineDirectory, 0700, true) && !is_dir($quarantineDirectory)) {
+    throw new RuntimeException('Could not create quarantine test directory.');
+  }
+
+  $approvedReviewFilename = 'u_7_review_approved_test.bin';
+  $approvedReviewBytes = 'moderator-approved-media';
+  $approvedReviewPath = $quarantineDirectory . '/' . $approvedReviewFilename;
+  file_put_contents($approvedReviewPath, $approvedReviewBytes);
+  $approvedReviewHash = hash('sha256', $approvedReviewBytes);
+  $approvedReviewMime = (new finfo(FILEINFO_MIME_TYPE))->file($approvedReviewPath);
+  ben_trust_media_asset_record($pdo, 7, $approvedReviewFilename, $approvedReviewHash, (string)$approvedReviewMime, [
+    'decision' => 'review',
+    'categories' => ['visual_uncertain'],
+    'provider' => 'test',
+  ]);
+  ben_trust_resolve_media_review($pdo, $approvedReviewFilename, 99, 'approved');
+  media_moderation_expect(
+    is_file($mediaDirectory . '/' . $approvedReviewFilename) && !is_file($approvedReviewPath),
+    'Admin approval must promote the exact quarantined file.'
+  );
+  media_moderation_expect(
+    ben_trust_media_asset_is_approved($pdo, 7, '/api/media/' . $approvedReviewFilename),
+    'Moderator-approved quarantined media must become attachable by its owner.'
+  );
+  $reviewedRow = $pdo->query(
+    "SELECT status,reviewed_by,reviewed_at FROM media_moderation_assets WHERE filename=" . $pdo->quote($approvedReviewFilename)
+  )->fetch(PDO::FETCH_ASSOC);
+  media_moderation_expect(
+    ($reviewedRow['status'] ?? '') === 'approved' && (int)($reviewedRow['reviewed_by'] ?? 0) === 99 &&
+      !empty($reviewedRow['reviewed_at']),
+    'Admin decision must be audited.'
+  );
+
+  $rejectedReviewFilename = 'u_7_review_rejected_test.bin';
+  $rejectedReviewPath = $quarantineDirectory . '/' . $rejectedReviewFilename;
+  file_put_contents($rejectedReviewPath, 'moderator-rejected-media');
+  $rejectedReviewHash = hash_file('sha256', $rejectedReviewPath);
+  $rejectedReviewMime = (new finfo(FILEINFO_MIME_TYPE))->file($rejectedReviewPath);
+  ben_trust_media_asset_record($pdo, 7, $rejectedReviewFilename, (string)$rejectedReviewHash, (string)$rejectedReviewMime, [
+    'decision' => 'review',
+    'categories' => ['violence'],
+    'provider' => 'test',
+  ]);
+  ben_trust_resolve_media_review($pdo, $rejectedReviewFilename, 99, 'rejected');
+  media_moderation_expect(
+    !is_file($rejectedReviewPath),
+    'Admin rejection must delete the quarantined media bytes.'
+  );
+
   echo "BEN image/video moderation tests passed.\n";
 } finally {
   unset($GLOBALS['ben_trust_media_http_transport']);
   putenv('BEN_MEDIA_MODERATION_REQUIRED');
   putenv('OPENAI_API_KEY');
   @unlink($tmp);
+  @unlink($mediaDirectory . '/u_7_review_approved_test.bin');
+  @unlink($quarantineDirectory . '/u_7_review_approved_test.bin');
+  @unlink($quarantineDirectory . '/u_7_review_rejected_test.bin');
+  if ($createdQuarantineDirectory) @rmdir($quarantineDirectory);
+  if ($createdMediaDirectory) @rmdir($mediaDirectory);
 }
