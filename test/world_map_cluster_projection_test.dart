@@ -55,6 +55,39 @@ void main() {
       expect(mixed.centerY, closeTo(106.667, .01));
     });
 
+    test('preserves aggregated counts when an existing marker is itself a cluster', () {
+      final clusters = WorldMapClusterProjection.cluster<String>(
+        const [
+          WorldMapClusterPoint(
+            key: 'memory-cluster',
+            kind: WorldMapOverlayKind.memory,
+            value: 'memories',
+            x: 100,
+            y: 100,
+            itemCount: 12,
+          ),
+          WorldMapClusterPoint(
+            key: 'event-cluster',
+            kind: WorldMapOverlayKind.communityEvent,
+            value: 'events',
+            x: 120,
+            y: 110,
+            itemCount: 3,
+          ),
+        ],
+        radius: 40,
+      );
+
+      expect(clusters, hasLength(1));
+      expect(clusters.single.count, 2);
+      expect(clusters.single.composition.totalCount, 15);
+      expect(clusters.single.composition.countFor(WorldMapOverlayKind.memory), 12);
+      expect(
+        clusters.single.composition.countFor(WorldMapOverlayKind.communityEvent),
+        3,
+      );
+    });
+
     test('uses connected components and is independent of input order', () {
       final points = [
         for (var index = 0; index < 12; index++)
