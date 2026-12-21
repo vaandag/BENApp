@@ -2054,12 +2054,14 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
 
+    final featuredRepository =
+        repository as WorldMapFeaturedPlacesRepositoryContract;
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
     final requestId = ++_featuredPlacesRequestId;
     try {
       final bounds = await controller.getVisibleRegion();
-      final items = await repository.listMapFeaturedPlaces(
+      final items = await featuredRepository.listMapFeaturedPlaces(
         south: math.min(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
         west: bounds.southwest.longitude,
         north: math.max(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
@@ -4048,35 +4050,6 @@ class _ClanEventMapBadge extends StatelessWidget {
         ),
       );
 }
-
-class _ClanEventDetailLine extends StatelessWidget {
-  const _ClanEventDetailLine({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Icon(icon, color: BenTokens.cyan, size: 16),
-          const SizedBox(width: 8),
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))),
-        ],
-      );
-}
-
-DateTime? _parseClanEventDate(dynamic value) {
-  if (value is! String || value.trim().isEmpty) return null;
-  var raw = value.trim().replaceFirst(' ', 'T');
-  if (!raw.endsWith('Z') && raw.length == 19) raw = raw + 'Z';
-  return DateTime.tryParse(raw)?.toLocal();
-}
-
-String _formatClanEventDate(DateTime date) =>
-    date.day.toString().padLeft(2, '0') + '.' +
-    date.month.toString().padLeft(2, '0') + '.' +
-    date.year.toString() + ' · ' +
-    date.hour.toString().padLeft(2, '0') + ':' +
-    date.minute.toString().padLeft(2, '0');
 
 class _FeaturedPlaceMapPosition {
   const _FeaturedPlaceMapPosition({
