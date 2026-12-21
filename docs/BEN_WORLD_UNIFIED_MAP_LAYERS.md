@@ -52,15 +52,24 @@ because the viewport is crowded.
   is still running, the next gesture-timer tick owns the refresh instead of
   immediately launching another full pass on completion. Camera-idle requests
   still receive a follow-up pass when necessary.
-- Sponsor, featured-place and community-event API refreshes share one debounced
-  viewport snapshot after camera idle. The viewport identity is normalized to
-  four decimal places and each successful layer response is cached for 45
-  seconds; cached raw records are reprojected for the current camera rather
-  than reusing stale screen coordinates.
-- Camera movement revisions invalidate in-flight viewport responses, so a slow
+- Memory pins, density cells, discovery-shelf data, sponsored campaigns,
+  curated places and community events share one debounced viewport snapshot
+  after camera idle. That removes duplicate native visible-region reads and
+  makes every layer use the same geographic extent.
+- Viewport identity is normalized to four decimal places. Successful memory,
+  density and external-layer responses are cached for 45 seconds; raw records
+  are reprojected for the current camera rather than reusing stale screen
+  coordinates. A failed request does not poison the cache and can be retried
+  on the next settled viewport refresh.
+- During a pan/zoom gesture, the nearby memory projection is limited to 96
+  points and refreshed on a 120 ms cadence. Once the camera settles, the final
+  projection can include up to 300 points. A shared permit pool caps all
+  concurrent MapLibre coordinate conversions at 32, even when several map
+  layers refresh together.
+- Camera movement revisions invalidate in-flight API responses, so a slow
   request from an earlier map position cannot replace newer visible content.
-  A failed request does not poison the cache and can be retried on the next
-  settled viewport refresh.
+  Current-camera pin projection remains coalesced while gestures continue; the
+  settled-camera pass restores full detail.
 - Place discovery follows a country/region → city → district → neighbourhood → venue zoom hierarchy. Results with meaningful provider bounds are fitted into the usable map area; point-like or degenerate bounds use point navigation and the current visible viewport for discovery.
 - Bounds fitting leaves room for map controls and the discovery shelf, then restores BEN's 3D tilt and bearing. The same navigation path is used by explicit place search and the current-region city overview.
 - The map's layer sheet can independently hide or show memories/density,
