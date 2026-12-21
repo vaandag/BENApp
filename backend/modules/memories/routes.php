@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../trust/content_filter.php';
+require_once __DIR__ . '/../trust/media_moderation.php';
 
 require_once __DIR__ . '/map_discovery.php';
 require_once __DIR__ . '/collections.php';
@@ -296,6 +297,13 @@ if ($path === 'memories/map-density' && $method === 'GET') {
       $mediaPath=parse_url($mediaUrl,PHP_URL_PATH);
       if(!is_string($mediaPath)||!preg_match('#/api/media/[A-Za-z0-9._-]{1,200}$#',$mediaPath)){
         ben_error('Medya adresi BEN güvenli medya yoluna ait değil.',422,'INVALID_MEDIA_URL');
+      }
+      if (!ben_trust_media_asset_is_approved($pdo, $uid, $mediaUrl)) {
+        ben_error(
+          'Bu medya onaylı güvenlik kontrolünden geçmedi veya sana ait değil.',
+          422,
+          'MEDIA_NOT_MODERATED'
+        );
       }
     }
     $expiresAt=$input['expires_at']??null;
