@@ -18,7 +18,7 @@ class LocationResult {
 }
 
 class LocationService {
-  static const Duration worldShareMaximumAge = Duration(minutes: 2);
+  static const Duration worldShareMaximumAge = Duration(seconds: 30);
   static const double worldShareMaximumAccuracyMeters = 150;
 
   Future<LocationResult> getCurrent(
