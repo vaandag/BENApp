@@ -238,6 +238,7 @@ final class WorldMapClusterProjection {
           final neighbors = buckets[(cellX + dx, cellY + dy)];
           if (neighbors == null) continue;
           for (final neighborIndex in neighbors) {
+            if (find(index) == find(neighborIndex)) continue;
             final other = valid[neighborIndex];
             final deltaX = point.x - other.x;
             final deltaY = point.y - other.y;
