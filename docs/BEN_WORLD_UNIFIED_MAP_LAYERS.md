@@ -108,6 +108,13 @@ because the viewport is crowded.
 - The map's layer sheet can independently hide or show memories/density,
   sponsored businesses, BEN World curated places and community events. Hidden
   layers stop their relevant viewport refresh/projection work.
+- Overlay collision scoring uses a screen-space spatial hash sized
+  from the largest visible marker footprint. Each candidate placement checks
+  only its current and neighbouring cells, while retaining the existing
+  priority order, radial alternatives, exact overlap penalty and
+  keep-every-item fallback. This avoids rescanning every earlier placement for
+  each radial position when a dense viewport contains many memory-density
+  glows and map pins.
 - Overlay placement avoids the upper map controls and lower discovery shelf.
   Displaced markers animate into position and keep a thin leader line to the
   true geographic coordinate.
