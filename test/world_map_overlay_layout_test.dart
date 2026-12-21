@@ -98,6 +98,66 @@ void main() {
       }
     });
 
+    test('places a bottom-center marker tip exactly on its geographic anchor', () {
+      const pin = WorldMapOverlayCandidate<String>(
+        key: 'memory:pin',
+        kind: WorldMapOverlayKind.memory,
+        value: 'pin',
+        anchorX: 190,
+        anchorY: 230,
+        width: 44,
+        height: 80,
+        priority: 100,
+        anchor: WorldMapOverlayAnchor.bottomCenter,
+      );
+
+      final placement = WorldMapOverlayLayout.layout(
+        const [pin],
+        viewport: viewport,
+      ).single;
+
+      expect(placement.centerX, 190);
+      expect(placement.centerY, 190);
+      expect(placement.renderedAnchorX, 190);
+      expect(placement.renderedAnchorY, 230);
+      expect(placement.isDisplaced, isFalse);
+    });
+
+    test('tracks the rendered pin tip when a collision displaces the marker', () {
+      const input = [
+        WorldMapOverlayCandidate<String>(
+          key: 'memory:fixed',
+          kind: WorldMapOverlayKind.memory,
+          value: 'fixed',
+          anchorX: 210,
+          anchorY: 300,
+          width: 70,
+          height: 70,
+          priority: 100,
+        ),
+        WorldMapOverlayCandidate<String>(
+          key: 'place:pin',
+          kind: WorldMapOverlayKind.place,
+          value: 'pin',
+          anchorX: 210,
+          anchorY: 300,
+          width: 54,
+          height: 88,
+          priority: 80,
+          anchor: WorldMapOverlayAnchor.bottomCenter,
+        ),
+      ];
+
+      final result = WorldMapOverlayLayout.layout(input, viewport: viewport);
+      final pin = result.singleWhere((item) => item.candidate.value == 'pin');
+
+      expect(pin.isDisplaced, isTrue);
+      expect(
+        Offset(pin.renderedAnchorX, pin.renderedAnchorY),
+        isNot(Offset(pin.anchorX, pin.anchorY)),
+      );
+    });
+
     test('keeps every candidate when the viewport is saturated', () {
       const input = [
         WorldMapOverlayCandidate<int>(
