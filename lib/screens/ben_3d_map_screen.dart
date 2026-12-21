@@ -133,6 +133,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   String _worldGalleryMediaType = 'all';
   int _worldGalleryRequestId = 0;
   bool _showMemoryLayer = true;
+  bool _showSponsoredLayer = true;
+  bool _showCommunityEventLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
   _MapContentFilter _contentFilter = _MapContentFilter.all;
@@ -281,6 +283,77 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     unawaited(_refreshMemoryDensity());
     unawaited(_refreshWorldTilePositions());
     unawaited(_refreshVisibleDiscoveries());
+  }
+
+  void _setMemoryLayerVisible(bool visible) {
+    if (_showMemoryLayer == visible || !mounted) return;
+    setState(() {
+      _showMemoryLayer = visible;
+      if (!visible) {
+        _worldTilePositions = const <_WorldTilePosition>[];
+        _densityPositions = const <_MemoryDensityPosition>[];
+      }
+    });
+    _worldTileProjectionRequest++;
+    _densityRequestId++;
+    _viewportQueryRequest++;
+    if (visible) {
+      unawaited(_refreshViewportMemories());
+      unawaited(_refreshMemoryDensity());
+      unawaited(_refreshWorldTilePositions());
+      unawaited(_refreshVisibleDiscoveries());
+    } else {
+      _clearVisibleDiscoveries();
+    }
+  }
+
+  void _setSponsoredLayerVisible(bool visible) {
+    if (_showSponsoredLayer == visible || !mounted) return;
+    setState(() {
+      _showSponsoredLayer = visible;
+      if (!visible) {
+        _mapAdPositions = const <_MapAdPosition>[];
+      }
+    });
+    _mapAdsRequestId++;
+    _externalOverlayProjectionRequest++;
+    if (visible) unawaited(_refreshMapAds());
+  }
+
+  void _setCommunityEventLayerVisible(bool visible) {
+    if (_showCommunityEventLayer == visible || !mounted) return;
+    setState(() {
+      _showCommunityEventLayer = visible;
+      if (!visible) {
+        _clanEventGroups = const <_ClanEventMapGroup>[];
+      }
+    });
+    _clanEventRequestId++;
+    _clanEventQuerySignature = '';
+    _externalOverlayProjectionRequest++;
+    if (visible) {
+      _scheduleClanEventRefresh();
+    } else {
+      _clanEventRefreshTimer?.cancel();
+      _clanEventRefreshTimer = null;
+    }
+  }
+
+  void _showMapLayersSheet() {
+    if (!mounted || widget.profilePreview) return;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: false,
+      builder: (sheetContext) => _WorldMapLayerSheet(
+        showMemories: _showMemoryLayer,
+        showSponsored: _showSponsoredLayer,
+        showCommunityEvents: _showCommunityEventLayer,
+        onMemoriesChanged: _setMemoryLayerVisible,
+        onSponsoredChanged: _setSponsoredLayerVisible,
+        onCommunityEventsChanged: _setCommunityEventLayerVisible,
+      ),
+    );
   }
 
   Future<void> _refreshViewportMemories() async {
@@ -1490,6 +1563,22 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             ),
+          if (!widget.profilePreview)
+            Positioned(
+              top: widget.embedded ? 68 : 130,
+              right: 14,
+              child: SafeArea(
+                top: false,
+                child: _GlassButton(
+                  icon: Icons.layers_rounded,
+                  tooltip: 'Harita katmanlarını düzenle',
+                  active: !_showMemoryLayer ||
+                      !_showSponsoredLayer ||
+                      !_showCommunityEventLayer,
+                  onTap: _showMapLayersSheet,
+                ),
+              ),
+            ),
           if (!widget.profilePreview && !_placeSearchExpanded)
             Positioned(
               left: 14,
@@ -1809,6 +1898,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   Future<void> _refreshMapAds() async {
     final repository = widget.worldRepository;
     if (repository is! WorldMapAdsRepositoryContract ||
+        !_showSponsoredLayer ||
         widget.profilePreview ||
         !_styleReady ||
         _zoom < 3 ||
@@ -1921,7 +2011,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   Future<void> _refreshClanEventPositions() async {
-    if (widget.profilePreview || !_styleReady || _zoom < 6.5 || !mounted) {
+    if (widget.profilePreview ||
+        !_showCommunityEventLayer ||
+        !_styleReady ||
+        _zoom < 6.5 ||
+        !mounted) {
       _clanEventRequestId++;
       _externalOverlayProjectionRequest++;
       _clanEventQuerySignature = '';
@@ -2415,8 +2509,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _scheduleExternalOverlayProjection(idle: true);
     if (!_styleReady || !mounted) return;
     if (!widget.profilePreview) {
-      unawaited(_refreshMapAds());
-      _scheduleClanEventRefresh();
+      if (_showSponsoredLayer) unawaited(_refreshMapAds());
+      if (_showCommunityEventLayer) _scheduleClanEventRefresh();
     }
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
@@ -4724,6 +4818,187 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
       );
 }
 
+
+class _WorldMapLayerSheet extends StatelessWidget {
+  const _WorldMapLayerSheet({
+    required this.showMemories,
+    required this.showSponsored,
+    required this.showCommunityEvents,
+    required this.onMemoriesChanged,
+    required this.onSponsoredChanged,
+    required this.onCommunityEventsChanged,
+  });
+
+  final bool showMemories;
+  final bool showSponsored;
+  final bool showCommunityEvents;
+  final ValueChanged<bool> onMemoriesChanged;
+  final ValueChanged<bool> onSponsoredChanged;
+  final ValueChanged<bool> onCommunityEventsChanged;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+          decoration: BoxDecoration(
+            color: const Color(0xF20A171D),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(
+              color: BenTokens.cyan.withValues(alpha: .24),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x99000000),
+                blurRadius: 28,
+                offset: Offset(0, -8),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white30,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: BenTokens.cyan.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.layers_rounded,
+                      color: BenTokens.cyan,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'HARİTA KATMANLARI',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .6,
+                          ),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          'Haritada görmek istediğin içerikleri seç.',
+                          style: TextStyle(
+                            color: Colors.white60,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _WorldMapLayerSwitch(
+                icon: Icons.auto_awesome_mosaic_rounded,
+                color: BenTokens.cyan,
+                title: 'Anılar ve kümeler',
+                subtitle: 'Story, Kalıcı Anı ve yoğunluk alanları',
+                value: showMemories,
+                onChanged: onMemoriesChanged,
+              ),
+              const Divider(color: Color(0x1FFFFFFF), height: 1),
+              _WorldMapLayerSwitch(
+                icon: Icons.storefront_rounded,
+                color: BenTokens.gold,
+                title: 'Sponsorlu işletmeler',
+                subtitle: 'Harita reklamları ve öne çıkan işletmeler',
+                value: showSponsored,
+                onChanged: onSponsoredChanged,
+              ),
+              const Divider(color: Color(0x1FFFFFFF), height: 1),
+              _WorldMapLayerSwitch(
+                icon: Icons.event_available_rounded,
+                color: BenTokens.cyanBright,
+                title: 'Topluluk etkinlikleri',
+                subtitle: 'Klan buluşmaları ve etkinlik noktaları',
+                value: showCommunityEvents,
+                onChanged: onCommunityEventsChanged,
+              ),
+              const SizedBox(height: 4),
+            ],
+          ),
+        ),
+      );
+}
+
+class _WorldMapLayerSwitch extends StatelessWidget {
+  const _WorldMapLayerSwitch({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile.adaptive(
+        value: value,
+        onChanged: onChanged,
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        activeTrackColor: BenTokens.cyan.withValues(alpha: .72),
+        inactiveTrackColor: Colors.white.withValues(alpha: .16),
+        secondary: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Icon(icon, color: color, size: 18),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(
+            color: Colors.white54,
+            fontSize: 9,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+}
 
 class _GlassButton extends StatelessWidget {
   final IconData icon;
