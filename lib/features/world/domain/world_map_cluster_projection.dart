@@ -124,7 +124,7 @@ final class WorldMapClusterProjection {
     final valid = points
         .where((point) => point.x.isFinite && point.y.isFinite)
         .toList(growable: false);
-    if (valid.isEmpty) return const <WorldMapCluster<T>>[];
+    if (valid.isEmpty) return List<WorldMapCluster<T>>.empty(growable: false);
 
     final parents = List<int>.generate(valid.length, (index) => index);
     final ranks = List<int>.filled(valid.length, 0);
