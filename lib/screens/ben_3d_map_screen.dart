@@ -706,7 +706,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         final bounds=MemoryMapBounds(south:math.min(visible.southwest.latitude,visible.northeast.latitude).toDouble(),west:visible.southwest.longitude,north:math.max(visible.southwest.latitude,visible.northeast.latitude).toDouble(),east:visible.northeast.longitude);
         bool containsLongitude(double value)=>bounds.west<=bounds.east?value>=bounds.west&&value<=bounds.east:value>=bounds.west||value<=bounds.east;
         final cells=WorldScaleDemoDataset.densityCells.where((cell)=>cell.latitude>=bounds.south&&cell.latitude<=bounds.north&&containsLongitude(cell.longitude)).toList(growable:false);
-        setState(()=>{_densityCells=cells,_densityQuerySignature='scale-demo',_densityQueryAt=DateTime.now(),_densityQuerySucceeded=true});
+        setState(() {
+          _densityCells = cells;
+          _densityQuerySignature = 'scale-demo';
+          _densityQueryAt = DateTime.now();
+          _densityQuerySucceeded = true;
+        });
         await _projectMemoryDensity(controller,requestId,cameraRevision:activeCameraRevision);
         return;
       }
@@ -4278,12 +4283,23 @@ class _MemoryDensityPosition {
 }
 
 class _MemoryDensityGlow extends StatelessWidget {
-  const _MemoryDensityGlow({required this.count,required this.onTap,this.isSimulation=false,this.regionLabel});
+  const _MemoryDensityGlow({
+    required this.count,
+    required this.onTap,
+    this.isSimulation = false,
+    this.regionLabel,
+  });
+
   final int count;
   final VoidCallback onTap;
   final bool isSimulation;
   final String? regionLabel;
-  String get _countLabel=>!isSimulation?(count>999?'999+':'$count'):(count>=100000?'\${(count/1000).round()}K':'\${(count/1000).toStringAsFixed(1)}K');
+
+  String get _countLabel {
+    if (!isSimulation) return count > 999 ? '999+' : '$count';
+    if (count >= 100000) return '${(count / 1000).round()}K';
+    return '${(count / 1000).toStringAsFixed(1)}K';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -4291,8 +4307,12 @@ class _MemoryDensityGlow extends StatelessWidget {
         (58 + math.min(36, math.log(count + 1) * 8)).toDouble();
     return Semantics(
       button: true,
-      label: isSimulation?'$count simüle BEN kullanıcısı · \${regionLabel??'Dünya bölgesi'}':'$count anı içeren harita yoğunluğu',
-      hint: isSimulation?'Bu sanal kullanıcı bölgesine yakınlaşır.':'Bu bölgedeki anı noktalarına yaklaşır.',
+      label: isSimulation
+          ? '$count simüle BEN kullanıcısı · ${regionLabel ?? 'Dünya bölgesi'}'
+          : '$count anı içeren harita yoğunluğu',
+      hint: isSimulation
+          ? 'Bu sanal kullanıcı bölgesine yakınlaşır.'
+          : 'Bu bölgedeki anı noktalarına yaklaşır.',
       onTap: onTap,
       child: ExcludeSemantics(
         child: GestureDetector(
@@ -4318,26 +4338,48 @@ class _MemoryDensityGlow extends StatelessWidget {
                 ),
               ),
               child: Center(
-                child: Column(mainAxisSize:MainAxisSize.min,children:[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xDD07151B),
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: const Color(0xFF67F2E7).withValues(alpha: .52),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xDD07151B),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: const Color(0xFF67F2E7).withValues(alpha: .52),
+                        ),
+                      ),
+                      child: Text(
+                        _countLabel,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    _countLabel,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  if(isSimulation&&regionLabel!=null)...[const SizedBox(height:3),Text(regionLabel!,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:8,fontWeight:FontWeight.w800))],
-                ]),
+                    if (isSimulation && regionLabel != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        regionLabel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w800,
+                          shadows: [
+                            Shadow(color: Colors.black87, blurRadius: 5),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
