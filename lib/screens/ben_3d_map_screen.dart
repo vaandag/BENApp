@@ -17,6 +17,7 @@ import '../features/world/domain/map_cluster_projection.dart';
 import '../features/world/domain/world_map_cluster_projection.dart';
 import '../features/world/domain/map_overlay_layout.dart';
 import '../features/world/domain/world_place.dart';
+import '../features/world/domain/world_place_navigation_policy.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_region_resolver.dart';
 import '../features/world/domain/world_repository_contract.dart';
@@ -846,71 +847,19 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
-  double _placeDiscoveryZoom(WorldPlace place) {
-    final category = place.category.trim().toLowerCase();
-
-    // Large administrative areas should open at a city/region scale so the
-    // memory layer can reveal the wider area's stories and permanent memories.
-    if (const {
-      'country',
-      'state',
-      'province',
-      'region',
-    }.contains(category)) {
-      return 8.8;
-    }
-    if (const {
-      'city',
-      'administrative',
-      'municipality',
-      'county',
-    }.contains(category)) {
-      return 11.4;
-    }
-    if (const {
-      'district',
-      'borough',
-      'town',
-      'city_district',
-    }.contains(category)) {
-      return 12.7;
-    }
-    if (const {
-      'suburb',
-      'neighbourhood',
-      'neighborhood',
-      'quarter',
-      'village',
-      'hamlet',
-      'locality',
-    }.contains(category)) {
-      return 14.1;
-    }
-    if (const {
-      'road',
-      'street',
-      'residential',
-      'highway',
-      'attraction',
-      'museum',
-      'restaurant',
-      'building',
-    }.contains(category)) {
-      return 16.1;
-    }
-    return 13.2;
-  }
+  double _placeDiscoveryZoom(WorldPlace place) =>
+      WorldPlaceNavigationPolicy.zoomForCategory(place.category);
 
   Future<void> _selectPlace(WorldPlace place) async {
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
+
     final point = LatLng(place.latitude, place.longitude);
     final targetZoom = _placeDiscoveryZoom(place);
-    final targetTilt = targetZoom <= 12
-        ? 36.0
-        : targetZoom <= 14
-            ? 46.0
-            : math.max(_tilt, 52).toDouble();
+    final targetTilt = WorldPlaceNavigationPolicy.tiltForZoom(
+      targetZoom,
+      currentTilt: _tilt,
+    );
     _discoveryRequestId++;
     _worldGalleryRequestId++;
     setState(() {
@@ -932,26 +881,91 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _placeSearchPerformed = false;
     });
     FocusManager.instance.primaryFocus?.unfocus();
+
     try {
-      await controller.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: point,
-            zoom: targetZoom,
-            tilt: targetTilt,
-            bearing: _bearing,
+      final placeBounds = place.bounds;
+      if (WorldPlaceNavigationPolicy.shouldFitBounds(placeBounds)) {
+        final bounds = LatLngBounds(
+          southwest: LatLng(placeBounds!.south, placeBounds.west),
+          northeast: LatLng(placeBounds.north, placeBounds.east),
+        );
+
+        // Fit the real provider boundary into the usable map canvas, leaving
+        // room for the top search/filter controls and the lower discovery shelf.
+        await controller.animateCamera(
+          CameraUpdate.newLatLngBounds(
+            bounds,
+            left: 44,
+            top: widget.embedded ? 132 : 218,
+            right: 44,
+            bottom: 176,
           ),
-        ),
-        duration: const Duration(milliseconds: 950),
-      );
-      // Pins remain viewport-scoped; the discovery shelf and gallery use the
-      // selected place's full provider boundary when one is available.
+          duration: const Duration(milliseconds: 950),
+        );
+        if (!mounted || !_isUsableController(controller)) return;
+
+        // newLatLngBounds computes the best fit but resets pitch and bearing.
+        // Reapply BEN's 3D camera presentation immediately after reading the fit.
+        final fittedCamera = await controller.queryCameraPosition();
+        if (fittedCamera != null && _isUsableController(controller)) {
+          final fittedTilt = WorldPlaceNavigationPolicy.tiltForZoom(
+            fittedCamera.zoom,
+            currentTilt: _tilt,
+          );
+          await controller.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target: fittedCamera.target,
+                zoom: fittedCamera.zoom,
+                tilt: fittedTilt,
+                bearing: _bearing,
+              ),
+            ),
+            duration: const Duration(milliseconds: 360),
+          );
+        }
+      } else {
+        // A result without meaningful bounds is a point (for example a venue).
+        await controller.animateCamera(
+          CameraUpdate.newCameraPosition(
+            CameraPosition(
+              target: point,
+              zoom: targetZoom,
+              tilt: targetTilt,
+              bearing: _bearing,
+            ),
+          ),
+          duration: const Duration(milliseconds: 950),
+        );
+      }
+
+      if (!mounted || !_isUsableController(controller)) return;
+      // Place discovery and its gallery use the selected place's full provider
+      // boundary when present; the visible map pins remain viewport-scoped.
       unawaited(_refreshVisibleDiscoveries());
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seçilen konuma gidilemedi.')),
-      );
+      if (!mounted || !_isUsableController(controller)) return;
+      try {
+        // Keep navigation available if a provider supplies a malformed or
+        // unsupported camera extent on a particular platform.
+        await controller.animateCamera(
+          CameraUpdate.newCameraPosition(
+            CameraPosition(
+              target: point,
+              zoom: targetZoom,
+              tilt: targetTilt,
+              bearing: _bearing,
+            ),
+          ),
+          duration: const Duration(milliseconds: 700),
+        );
+        if (mounted) unawaited(_refreshVisibleDiscoveries());
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Seçilen konuma gidilemedi.')),
+        );
+      }
     }
   }
 
@@ -3654,35 +3668,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         }).firstOrNull;
         if (!mounted || !_isUsableController(controller)) return;
         if (place != null) {
-          _discoveryRequestId++;
-          _worldGalleryRequestId++;
-          setState(() {
-            _selectedMemory = null;
-            _selectedPlaceBounds = null;
-            _selectedPlaceName = null;
-            _activeWorldPlace = null;
-            _worldGalleryOpen = false;
-            _worldGalleryOpening = false;
-            _worldGalleryLoadingMore = false;
-            _worldGalleryHasMore = false;
-            _worldGalleryMemories = const <Memory>[];
-            _visibleDiscoveryMemories = const <Memory>[];
-            _visibleDiscoveryCount = 0;
-            _visibleDiscoverySignature = '';
-          });
-          await controller.animateCamera(
-            CameraUpdate.newCameraPosition(
-              CameraPosition(
-                target:LatLng(place.latitude,place.longitude),
-                zoom:11.4,tilt:36,bearing:_bearing,
-              ),
-            ),
-            duration:const Duration(milliseconds:820),
-          );
+          // Reuse the same bounds-aware 3D navigation as a selected search
+          // result, including its region-wide memory discovery boundary.
+          await _selectPlace(place);
           return;
         }
       } catch (_) {
-        // A city search failure falls back to the current viewport center.
+        // Fall back to the current viewport centre if city lookup fails.
       }
     }
 
@@ -3693,9 +3685,14 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     await controller.animateCamera(
       CameraUpdate.newCameraPosition(
-        CameraPosition(target:_target,zoom:11.4,tilt:36,bearing:_bearing),
+        CameraPosition(
+          target: _target,
+          zoom: 11.4,
+          tilt: 36,
+          bearing: _bearing,
+        ),
       ),
-      duration:const Duration(milliseconds:820),
+      duration: const Duration(milliseconds: 820),
     );
   }
 
