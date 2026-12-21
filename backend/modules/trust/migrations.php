@@ -17,7 +17,7 @@ function ben_trust_schema_migrations(): array {
       1 => "CREATE TABLE IF NOT EXISTS user_privacy_settings (user_id INTEGER PRIMARY KEY, searchable INTEGER NOT NULL DEFAULT 1 CHECK(searchable IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
     ],
     '029_media_moderation' => [
-      1 => "CREATE TABLE IF NOT EXISTS media_moderation_assets (filename TEXT PRIMARY KEY, user_id INTEGER NOT NULL, sha256 TEXT NOT NULL, mime TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('approved','rejected','review')), provider TEXT NOT NULL DEFAULT '', categories TEXT NOT NULL DEFAULT '[]', moderated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+      1 => "CREATE TABLE IF NOT EXISTS media_moderation_assets (filename TEXT PRIMARY KEY, user_id INTEGER NOT NULL, sha256 TEXT NOT NULL, mime TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('approved','rejected','review')), provider TEXT NOT NULL DEFAULT '', categories TEXT NOT NULL DEFAULT '[]', moderated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_by INTEGER NULL, reviewed_at TEXT NULL)",
       2 => 'CREATE INDEX IF NOT EXISTS idx_media_moderation_user_status ON media_moderation_assets(user_id,status,moderated_at DESC)',
       3 => 'CREATE INDEX IF NOT EXISTS idx_media_moderation_user_hash ON media_moderation_assets(user_id,sha256,status)',
     ],
