@@ -110,7 +110,7 @@ abstract final class WorldMapClusterNavigationPolicy {
 
   /// Returns the diagonal extent of projected points in screen pixels.
   /// Invalid projections are ignored and fewer than two points have no spread.
-  static double screenSpread(Iterable<(double x, double y)> input) {
+  static double screenSpread(Iterable<(double, double)> input) {
     final points = input
         .where((point) => point.$1.isFinite && point.$2.isFinite)
         .toList(growable: false);
