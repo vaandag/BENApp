@@ -324,6 +324,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _worldTileProjectionRequest++;
     _densityRequestId++;
     _viewportQueryRequest++;
+    if (visible) {
+      // Re-enabling the memory layer must rebuild screen pins even when its
+      // last server response is still within the viewport cache TTL.
+      _viewportQueryAt = null;
+      _densityQueryAt = null;
+    }
     if (!visible) {
       _worldTileTimer?.cancel();
       _worldTileTimer = null;
@@ -3229,9 +3235,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         duration: const Duration(milliseconds: 650),
       );
       if (!mounted || !_isUsableController(controller)) return;
-      await _refreshViewportMemories();
-      await _refreshMemoryDensity();
-      await _refreshVisibleDiscoveries();
       await _openViewportGallery(
         title: '${placeName.toUpperCase()} / YAKINDAKİ ANILAR',
       );
