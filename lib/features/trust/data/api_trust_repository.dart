@@ -117,18 +117,7 @@ final class ApiTrustRepository implements TrustRepositoryContract {
     required String filename,
     required String status,
   }) async {
-    if (!RegExp(r'^[A-Za-z0-9._-]{1,200}
-    final normalized = query.trim();
-    if (normalized.length < 2 || normalized.length > 40) return const [];
-    final result = await _api.get('admin/users', query: {'q': normalized});
-    final rows = result is List ? result : const <dynamic>[];
-    return rows
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-  }
-}
-).hasMatch(filename) ||
+    if (!RegExp(r'^[A-Za-z0-9._-]{1,200}$').hasMatch(filename) ||
         !const {'approved', 'rejected'}.contains(status)) {
       throw ArgumentError('Medya inceleme kararı geçersiz.');
     }
@@ -140,18 +129,7 @@ final class ApiTrustRepository implements TrustRepositoryContract {
 
   @override
   ProtectedMediaRequest resolveMediaModerationPreview(String filename) {
-    if (!RegExp(r'^[A-Za-z0-9._-]{1,200}
-    final normalized = query.trim();
-    if (normalized.length < 2 || normalized.length > 40) return const [];
-    final result = await _api.get('admin/users', query: {'q': normalized});
-    final rows = result is List ? result : const <dynamic>[];
-    return rows
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-  }
-}
-).hasMatch(filename)) {
+    if (!RegExp(r'^[A-Za-z0-9._-]{1,200}$').hasMatch(filename)) {
       throw ArgumentError('Medya inceleme anahtarı geçersiz.');
     }
     return ProtectedMediaRequest(
