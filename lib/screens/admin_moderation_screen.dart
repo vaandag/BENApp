@@ -190,7 +190,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
       }
       return <String>[];
     }();
-    final preview = filename.isNotEmpty
+    final preview = _mediaStatus == 'review' && filename.isNotEmpty
         ? widget.trustRepository.resolveMediaModerationPreview(filename)
         : null;
     final isVideo = mime.startsWith('video/');
@@ -350,8 +350,8 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value: 'reports', label: Text('Kullanıcı şikâyetleri')),
-                ButtonSegment(value: 'media', label: Text('Fotoğraf / video')),
+                ButtonSegment(value: 'reports', label: Text('Şikâyetler')),
+                ButtonSegment(value: 'media', label: Text('Görsel / video')),
               ],
               selected: {_section},
               onSelectionChanged: (values) {
