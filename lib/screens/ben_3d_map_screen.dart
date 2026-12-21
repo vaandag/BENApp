@@ -14,6 +14,7 @@ import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
 import '../features/world/domain/world_location.dart';
 import '../features/world/domain/map_cluster_projection.dart';
+import '../features/world/domain/world_map_cluster_projection.dart';
 import '../features/world/domain/map_overlay_layout.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
@@ -1502,8 +1503,66 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                     }
                   }
 
+                  // First group nearby actionable map items across content types.
+                  // Density glows remain their own low-priority background layer.
+                  final densityCandidates = candidates
+                      .where((candidate) =>
+                          candidate.kind == WorldMapOverlayKind.density)
+                      .toList(growable: false);
+                  final pointCandidates = candidates
+                      .where((candidate) =>
+                          candidate.kind != WorldMapOverlayKind.density)
+                      .toList(growable: false);
+                  final unifiedClusters =
+                      WorldMapClusterProjection.cluster<Object>(
+                    pointCandidates.map((candidate) =>
+                        WorldMapClusterPoint<WorldMapOverlayCandidate<Object>>(
+                          key: candidate.key,
+                          kind: candidate.kind,
+                          value: candidate,
+                          x: candidate.anchorX,
+                          y: candidate.anchorY,
+                          itemCount: _mapOverlayItemCount(candidate.value),
+                        )),
+                    radius: MapClusterProjection.radiusForZoom(_zoom)
+                        .clamp(58.0, 108.0)
+                        .toDouble(),
+                  );
+                  final unifiedCandidates =
+                      <WorldMapOverlayCandidate<Object>>[...densityCandidates];
+                  for (final cluster in unifiedClusters) {
+                    if (!cluster.isCluster) {
+                      unifiedCandidates.add(cluster.points.single.value);
+                      continue;
+                    }
+                    final members = cluster.points
+                        .map((point) => point.value)
+                        .toList(growable: false);
+                    final priority = members
+                        .map((candidate) => candidate.priority)
+                        .reduce((a, b) => a > b ? a : b);
+                    final displacement = members
+                        .map((candidate) => candidate.maxDisplacement)
+                        .reduce((a, b) => a > b ? a : b);
+                    final group = _WorldMapMixedClusterGroup(
+                      members: members,
+                      composition: cluster.composition,
+                    );
+                    unifiedCandidates.add(WorldMapOverlayCandidate<Object>(
+                      key: 'mixed:${cluster.points.map((point) => point.key).join("|")}',
+                      kind: WorldMapOverlayKind.custom,
+                      value: group,
+                      anchorX: cluster.centerX,
+                      anchorY: cluster.centerY,
+                      width: 74,
+                      height: 84,
+                      priority: priority,
+                      maxDisplacement: displacement,
+                    ));
+                  }
+
                   final placements = WorldMapOverlayLayout.layout<Object>(
-                    candidates,
+                    unifiedCandidates,
                     viewport: WorldMapOverlayViewport(
                       left: 0,
                       top: safeTop,
@@ -1763,10 +1822,57 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
+  int _mapOverlayItemCount(Object value) {
+    if (value is _WorldTilePosition) return value.memories.length;
+    if (value is _ClanEventMapGroup) return value.events.length;
+    return 1;
+  }
+
+  void _openMapOverlayCandidate(
+    WorldMapOverlayCandidate<Object> candidate,
+  ) {
+    final value = candidate.value;
+    if (value is _MemoryDensityPosition) {
+      _zoomToDensity(value);
+    } else if (value is _FeaturedPlaceMapPosition) {
+      _showFeaturedPlaceDetails(value.data);
+    } else if (value is _MapAdPosition) {
+      _showMapAdDetails(value.data);
+    } else if (value is _WorldTilePosition) {
+      _handleWorldTileTap(value);
+    } else if (value is _ClanEventMapGroup) {
+      _showClanEventGroup(value);
+    }
+  }
+
+  void _showWorldMapMixedClusterDetails(_WorldMapMixedClusterGroup group) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _WorldMapClusterDetailsSheet(
+        group: group,
+        onSelect: (candidate) {
+          Navigator.of(sheetContext).pop();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openMapOverlayCandidate(candidate);
+          });
+        },
+      ),
+    );
+  }
+
   Widget _buildMapOverlayWidget(
     WorldMapOverlayPlacement<Object> placement,
   ) {
     final value = placement.candidate.value;
+    if (value is _WorldMapMixedClusterGroup) {
+      return _WorldMapMixedClusterBadge(
+        composition: value.composition,
+        onTap: () => _showWorldMapMixedClusterDetails(value),
+      );
+    }
     if (value is _MemoryDensityPosition) {
       return _MemoryDensityGlow(
         count: value.cell.count,
@@ -2573,32 +2679,24 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<_ClanEventMapGroup> _groupClanEventPositions(
     Iterable<_ClanEventMapPosition> input,
   ) {
-    final positions = input.toList(growable: false)
-      ..sort((a, b) {
-        final y = a.center.dy.compareTo(b.center.dy);
-        return y != 0 ? y : a.center.dx.compareTo(b.center.dx);
-      });
-
-    final groups = <_ClanEventMapGroup>[];
-    for (final position in positions) {
-      _ClanEventMapGroup? nearest;
-      var nearestDistance = 68.0;
-      for (final group in groups) {
-        final dx = group.anchor.dx - position.center.dx;
-        final dy = group.anchor.dy - position.center.dy;
-        final distance = math.sqrt(dx * dx + dy * dy);
-        if (distance < nearestDistance) {
-          nearest = group;
-          nearestDistance = distance;
-        }
-      }
-      if (nearest == null) {
-        groups.add(_ClanEventMapGroup(position));
-      } else {
-        nearest.events.add(position);
-      }
-    }
-    return groups;
+    final clusters = WorldMapClusterProjection.cluster<_ClanEventMapPosition>(
+      input.map((position) {
+        final eventId = position.data['event_id']?.toString() ?? '';
+        return WorldMapClusterPoint<_ClanEventMapPosition>(
+          key: 'event:$eventId',
+          kind: WorldMapOverlayKind.communityEvent,
+          value: position,
+          x: position.center.dx,
+          y: position.center.dy,
+        );
+      }),
+      radius: 68,
+    );
+    return clusters
+        .map((cluster) => _ClanEventMapGroup(
+              cluster.points.map((point) => point.value),
+            ))
+        .toList(growable: false);
   }
 
   void _showClanEventGroup(_ClanEventMapGroup group) {
@@ -3958,13 +4056,303 @@ class _ClanEventMapPosition {
   final Offset center;
 }
 
+class _WorldMapMixedClusterGroup {
+  const _WorldMapMixedClusterGroup({
+    required this.members,
+    required this.composition,
+  });
+
+  final List<WorldMapOverlayCandidate<Object>> members;
+  final WorldMapClusterComposition composition;
+}
+
+class _WorldMapMixedClusterBadge extends StatelessWidget {
+  const _WorldMapMixedClusterBadge({
+    required this.composition,
+    required this.onTap,
+  });
+
+  final WorldMapClusterComposition composition;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Harita keşif kümesi: ${composition.accessibilityLabel}',
+        hint: 'Kümedeki anıları, mekânları ve etkinlikleri listeler.',
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: onTap,
+              child: SizedBox(
+                width: 74,
+                height: 84,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0xF20B171D),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: BenTokens.cyan, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: BenTokens.cyan.withValues(alpha: .28),
+                            blurRadius: 16,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Text(
+                          composition.totalCount > 99
+                              ? '99+'
+                              : '${composition.totalCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      constraints: const BoxConstraints(maxWidth: 74),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xE90A171D),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: BenTokens.cyan.withValues(alpha: .42),
+                        ),
+                      ),
+                      child: Text(
+                        composition.isMixed ? 'KARMA KEŞİF' : 'KEŞİF',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: BenTokens.cyan,
+                          fontSize: 7,
+                          letterSpacing: .55,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _WorldMapClusterDetailsSheet extends StatelessWidget {
+  const _WorldMapClusterDetailsSheet({
+    required this.group,
+    required this.onSelect,
+  });
+
+  final _WorldMapMixedClusterGroup group;
+  final ValueChanged<WorldMapOverlayCandidate<Object>> onSelect;
+
+  String _title(WorldMapOverlayCandidate<Object> candidate) {
+    final value = candidate.value;
+    if (value is _WorldTilePosition) {
+      return value.memories.length == 1
+          ? 'Anı'
+          : '${value.memories.length} anı';
+    }
+    if (value is _MapAdPosition) {
+      return value.data['business_name']?.toString() ?? 'Sponsorlu işletme';
+    }
+    if (value is _FeaturedPlaceMapPosition) {
+      return value.data['title']?.toString() ?? 'Öne çıkan mekân';
+    }
+    if (value is _ClanEventMapGroup) {
+      if (value.events.length > 1) return '${value.events.length} topluluk etkinliği';
+      return value.events.first.data['title']?.toString() ?? 'Topluluk etkinliği';
+    }
+    return 'Harita içeriği';
+  }
+
+  String _subtitle(WorldMapOverlayCandidate<Object> candidate) {
+    final value = candidate.value;
+    if (value is _WorldTilePosition) {
+      final stories = value.memories.where((memory) => memory.isStory).length;
+      final memories = value.memories.length - stories;
+      return '$stories Story · $memories Kalıcı Anı';
+    }
+    if (value is _MapAdPosition) return 'Sponsorlu işletme';
+    if (value is _FeaturedPlaceMapPosition) {
+      final kind = value.data['kind']?.toString() ?? 'featured_place';
+      return switch (kind) {
+        'editorial' => 'BEN World keşif önerisi',
+        'event_zone' => 'Etkinlik alanı',
+        'public_point' => 'Kamusal nokta',
+        _ => 'Öne çıkan mekân',
+      };
+    }
+    if (value is _ClanEventMapGroup) return 'Topluluk etkinliği';
+    return 'BEN World';
+  }
+
+  IconData _icon(WorldMapOverlayCandidate<Object> candidate) {
+    final value = candidate.value;
+    if (value is _WorldTilePosition) return Icons.auto_awesome_rounded;
+    if (value is _MapAdPosition) return Icons.storefront_rounded;
+    if (value is _FeaturedPlaceMapPosition) return Icons.place_rounded;
+    if (value is _ClanEventMapGroup) return Icons.event_available_rounded;
+    return Icons.layers_rounded;
+  }
+
+  Color _accent(WorldMapOverlayCandidate<Object> candidate) {
+    final value = candidate.value;
+    if (value is _MapAdPosition) return BenTokens.gold;
+    if (value is _FeaturedPlaceMapPosition) return BenTokens.violet;
+    if (value is _ClanEventMapGroup) return BenTokens.cyan;
+    return BenTokens.success;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final members = group.members.toList(growable: false)
+      ..sort((a, b) {
+        final priority = b.priority.compareTo(a.priority);
+        return priority != 0 ? priority : a.key.compareTo(b.key);
+      });
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .68,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xF20B171D),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .25),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'BÖLGE KEŞFİ',
+                    style: TextStyle(
+                      color: BenTokens.cyan,
+                      fontSize: 10,
+                      letterSpacing: 1.1,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    '${group.composition.totalCount} içerik · ${members.length} konum işareti',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    group.composition.accessibilityLabel,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .62),
+                      fontSize: 11,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                itemCount: members.length,
+                separatorBuilder: (_, __) => Divider(
+                  height: 1,
+                  color: Colors.white.withValues(alpha: .07),
+                ),
+                itemBuilder: (context, index) {
+                  final candidate = members[index];
+                  final accent = _accent(candidate);
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: accent.withValues(alpha: .38),
+                        ),
+                      ),
+                      child: Icon(_icon(candidate), color: accent, size: 20),
+                    ),
+                    title: Text(
+                      _title(candidate),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    subtitle: Text(
+                      _subtitle(candidate),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .58),
+                        fontSize: 10,
+                      ),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Colors.white54,
+                    ),
+                    onTap: () => onSelect(candidate),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ClanEventMapGroup {
-  _ClanEventMapGroup(_ClanEventMapPosition first)
-      : events = <_ClanEventMapPosition>[first];
+  _ClanEventMapGroup(Iterable<_ClanEventMapPosition> positions)
+      : events = List<_ClanEventMapPosition>.unmodifiable(positions);
 
   final List<_ClanEventMapPosition> events;
-
-  Offset get anchor => events.first.center;
 
   Offset get center {
     final x = events.fold<double>(0, (sum, item) => sum + item.center.dx) / events.length;
