@@ -804,6 +804,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           return _MemoryDensityPosition(
             cell: cell,
             center: Offset(point.x.toDouble(), point.y.toDouble()),
+            diameter: MemoryMapDensityVisualPolicy.diameterFor(
+              count: cell.count,
+              zoom: _zoom,
+            ),
           );
         } catch (_) {
           return null;
@@ -2258,7 +2262,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
     }
     if (value is _MemoryDensityPosition) {
-      return _MemoryDensityGlow(count: value.cell.count, onTap: () => _zoomToDensity(value));
+return (value is _MemoryDensityPosition)
+          ? _MemoryDensityGlow(
+              count: value.cell.count,
+              diameter: value.diameter,
+              onTap: () => _zoomToDensity(value),
+            )
     }
     if (value is _FeaturedPlaceMapPosition) {
       return _MapFeaturedPlaceBubble(
@@ -4643,29 +4652,32 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 }
 
 class _MemoryDensityPosition {
-  const _MemoryDensityPosition({required this.cell, required this.center});
+  const _MemoryDensityPosition({
+    required this.cell,
+    required this.center,
+    required this.diameter,
+  });
+
   final MemoryMapDensityCell cell;
   final Offset center;
-
-  double get diameter =>
-      (58 + math.min(36, math.log(cell.count + 1) * 8)).toDouble();
+  final double diameter;
 }
 
 class _MemoryDensityGlow extends StatelessWidget {
   const _MemoryDensityGlow({
     required this.count,
+    required this.diameter,
     required this.onTap,
   });
 
   final int count;
+  final double diameter;
   final VoidCallback onTap;
 
   String get _countLabel => count > 999 ? '999+' : '$count';
 
   @override
   Widget build(BuildContext context) {
-    final diameter =
-        (58 + math.min(36, math.log(count + 1) * 8)).toDouble();
     return Semantics(
       button: true,
       label: '$count anı içeren harita yoğunluğu',
