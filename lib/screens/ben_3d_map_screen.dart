@@ -1584,7 +1584,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       anchorX: place.center.dx,
                       anchorY: place.center.dy,
                       width: 78,
-                      height: 100,
+                      height: 90,
                       priority: 84,
                       anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 138,
@@ -4888,13 +4888,13 @@ class _MapFeaturedPlaceBubble extends StatelessWidget {
             onTap: onTap,
             child: SizedBox(
               width: 78,
-              height: 100,
+              height: 90,
               child: Stack(
                 alignment: Alignment.topCenter,
                 children: [
                   SizedBox(
                     width: 78,
-                    height: 88,
+                    height: 76,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -4969,7 +4969,7 @@ class _MapFeaturedPlaceBubble extends StatelessWidget {
                     bottom: 0,
                     child: _MapPinTail(
                       width: 18,
-                      height: 14,
+                      height: 16,
                       accent: accent,
                       fill: const Color(0xF20B171D),
                     ),
