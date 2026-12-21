@@ -1233,6 +1233,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _externalOverlayProjectionTimer = null;
       _externalOverlayProjectionRequest++;
       _clanEventRequestId++;
+      _mapAdsRequestId++;
       _clanEventQuerySignature = '';
       _clanEventQueryAt = null;
       _clanEventData = const <Map<String, dynamic>>[];
@@ -1271,7 +1272,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           unawaited(_refreshVisibleDiscoveries());
           unawaited(_refreshWorldTilePositions());
         });
-      }
       }
     }
 
