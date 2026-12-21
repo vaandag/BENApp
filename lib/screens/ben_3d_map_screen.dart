@@ -474,6 +474,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         cachedAt: _viewportQueryAt,
         now: DateTime.now(),
       )) {
+        unawaited(_refreshVisibleDiscoveries(
+          visibleBounds: visible,
+          cameraRevision: activeCameraRevision,
+        ));
         return;
       }
 
@@ -2648,10 +2652,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           visibleBounds: visibleBounds,
           cameraRevision: cameraRevision,
         ));
-        refreshes.add(_refreshVisibleDiscoveries(
-          visibleBounds: visibleBounds,
-          cameraRevision: cameraRevision,
-        ));
+        if (_memoryRepository is! MemoryMapRepositoryContract) {
+          refreshes.add(_refreshVisibleDiscoveries(
+            visibleBounds: visibleBounds,
+            cameraRevision: cameraRevision,
+          ));
+        }
       } else {
         _clearVisibleDiscoveries();
       }
