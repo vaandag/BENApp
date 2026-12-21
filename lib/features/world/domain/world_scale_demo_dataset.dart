@@ -9,8 +9,9 @@ final class WorldScaleDemoRegion {
   final int userCount;
 }
 
-/// Debug-only bounded fixture: one million virtual users are city aggregates,
-/// with representative sample memories. It never writes to an API or database.
+/// Bounded visual fixture: one million virtual users are city aggregates,
+/// with representative sample memories. This is not a backend load test and
+/// never writes to an API or database.
 abstract final class WorldScaleDemoDataset {
   static const int simulatedUserCount=1000000;
   static const int samplesPerRegion=28;
