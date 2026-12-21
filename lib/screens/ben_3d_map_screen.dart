@@ -1352,7 +1352,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || widget.profilePreview || !_styleReady) return;
           _scheduleMapViewportRefresh();
-          unawaited(_refreshWorldTilePositions());
         });
       }
     }
