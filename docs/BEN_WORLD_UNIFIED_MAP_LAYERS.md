@@ -117,6 +117,13 @@ moderation, scheduling, viewport bounds and status checks.
 - Pin footprints are defined once by `WorldMapOverlayGeometry` and reused by
   both the collision candidates and the rendered widgets. Geometry tests keep
   the card, pointer tail and full hit target in sync as these visuals evolve.
+- Actionable pins scale progressively from a compact city-overview footprint
+  to their full street-discovery size. The layout animates both position and
+  footprint, while bottom-center fitting keeps each visible tail on its
+  geographic anchor throughout the resize.
+- Mixed-content and memory clusters use the larger of the zoom-derived radius
+  and the scaled pin footprint. This groups markers before their cards collide
+  and keeps decluttering calculations aligned with the rendered dimensions.
 - Collision placement compares and connects the rendered pin tip to the true
   coordinate. A displaced pin's leader line terminates at its actual tip, and
   the tip carries a restrained layer-colored glow for precise visual reading.

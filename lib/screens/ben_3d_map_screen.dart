@@ -1536,6 +1536,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       center.dy >= safeTop - 120 &&
                       center.dy <= height - safeBottom + 120;
 
+                  final pinScale = WorldMapPinScalePolicy.scaleForZoom(_zoom);
                   final candidates = <WorldMapOverlayCandidate<Object>>[];
 
                   if (_showMemoryLayer) {
@@ -1561,8 +1562,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         value: tile,
                         anchorX: tile.center.dx,
                         anchorY: tile.center.dy,
-                        width: tile.isCluster ? tile.clusterDiameter : WorldMapOverlayGeometry.memoryPinWidth,
-                        height: tile.isCluster ? tile.clusterDiameter : WorldMapOverlayGeometry.memoryPinHeight,
+                        width: (tile.isCluster ? tile.clusterDiameter : WorldMapOverlayGeometry.memoryPinWidth) * pinScale,
+                        height: (tile.isCluster ? tile.clusterDiameter : WorldMapOverlayGeometry.memoryPinHeight) * pinScale,
                         priority: 100,
                         anchor: tile.isCluster
                             ? WorldMapOverlayAnchor.center
@@ -1583,8 +1584,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       value: place,
                       anchorX: place.center.dx,
                       anchorY: place.center.dy,
-                      width: WorldMapOverlayGeometry.featuredPlacePinWidth,
-                      height: WorldMapOverlayGeometry.featuredPlacePinHeight,
+                      width: WorldMapOverlayGeometry.featuredPlacePinWidth * pinScale,
+                      height: WorldMapOverlayGeometry.featuredPlacePinHeight * pinScale,
                       priority: 84,
                       anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 138,
@@ -1602,8 +1603,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       value: ad,
                       anchorX: ad.center.dx,
                       anchorY: ad.center.dy,
-                      width: WorldMapOverlayGeometry.sponsoredPinWidth,
-                      height: WorldMapOverlayGeometry.sponsoredPinHeight,
+                      width: WorldMapOverlayGeometry.sponsoredPinWidth * pinScale,
+                      height: WorldMapOverlayGeometry.sponsoredPinHeight * pinScale,
                       priority: 90,
                       anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 144,
@@ -1622,8 +1623,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         value: group,
                         anchorX: group.center.dx,
                         anchorY: group.center.dy,
-                        width: WorldMapOverlayGeometry.communityEventPinWidth,
-                        height: WorldMapOverlayGeometry.communityEventPinHeight,
+                        width: WorldMapOverlayGeometry.communityEventPinWidth * pinScale,
+                        height: WorldMapOverlayGeometry.communityEventPinHeight * pinScale,
                         priority: 72,
                         anchor: WorldMapOverlayAnchor.bottomCenter,
                         maxDisplacement: 120,
@@ -1652,9 +1653,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                           y: candidate.anchorY,
                           itemCount: _mapOverlayItemCount(candidate.value),
                         )),
-                    radius: MapClusterProjection.radiusForZoom(_zoom)
-                        .clamp(58.0, 108.0)
-                        .toDouble(),
+                    radius: WorldMapPinScalePolicy.clusterRadiusForFootprint(
+                      zoomRadius: MapClusterProjection.radiusForZoom(_zoom),
+                      markerWidth: WorldMapOverlayGeometry.memoryPinWidth * pinScale,
+                      markerHeight: WorldMapOverlayGeometry.memoryPinHeight * pinScale,
+                      spacing: 9,
+                    ),
                   );
                   final unifiedCandidates =
                       <WorldMapOverlayCandidate<Object>>[...densityCandidates];
@@ -1682,8 +1686,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       value: group,
                       anchorX: cluster.centerX,
                       anchorY: cluster.centerY,
-                      width: 74,
-                      height: 84,
+                      width: 74 * pinScale,
+                      height: 84 * pinScale,
                       priority: priority,
                       maxDisplacement: displacement,
                     ));
@@ -1716,11 +1720,20 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       for (final placement in placements.reversed)
                         AnimatedPositioned(
                           key: ValueKey<String>(placement.candidate.key),
-                          duration: const Duration(milliseconds: 180),
+                          duration: const Duration(milliseconds: 190),
                           curve: Curves.easeOutCubic,
                           left: placement.centerX - placement.width / 2,
                           top: placement.centerY - placement.height / 2,
-                          child: _buildMapOverlayWidget(placement),
+                          width: placement.width,
+                          height: placement.height,
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            alignment: placement.candidate.anchor ==
+                                    WorldMapOverlayAnchor.bottomCenter
+                                ? Alignment.bottomCenter
+                                : Alignment.center,
+                            child: _buildMapOverlayWidget(placement),
+                          ),
                         ),
                     ],
                   );
@@ -3410,20 +3423,29 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               item.center.dy >= -120)
           .toList(growable: false);
 
+      final memoryPinScale = WorldMapPinScalePolicy.scaleForZoom(_zoom);
+      final memoryPinWidth =
+          WorldMapOverlayGeometry.memoryPinWidth * memoryPinScale;
+      final memoryPinHeight =
+          WorldMapOverlayGeometry.memoryPinHeight * memoryPinScale;
       final clusters = MapClusterProjection.cluster<_ProjectedWorldMemory>(
         usable.map((item) => MapProjectedPoint<_ProjectedWorldMemory>(
           value: item,
           x: item.center.dx,
           y: item.center.dy,
         )),
-        radius: MapClusterProjection.radiusForZoom(_zoom),
+        radius: WorldMapPinScalePolicy.clusterRadiusForFootprint(
+          zoomRadius: MapClusterProjection.radiusForZoom(_zoom),
+          markerWidth: memoryPinWidth,
+          markerHeight: memoryPinHeight,
+        ),
       );
       final collisionSafeClusters = MapClusterProjection.declutter(
         clusters,
-        singleHalfWidth: 46,
-        singleHalfHeight: 53,
-        clusterHalfWidth: 37,
-        clusterHalfHeight: 37,
+        singleHalfWidth: memoryPinWidth / 2,
+        singleHalfHeight: memoryPinHeight / 2,
+        clusterHalfWidth: 40 * memoryPinScale,
+        clusterHalfHeight: 40 * memoryPinScale,
         spacing: 8,
       );
       final viewerId = AuthService.currentUser?.id;

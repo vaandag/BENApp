@@ -55,6 +55,53 @@ abstract final class WorldMapOverlayGeometry {
   static const communityEventTailHeight = 14.0;
 }
 
+
+/// Keeps map markers legible across zoom levels without detaching their
+/// geographic anchor. The overlay layout and widgets use the same scale.
+abstract final class WorldMapPinScalePolicy {
+  static double scaleForZoom(double zoom) {
+    if (!zoom.isFinite) return .9;
+    if (zoom <= 13.5) return .82;
+    if (zoom < 15.5) {
+      return .82 + (.94 - .82) * ((zoom - 13.5) / 2);
+    }
+    if (zoom < 17.5) {
+      return .94 + (1.02 - .94) * ((zoom - 15.5) / 2);
+    }
+    if (zoom < 19) {
+      return 1.02 + (1.05 - 1.02) * ((zoom - 17.5) / 1.5);
+    }
+    return 1.05;
+  }
+
+  /// Combines the zoom's natural grouping radius with the actual marker
+  /// footprint, so large cards enter a cluster before they visibly collide.
+  static double clusterRadiusForFootprint({
+    required double zoomRadius,
+    required double markerWidth,
+    required double markerHeight,
+    double spacing = 8,
+  }) {
+    if (!zoomRadius.isFinite ||
+        !markerWidth.isFinite ||
+        !markerHeight.isFinite ||
+        !spacing.isFinite ||
+        zoomRadius <= 0 ||
+        markerWidth <= 0 ||
+        markerHeight <= 0 ||
+        spacing < 0) {
+      throw ArgumentError('Kümeleme ölçüleri geçerli olmalı.');
+    }
+    final largestFootprint =
+        markerWidth > markerHeight ? markerWidth : markerHeight;
+    final footprintRadius = largestFootprint * .56 + spacing;
+    final radius = zoomRadius > footprintRadius
+        ? zoomRadius
+        : footprintRadius;
+    return radius.clamp(58.0, 108.0).toDouble();
+  }
+}
+
 final class WorldMapOverlayCandidate<T> {
   const WorldMapOverlayCandidate({
     required this.key,

@@ -36,6 +36,61 @@ void main() {
     });
   });
 
+  group('WorldMapPinScalePolicy', () {
+    test('scales pins gradually from city overview to street discovery', () {
+      final zooms = <double>[13.5, 14, 15.5, 16, 17.5, 18, 19, 21];
+      final scales = zooms
+          .map(WorldMapPinScalePolicy.scaleForZoom)
+          .toList(growable: false);
+
+      expect(scales.first, .82);
+      expect(scales[2], .94);
+      expect(scales[4], 1.02);
+      expect(scales.last, 1.05);
+      for (var index = 1; index < scales.length; index++) {
+        expect(scales[index], greaterThanOrEqualTo(scales[index - 1]));
+      }
+      expect(WorldMapPinScalePolicy.scaleForZoom(double.nan), .9);
+    });
+
+    test('keeps cluster radius at least as large as the visual pin footprint', () {
+      final radius = WorldMapPinScalePolicy.clusterRadiusForFootprint(
+        zoomRadius: 46,
+        markerWidth: 92,
+        markerHeight: 118,
+      );
+      expect(radius, closeTo(74.08, .001));
+
+      expect(
+        WorldMapPinScalePolicy.clusterRadiusForFootprint(
+          zoomRadius: 90,
+          markerWidth: 64,
+          markerHeight: 76,
+        ),
+        90,
+      );
+      expect(
+        WorldMapPinScalePolicy.clusterRadiusForFootprint(
+          zoomRadius: 200,
+          markerWidth: 64,
+          markerHeight: 76,
+        ),
+        108,
+      );
+    });
+
+    test('rejects invalid pin footprints', () {
+      expect(
+        () => WorldMapPinScalePolicy.clusterRadiusForFootprint(
+          zoomRadius: 46,
+          markerWidth: 0,
+          markerHeight: 118,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('WorldMapOverlayLayout', () {
     test('keeps the highest-priority layer at its geographic anchor', () {
       const input = [
