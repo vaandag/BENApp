@@ -124,6 +124,9 @@ moderation, scheduling, viewport bounds and status checks.
 - Mixed-content and memory clusters use the larger of the zoom-derived radius
   and the scaled pin footprint. This groups markers before their cards collide
   and keeps decluttering calculations aligned with the rendered dimensions.
+- Cluster widget keys are derived from sorted member identities, not API
+  response order. Reordered viewport results therefore preserve the same
+  animated overlay while its membership is unchanged.
 - Collision placement compares and connects the rendered pin tip to the true
   coordinate. A displaced pin's leader line terminates at its actual tip, and
   the tip carries a restrained layer-colored glow for precise visual reading.

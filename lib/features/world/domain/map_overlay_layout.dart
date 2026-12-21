@@ -102,6 +102,25 @@ abstract final class WorldMapPinScalePolicy {
   }
 }
 
+
+/// Builds deterministic overlay identities from a sorted set of member IDs.
+/// API ordering changes therefore do not recreate an otherwise unchanged
+/// cluster and restart its position animation.
+abstract final class WorldMapOverlayIdentity {
+  static String stableKey(String prefix, Iterable<String> memberKeys) {
+    final normalizedPrefix = prefix.trim();
+    final members = memberKeys
+        .map((key) => key.trim())
+        .where((key) => key.isNotEmpty)
+        .toList()
+      ..sort();
+    if (normalizedPrefix.isEmpty || members.isEmpty) {
+      throw ArgumentError('Harita işaretçisi için tür ve üye kimliği gerekli.');
+    }
+    return '$normalizedPrefix:${members.join('|')}';
+  }
+}
+
 final class WorldMapOverlayCandidate<T> {
   const WorldMapOverlayCandidate({
     required this.key,

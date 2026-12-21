@@ -1557,7 +1557,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                     for (final tile in _worldTilePositions) {
                       if (!nearViewport(tile.center)) continue;
                       candidates.add(WorldMapOverlayCandidate<Object>(
-                        key: 'memory:${tile.memories.map((memory) => memory.id).join(",")}',
+                        key: WorldMapOverlayIdentity.stableKey(
+                          'memory',
+                          tile.memories.map((memory) => memory.id.toString()),
+                        ),
                         kind: WorldMapOverlayKind.memory,
                         value: tile,
                         anchorX: tile.center.dx,
@@ -1614,9 +1617,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                   if (!widget.profilePreview && !_worldGalleryOpen) {
                     for (final group in _clanEventGroups) {
                       if (!nearViewport(group.center)) continue;
-                      final eventIds = group.events
-                          .map((event) => event.data['event_id']?.toString() ?? '')
-                          .join(',');
+                      final eventIds = WorldMapOverlayIdentity.stableKey(
+                        'event',
+                        group.events.map(
+                          (event) => event.data['event_id']?.toString() ?? '',
+                        ),
+                      );
                       candidates.add(WorldMapOverlayCandidate<Object>(
                         key: 'event:$eventIds',
                         kind: WorldMapOverlayKind.communityEvent,
@@ -1681,7 +1687,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       composition: cluster.composition,
                     );
                     unifiedCandidates.add(WorldMapOverlayCandidate<Object>(
-                      key: 'mixed:${cluster.points.map((point) => point.key).join("|")}',
+                      key: WorldMapOverlayIdentity.stableKey(
+                        'mixed',
+                        cluster.points.map((point) => point.key),
+                      ),
                       kind: WorldMapOverlayKind.custom,
                       value: group,
                       anchorX: cluster.centerX,

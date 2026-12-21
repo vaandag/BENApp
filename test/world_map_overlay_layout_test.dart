@@ -36,6 +36,32 @@ void main() {
     });
   });
 
+  group('WorldMapOverlayIdentity', () {
+    test('keeps the same key when API member order changes', () {
+      final forward = WorldMapOverlayIdentity.stableKey(
+        'mixed',
+        const ['memory:2', 'place:8', 'event:4'],
+      );
+      final reversed = WorldMapOverlayIdentity.stableKey(
+        'mixed',
+        const ['event:4', 'place:8', 'memory:2'],
+      );
+      expect(forward, 'mixed:event:4|memory:2|place:8');
+      expect(reversed, forward);
+    });
+
+    test('rejects empty identities instead of sharing an ambiguous key', () {
+      expect(
+        () => WorldMapOverlayIdentity.stableKey('memory', const []),
+        throwsArgumentError,
+      );
+      expect(
+        () => WorldMapOverlayIdentity.stableKey(' ', const ['memory:1']),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('WorldMapPinScalePolicy', () {
     test('scales pins gradually from city overview to street discovery', () {
       final zooms = <double>[13.5, 14, 15.5, 16, 17.5, 18, 19, 21];
