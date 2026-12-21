@@ -34,6 +34,7 @@ $expectedVersions = [
   '026_memory_collections',
   '027_world_featured_places',
   '028_current_world_location',
+  '029_media_moderation',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -88,6 +89,8 @@ $checks = [
   'memories.location_captured_at' => ben_schema_column_exists($pdo, 'memories', 'location_captured_at'),
   'user_blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
   'content_reports table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='content_reports'")->fetchColumn(),
+  'media moderation assets table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_moderation_assets'")->fetchColumn(),
+  'media moderation lookup index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_media_moderation_user_status'")->fetchColumn(),
   'live chat table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_chat_messages'")->fetchColumn(),
   'live gifts table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_gifts'")->fetchColumn(),
   'notification target column' => ben_schema_column_exists($pdo, 'notifications', 'target_type'),
