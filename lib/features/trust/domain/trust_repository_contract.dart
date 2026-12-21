@@ -1,3 +1,5 @@
+import '../../media/domain/media_repository_contract.dart';
+
 /// Trust, safety and privacy operations owned by the BEN Trust domain.
 abstract interface class TrustRepositoryContract {
   Future<List<Map<String, dynamic>>> listBlockedUsers();
@@ -21,6 +23,15 @@ abstract interface class TrustRepositoryContract {
     required int reportId,
     required String status,
   });
+
+  Future<List<Map<String, dynamic>>> listMediaModeration({String status = 'review'});
+
+  Future<void> resolveMediaModeration({
+    required String filename,
+    required String status,
+  });
+
+  ProtectedMediaRequest resolveMediaModerationPreview(String filename);
 
   Future<List<Map<String, dynamic>>> searchAdminUsers(String query);
 }
