@@ -533,10 +533,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _viewportQuerySucceeded = true;
       });
       _worldTileProjectionRequest++;
-      unawaited(_refreshWorldTilePositions(
-        visibleBounds: visible,
-        cameraRevision: activeCameraRevision,
-      ));
       // The shared discovery-shelf refresh may have started against the last
       // viewport records while this request was in flight. Reconcile it once
       // the new memory page has been committed, reusing the same camera bounds.
@@ -1398,7 +1394,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               controller,
               () => _addBenMemoryLayer(controller),
             ).then((_) {
-              _scheduleWorldTileProjection(idle: true);
+              _scheduleMapViewportRefresh();
               _schedulePreviewSnapshot(controller);
             }).catchError((Object _) {}),
           );
@@ -2136,8 +2132,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           controller,
           () => _addBenMemoryLayer(controller),
         );
-        unawaited(_refreshWorldTilePositions());
         if (widget.profilePreview) {
+          unawaited(_refreshWorldTilePositions());
           unawaited(_refreshMemoryDensity());
         }
       }
@@ -2633,10 +2629,21 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       final refreshes = <Future<void>>[];
       if (_showMemoryLayer) {
-        refreshes.add(_refreshViewportMemories(
+        final memoryRefresh = _refreshViewportMemories(
           visibleBounds: visibleBounds,
           cameraRevision: cameraRevision,
-        ));
+        );
+        refreshes.add(memoryRefresh.then((_) async {
+          if (!mounted ||
+              cameraRevision != _cameraMoveRevision ||
+              !_showMemoryLayer) {
+            return;
+          }
+          await _refreshWorldTilePositions(
+            visibleBounds: visibleBounds,
+            cameraRevision: cameraRevision,
+          );
+        }));
         refreshes.add(_refreshMemoryDensity(
           visibleBounds: visibleBounds,
           cameraRevision: cameraRevision,
@@ -3257,7 +3264,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       latitude: _target.latitude,
       longitude: _target.longitude,
     );
-    _scheduleWorldTileProjection(idle: true);
+    if (widget.profilePreview) {
+      _scheduleWorldTileProjection(idle: true);
+    }
     _scheduleExternalOverlayProjection(idle: true);
     if (!_styleReady || !mounted) return;
     if (!widget.profilePreview) {
