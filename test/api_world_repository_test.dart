@@ -112,6 +112,140 @@ void main() {
     }
   });
 
+
+  test('featured map-place discovery reads the active viewport envelope', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/map/featured-places');
+      expect(request.url.queryParameters, {
+        'south': '40.950000',
+        'west': '28.550000',
+        'north': '41.080000',
+        'east': '28.750000',
+        'limit': '60',
+      });
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'items': [
+            {
+              'id': 17,
+              'title': 'Galata Keşif Noktası',
+              'kind': 'editorial',
+              'lat': 41.0256,
+              'lng': 28.9741,
+              'is_featured_place': true,
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final places = await ApiWorldRepository(api).listMapFeaturedPlaces(
+        south: 40.95,
+        west: 28.55,
+        north: 41.08,
+        east: 28.75,
+      );
+      expect(places, hasLength(1));
+      expect(places.single['title'], 'Galata Keşif Noktası');
+      expect(places.single['kind'], 'editorial');
+      expect(places.single['is_featured_place'], isTrue);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('admin featured places create as drafts and status is a separate action', () async {
+    var postCount = 0;
+    final client = MockClient((request) async {
+      postCount++;
+      expect(request.method, 'POST');
+      if (request.url.path == '/api/admin/map/featured-places') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['title'], 'BEN Test Meydanı');
+        expect(body['kind'], 'public_point');
+        expect(body['category'], 'Topluluk');
+        expect(body['lat'], 41.0);
+        expect(body['lng'], 29.0);
+        expect(body['starts_at'], isA<String>());
+        expect(body['ends_at'], isA<String>());
+        expect(body.containsKey('status'), isFalse);
+        return http.Response(
+          jsonEncode({'ok': true, 'id': 31, 'status': 'draft'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.url.path, '/api/admin/map/featured-places/31/status');
+      expect(jsonDecode(request.body), {'status': 'active'});
+      return http.Response(
+        jsonEncode({'ok': true, 'updated': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      final id = await repository.createAdminFeaturedPlace(
+        title: 'BEN Test Meydanı',
+        kind: 'public_point',
+        category: 'Topluluk',
+        address: 'İstanbul, Türkiye',
+        description: 'Test content',
+        latitude: 41,
+        longitude: 29,
+        endsAt: DateTime.now().add(const Duration(days: 30)),
+      );
+      expect(id, 31);
+      await repository.setAdminFeaturedPlaceStatus(id, 'active');
+      expect(postCount, 2);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('featured place bounds and payload fields validate before network access', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      await expectLater(
+        repository.listMapFeaturedPlaces(
+          south: 42,
+          west: 28,
+          north: 41,
+          east: 29,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.createAdminFeaturedPlace(
+          title: 'Invalid',
+          kind: 'arbitrary',
+          category: 'Other',
+          address: 'Istanbul',
+          description: '',
+          latitude: 41,
+          longitude: 29,
+          endsAt: DateTime.now().add(const Duration(days: 1)),
+        ),
+        throwsArgumentError,
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('place search sends a bounded query and parses named places', () async {
     final client = MockClient((request) async {
       expect(request.method, 'GET');
