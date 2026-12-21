@@ -265,9 +265,9 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       }
 
       setState(() {
-        _latLng = worldLocation!.latLng;
-        _locationAccuracy = worldLocation!.accuracy;
-        _locationCapturedAt = worldLocation!.timestamp.toUtc();
+        _latLng = worldLocation.latLng;
+        _locationAccuracy = worldLocation.accuracy;
+        _locationCapturedAt = worldLocation.timestamp.toUtc();
       });
     }
 
