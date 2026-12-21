@@ -12,7 +12,7 @@ Run this on the Ubuntu API server from a checkout of:
 
 The API root is the directory that contains public/index.php, core/, modules/ and data/.
 --dry-run is the default. --apply creates code + SQLite backups, updates only the
-World map-ad route files, applies the one additive map-ad migration, and verifies
+World map-ad and featured-place route files, applies their additive migrations, and verifies
 the public endpoints. It never replaces the database or media/upload directories.
 USAGE
 }
@@ -77,6 +77,7 @@ required_server_paths=(
   "core/schema.php"
   "modules/world/routes.php"
   "modules/world/region_service.php"
+  "modules/world/featured_places.php"
   "modules/world/migrations.php"
 )
 
@@ -101,6 +102,7 @@ PATCH_FILES=(
   "modules/progression/service.php"
   "modules/world/routes.php"
   "modules/world/map_ads.php"
+  "modules/world/featured_places.php"
   "modules/world/migrations.php"
 )
 
@@ -112,8 +114,9 @@ for relative_path in "${PATCH_FILES[@]}"; do
   php -l "$REPO_ROOT/backend/$relative_path" >/dev/null
 done
 
-echo "Running isolated map-ad service and route tests..."
+echo "Running isolated World map-ad, featured-place and route tests..."
 php "$REPO_ROOT/backend/tests/map_ads_test.php"
+php "$REPO_ROOT/backend/tests/featured_places_test.php"
 php "$REPO_ROOT/backend/tests/world_routes_test.php"
 
 HEALTH_BODY="$(mktemp)"
@@ -168,30 +171,32 @@ require $argv[1] . "/modules/world/migrations.php";
 $pdo = new PDO("sqlite:" . $argv[2]);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $plan = ben_world_schema_migrations();
-if (!isset($plan["021_world_map_ads"]) || count($plan["021_world_map_ads"]) !== 3) {
-  fwrite(STDERR, "Expected exactly three statements in 021_world_map_ads\\n");
-  exit(10);
+$checks = [
+  "021_world_map_ads" => ["map_ad_campaigns", 3],
+  "022_world_featured_places" => ["world_featured_places", 3],
+];
+$parts = [];
+foreach ($checks as $version => [$tableName, $statementCount]) {
+  if (!isset($plan[$version]) || count($plan[$version]) !== $statementCount) {
+    fwrite(STDERR, "Unexpected migration definition: " . $version . "\\n");
+    exit(10);
+  }
+  $check = $pdo->prepare("SELECT 1 FROM schema_migrations WHERE version = ?");
+  $check->execute([$version]);
+  $applied = (bool)$check->fetchColumn();
+  $check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
+  $check->execute(["table", $tableName]);
+  $table = (bool)$check->fetchColumn();
+  if ($applied && $table) {
+    $parts[] = $version . "=ALREADY_APPLIED";
+  } elseif (!$applied && !$table) {
+    $parts[] = $version . "=PENDING";
+  } else {
+    fwrite(STDERR, "Migration record/table mismatch: " . $version . "\\n");
+    exit(12);
+  }
 }
-$check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
-$check->execute(["table", "schema_migrations"]);
-if (!$check->fetchColumn()) {
-  fwrite(STDERR, "schema_migrations table is missing\\n");
-  exit(10);
-}
-$check = $pdo->prepare("SELECT 1 FROM schema_migrations WHERE version = ?");
-$check->execute(["021_world_map_ads"]);
-$applied = (bool)$check->fetchColumn();
-$check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
-$check->execute(["table", "map_ad_campaigns"]);
-$table = (bool)$check->fetchColumn();
-if ($applied && $table) {
-  echo "MAP_AD_MIGRATION_ALREADY_APPLIED";
-} elseif (!$applied && !$table) {
-  echo "MAP_AD_MIGRATION_PENDING";
-} else {
-  fwrite(STDERR, "Migration record and map_ad_campaigns table are inconsistent; manual review required\\n");
-  exit(12);
-}
+echo implode(";", $parts);
 ' "$REPO_ROOT/backend" "$DB_FILE")"
 
 if [[ "$MAP_ADS_ALREADY_ACTIVE" == "true" ]]; then
@@ -267,48 +272,59 @@ echo "Applying only the 021_world_map_ads migration..."
 if ! php -r '
 require $argv[1] . "/modules/world/migrations.php";
 $plan = ben_world_schema_migrations();
-if (!isset($plan["021_world_map_ads"]) || count($plan["021_world_map_ads"]) !== 3) {
-  throw new RuntimeException("Unexpected 021_world_map_ads migration definition");
-}
+$checks = [
+  "021_world_map_ads" => [
+    "map_ad_campaigns", 3,
+    ["id", "business_name", "category", "address", "description", "lat", "lng",
+      "image_url", "website_url", "starts_at", "ends_at", "status", "created_by",
+      "created_at", "updated_at"],
+  ],
+  "022_world_featured_places" => [
+    "world_featured_places", 3,
+    ["id", "title", "kind", "category", "address", "description", "lat", "lng",
+      "image_url", "action_label", "action_url", "starts_at", "ends_at", "status",
+      "created_by", "created_at", "updated_at"],
+  ],
+];
 $pdo = new PDO("sqlite:" . $argv[2]);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("PRAGMA busy_timeout = 5000");
 $pdo->beginTransaction();
 try {
-  $check = $pdo->prepare("SELECT 1 FROM schema_migrations WHERE version = ?");
-  $check->execute(["021_world_map_ads"]);
-  $applied = (bool)$check->fetchColumn();
-  $check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
-  $check->execute(["table", "map_ad_campaigns"]);
-  $table = (bool)$check->fetchColumn();
-
-  if ($applied && $table) {
-    $pdo->commit();
-    echo "021_world_map_ads was already applied\\n";
-    exit(0);
-  }
-  if ($applied || $table) {
-    throw new RuntimeException("Migration record and map_ad_campaigns table are inconsistent");
-  }
-
-  foreach ($plan["021_world_map_ads"] as $sql) {
-    $pdo->exec($sql);
-  }
-
-  $columns = $pdo->query("PRAGMA table_info(map_ad_campaigns)")->fetchAll(PDO::FETCH_COLUMN, 1);
-  $required = ["id", "business_name", "category", "address", "description", "lat", "lng",
-    "image_url", "website_url", "starts_at", "ends_at", "status", "created_by",
-    "created_at", "updated_at"];
-  foreach ($required as $column) {
-    if (!in_array($column, $columns, true)) {
-      throw new RuntimeException("map_ad_campaigns is missing column: " . $column);
+  foreach ($checks as $version => [$tableName, $statementCount, $requiredColumns]) {
+    if (!isset($plan[$version]) || count($plan[$version]) !== $statementCount) {
+      throw new RuntimeException("Unexpected migration definition: " . $version);
     }
-  }
+    $check = $pdo->prepare("SELECT 1 FROM schema_migrations WHERE version = ?");
+    $check->execute([$version]);
+    $applied = (bool)$check->fetchColumn();
+    $check = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?");
+    $check->execute(["table", $tableName]);
+    $table = (bool)$check->fetchColumn();
 
-  $pdo->prepare("INSERT INTO schema_migrations(version) VALUES(?)")
-    ->execute(["021_world_map_ads"]);
+    if ($applied && $table) {
+      echo $version . " was already applied\\n";
+      continue;
+    }
+    if ($applied || $table) {
+      throw new RuntimeException("Migration record and table are inconsistent: " . $version);
+    }
+
+    foreach ($plan[$version] as $sql) {
+      $pdo->exec($sql);
+    }
+    $columns = $pdo->query("PRAGMA table_info(" . $tableName . ")")
+      ->fetchAll(PDO::FETCH_COLUMN, 1);
+    foreach ($requiredColumns as $column) {
+      if (!in_array($column, $columns, true)) {
+        throw new RuntimeException($tableName . " is missing column: " . $column);
+      }
+    }
+    $pdo->prepare("INSERT INTO schema_migrations(version) VALUES(?)")
+      ->execute([$version]);
+    echo $version . " applied successfully\\n";
+  }
   $pdo->commit();
-  echo "Only 021_world_map_ads was applied; other module migrations were not run\\n";
 } catch (Throwable $error) {
   if ($pdo->inTransaction()) $pdo->rollBack();
   throw $error;
@@ -350,9 +366,35 @@ exit(($data["ok"] ?? false) === true && is_array($data["items"] ?? null) ? 0 : 1
   exit 8
 fi
 
+echo "Checking the admin featured-place route..."
+FEATURED_ADMIN_STATUS="$(curl --silent --show-error --max-time 20 \
+  --output "$ROUTE_BODY" --write-out '%{http_code}' "$API_BASE/admin/map/featured-places")"
+if [[ "$FEATURED_ADMIN_STATUS" != "401" && "$FEATURED_ADMIN_STATUS" != "403" ]]; then
+  echo "FAIL: admin/map/featured-places expected HTTP 401/403 without a session, got HTTP $FEATURED_ADMIN_STATUS." >&2
+  if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
+  restore_code
+  exit 9
+fi
+
+echo "Checking the public featured-place route..."
+FEATURED_STATUS="$(curl --silent --show-error --max-time 20 \
+  --output "$ROUTE_BODY" --write-out '%{http_code}' \
+  "$API_BASE/map/featured-places?south=40.9&west=28.8&north=41.2&east=29.1")"
+if [[ "$FEATURED_STATUS" != "200" ]] || ! php -r '
+$data = json_decode(file_get_contents($argv[1]), true);
+exit(($data["ok"] ?? false) === true && is_array($data["items"] ?? null) ? 0 : 1);
+' "$ROUTE_BODY"; then
+  echo "FAIL: map/featured-places expected valid HTTP 200 JSON, got HTTP $FEATURED_STATUS." >&2
+  if [[ -s "$ROUTE_BODY" ]]; then head -c 500 "$ROUTE_BODY"; echo; fi
+  restore_code
+  exit 9
+fi
+
 echo
-echo "SUCCESS: BEN World map-ad endpoints are now active."
-echo "  GET $API_BASE/admin/map-ads -> HTTP $ADMIN_STATUS (expected without login)"
-echo "  GET $API_BASE/map/ads       -> HTTP $MAP_STATUS"
+echo "SUCCESS: BEN World map-ad and featured-place endpoints are active."
+echo "  GET $API_BASE/admin/map-ads             -> HTTP $ADMIN_STATUS (expected without login)"
+echo "  GET $API_BASE/map/ads                   -> HTTP $MAP_STATUS"
+echo "  GET $API_BASE/admin/map/featured-places -> HTTP $FEATURED_ADMIN_STATUS (expected without login)"
+echo "  GET $API_BASE/map/featured-places       -> HTTP $FEATURED_STATUS"
 echo "Backup retained at: $BACKUP_DIR"
 echo "No user database or media/upload directory was replaced."
