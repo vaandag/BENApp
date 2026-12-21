@@ -537,9 +537,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         visibleBounds: visible,
         cameraRevision: activeCameraRevision,
       ));
+      // The shared discovery-shelf refresh may have started against the last
+      // viewport records while this request was in flight. Reconcile it once
+      // the new memory page has been committed, reusing the same camera bounds.
+      unawaited(_refreshVisibleDiscoveries(
+        visibleBounds: visible,
+        cameraRevision: activeCameraRevision,
+      ));
       if (visibleBounds == null) {
         unawaited(_refreshMemoryDensity());
-        unawaited(_refreshVisibleDiscoveries());
       }
     } catch (_) {
       // Keep the last good viewport data (or the local feed fallback) during
