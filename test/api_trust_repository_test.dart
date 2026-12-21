@@ -134,7 +134,7 @@ void main() {
     }
   });
 
-  test('admin moderation lists, resolves and searches reports through Trust', async () {
+  test('admin moderation lists, resolves and searches reports through Trust', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
       requests.add(request);
