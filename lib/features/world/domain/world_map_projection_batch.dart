@@ -7,6 +7,8 @@ import 'dart:async';
 /// input order, while one failed point is isolated from the rest.
 abstract final class WorldMapProjectionBatch {
   static const defaultBatchSize = 32;
+  static const gestureProjectionLimit = 96;
+  static const settledViewportProjectionLimit = 300;
 
   // This permit pool is shared by every layer so concurrent refreshes cannot
   // multiply the native map bridge load (for example, 32 x ads + 32 x events).
