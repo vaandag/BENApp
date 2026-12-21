@@ -50,6 +50,37 @@ void main() {
       expect(reversed, forward);
     });
 
+    test('qualifies event overlay keys by source when feeds reuse numeric IDs', () {
+      final clanEvent = WorldMapOverlayIdentity.stableEventKey(
+        const [('clan', '42')],
+      );
+      final worldEvent = WorldMapOverlayIdentity.stableEventKey(
+        const [('world', '42')],
+      );
+      expect(clanEvent, 'event:clan:42');
+      expect(worldEvent, 'event:world:42');
+      expect(worldEvent, isNot(clanEvent));
+
+      final forward = WorldMapOverlayIdentity.stableEventKey(
+        const [('world', '42'), ('clan', '42')],
+      );
+      final reversed = WorldMapOverlayIdentity.stableEventKey(
+        const [('clan', '42'), ('world', '42')],
+      );
+      expect(forward, reversed);
+    });
+
+    test('rejects empty event source or ID', () {
+      expect(
+        () => WorldMapOverlayIdentity.stableEventKey(const [('', '42')]),
+        throwsArgumentError,
+      );
+      expect(
+        () => WorldMapOverlayIdentity.stableEventKey(const [('world', '')]),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects empty identities instead of sharing an ambiguous key', () {
       expect(
         () => WorldMapOverlayIdentity.stableKey('memory', const []),
