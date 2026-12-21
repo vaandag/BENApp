@@ -102,5 +102,9 @@ function ben_cleanup_unreferenced_media(PDO $pdo, string $mediaUrl, string $medi
   $file = realpath($directory . DIRECTORY_SEPARATOR . $matches[1]);
   if ($file === false || dirname($file) !== $directory || !is_file($file)) return false;
 
-  return @unlink($file);
+  $deleted = @unlink($file);
+  if ($deleted && function_exists('ben_trust_media_asset_forget')) {
+    ben_trust_media_asset_forget($pdo, $matches[1]);
+  }
+  return $deleted;
 }
