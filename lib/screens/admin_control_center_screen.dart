@@ -43,6 +43,8 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
   int _draftCampaigns = 0;
   int _openReports = 0;
   int _announcements = 0;
+  int _activeFeaturedPlaces = 0;
+  int _draftFeaturedPlaces = 0;
 
   static const _sections = [
     _AdminSection('Özet', Icons.dashboard_rounded),
@@ -88,12 +90,18 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
           .catchError((_) => null),
       widget.connectRepository.listAdminAnnouncements(limit: 100).then<Object?>((value) => value)
           .catchError((_) => null),
+      widget.featuredPlacesRepository
+              ?.listAdminFeaturedPlaces()
+              .then<Object?>((value) => value)
+              .catchError((_) => null) ??
+          Future<Object?>.value(null),
     ]);
 
     if (!mounted) return;
     final campaigns = results[0];
     final reports = results[1];
     final announcements = results[2];
+    final featuredPlaces = results[3];
     var successCount = 0;
     if (campaigns is List<Map<String, dynamic>>) {
       _activeCampaigns = campaigns
@@ -110,6 +118,13 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
     }
     if (announcements is List<Map<String, dynamic>>) {
       _announcements = announcements.length;
+      successCount++;
+    }
+    if (featuredPlaces is List<Map<String, dynamic>>) {
+      _activeFeaturedPlaces =
+          featuredPlaces.where((item) => item['status'] == 'active').length;
+      _draftFeaturedPlaces =
+          featuredPlaces.where((item) => item['status'] == 'draft').length;
       successCount++;
     }
     setState(() {
@@ -400,14 +415,28 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
                   value: '$_openReports',
                   icon: Icons.shield_outlined,
                   accent: BenTokens.redBright,
-                  onTap: () => _selectSection(3),
+                  onTap: () => _selectSection(4),
                 ),
                 _MetricCard(
                   label: 'Duyuru geçmişi',
                   value: '$_announcements',
                   icon: Icons.campaign_outlined,
                   accent: BenTokens.violet,
-                  onTap: () => _selectSection(4),
+                  onTap: () => _selectSection(5),
+                ),
+                _MetricCard(
+                  label: 'Yayındaki BEN World noktası',
+                  value: '$_activeFeaturedPlaces',
+                  icon: Icons.add_location_alt_rounded,
+                  accent: BenTokens.cyan,
+                  onTap: () => _selectSection(3),
+                ),
+                _MetricCard(
+                  label: 'Taslak BEN World noktası',
+                  value: '$_draftFeaturedPlaces',
+                  icon: Icons.push_pin_outlined,
+                  accent: BenTokens.gold,
+                  onTap: () => _selectSection(3),
                 ),
               ],
             ),
@@ -450,7 +479,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
             color: BenTokens.redBright,
             title: 'Topluluk güvenliği',
             subtitle: 'Şikâyetleri incele ve moderasyon kararlarını yönet.',
-            onTap: () => _selectSection(3),
+            onTap: () => _selectSection(4),
           ),
           const SizedBox(height: 9),
           _ActionTile(
@@ -458,7 +487,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
             color: BenTokens.gold,
             title: 'Duyuru merkezi',
             subtitle: 'Gönderilmiş duyuruları izle; yeni duyuru moderasyon bölümünden gönderilir.',
-            onTap: () => _selectSection(4),
+            onTap: () => _selectSection(5),
           ),
           const SizedBox(height: 14),
           Container(
