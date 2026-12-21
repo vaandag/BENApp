@@ -332,6 +332,8 @@ void main() {
       expect(summary.storyCount, 3);
       expect(summary.permanentMemoryCount, 3);
       expect(summary.isMixed, isTrue);
+      expect(summary.storyShare, .5);
+      expect(summary.permanentMemoryShare, .5);
       expect(
         summary.accessibilityLabel,
         '6 anı: 3 Story ve 3 Kalıcı Anı',
@@ -357,6 +359,8 @@ void main() {
 
       expect(summary.totalCount, 0);
       expect(summary.accessibilityLabel, 'Boş harita kümesi');
+      expect(summary.storyShare, 0);
+      expect(summary.permanentMemoryShare, 0);
     });
 
     test('rejects an invalid cluster radius', () {
