@@ -3597,6 +3597,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       builder: (sheetContext) => _WorldEventDetailSheet(
         event: event,
         repository: repository,
+        onEdited: () {
+          _worldEventQueryAt = null;
+          unawaited(_refreshMapViewportSnapshot());
+        },
         onExploreMemories: (latitude, longitude, placeName) {
           Navigator.of(sheetContext).pop();
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -7441,10 +7445,12 @@ class _WorldEventDetailSheet extends StatefulWidget {
     required this.event,
     required this.repository,
     required this.onExploreMemories,
+    required this.onEdited,
   });
 
   final Map<String, dynamic> event;
   final WorldMapEventsRepositoryContract repository;
+  final VoidCallback onEdited;
   final void Function(double latitude, double longitude, String placeName)
       onExploreMemories;
 
@@ -7503,6 +7509,27 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
         _saving = false;
         _error = 'Katılım durumu şu anda güncellenemedi. Yeniden deneyebilirsin.';
       });
+    }
+  }
+
+
+  Future<void> _openEdit() async {
+    final rawId = widget.event['event_id'] ?? widget.event['id'];
+    final eventId = int.tryParse(rawId?.toString() ?? '') ?? 0;
+    if (eventId <= 0 || _saving) return;
+    final updated = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _WorldEventEditSheet(
+        event: widget.event,
+        repository: widget.repository,
+      ),
+    );
+    if (updated == true && mounted) {
+      Navigator.of(context).pop();
+      widget.onEdited();
     }
   }
 
@@ -7708,6 +7735,29 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
                   ),
                 ),
               ],
+
+              if (isOrganizer &&
+                  (event['status'] == 'pending' || event['status'] == 'active') &&
+                  startsAt != null &&
+                  startsAt.isAfter(DateTime.now())) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _saving ? null : _openEdit,
+                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    label: const Text(
+                      'Etkinliği düzenle',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: BenTokens.cyan,
+                      side: BorderSide(color: BenTokens.cyan.withValues(alpha: .42)),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                  ),
+                ),
+              ],
               if (canRsvp) ...[
                 const SizedBox(height: 14),
                 Row(
@@ -7837,6 +7887,375 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _WorldEventEditSheet extends StatefulWidget {
+  const _WorldEventEditSheet({
+    required this.event,
+    required this.repository,
+  });
+
+  final Map<String, dynamic> event;
+  final WorldMapEventsRepositoryContract repository;
+
+  @override
+  State<_WorldEventEditSheet> createState() => _WorldEventEditSheetState();
+}
+
+class _WorldEventEditSheetState extends State<_WorldEventEditSheet> {
+  static const _categories = <String, String>{
+    'concert': 'Konser',
+    'festival': 'Festival',
+    'meetup': 'Buluşma',
+    'exhibition': 'Sergi',
+    'sports': 'Spor',
+    'walking': 'Yürüyüş',
+    'workshop': 'Atölye',
+    'community': 'Topluluk',
+    'other': 'Diğer',
+  };
+
+  late final TextEditingController _titleController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _capacityController;
+  late DateTime _startsAt;
+  late DateTime _endsAt;
+  late String _category;
+  bool _saving = false;
+  String? _error;
+
+  DateTime _readUtcDate(Object? value) {
+    final raw = value?.toString().trim() ?? '';
+    final normalized = raw.replaceFirst(' ', 'T');
+    final hasZone = normalized.endsWith('Z') ||
+        RegExp(r'[+-]\d{2}:\d{2}$').hasMatch(normalized);
+    final parsed = DateTime.tryParse(hasZone ? normalized : normalized + 'Z');
+    return parsed?.toLocal() ?? DateTime.now().add(const Duration(days: 1));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(
+      text: widget.event['title']?.toString() ?? '',
+    );
+    _descriptionController = TextEditingController(
+      text: widget.event['description']?.toString() ?? '',
+    );
+    _capacityController = TextEditingController(
+      text: widget.event['capacity']?.toString() ?? '',
+    );
+    _startsAt = _readUtcDate(widget.event['starts_at']);
+    _endsAt = _readUtcDate(widget.event['ends_at']);
+    final category = widget.event['category']?.toString() ?? 'other';
+    _category = _categories.containsKey(category) ? category : 'other';
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _capacityController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDateTime(DateTime current, {required bool isStart}) async {
+    final now = DateTime.now();
+    final latest = now.add(Duration(days: isStart ? 365 : 372));
+    final initial = current.isBefore(now)
+        ? now
+        : (current.isAfter(latest) ? latest : current);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: latest,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: BenTokens.cyan,
+            surface: BenTokens.panel,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: BenTokens.cyan,
+            surface: BenTokens.panel,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (time == null || !mounted) return;
+    final picked = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    setState(() {
+      if (isStart) {
+        _startsAt = picked;
+      } else {
+        _endsAt = picked;
+      }
+    });
+  }
+
+  String _formatDateTime(DateTime value) {
+    final day = value.day.toString().padLeft(2, '0');
+    final month = value.month.toString().padLeft(2, '0');
+    final hour = value.hour.toString().padLeft(2, '0');
+    final minute = value.minute.toString().padLeft(2, '0');
+    return day + '.' + month + '.' + value.year.toString() + ' · ' + hour + ':' + minute;
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final title = _titleController.text.trim();
+    final description = _descriptionController.text.trim();
+    final rawCapacity = _capacityController.text.trim();
+    final capacity = rawCapacity.isEmpty ? null : int.tryParse(rawCapacity);
+    final latitude = double.tryParse(widget.event['latitude']?.toString() ?? '');
+    final longitude = double.tryParse(widget.event['longitude']?.toString() ?? '');
+    final rawId = widget.event['event_id'] ?? widget.event['id'];
+    final eventId = int.tryParse(rawId?.toString() ?? '') ?? 0;
+    if (eventId <= 0 ||
+        latitude == null ||
+        longitude == null ||
+        title.runes.length < 3 ||
+        title.runes.length > 90 ||
+        description.runes.length > 2000 ||
+        !_startsAt.isAfter(DateTime.now()) ||
+        !_endsAt.isAfter(_startsAt) ||
+        _endsAt.difference(_startsAt) > const Duration(days: 7) ||
+        (rawCapacity.isNotEmpty &&
+            (capacity == null || capacity < 2 || capacity > 100000))) {
+      setState(() {
+        _error = 'Bilgileri kontrol et. Başlangıç gelecekte olmalı ve bitiş 7 günü aşmamalı.';
+      });
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.editWorldEvent(
+        eventId: eventId,
+        title: title,
+        description: description,
+        category: _category,
+        locationName: widget.event['location_name']?.toString() ?? '',
+        latitude: latitude,
+        longitude: longitude,
+        startsAt: _startsAt,
+        endsAt: _endsAt,
+        capacity: capacity,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Değişiklik kaydedilemedi. Bilgileri ve bağlantını kontrol edip tekrar dene.';
+      });
+    }
+  }
+
+  InputDecoration _decoration(String label) => InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Colors.white60, fontSize: 11),
+        filled: true,
+        fillColor: BenTokens.panel,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: BenTokens.cyan.withValues(alpha: .16)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: BenTokens.cyan.withValues(alpha: .16)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final location = widget.event['location_name']?.toString() ?? 'Etkinlik konumu';
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .92,
+          ),
+          decoration: const BoxDecoration(
+            color: BenTokens.night,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+            border: Border(top: BorderSide(color: Color(0x5538D9D0))),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                const Text(
+                  'ETKİNLİĞİ DÜZENLE',
+                  style: TextStyle(
+                    color: BenTokens.cyan,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .7,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Değişiklikler yeniden moderasyon incelemesine gönderilir.',
+                  style: TextStyle(color: Colors.white60, fontSize: 10, height: 1.4),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _titleController,
+                  maxLength: 90,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: _decoration('Etkinlik adı'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _descriptionController,
+                  maxLength: 2000,
+                  minLines: 2,
+                  maxLines: 5,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: _decoration('Açıklama'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: _category,
+                  dropdownColor: BenTokens.panel,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: _decoration('Kategori'),
+                  items: _categories.entries
+                      .map((entry) => DropdownMenuItem<String>(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ))
+                      .toList(growable: false),
+                  onChanged: _saving
+                      ? null
+                      : (value) {
+                          if (value != null) setState(() => _category = value);
+                        },
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: BenTokens.panel,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: BenTokens.cyan.withValues(alpha: .16)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.place_outlined, color: BenTokens.cyan, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          location,
+                          style: const TextStyle(color: Colors.white70, fontSize: 11),
+                        ),
+                      ),
+                      const Text(
+                        'Pin korunur',
+                        style: TextStyle(color: BenTokens.cyan, fontSize: 9, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : () => _pickDateTime(_startsAt, isStart: true),
+                  icon: const Icon(Icons.event_outlined, size: 16),
+                  label: Text('Başlangıç · ' + _formatDateTime(_startsAt)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BenTokens.cyan,
+                    side: BorderSide(color: BenTokens.cyan.withValues(alpha: .35)),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : () => _pickDateTime(_endsAt, isStart: false),
+                  icon: const Icon(Icons.schedule_rounded, size: 16),
+                  label: Text('Bitiş · ' + _formatDateTime(_endsAt)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BenTokens.cyan,
+                    side: BorderSide(color: BenTokens.cyan.withValues(alpha: .35)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _capacityController,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: _decoration('Katılımcı sınırı (boş bırakılabilir)'),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _error!,
+                    style: const TextStyle(color: BenTokens.danger, fontSize: 10, fontWeight: FontWeight.w700),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _submit,
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: BenTokens.night,
+                            ),
+                          )
+                        : const Icon(Icons.send_rounded, size: 15),
+                    label: const Text(
+                      'Değişiklikleri incelemeye gönder',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BenTokens.cyan,
+                      foregroundColor: BenTokens.night,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

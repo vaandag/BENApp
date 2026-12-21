@@ -111,6 +111,149 @@ function ben_world_event_create(PDO $pdo, int $organizerId, array $input): int {
   return (int)$pdo->lastInsertId();
 }
 
+
+/**
+ * Organizer-only update. Any change to a future event returns it to moderation.
+ * RSVP identities are preserved; reminders are recalculated after approval.
+ */
+function ben_world_event_update(PDO $pdo, int $eventId, int $organizerId, array $input): void {
+  if ($eventId <= 0 || $organizerId <= 0) {
+    throw new DomainException('Oturum veya etkinlik bilgisi geçersiz.', 401);
+  }
+
+  $title = trim((string)($input['title'] ?? ''));
+  $description = trim((string)($input['description'] ?? ''));
+  $category = trim((string)($input['category'] ?? 'other'));
+  $locationName = trim((string)($input['location_name'] ?? ''));
+  ben_trust_moderation_check_text($title, 'world event title');
+  ben_trust_moderation_check_text($description, 'world event description');
+  ben_trust_moderation_check_text($locationName, 'world event location');
+
+  if (ben_world_event_length($title) < 3 || ben_world_event_length($title) > 90) {
+    throw new DomainException('Etkinlik adı 3-90 karakter arasında olmalı.', 422);
+  }
+  if (ben_world_event_length($description) > 2000) {
+    throw new DomainException('Etkinlik açıklaması en fazla 2000 karakter olmalı.', 422);
+  }
+  if (!in_array($category, ben_world_event_categories(), true)) {
+    throw new DomainException('Etkinlik kategorisi geçersiz.', 422);
+  }
+  if (ben_world_event_length($locationName) < 2 || ben_world_event_length($locationName) > 160) {
+    throw new DomainException('Etkinlik konumu 2-160 karakter arasında olmalı.', 422);
+  }
+
+  [$latitude, $longitude] = ben_world_event_coordinates(
+    $input['latitude'] ?? null,
+    $input['longitude'] ?? null
+  );
+  $startsAt = ben_world_event_datetime($input['starts_at'] ?? null, 'Başlangıç');
+  $endsAt = ben_world_event_datetime($input['ends_at'] ?? null, 'Bitiş');
+  $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+  $start = new DateTimeImmutable($startsAt, new DateTimeZone('UTC'));
+  $end = new DateTimeImmutable($endsAt, new DateTimeZone('UTC'));
+  if ($start <= $now || $start > $now->modify('+365 days') ||
+      $end <= $start || $end > $start->modify('+7 days')) {
+    throw new DomainException('Etkinlik 365 gün içinde başlamalı ve en fazla 7 gün sürmeli.', 422);
+  }
+
+  $capacity = null;
+  if (isset($input['capacity']) && $input['capacity'] !== '') {
+    $parsedCapacity = filter_var($input['capacity'], FILTER_VALIDATE_INT);
+    if ($parsedCapacity === false || $parsedCapacity < 2 || $parsedCapacity > 100000) {
+      throw new DomainException('Etkinlik katılımcı sınırı 2-100000 arasında olmalı.', 422);
+    }
+    $capacity = $parsedCapacity;
+  }
+
+  $pdo->beginTransaction();
+  try {
+    $eventQuery = $pdo->prepare(
+      'SELECT organizer_id,status,starts_at FROM world_events WHERE id=?'
+    );
+    $eventQuery->execute([$eventId]);
+    $event = $eventQuery->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($event)) throw new DomainException('Etkinlik bulunamadı.', 404);
+    if ((int)$event['organizer_id'] !== $organizerId) {
+      throw new DomainException('Yalnızca etkinliği düzenleyen kişi değişiklik yapabilir.', 403);
+    }
+    if (!in_array($event['status'], ['pending','active'], true)) {
+      throw new DomainException('İncelemesi sonuçlanmış veya kapatılmış etkinlik düzenlenemez.', 409);
+    }
+    if (new DateTimeImmutable((string)$event['starts_at'], new DateTimeZone('UTC')) <= $now) {
+      throw new DomainException('Başlamış etkinlik artık düzenlenemez.', 409);
+    }
+
+    if ($capacity !== null) {
+      $attendeeCount = $pdo->prepare(
+        "SELECT COUNT(*) FROM world_event_attendees
+         WHERE event_id=? AND status='going'"
+      );
+      $attendeeCount->execute([$eventId]);
+      if ($capacity < (int)$attendeeCount->fetchColumn()) {
+        throw new DomainException('Katılımcı sınırı mevcut katılımcı sayısından düşük olamaz.', 409);
+      }
+    }
+
+    $update = $pdo->prepare(
+      "UPDATE world_events
+       SET title=?,description=?,category=?,location_name=?,latitude=?,longitude=?,
+           starts_at=?,ends_at=?,capacity=?,status='pending',
+           moderation_note='Organizatör güncellemesi yeniden inceleme bekliyor.',
+           reviewed_by=NULL,reviewed_at=NULL,updated_at=CURRENT_TIMESTAMP
+       WHERE id=? AND organizer_id=? AND status IN ('pending','active')"
+    );
+    $update->execute([
+      $title,$description,$category,$locationName,$latitude,$longitude,
+      $startsAt,$endsAt,$capacity,$eventId,$organizerId,
+    ]);
+    if ($update->rowCount() !== 1) {
+      throw new DomainException('Etkinlik aynı anda değiştirildi; yeniden yükleyip dene.', 409);
+    }
+
+    // Delete delivered and undelivered windows so the revised schedule can
+    // receive fresh 24-hour and 1-hour reminders after moderator approval.
+    $pdo->prepare('DELETE FROM world_event_reminders WHERE event_id=?')->execute([$eventId]);
+
+    $recipients = $pdo->prepare(
+      "SELECT recipients.user_id
+       FROM (
+         SELECT organizer_id AS user_id FROM world_events WHERE id=?
+         UNION
+         SELECT user_id FROM world_event_attendees
+         WHERE event_id=? AND status IN ('going','interested')
+       ) recipients
+       JOIN world_events e ON e.id=?
+       WHERE NOT EXISTS(
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=recipients.user_id AND b.blocked_id=e.organizer_id)
+            OR (b.blocker_id=e.organizer_id AND b.blocked_id=recipients.user_id)
+       )"
+    );
+    $recipients->execute([$eventId,$eventId,$eventId]);
+    $notify = $pdo->prepare(
+      'INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
+       VALUES(?,?,?,?,?,?)'
+    );
+    foreach ($recipients->fetchAll(PDO::FETCH_COLUMN) as $recipientId) {
+      $notify->execute([
+        (int)$recipientId,
+        'world_event_status',
+        (int)$recipientId === $organizerId
+          ? 'Etkinlik güncellemen yeniden incelemeye alındı; onaylanana kadar haritada görünmeyecek.'
+          : 'Katıldığın etkinlik güncellendi ve yeniden incelemeye alındı. Yeni bilgiler onay sonrası yayınlanacak.',
+        'world_event',
+        $eventId,
+        $organizerId,
+      ]);
+    }
+
+    $pdo->commit();
+  } catch (Throwable $error) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    throw $error;
+  }
+}
+
 /**
  * Viewport-bounded public map projection. west > east is the antimeridian case.
  *
@@ -810,6 +953,20 @@ function ben_dispatch_world_event_routes(PDO $pdo, string $path, string $method,
       $status = (int)$error->getCode();
       $status = $status >= 400 && $status <= 599 ? $status : 404;
       ben_error($error->getMessage(),$status,'WORLD_EVENT_NOT_FOUND');
+    }
+  }
+
+
+  if (preg_match('#^world/events/([1-9][0-9]*)/edit$#',$path,$match) && $method === 'POST') {
+    $userId = ben_require_user_id($pdo);
+    ben_enforce_rate_limit($pdo, 'world-event-edit:' . $userId, 20, 3600);
+    try {
+      ben_world_event_update($pdo,(int)$match[1],$userId,$input);
+      ben_ok(['updated'=>true,'status'=>'pending']);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 422;
+      ben_error($error->getMessage(),$status,'WORLD_EVENT_EDIT_FAILED');
     }
   }
 

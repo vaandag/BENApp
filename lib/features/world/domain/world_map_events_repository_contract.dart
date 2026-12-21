@@ -25,6 +25,19 @@ abstract interface class WorldMapEventsRepositoryContract {
     int? capacity,
   });
 
+  Future<void> editWorldEvent({
+    required int eventId,
+    required String title,
+    required String description,
+    required String category,
+    required String locationName,
+    required double latitude,
+    required double longitude,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    int? capacity,
+  });
+
   Future<String> updateWorldEventRsvp({
     required int eventId,
     required String status,

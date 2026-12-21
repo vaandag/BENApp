@@ -287,6 +287,93 @@ expect_world_event(
   'The administrator event review response omitted real attendance aggregates.'
 );
 
+
+// A change to an active event returns it to moderation, clears old reminders
+// and preserves existing attendee records.
+$editableId = ben_world_event_create($pdo,$organizer,[
+  'title'=>'Düzenlenebilir şehir buluşması','category'=>'meetup',
+  'location_name'=>'Kadıköy','latitude'=>40.99,'longitude'=>29.03,
+  'starts_at'=>$startsAt,'ends_at'=>$endsAt,'capacity'=>8,
+]);
+ben_world_admin_set_event_status($pdo,$editableId,$reviewer,'active');
+ben_world_event_rsvp($pdo,$editableId,$attendeeThree,'going');
+$oldReminderCount = $pdo->prepare(
+  'SELECT COUNT(*) FROM world_event_reminders WHERE event_id=?'
+);
+$oldReminderCount->execute([$editableId]);
+expect_world_event(
+  (int)$oldReminderCount->fetchColumn() === 4,
+  'The edit fixture did not schedule the expected organizer and attendee reminders.'
+);
+expect_world_event_error(
+  fn() => ben_world_event_update($pdo,$editableId,$attendeeOne,[
+    'title'=>'Yetkisiz düzenleme','category'=>'meetup','location_name'=>'Kadıköy',
+    'latitude'=>40.99,'longitude'=>29.03,'starts_at'=>$startsAt,'ends_at'=>$endsAt,
+  ]),
+  403,
+  'A non-organizer was allowed to edit a public event.'
+);
+$revisedStartsAt = gmdate('Y-m-d\TH:i:s\Z',time()+259200);
+$revisedEndsAt = gmdate('Y-m-d\TH:i:s\Z',time()+262800);
+ben_world_event_update($pdo,$editableId,$organizer,[
+  'title'=>'Güncellenmiş şehir buluşması',
+  'description'=>'Güncellenen etkinlik açıklaması.',
+  'category'=>'community',
+  'location_name'=>'Kadıköy yeni buluşma noktası',
+  'latitude'=>40.991,
+  'longitude'=>29.031,
+  'starts_at'=>$revisedStartsAt,
+  'ends_at'=>$revisedEndsAt,
+  'capacity'=>8,
+]);
+$revised = $pdo->prepare(
+  'SELECT title,status,moderation_note,latitude,longitude FROM world_events WHERE id=?'
+);
+$revised->execute([$editableId]);
+$revisedEvent = $revised->fetch(PDO::FETCH_ASSOC);
+expect_world_event(
+  $revisedEvent['status'] === 'pending' &&
+  $revisedEvent['title'] === 'Güncellenmiş şehir buluşması' &&
+  $revisedEvent['moderation_note'] !== '' &&
+  (float)$revisedEvent['latitude'] === 40.991,
+  'An organizer edit did not save the revised fields and reset moderation state.'
+);
+$oldReminderCount->execute([$editableId]);
+expect_world_event(
+  (int)$oldReminderCount->fetchColumn() === 0,
+  'An event edit left stale reminder windows behind.'
+);
+expect_world_event(
+  count(ben_world_event_map_list(
+    $pdo,0,['south'=>40.9,'west'=>29.0,'north'=>41.1,'east'=>29.1]
+  )) === 1,
+  'An event returned to pending review remained visible on the public map.'
+);
+expect_world_event(
+  ben_world_event_detail($pdo,$editableId,$attendeeThree)['status'] === 'pending',
+  'An existing attendee could not read the revised event while awaiting review.'
+);
+$revisionNotice = $pdo->prepare(
+  "SELECT COUNT(*) FROM notifications
+   WHERE user_id=? AND type='world_event_status' AND target_type='world_event'
+     AND target_id=?"
+);
+$revisionNotice->execute([$attendeeThree,$editableId]);
+expect_world_event(
+  (int)$revisionNotice->fetchColumn() === 1,
+  'Existing attendees were not notified that an event was revised.'
+);
+ben_world_admin_set_event_status($pdo,$editableId,$reviewer,'active','Revised event approved.');
+$oldReminderCount->execute([$editableId]);
+expect_world_event(
+  (int)$oldReminderCount->fetchColumn() === 4,
+  'Reapproval did not schedule fresh reminder windows for organizer and attendee.'
+);
+expect_world_event(
+  ben_world_event_detail($pdo,$editableId,$attendeeThree)['status'] === 'active',
+  'The revised event did not return to active after moderation approval.'
+);
+
 // Category and viewport filters remain server-side and bounded.
 expect_world_event(
   count(ben_world_event_map_list($pdo,0,[
@@ -338,6 +425,32 @@ expect_world_event_error(
   403,
   'A blocked attendee retained access to event chat.'
 );
+
+
+$GLOBALS['world_event_test_user'] = $organizer;
+try {
+  ben_dispatch_world_routes($pdo,'world/events/'.$editableId.'/edit','POST',[],[
+    'title'=>'Rota ile düzenlenen buluşma',
+    'description'=>'API edit route test.',
+    'category'=>'community',
+    'location_name'=>'Kadıköy yeni buluşma noktası',
+    'latitude'=>40.991,
+    'longitude'=>29.031,
+    'starts_at'=>$revisedStartsAt,
+    'ends_at'=>$revisedEndsAt,
+    'capacity'=>8,
+    'status'=>'active',
+  ]);
+  throw new RuntimeException('World event edit route returned without a response.');
+} catch (WorldEventRouteResponse $response) {
+  expect_world_event(
+    $response->status === 200 &&
+    ($response->payload['ok'] ?? false) === true &&
+    ($response->payload['status'] ?? '') === 'pending',
+    'World event edit route did not force re-moderation.'
+  );
+}
+$GLOBALS['world_event_test_user'] = 0;
 
 // The organizer may cancel their own event; cancelled events leave public map discovery.
 ben_world_event_cancel($pdo,$proposalId,$organizer,false);

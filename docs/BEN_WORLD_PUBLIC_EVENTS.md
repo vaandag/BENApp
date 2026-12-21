@@ -21,6 +21,8 @@ clan_event_attendees remain unchanged.
 - POST /api/world/events/{id}/rsvp — status is going, interested or cancel.
   Capacity is checked inside a transaction after acquiring SQLite's write
   reservation.
+- POST /api/world/events/{id}/edit — organizer-only update for a future pending
+  or active event. Every edit returns the event to pending moderation.
 - POST /api/world/events/{id}/cancel — organizer or administrator cancellation.
 - GET /api/admin/world-events?status=pending — bounded administrator queue.
 - POST /api/admin/world-events/{id}/status — status is active, rejected or
@@ -114,8 +116,16 @@ and BEN's five primary tabs remain unchanged.
 - Event cancellation clears pending reminders and notifies the organizer and
   attendees. Approval/rejection also creates an organizer status notification.
 
-Still outstanding: native APNs/FCM push transport, event editing, media/cover
-uploads, abuse reporting, moderation workflow QA in staging and physical
-device QA. No production migration or server cron installation is implied by
+- Organizers can edit their own pending or active future events. Any update
+  resets reviewer metadata and returns the event to pending, removing the map
+  pin and closing event chat until approval. Existing RSVP identities are kept;
+  stale reminder rows are cleared and fresh reminders are scheduled after
+  reapproval. Existing attendees receive an in-app status notification.
+- The edit form retains the original map pin coordinates; changing the event's
+  physical location still requires a new place selection flow and is not
+  exposed as free-form coordinate entry.
+
+Still outstanding: native APNs/FCM push transport, event cover/media uploads,
+abuse reporting, moderation workflow QA in staging and physical device QA. No production migration or server cron installation is implied by
 these source changes.
 

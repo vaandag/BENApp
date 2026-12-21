@@ -320,6 +320,75 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldPlaceSea
     return id;
   }
 
+
+  @override
+  Future<void> editWorldEvent({
+    required int eventId,
+    required String title,
+    required String description,
+    required String category,
+    required String locationName,
+    required double latitude,
+    required double longitude,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    int? capacity,
+  }) async {
+    const categories = {
+      'concert',
+      'festival',
+      'meetup',
+      'exhibition',
+      'sports',
+      'walking',
+      'workshop',
+      'community',
+      'other',
+    };
+    final cleanTitle = title.trim();
+    final cleanDescription = description.trim();
+    final cleanLocation = locationName.trim();
+    final now = DateTime.now().toUtc();
+    final start = startsAt.toUtc();
+    final end = endsAt.toUtc();
+    if (eventId <= 0 ||
+        cleanTitle.runes.length < 3 ||
+        cleanTitle.runes.length > 90 ||
+        cleanDescription.runes.length > 2000 ||
+        !categories.contains(category.trim()) ||
+        cleanLocation.runes.length < 2 ||
+        cleanLocation.runes.length > 160 ||
+        !latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180 ||
+        !start.isAfter(now) ||
+        start.isAfter(now.add(const Duration(days: 365))) ||
+        !end.isAfter(start) ||
+        end.difference(start) > const Duration(days: 7) ||
+        (capacity != null && (capacity < 2 || capacity > 100000))) {
+      throw ArgumentError('BEN World etkinlik değişiklikleri geçersiz.');
+    }
+    final result = _asMap(
+      await _api.post('world/events/$eventId/edit', body: {
+        'title': cleanTitle,
+        'description': cleanDescription,
+        'category': category.trim(),
+        'location_name': cleanLocation,
+        'latitude': latitude,
+        'longitude': longitude,
+        'starts_at': start.toIso8601String(),
+        'ends_at': end.toIso8601String(),
+        'capacity': capacity,
+      }),
+    );
+    if (result['updated'] != true || result['status'] != 'pending') {
+      throw const FormatException('Etkinlik değişikliği yeniden incelemeye alınamadı.');
+    }
+  }
+
   @override
   Future<String> updateWorldEventRsvp({
     required int eventId,

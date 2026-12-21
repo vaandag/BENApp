@@ -345,6 +345,49 @@ void main() {
     }
   });
 
+
+  test('World Event edit returns the event to moderation with its full payload', () async {
+    final start = DateTime.now().toUtc().add(const Duration(days: 3));
+    final end = start.add(const Duration(hours: 4));
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/world/events/52/edit');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['title'], 'Updated World event');
+      expect(body['description'], 'Revised description');
+      expect(body['category'], 'festival');
+      expect(body['location_name'], 'Moda sahili');
+      expect(body['latitude'], 40.9841);
+      expect(body['longitude'], 29.0252);
+      expect(body['capacity'], 40);
+      expect(body.containsKey('status'), isFalse);
+      expect(DateTime.parse(body['starts_at'] as String).toUtc(), start);
+      expect(DateTime.parse(body['ends_at'] as String).toUtc(), end);
+      return http.Response(
+        jsonEncode({'ok': true, 'updated': true, 'status': 'pending'}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      await ApiWorldRepository(api).editWorldEvent(
+        eventId: 52,
+        title: ' Updated World event ',
+        description: 'Revised description',
+        category: 'festival',
+        locationName: 'Moda sahili',
+        latitude: 40.9841,
+        longitude: 29.0252,
+        startsAt: start,
+        endsAt: end,
+        capacity: 40,
+      );
+    } finally {
+      await api.close();
+    }
+  });
+
   test('World Event details, RSVP and cancellation use independent endpoints', () async {
     var call = 0;
     final client = MockClient((request) async {
