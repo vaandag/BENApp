@@ -16,6 +16,10 @@ function ben_require_user_id(PDO $pdo): int {
   return 42;
 }
 
+function ben_optional_user_id(PDO $pdo): int {
+  return 0;
+}
+
 function ben_is_admin_user(int $userId): bool {
   return $userId === 42 && $GLOBALS['ben_world_test_admin'] === true;
 }
@@ -120,6 +124,79 @@ if ($status->status !== 200 || ($status->payload['updated'] ?? false) !== true) 
   throw new RuntimeException('POST admin/map-ads/{id}/status did not update the campaign.');
 }
 
+$featuredInput = [
+  'title' => 'BEN Featured Place',
+  'kind' => 'featured_place',
+  'category' => 'Kültür',
+  'address' => 'Beyoğlu, İstanbul, Türkiye',
+  'description' => 'Admin-managed map point.',
+  'lat' => 41.0256,
+  'lng' => 28.9741,
+  'image_url' => '',
+  'action_label' => '',
+  'action_url' => '',
+  'starts_at' => gmdate('c', time() - 60),
+  'ends_at' => gmdate('c', time() + 86400),
+];
+
+$featuredCreated = capture_world_route(
+  fn() => ben_dispatch_world_routes(
+    $pdo,
+    'admin/map/featured-places',
+    'POST',
+    [],
+    $featuredInput
+  )
+);
+$featuredId = (int)($featuredCreated->payload['id'] ?? 0);
+if ($featuredCreated->status !== 200 || $featuredId <= 0 ||
+    ($featuredCreated->payload['status'] ?? null) !== 'draft') {
+  throw new RuntimeException('POST admin/map/featured-places did not create a draft.');
+}
+
+$featuredListed = capture_world_route(
+  fn() => ben_dispatch_world_routes(
+    $pdo,
+    'admin/map/featured-places',
+    'GET',
+    ['limit' => '100']
+  )
+);
+$featuredItems = $featuredListed->payload['items'] ?? [];
+if ($featuredListed->status !== 200 || count($featuredItems) !== 1 ||
+    (int)($featuredItems[0]['id'] ?? 0) !== $featuredId) {
+  throw new RuntimeException('GET admin/map/featured-places did not return the draft.');
+}
+
+$featuredStatus = capture_world_route(
+  fn() => ben_dispatch_world_routes(
+    $pdo,
+    'admin/map/featured-places/' . $featuredId . '/status',
+    'POST',
+    [],
+    ['status' => 'active']
+  )
+);
+if ($featuredStatus->status !== 200 ||
+    ($featuredStatus->payload['updated'] ?? false) !== true) {
+  throw new RuntimeException('Featured place status route did not activate the point.');
+}
+
+$publicFeatured = capture_world_route(
+  fn() => ben_dispatch_world_routes(
+    $pdo,
+    'map/featured-places',
+    'GET',
+    ['south' => 40.9, 'west' => 28.8, 'north' => 41.2, 'east' => 29.1]
+  )
+);
+$publicFeaturedItems = $publicFeatured->payload['items'] ?? [];
+if ($publicFeatured->status !== 200 ||
+    count($publicFeaturedItems) !== 1 ||
+    ($publicFeaturedItems[0]['title'] ?? '') !== 'BEN Featured Place') {
+  throw new RuntimeException('Public map/featured-places did not return its active point.');
+}
+
 $GLOBALS['ben_world_test_admin'] = false;
 $forbidden = capture_world_route(
   fn() => ben_dispatch_world_routes(
@@ -134,4 +211,17 @@ if ($forbidden->status !== 403 ||
   throw new RuntimeException('Non-admin account accessed admin/map-ads.');
 }
 
-echo "BEN World admin map-ad GET, POST, status and authorization routes are wired.\n";
+$featuredForbidden = capture_world_route(
+  fn() => ben_dispatch_world_routes(
+    $pdo,
+    'admin/map/featured-places',
+    'GET',
+    ['limit' => '100']
+  )
+);
+if ($featuredForbidden->status !== 403 ||
+    ($featuredForbidden->payload['code'] ?? '') !== 'ADMIN_REQUIRED') {
+  throw new RuntimeException('Non-admin account accessed admin featured places.');
+}
+
+echo "BEN World admin map-ad and featured-place routes enforce admin access and public viewport rules.\n";
