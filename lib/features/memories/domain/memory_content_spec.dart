@@ -2,8 +2,8 @@ import '../../../models/memory.dart';
 
 /// Product rules and copy for each first-class BEN content type.
 ///
-/// Shared publication metadata (privacy, Story/permanent lifetime, tags and
-/// optional coordinates) stays on Memory. This descriptor owns only the
+/// Every shared World publication requires a current location; the private
+/// journal is exempted by its composer. This descriptor owns per-type content requirements. This descriptor owns only the
 /// behavior that differs by content type.
 final class MemoryContentSpec {
   const MemoryContentSpec({
