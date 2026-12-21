@@ -2061,8 +2061,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       unawaited(_refreshVisibleDiscoveries());
       if (!widget.profilePreview) {
-        unawaited(_refreshClanEventPositions());
-        unawaited(_refreshMapFeaturedPlaces());
+        _scheduleExternalMapLayerRefresh();
       }
 
       if (!buildingsReady && mounted) {
