@@ -115,12 +115,42 @@ if ($path === 'uploads/avatar' && $method === 'POST') {
       ben_error($error->getMessage(), $status, 'MEDIA_MODERATION_UNAVAILABLE');
     }
     if (($moderation['decision'] ?? '') !== 'allow') {
+      if (($moderation['decision'] ?? '') === 'review') {
+        $quarantineDirectory = dirname($dir) . '/media_quarantine';
+        if (!is_dir($quarantineDirectory) &&
+            !mkdir($quarantineDirectory, 0700, true) &&
+            !is_dir($quarantineDirectory)) {
+          ben_error('Şüpheli medya güvenli inceleme alanına alınamadı.', 503, 'MEDIA_QUARANTINE_UNAVAILABLE');
+        }
+        $quarantineTarget = $quarantineDirectory . '/' . $name;
+        if (is_file($quarantineTarget)) {
+          $quarantineHash = hash_file('sha256', $quarantineTarget);
+          if (!is_string($quarantineHash) || !hash_equals($incomingHash, $quarantineHash)) {
+            ben_error('Bu medya inceleme anahtarı başka bir dosyayla kullanılmış.', 409, 'UPLOAD_ID_CONFLICT');
+          }
+          @unlink($tmp);
+        } elseif (!move_uploaded_file($tmp, $quarantineTarget)) {
+          ben_error('Şüpheli medya güvenli inceleme alanına taşınamadı.', 503, 'MEDIA_QUARANTINE_FAILED');
+        }
+        try {
+          ben_trust_media_asset_record($pdo, $uid, $name, $incomingHash, $mime, $moderation);
+        } catch (Throwable $error) {
+          @unlink($quarantineTarget);
+          throw $error;
+        }
+        ben_error(
+          'Medya otomatik olarak net doğrulanamadı. Yayınlanmadan yönetici incelemesine alındı.',
+          422,
+          'MEDIA_REVIEW_REQUIRED'
+        );
+      }
+
       ben_trust_media_asset_record($pdo, $uid, $name, $incomingHash, $mime, $moderation);
-      $code = ($moderation['decision'] ?? '') === 'review' ? 'MEDIA_REVIEW_REQUIRED' : 'MEDIA_CONTENT_REJECTED';
-      $message = $code === 'MEDIA_REVIEW_REQUIRED'
-        ? 'Medya otomatik olarak net doğrulanamadı. Şimdilik paylaşım kabul edilmedi.'
-        : 'Bu fotoğraf veya video BEN topluluk kurallarına uygun görünmüyor.';
-      ben_error($message, 422, $code);
+      ben_error(
+        'Bu fotoğraf veya video BEN topluluk kurallarına uygun görünmüyor.',
+        422,
+        'MEDIA_CONTENT_REJECTED'
+      );
     }
 
     if(!move_uploaded_file($tmp,$target)){http_response_code(500);echo json_encode(['ok'=>false,'message'=>'Medya kaydedilemedi.']);exit;}
