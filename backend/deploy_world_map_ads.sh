@@ -77,7 +77,6 @@ required_server_paths=(
   "core/schema.php"
   "modules/world/routes.php"
   "modules/world/region_service.php"
-  "modules/world/featured_places.php"
   "modules/world/migrations.php"
 )
 
@@ -213,9 +212,9 @@ echo "The live database, public uploads and private media directory will not be 
 
 if [[ "$MODE" == "--dry-run" ]]; then
   echo
-  echo "DRY RUN ONLY — the route patch and map-ad migration were not installed."
+  echo "DRY RUN ONLY — the route patch and World map migrations were not installed."
   echo "HTTP probes can still invoke the live API's existing startup logic."
-  echo "Re-run with --apply to back up the target files and install the route patch."
+  echo "Re-run with --apply to back up the target files and install both World map layers."
   exit 0
 fi
 
@@ -253,7 +252,7 @@ restore_code() {
   if ! systemctl reload "$FPM_SERVICE"; then
     echo "WARNING: PHP-FPM reload failed after code rollback; cached opcodes may remain active." >&2
   fi
-  echo "Code rollback finished. The additive map-ad database migration, if applied, is retained."
+  echo "Code rollback finished. The additive World map database migrations, if applied, are retained."
 }
 
 echo "Installing the World map-ad route patch..."
@@ -268,7 +267,7 @@ if ! systemctl reload "$FPM_SERVICE"; then
   exit 6
 fi
 
-echo "Applying only the 021_world_map_ads migration..."
+echo "Applying the additive 021_world_map_ads and 022_world_featured_places migrations..."
 if ! php -r '
 require $argv[1] . "/modules/world/migrations.php";
 $plan = ben_world_schema_migrations();
