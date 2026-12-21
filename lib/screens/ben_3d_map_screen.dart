@@ -1561,8 +1561,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         value: tile,
                         anchorX: tile.center.dx,
                         anchorY: tile.center.dy,
-                        width: tile.isCluster ? tile.clusterDiameter : 92,
-                        height: tile.isCluster ? tile.clusterDiameter : 118,
+                        width: tile.isCluster ? tile.clusterDiameter : WorldMapOverlayGeometry.memoryPinWidth,
+                        height: tile.isCluster ? tile.clusterDiameter : WorldMapOverlayGeometry.memoryPinHeight,
                         priority: 100,
                         anchor: tile.isCluster
                             ? WorldMapOverlayAnchor.center
@@ -1583,8 +1583,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       value: place,
                       anchorX: place.center.dx,
                       anchorY: place.center.dy,
-                      width: 78,
-                      height: 90,
+                      width: WorldMapOverlayGeometry.featuredPlacePinWidth,
+                      height: WorldMapOverlayGeometry.featuredPlacePinHeight,
                       priority: 84,
                       anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 138,
@@ -1602,8 +1602,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       value: ad,
                       anchorX: ad.center.dx,
                       anchorY: ad.center.dy,
-                      width: 64,
-                      height: 76,
+                      width: WorldMapOverlayGeometry.sponsoredPinWidth,
+                      height: WorldMapOverlayGeometry.sponsoredPinHeight,
                       priority: 90,
                       anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 144,
@@ -1622,8 +1622,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         value: group,
                         anchorX: group.center.dx,
                         anchorY: group.center.dy,
-                        width: 58,
-                        height: 72,
+                        width: WorldMapOverlayGeometry.communityEventPinWidth,
+                        height: WorldMapOverlayGeometry.communityEventPinHeight,
                         priority: 72,
                         anchor: WorldMapOverlayAnchor.bottomCenter,
                         maxDisplacement: 120,
@@ -4730,8 +4730,8 @@ class _ClanEventMapBadge extends StatelessWidget {
           child: GestureDetector(
             onTap: onTap,
             child: SizedBox(
-              width: 58,
-              height: 72,
+              width: WorldMapOverlayGeometry.communityEventPinWidth,
+              height: WorldMapOverlayGeometry.communityEventPinHeight,
               child: Stack(
                 alignment: Alignment.topCenter,
                 children: [
@@ -4796,8 +4796,8 @@ class _ClanEventMapBadge extends StatelessWidget {
                   Positioned(
                     bottom: 0,
                     child: _MapPinTail(
-                      width: 16,
-                      height: 14,
+                      width: WorldMapOverlayGeometry.communityEventTailWidth,
+                      height: WorldMapOverlayGeometry.communityEventTailHeight,
                       accent: BenTokens.cyan,
                       fill: BenTokens.night,
                     ),
@@ -4887,14 +4887,14 @@ class _MapFeaturedPlaceBubble extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             onTap: onTap,
             child: SizedBox(
-              width: 78,
-              height: 90,
+              width: WorldMapOverlayGeometry.featuredPlacePinWidth,
+              height: WorldMapOverlayGeometry.featuredPlacePinHeight,
               child: Stack(
                 alignment: Alignment.topCenter,
                 children: [
                   SizedBox(
-                    width: 78,
-                    height: 76,
+                    width: WorldMapOverlayGeometry.featuredPlacePinWidth,
+                    height: WorldMapOverlayGeometry.featuredPlaceBodyHeight,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -4968,8 +4968,8 @@ class _MapFeaturedPlaceBubble extends StatelessWidget {
                   Positioned(
                     bottom: 0,
                     child: _MapPinTail(
-                      width: 18,
-                      height: 16,
+                      width: WorldMapOverlayGeometry.featuredPlaceTailWidth,
+                      height: WorldMapOverlayGeometry.featuredPlaceTailHeight,
                       accent: accent,
                       fill: const Color(0xF20B171D),
                     ),
@@ -5005,14 +5005,14 @@ class _MapSponsoredBubble extends StatelessWidget {
           child: GestureDetector(
             onTap: onTap,
             child: SizedBox(
-              width: 64,
-              height: 76,
+              width: WorldMapOverlayGeometry.sponsoredPinWidth,
+              height: WorldMapOverlayGeometry.sponsoredPinHeight,
               child: Stack(
                 alignment: Alignment.topCenter,
                 children: [
                   Container(
-                    width: 58,
-                    height: 66,
+                    width: WorldMapOverlayGeometry.sponsoredBodyWidth,
+                    height: WorldMapOverlayGeometry.sponsoredBodyHeight,
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       color: const Color(0xF51A2020),
@@ -5087,8 +5087,8 @@ class _MapSponsoredBubble extends StatelessWidget {
                   Positioned(
                     bottom: 0,
                     child: _MapPinTail(
-                      width: 16,
-                      height: 12,
+                      width: WorldMapOverlayGeometry.sponsoredTailWidth,
+                      height: WorldMapOverlayGeometry.sponsoredTailHeight,
                       accent: const Color(0xFFFFC857),
                       fill: const Color(0xF51A2020),
                     ),
@@ -5302,8 +5302,8 @@ class _WorldMemoryTile extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: SizedBox(
-            width: 92,
-            height: 118,
+            width: WorldMapOverlayGeometry.memoryPinWidth,
+            height: WorldMapOverlayGeometry.memoryPinHeight,
             child: Stack(
               alignment: Alignment.topCenter,
               clipBehavior: Clip.none,
@@ -5315,8 +5315,8 @@ class _WorldMemoryTile extends StatelessWidget {
                     ..rotateX(-.045)
                     ..rotateY(.035),
                   child: Container(
-              width: 92,
-              height: 106,
+              width: WorldMapOverlayGeometry.memoryPinWidth,
+              height: WorldMapOverlayGeometry.memoryCardHeight,
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
@@ -5492,8 +5492,8 @@ class _WorldMemoryTile extends StatelessWidget {
                 Positioned(
                   bottom: 0,
                   child: _MapPinTail(
-                    width: 22,
-                    height: 16,
+                    width: WorldMapOverlayGeometry.memoryTailWidth,
+                    height: WorldMapOverlayGeometry.memoryTailHeight,
                     accent: accent,
                     fill: BenTokens.panel,
                   ),
