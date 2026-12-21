@@ -129,3 +129,17 @@ Still outstanding: native APNs/FCM push transport, event cover/media uploads,
 abuse reporting, moderation workflow QA in staging and physical device QA. No production migration or server cron installation is implied by
 these source changes.
 
+
+## Trust reporting
+
+- Event details expose a report action for users other than the organizer.
+- Incoming event-chat messages expose a report action; a user's own messages
+  do not show the action.
+- Both target types use the existing BEN Trust `content_reports` queue:
+  `world_event` and `world_event_chat_message`. No parallel report store or
+  separate moderation dashboard is introduced.
+- The API verifies that the target exists and rejects self-reports. The admin
+  queue displays the event title/place or reported chat text and author, plus
+  the parent event title for chat-message reports.
+- Moderators resolve or reject these reports through the existing Trust
+  workflow. Reporting does not automatically delete content or suspend users.

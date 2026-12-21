@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/world/domain/world_map_events_repository_contract.dart';
+import '../features/trust/domain/trust_repository_contract.dart';
+import '../services/trust_safety_actions.dart';
 
 /// Compact event-scoped group chat. The API independently verifies that the
 /// viewer is the organizer or has an active "going" RSVP.
@@ -14,12 +16,14 @@ class WorldEventChatSheet extends StatefulWidget {
     required this.eventTitle,
     required this.currentUserId,
     required this.repository,
+    required this.trustRepository,
   });
 
   final int eventId;
   final String eventTitle;
   final int currentUserId;
   final WorldMapEventsRepositoryContract repository;
+  final TrustRepositoryContract trustRepository;
 
   @override
   State<WorldEventChatSheet> createState() => _WorldEventChatSheetState();
@@ -372,11 +376,24 @@ class _WorldEventChatSheetState extends State<WorldEventChatSheet>
     );
   }
 
+
+  Future<void> _reportMessage(Map<String, dynamic> message) async {
+    final messageId = int.tryParse(message['id']?.toString() ?? '') ?? 0;
+    if (messageId <= 0) return;
+    await TrustSafetyActions.report(
+      context,
+      targetType: 'world_event_chat_message',
+      targetId: messageId,
+      repository: widget.trustRepository,
+    );
+  }
+
   Widget _messageBubble(Map<String, dynamic> message) {
     final senderId =
         int.tryParse(message['user_id']?.toString() ?? '') ?? 0;
     final isMine = senderId == widget.currentUserId;
     final username = message['username']?.toString().trim() ?? 'BEN üyesi';
+    final messageId = int.tryParse(message['id']?.toString() ?? '') ?? 0;
     final body = message['body']?.toString() ?? '';
     final time = _timeLabel(message['created_at']);
     return Padding(
@@ -407,13 +424,40 @@ class _WorldEventChatSheetState extends State<WorldEventChatSheet>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!isMine) ...[
-                  Text(
-                    '@$username',
-                    style: const TextStyle(
-                      color: BenTokens.cyan,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '@$username',
+                          style: const TextStyle(
+                            color: BenTokens.cyan,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      if (messageId > 0)
+                        PopupMenuButton<String>(
+                          tooltip: 'Mesaj seçenekleri',
+                          padding: EdgeInsets.zero,
+                          iconSize: 16,
+                          icon: const Icon(
+                            Icons.more_horiz_rounded,
+                            color: BenTokens.muted,
+                          ),
+                          itemBuilder: (context) => const [
+                            PopupMenuItem<String>(
+                              value: 'report',
+                              child: Text('Şikâyet et'),
+                            ),
+                          ],
+                          onSelected: (value) {
+                            if (value == 'report') {
+                              unawaited(_reportMessage(message));
+                            }
+                          },
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                 ],

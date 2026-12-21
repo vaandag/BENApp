@@ -282,6 +282,8 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
       'memory' => 'Anı',
       'comment' => 'Yorum',
       'live' => 'Canlı yayın',
+      'world_event' => 'BEN WORLD etkinliği',
+      'world_event_chat_message' => 'Etkinlik sohbet mesajı',
       _ => 'İçerik',
     };
     return '$label #$id';
@@ -450,6 +452,8 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                                     '${report['target_author_username'] ?? ''}'.trim();
                                 final targetPreview =
                                     '${report['target_preview'] ?? ''}'.trim();
+                                final parentEventTitle =
+                                    '${report['target_event_title'] ?? ''}'.trim();
                                 return Card(
                                   margin: const EdgeInsets.only(bottom: 10),
                                   child: Padding(
@@ -474,6 +478,8 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                                         Text('Bildiren: @$reporter'),
                                         if (targetAuthor.isNotEmpty)
                                           Text('İçerik sahibi: @$targetAuthor'),
+                                        if (parentEventTitle.isNotEmpty)
+                                          Text('Bağlı etkinlik: $parentEventTitle'),
                                         Text('Neden: $reason'),
                                         if (targetPreview.isNotEmpty) ...[
                                           const SizedBox(height: 9),

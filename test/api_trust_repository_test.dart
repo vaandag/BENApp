@@ -104,7 +104,37 @@ void main() {
     }
   });
 
-  test('admin moderation lists, resolves and searches reports through Trust', () async {
+
+  test('submitReport accepts BEN World event and event-chat target identifiers', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('{}', 200, headers: {'content-type': 'application/json; charset=utf-8'});
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiTrustRepository(api);
+      await repository.submitReport(targetType: 'world_event', targetId: 41, reason: 'harassment');
+      await repository.submitReport(
+        targetType: 'world_event_chat_message',
+        targetId: 82,
+        reason: 'spam',
+        details: 'Problemli mesaj',
+      );
+      expect(requests, hasLength(2));
+      expect(jsonDecode(requests[0].body), {
+        'target_type': 'world_event','target_id': 41,'reason': 'harassment','details': '',
+      });
+      expect(jsonDecode(requests[1].body), {
+        'target_type': 'world_event_chat_message','target_id': 82,
+        'reason': 'spam','details': 'Problemli mesaj',
+      });
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('admin moderation lists, resolves and searches reports through Trust', async () {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
       requests.add(request);

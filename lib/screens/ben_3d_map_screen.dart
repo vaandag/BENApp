@@ -37,6 +37,7 @@ import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
+import '../services/trust_safety_actions.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'clan_hub_screen.dart';
 import 'world_event_chat_screen.dart';
@@ -3597,6 +3598,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       builder: (sheetContext) => _WorldEventDetailSheet(
         event: event,
         repository: repository,
+        trustRepository: widget.trustRepository,
         onEdited: () {
           _worldEventQueryAt = null;
           unawaited(_refreshMapViewportSnapshot());
@@ -7444,12 +7446,14 @@ class _WorldEventDetailSheet extends StatefulWidget {
   const _WorldEventDetailSheet({
     required this.event,
     required this.repository,
+    required this.trustRepository,
     required this.onExploreMemories,
     required this.onEdited,
   });
 
   final Map<String, dynamic> event;
   final WorldMapEventsRepositoryContract repository;
+  final TrustRepositoryContract trustRepository;
   final VoidCallback onEdited;
   final void Function(double latitude, double longitude, String placeName)
       onExploreMemories;
@@ -7513,6 +7517,19 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
   }
 
 
+
+  Future<void> _reportEvent() async {
+    final rawId = widget.event['event_id'] ?? widget.event['id'];
+    final eventId = int.tryParse(rawId?.toString() ?? '') ?? 0;
+    if (eventId <= 0) return;
+    await TrustSafetyActions.report(
+      context,
+      targetType: 'world_event',
+      targetId: eventId,
+      repository: widget.trustRepository,
+    );
+  }
+
   Future<void> _openEdit() async {
     final rawId = widget.event['event_id'] ?? widget.event['id'];
     final eventId = int.tryParse(rawId?.toString() ?? '') ?? 0;
@@ -7548,6 +7565,7 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
         eventTitle: widget.event['title']?.toString() ?? 'BEN World etkinliği',
         currentUserId: userId,
         repository: widget.repository,
+        trustRepository: widget.trustRepository,
       ),
     );
   }
@@ -7736,6 +7754,22 @@ class _WorldEventDetailSheetState extends State<_WorldEventDetailSheet> {
                 ),
               ],
 
+
+              if (!isOrganizer && currentUserId > 0) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: _reportEvent,
+                    icon: const Icon(Icons.flag_outlined, size: 15),
+                    label: const Text(
+                      'Etkinliği şikâyet et',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+                    ),
+                    style: TextButton.styleFrom(foregroundColor: BenTokens.muted),
+                  ),
+                ),
+              ],
               if (isOrganizer &&
                   (event['status'] == 'pending' || event['status'] == 'active') &&
                   startsAt != null &&
