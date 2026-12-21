@@ -43,6 +43,10 @@ void main() {
       );
       expect(
         spec.validate(body: 'Bugün güzel bir gündü.', hasMedia: false, hasLocation: false),
+        'Konum alınamadı. Konum hizmetini açıp tekrar dene.',
+      );
+      expect(
+        spec.validate(body: 'Bugün güzel bir gündü.', hasMedia: false, hasLocation: true),
         isNull,
       );
     });
@@ -60,22 +64,28 @@ void main() {
       );
     });
 
-    test('keeps location optional for photo, video, music and text', () {
-      for (final type in [
-        MemoryType.photo,
-        MemoryType.video,
-        MemoryType.music,
-        MemoryType.text,
-      ]) {
+    test('requires a real current location for every shared content type', () {
+      for (final type in MemoryType.values) {
+        final spec = MemoryContentSpec.forType(type);
+        expect(spec.requiresLocation, isTrue);
         expect(
-          MemoryContentSpec.forType(type).supportsOptionalLocation,
-          isTrue,
+          spec.validate(
+            body: type == MemoryType.text ? 'Bir anı.' : '',
+            hasMedia: spec.requiresMedia,
+            hasLocation: false,
+          ),
+          'Konum alınamadı. Konum hizmetini açıp tekrar dene.',
         );
+        expect(
+          spec.validate(
+            body: type == MemoryType.text ? 'Bir anı.' : '',
+            hasMedia: spec.requiresMedia,
+            hasLocation: true,
+          ),
+          isNull,
+        );
+        expect(spec.supportsOptionalLocation, isFalse);
       }
-      expect(
-        MemoryContentSpec.forType(MemoryType.location).supportsOptionalLocation,
-        isFalse,
-      );
     });
   });
 }
