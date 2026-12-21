@@ -1089,9 +1089,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     if (widget.profilePreview != oldWidget.profilePreview) {
       _clanEventRefreshTimer?.cancel();
+      _externalOverlayProjectionTimer?.cancel();
+      _externalOverlayProjectionTimer = null;
+      _externalOverlayProjectionRequest++;
       _clanEventRequestId++;
       _clanEventQuerySignature = '';
       _clanEventGroups = const <_ClanEventMapGroup>[];
+      _mapAdPositions = const <_MapAdPosition>[];
       _viewportQueryRequest++;
       _densityRequestId++;
       _discoveryRequestId++;
@@ -1805,6 +1809,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         !_styleReady ||
         _zoom < 3 ||
         !mounted) {
+      _mapAdsRequestId++;
+      _externalOverlayProjectionRequest++;
       if (_mapAdPositions.isNotEmpty && mounted) {
         setState(() => _mapAdPositions = const <_MapAdPosition>[]);
       }
@@ -1913,6 +1919,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   Future<void> _refreshClanEventPositions() async {
     if (widget.profilePreview || !_styleReady || _zoom < 6.5 || !mounted) {
       _clanEventRequestId++;
+      _externalOverlayProjectionRequest++;
       _clanEventQuerySignature = '';
       if (_clanEventGroups.isNotEmpty && mounted) {
         setState(() => _clanEventGroups = const <_ClanEventMapGroup>[]);
@@ -2164,27 +2171,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
     }
     return groups;
-  }
-
-  double _clanEventBadgeTop(
-    _ClanEventMapGroup group,
-    double safeTop,
-    double height,
-    double safeBottom,
-  ) {
-    final crowded = _worldTilePositions.any((tile) {
-      final dx = tile.center.dx - group.center.dx;
-      final dy = tile.center.dy - group.center.dy;
-      return dx.abs() < 64 && dy.abs() < 70;
-    }) || _mapAdPositions.any((ad) {
-      final dx = ad.center.dx - group.center.dx;
-      final dy = ad.center.dy - group.center.dy;
-      return dx.abs() < 58 && dy.abs() < 58;
-    });
-    final preferred = group.center.dy - 30 - (crowded ? 64 : 0);
-    return preferred
-        .clamp(safeTop, math.max(safeTop, height - safeBottom - 62))
-        .toDouble();
   }
 
   void _showClanEventGroup(_ClanEventMapGroup group) {
