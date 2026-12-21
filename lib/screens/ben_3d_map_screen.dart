@@ -1397,7 +1397,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         ),
                       ),
                       for (final placement in placements.reversed)
-                        Positioned(
+                        AnimatedPositioned(
+                          key: ValueKey<String>(placement.candidate.key),
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
                           left: placement.centerX - placement.width / 2,
                           top: placement.centerY - placement.height / 2,
                           child: _buildMapOverlayWidget(placement),
