@@ -94,13 +94,15 @@ because the viewport is crowded.
   APNs/FCM push is not part of this source change.
 - During a pan/zoom gesture, the nearby memory projection is limited to 96
   points and refreshed on a 120 ms cadence. Once the camera settles, the final
-  projection can include up to 300 points. A shared permit pool caps all
-  concurrent MapLibre coordinate conversions at 32, even when several map
-  layers refresh together.
-- Camera movement revisions invalidate in-flight API responses, so a slow
-  request from an earlier map position cannot replace newer visible content.
-  Current-camera pin projection remains coalesced while gestures continue; the
-  settled-camera pass restores full detail.
+  projection can include up to 300 points. The gesture timer is stopped at
+  camera idle; the debounced settled-viewport refresh owns the final public-map
+  projection, so idle maps do not continuously repeat native coordinate work.
+  A shared permit pool caps all concurrent MapLibre coordinate conversions at
+  32, even when several map layers refresh together.
+- Camera movement revisions invalidate in-flight API responses and screen-space
+  projections, so results computed against an earlier camera cannot overwrite
+  the current pin positions. Projection passes remain single-flight/coalesced
+  during gestures; the settled-camera pass restores full detail.
 - Place discovery follows a country/region → city → district → neighbourhood → venue zoom hierarchy. Results with meaningful provider bounds are fitted into the usable map area; point-like or degenerate bounds use point navigation and the current visible viewport for discovery.
 - Bounds fitting leaves room for map controls and the discovery shelf, then restores BEN's 3D tilt and bearing. The same navigation path is used by explicit place search and the current-region city overview.
 - The map's layer sheet can independently hide or show memories/density,
