@@ -36,6 +36,10 @@ because the viewport is crowded.
 - Clan community events retain their existing event groups and detail flow. The separate public BEN WORLD Events feed is merged into the same 3D event overlay after source qualification; its visibility does not inherit clan membership rules. The `map/clan-events` feed still covers upcoming events from open clans and private clans only when the viewer is an active member.
 - Map event discovery uses its own partial spatial index over active, geolocated clan events; cancelled or unlocated records are excluded from that viewport index.
 - Density glows remain a low-priority city-scale discovery layer. On the public map they come from privacy-filtered `memories/map-density` aggregates; the personal preview derives density only from the signed-in user's own memories.
+- Density-glow footprints are calculated once from zoom and authorized cell count,
+  bounded to 40–68 screen pixels, and shared by the rendered circle and
+  collision layout. Very dense cells therefore stay readable without
+  covering nearby memory pins; memory pins retain the higher overlay priority.
 - Memory, density, sponsored, curated-place and community-event visuals use one collision layout in the 3D map overlay.
 - On the public map, tapping a memory cluster zooms into its geographic extent so the next detail level can render. A co-located cluster that cannot be separated by zoom opens its gallery; long-press opens the cluster gallery directly. Personal "Ağacım" previews retain tap-to-open and long-press-to-zoom behavior.
 - Community-event clusters use the same screen-spread navigation rule: a spatially spread group zooms into its area on tap, a co-located group opens its event list, and long-press always opens the list. Single events still open their detail sheet directly.
