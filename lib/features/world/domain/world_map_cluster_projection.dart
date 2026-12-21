@@ -9,6 +9,7 @@ final class WorldMapClusterPoint<T> {
     required this.value,
     required this.x,
     required this.y,
+    this.itemCount = 1,
   });
 
   final String key;
@@ -16,6 +17,7 @@ final class WorldMapClusterPoint<T> {
   final T value;
   final double x;
   final double y;
+  final int itemCount;
 }
 
 /// A connected screen-space group. Values and their canonical coordinates are
@@ -115,7 +117,7 @@ final class WorldMapClusterProjection {
 
     final points = input.toList(growable: false);
     for (final point in points) {
-      if (point.key.trim().isEmpty) {
+      if (point.key.trim().isEmpty || point.itemCount < 1) {
         throw ArgumentError('Harita kümesi için kararlı bir anahtar gerekli.');
       }
     }
