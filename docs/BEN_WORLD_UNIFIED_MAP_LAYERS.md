@@ -110,6 +110,13 @@ moderation, scheduling, viewport bounds and status checks.
   accent rather than mimicking a personal memory.
 - Community events retain their turquoise identity.
 - Density fields sit behind point markers.
+- Individual memory, sponsored, curated-place and event pins use bottom-tip
+  anchoring: the visible pointer tip, not the card center, is aligned to the
+  MapLibre-projected latitude/longitude. Cluster badges and density glows remain
+  center-anchored at their aggregate geographic point.
+- Collision placement compares and connects the rendered pin tip to the true
+  coordinate. A displaced pin's leader line terminates at its actual tip, and
+  the tip carries a restrained layer-colored glow for precise visual reading.
 - A displaced marker keeps a thin, low-contrast leader line to its anchor.
 - Map gestures, 3D buildings, camera pitch and the BEN bottom navigation stay
   unchanged.
