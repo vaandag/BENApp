@@ -4,9 +4,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/region_service.php';
 require_once __DIR__ . '/map_ads.php';
 require_once __DIR__ . '/featured_places.php';
+require_once __DIR__ . '/events.php';
 
 /**
- * Dispatch BEN World region, place-search and sponsored map-ad routes.
+ * Dispatch BEN World region, place-search, event and sponsored map routes.
  */
 function ben_dispatch_world_routes(
   PDO $pdo,
@@ -15,6 +16,8 @@ function ben_dispatch_world_routes(
   array $query,
   array $input = []
 ): void {
+  ben_dispatch_world_event_routes($pdo, $path, $method, $input, $query);
+
   if ($path === 'map/ads' && $method === 'GET') {
     $viewerId = ben_optional_user_id($pdo);
     $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));

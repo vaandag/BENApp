@@ -99,3 +99,18 @@ Configure these variables in the PHP hosting environment (never commit them):
 - `BEN_MAIL_FROM` — sender address on a domain verified in Resend, for example `BEN <no-reply@example.com>`.
 
 The API uses Resend's HTTPS email endpoint. Until both variables are configured, the recovery request returns a service-unavailable response rather than pretending an email was sent. Normal login and authenticated password changes remain available.
+
+
+## Public BEN World Events
+
+The independent public event API is separate from clan activities:
+
+- GET /api/world/events?south=...&west=...&north=...&east=... — bounded public map discovery (max 120 items; supports antimeridian bounds).
+- POST /api/world/events — authenticated event proposal; every user submission starts in pending moderation.
+- GET /api/world/events/{id} — approved event detail or the organizer's own pending proposal.
+- POST /api/world/events/{id}/rsvp — going, interested or cancel.
+- POST /api/world/events/{id}/cancel — organizer/admin cancellation.
+- GET /api/admin/world-events?status=pending — administrator review queue.
+- POST /api/admin/world-events/{id}/status — administrator approval, rejection or cancellation.
+
+Migration 032_world_events adds the public event and attendee tables without changing clan_events. Only approved, in-date items are returned by public map discovery.

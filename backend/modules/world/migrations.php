@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * BEN World owns regional identity and sponsored map placements.
+ * BEN World owns regional identity, sponsored placements and public events.
  */
 function ben_world_schema_migrations(): array {
   return [
@@ -21,6 +21,46 @@ function ben_world_schema_migrations(): array {
       1 => "CREATE TABLE IF NOT EXISTS world_featured_places (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('featured_place','public_point','event_zone','editorial')), category TEXT NOT NULL, address TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, image_url TEXT NOT NULL DEFAULT '', action_label TEXT NOT NULL DEFAULT '', action_url TEXT NOT NULL DEFAULT '', starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','active','paused','ended')), created_by INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
       2 => 'CREATE INDEX IF NOT EXISTS idx_world_featured_places_active_bounds ON world_featured_places(status,starts_at,ends_at,lat,lng)',
       3 => 'CREATE INDEX IF NOT EXISTS idx_world_featured_places_created ON world_featured_places(id DESC)',
+    ],
+    '032_world_events' => [
+      1 => "CREATE TABLE IF NOT EXISTS world_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        organizer_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL CHECK(category IN ('concert','festival','meetup','exhibition','sports','walking','workshop','community','other')),
+        location_name TEXT NOT NULL,
+        latitude REAL NOT NULL CHECK(latitude BETWEEN -90 AND 90),
+        longitude REAL NOT NULL CHECK(longitude BETWEEN -180 AND 180),
+        starts_at TEXT NOT NULL,
+        ends_at TEXT NOT NULL,
+        capacity INTEGER CHECK(capacity IS NULL OR capacity BETWEEN 2 AND 100000),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','active','rejected','cancelled')),
+        moderation_note TEXT NOT NULL DEFAULT '',
+        reviewed_by INTEGER,
+        reviewed_at TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CHECK(ends_at > starts_at),
+        FOREIGN KEY(organizer_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY(reviewed_by) REFERENCES users(id) ON DELETE SET NULL
+      )",
+      2 => "CREATE TABLE IF NOT EXISTS world_event_attendees (
+        event_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('going','interested')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(event_id,user_id),
+        FOREIGN KEY(event_id) REFERENCES world_events(id) ON DELETE CASCADE,
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )",
+      3 => "CREATE INDEX IF NOT EXISTS idx_world_events_active_location
+        ON world_events(latitude,longitude,ends_at,starts_at,id)
+        WHERE status='active'",
+      4 => 'CREATE INDEX IF NOT EXISTS idx_world_events_review_queue ON world_events(status,created_at,id)',
+      5 => 'CREATE INDEX IF NOT EXISTS idx_world_events_organizer ON world_events(organizer_id,created_at DESC)',
+      6 => 'CREATE INDEX IF NOT EXISTS idx_world_event_attendees_user ON world_event_attendees(user_id,updated_at DESC)',
     ],
   ];
 }

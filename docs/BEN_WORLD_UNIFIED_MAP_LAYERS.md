@@ -77,8 +77,8 @@ because the viewport is crowded.
   containing only geolocated `entry_format='post'` records. Journal-only rows
   are excluded from the index used by public map queries.
 - The clan-event map viewport uses a separate partial index for active,
-  geolocated events. A future clan-independent World Events layer must use its
-  own typed repository and visibility policy rather than overloading clan events.
+  geolocated events. The public BEN World Events service now has its own backend model,
+  moderation path and active-location index; it does not reuse clan events.
 - During a pan/zoom gesture, the nearby memory projection is limited to 96
   points and refreshed on a 120 ms cadence. Once the camera settles, the final
   projection can include up to 300 points. A shared permit pool caps all

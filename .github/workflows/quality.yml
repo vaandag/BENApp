@@ -122,6 +122,8 @@ jobs:
         run: php backend/tests/map_ads_test.php
       - name: PHP World featured places
         run: php backend/tests/featured_places_test.php
+      - name: PHP Public World Events
+        run: php backend/tests/world_events_test.php
       - name: PHP World map-ad and featured-place route wiring
         run: php backend/tests/world_routes_test.php
       - name: PHP World place search
