@@ -1565,8 +1565,14 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         value: tile,
                         anchorX: tile.center.dx,
                         anchorY: tile.center.dy,
-                        width: (tile.isCluster ? tile.clusterDiameter : WorldMapOverlayGeometry.memoryPinWidth) * pinScale,
-                        height: (tile.isCluster ? tile.clusterDiameter : WorldMapOverlayGeometry.memoryPinHeight) * pinScale,
+                        width: (tile.isCluster
+                                ? tile.clusterDiameter
+                                : WorldMapOverlayGeometry.memoryPinWidth) *
+                            pinScale,
+                        height: (tile.isCluster
+                                ? tile.clusterDiameter
+                                : WorldMapOverlayGeometry.memoryPinHeight) *
+                            pinScale,
                         priority: 100,
                         anchor: tile.isCluster
                             ? WorldMapOverlayAnchor.center
@@ -1587,8 +1593,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       value: place,
                       anchorX: place.center.dx,
                       anchorY: place.center.dy,
-                      width: WorldMapOverlayGeometry.featuredPlacePinWidth * pinScale,
-                      height: WorldMapOverlayGeometry.featuredPlacePinHeight * pinScale,
+                      width:
+                          WorldMapOverlayGeometry.featuredPlacePinWidth * pinScale,
+                      height:
+                          WorldMapOverlayGeometry.featuredPlacePinHeight * pinScale,
                       priority: 84,
                       anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 138,
@@ -1606,8 +1614,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       value: ad,
                       anchorX: ad.center.dx,
                       anchorY: ad.center.dy,
-                      width: WorldMapOverlayGeometry.sponsoredPinWidth * pinScale,
-                      height: WorldMapOverlayGeometry.sponsoredPinHeight * pinScale,
+                      width:
+                          WorldMapOverlayGeometry.sponsoredPinWidth * pinScale,
+                      height:
+                          WorldMapOverlayGeometry.sponsoredPinHeight * pinScale,
                       priority: 90,
                       anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 144,
@@ -1624,13 +1634,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         ),
                       );
                       candidates.add(WorldMapOverlayCandidate<Object>(
-                        key: 'event:$eventIds',
+                        key: eventIds,
                         kind: WorldMapOverlayKind.communityEvent,
                         value: group,
                         anchorX: group.center.dx,
                         anchorY: group.center.dy,
-                        width: WorldMapOverlayGeometry.communityEventPinWidth * pinScale,
-                        height: WorldMapOverlayGeometry.communityEventPinHeight * pinScale,
+                        width:
+                            WorldMapOverlayGeometry.communityEventPinWidth * pinScale,
+                        height:
+                            WorldMapOverlayGeometry.communityEventPinHeight * pinScale,
                         priority: 72,
                         anchor: WorldMapOverlayAnchor.bottomCenter,
                         maxDisplacement: 120,
@@ -1661,8 +1673,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         )),
                     radius: WorldMapPinScalePolicy.clusterRadiusForFootprint(
                       zoomRadius: MapClusterProjection.radiusForZoom(_zoom),
-                      markerWidth: WorldMapOverlayGeometry.memoryPinWidth * pinScale,
-                      markerHeight: WorldMapOverlayGeometry.memoryPinHeight * pinScale,
+                      markerWidth:
+                          WorldMapOverlayGeometry.memoryPinWidth * pinScale,
+                      markerHeight:
+                          WorldMapOverlayGeometry.memoryPinHeight * pinScale,
                       spacing: 9,
                     ),
                   );
