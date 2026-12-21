@@ -149,6 +149,60 @@ void main() {
     }
   });
 
+
+  test('admin media moderation lists and resolves quarantined uploads', () async {
+    final requests = <http.Request>[];
+    final api = ApiClient(
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          expect(request.url.path, '/api/admin/media-moderation');
+          expect(request.url.queryParameters['status'], 'review');
+          return http.Response(
+            jsonEncode([
+              {
+                'filename': 'u_7_pending.webp',
+                'status': 'review',
+                'mime': 'image/webp',
+              }
+            ]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/admin/media-moderation/u_7_pending.webp/resolve');
+        expect(jsonDecode(request.body), {'status': 'approved'});
+        return http.Response(
+          jsonEncode({'ok': true, 'status': 'approved'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'https://api.example.test/api',
+    );
+    await api.setToken('admin-media-token');
+    try {
+      final repository = ApiTrustRepository(api);
+      final rows = await repository.listMediaModeration();
+      expect(rows.single['filename'], 'u_7_pending.webp');
+      final preview = repository.resolveMediaModerationPreview('u_7_pending.webp');
+      expect(
+        preview.uri,
+        Uri.parse('https://api.example.test/api/admin/media-moderation/u_7_pending.webp/preview'),
+      );
+      expect(preview.headers['Authorization'], 'Bearer admin-media-token');
+      await repository.resolveMediaModeration(
+        filename: 'u_7_pending.webp',
+        status: 'approved',
+      );
+      expect(requests, hasLength(2));
+    } finally {
+      await api.setToken(null);
+      await api.close();
+    }
+  });
+
   test('Trust admin methods reject invalid moderation inputs before network', () async {
     var calls = 0;
     final api = ApiClient(
@@ -169,6 +223,21 @@ void main() {
         throwsArgumentError,
       );
       expect(await repository.searchAdminUsers('a'), isEmpty);
+      await expectLater(
+        repository.listMediaModeration(status: 'unknown'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.resolveMediaModeration(
+          filename: '../unsafe.webp',
+          status: 'approved',
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => repository.resolveMediaModerationPreview('../unsafe.webp'),
+        throwsArgumentError,
+      );
       expect(calls, 0);
     } finally {
       await api.close();
