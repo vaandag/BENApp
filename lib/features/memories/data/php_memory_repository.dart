@@ -228,6 +228,8 @@ class PhpMemoryRepository
         if (memory.latitude != null) 'lat': memory.latitude,
         if (memory.longitude != null) 'lng': memory.longitude,
         if (memory.locationAccuracy != null) 'location_accuracy': memory.locationAccuracy,
+        if (memory.locationCapturedAt != null)
+          'location_captured_at': memory.locationCapturedAt!.toUtc().toIso8601String(),
         'tags': memory.tags,
       });
     if (result is Map) return int.tryParse('${result['id']}');
@@ -256,7 +258,12 @@ class PhpMemoryRepository
       entryFormat: row['entry_format']?.toString() ?? 'post',
       postType: row['post_type']?.toString() ?? 'memory',
       expiresAt: DateTime.tryParse(row['expires_at']?.toString() ?? ''),
-      latitude: lat, longitude: lng, locationAccuracy: _number(row['location_accuracy']),
+      latitude: lat,
+      longitude: lng,
+      locationAccuracy: _number(row['location_accuracy']),
+      locationCapturedAt: DateTime.tryParse(
+        row['location_captured_at']?.toString() ?? '',
+      ),
       isFavorite: row['liked'] == true || row['liked'] == 1, isPinned: row['saved'] == true || row['saved'] == 1,
       likesCount: _integer(row['likes_count']),
       commentsCount: _integer(row['comments_count']),
