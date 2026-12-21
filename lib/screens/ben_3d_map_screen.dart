@@ -3865,7 +3865,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     await _clearMemoryAnnotations(controller);
     if (!_isUsableController(controller)) return;
     if (_showMemoryLayer) {
-      await _refreshWorldTilePositions();
+      if (widget.profilePreview) {
+        await _refreshWorldTilePositions();
+      } else {
+        _scheduleMapViewportRefresh();
+      }
     } else if (mounted) {
       setState(() => _worldTilePositions = const <_WorldTilePosition>[]);
     }
