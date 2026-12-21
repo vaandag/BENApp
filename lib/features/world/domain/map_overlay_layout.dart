@@ -119,6 +119,21 @@ abstract final class WorldMapOverlayIdentity {
     }
     return '$normalizedPrefix:${members.join('|')}';
   }
+
+  /// Event IDs are only unique inside their source feed (clan or public World).
+  /// Keep the source in the overlay identity so equal numeric IDs cannot
+  /// collide when the feeds are rendered together.
+  static String stableEventKey(Iterable<(String, String)> eventIds) {
+    final qualifiedIds = eventIds.map((event) {
+      final source = event.$1.trim().toLowerCase();
+      final id = event.$2.trim();
+      if (source.isEmpty || id.isEmpty) {
+        throw ArgumentError('Etkinlik işaretçisi için kaynak ve kimlik gerekli.');
+      }
+      return '$source:$id';
+    }).toList(growable: false);
+    return stableKey('event', qualifiedIds);
+  }
 }
 
 final class WorldMapOverlayCandidate<T> {
