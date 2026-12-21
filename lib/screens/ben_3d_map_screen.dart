@@ -14,6 +14,7 @@ import '../models/memory.dart';
 import '../features/world/domain/world_memory_projection.dart';
 import '../features/world/domain/world_location.dart';
 import '../features/world/domain/map_cluster_projection.dart';
+import '../features/world/domain/map_overlay_layout.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_region_resolver.dart';
@@ -115,6 +116,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   int _clanEventRequestId = 0;
   String _clanEventQuerySignature = '';
   Timer? _clanEventRefreshTimer;
+  Timer? _externalOverlayProjectionTimer;
+  bool _externalOverlayProjectionRunning = false;
+  bool _externalOverlayProjectionPending = false;
+  int _externalOverlayProjectionRequest = 0;
   bool _worldGalleryOpen = false;
   List<Memory> _worldGalleryMemories = const <Memory>[];
   String _worldGalleryTitle = 'BEN WORLD / ANI KEŞFİ';
@@ -1178,6 +1183,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _densityRequestId++;
     _clanEventRequestId++;
     _clanEventRefreshTimer?.cancel();
+    _externalOverlayProjectionTimer?.cancel();
+    _externalOverlayProjectionRequest++;
     _placeSearchController.dispose();
     super.dispose();
   }
@@ -1243,6 +1250,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                     _tilt = position.tilt;
                     _target = position.target;
                     _scheduleWorldTileProjection();
+                    _scheduleExternalOverlayProjection();
                   },
                   onCameraIdle: _onCameraIdle,
                 );
@@ -1269,111 +1277,127 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               ),
             ),
           ),
-          if (_showMemoryLayer)
+          if (_showMemoryLayer ||
+              _mapAdPositions.isNotEmpty ||
+              (!widget.profilePreview && _clanEventGroups.isNotEmpty))
             Positioned.fill(
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
                   final height = constraints.maxHeight;
-                  final safeTop = widget.embedded ? 82.0 : 126.0;
-                  final safeBottom = 154.0;
-                  final visibleDensityPositions =
-                      _densityPositions.where((density) {
-                    return !_worldTilePositions.any((tile) {
-                      final dx = density.center.dx - tile.center.dx;
-                      final dy = density.center.dy - tile.center.dy;
-                      final exclusion = density.diameter / 2 +
-                          (tile.isCluster ? 45.0 : 52.0);
-                      return dx * dx + dy * dy < exclusion * exclusion;
-                    });
-                  });
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (final density in visibleDensityPositions)
-                        if (density.center.dx > -30 &&
-                            density.center.dx < width + 30 &&
-                            density.center.dy > safeTop - 30 &&
-                            density.center.dy < height - safeBottom + 30)
-                          Positioned(
-                            left: (density.center.dx - density.diameter / 2)
-                                .clamp(4.0, math.max(4.0, width - density.diameter))
-                                .toDouble(),
-                            top: (density.center.dy - density.diameter / 2)
-                                .clamp(safeTop, math.max(safeTop, height - safeBottom - density.diameter))
-                                .toDouble(),
-                            child: _MemoryDensityGlow(
-                              count: density.cell.count,
-                              onTap: () => _zoomToDensity(density),
-                            ),
-                          ),
-                      for (final ad in _mapAdPositions)
-                        if (ad.center.dx >= 28 && ad.center.dx <= width - 28 &&
-                            ad.center.dy >= safeTop + 30 && ad.center.dy <= height - safeBottom - 30)
-                          Positioned(
-                            left: ad.center.dx - 27,
-                            top: ad.center.dy - 30,
-                            child: _MapSponsoredBubble(
-                              name: '${ad.data['business_name'] ?? 'İşletme'}',
-                              imageUrl: '${ad.data['image_url'] ?? ''}',
-                              onTap: () => _showMapAdDetails(ad.data),
-                            ),
-                          ),
-                      for (final tile in _worldTilePositions)
-                        if (tile.center.dx >= (tile.isCluster ? 41.0 : 50.0) &&
-                            tile.center.dx <= width - (tile.isCluster ? 41.0 : 50.0) &&
-                            tile.center.dy >= safeTop + (tile.isCluster ? 41.0 : 57.0) &&
-                            tile.center.dy <= height - safeBottom - (tile.isCluster ? 41.0 : 57.0))
-                          Positioned(
-                            left: tile.center.dx -
-                                (tile.isCluster ? 37.0 : 46.0),
-                            top: tile.center.dy -
-                                (tile.isCluster ? 37.0 : 54.0),
-                            child: tile.isCluster
-                                ? _WorldMemoryClusterTile(
-                                    count: tile.memories.length,
-                                    composition: MapClusterComposition.fromStoryFlags(
-                                      tile.memories.map((memory) => memory.isStory),
-                                    ),
-                                    onTap: () => _handleWorldTileTap(tile),
-                                    onLongPress: () => _zoomToWorldTileCluster(tile),
-                                  )
-                                : _WorldMemoryTile(
-                                    mediaRepository: widget.mediaRepository,
-                                    memory: tile.memories.first,
-                                    personal: tile.isPersonal,
-                                    onTap: () => _openWorldGallery(tile.memories),
-                                  ),
-                          ),
-                    ],
+                  final safeTop = widget.embedded ? 36.0 : 126.0;
+                  final safeBottom = widget.embedded ? 36.0 : 154.0;
+                  if (width < 40 || height - safeBottom <= safeTop) {
+                    return const SizedBox.shrink();
+                  }
+
+                  bool nearViewport(Offset center) =>
+                      center.dx >= -120 &&
+                      center.dx <= width + 120 &&
+                      center.dy >= safeTop - 120 &&
+                      center.dy <= height - safeBottom + 120;
+
+                  final candidates = <WorldMapOverlayCandidate<Object>>[];
+
+                  if (_showMemoryLayer) {
+                    for (final density in _densityPositions) {
+                      if (!nearViewport(density.center)) continue;
+                      candidates.add(WorldMapOverlayCandidate<Object>(
+                        key: 'density:${density.cell.latitude.toStringAsFixed(4)}:${density.cell.longitude.toStringAsFixed(4)}',
+                        kind: WorldMapOverlayKind.density,
+                        value: density,
+                        anchorX: density.center.dx,
+                        anchorY: density.center.dy,
+                        width: density.diameter,
+                        height: density.diameter,
+                        priority: 15,
+                        maxDisplacement: 96,
+                      ));
+                    }
+                    for (final tile in _worldTilePositions) {
+                      if (!nearViewport(tile.center)) continue;
+                      candidates.add(WorldMapOverlayCandidate<Object>(
+                        key: 'memory:${tile.memories.map((memory) => memory.id).join(",")}',
+                        kind: WorldMapOverlayKind.memory,
+                        value: tile,
+                        anchorX: tile.center.dx,
+                        anchorY: tile.center.dy,
+                        width: tile.isCluster ? 74 : 92,
+                        height: tile.isCluster ? 74 : 106,
+                        priority: 100,
+                        maxDisplacement: 128,
+                      ));
+                    }
+                  }
+
+                  for (final ad in _mapAdPositions) {
+                    if (!nearViewport(ad.center)) continue;
+                    final adId = ad.data['id']?.toString() ??
+                        ad.data['business_name']?.toString() ??
+                        'sponsored';
+                    candidates.add(WorldMapOverlayCandidate<Object>(
+                      key: 'sponsored:$adId',
+                      kind: WorldMapOverlayKind.sponsored,
+                      value: ad,
+                      anchorX: ad.center.dx,
+                      anchorY: ad.center.dy,
+                      width: 64,
+                      height: 72,
+                      priority: 90,
+                      maxDisplacement: 144,
+                    ));
+                  }
+
+                  if (!widget.profilePreview && !_worldGalleryOpen) {
+                    for (final group in _clanEventGroups) {
+                      if (!nearViewport(group.center)) continue;
+                      final eventIds = group.events
+                          .map((event) => event.data['event_id']?.toString() ?? '')
+                          .join(',');
+                      candidates.add(WorldMapOverlayCandidate<Object>(
+                        key: 'event:$eventIds',
+                        kind: WorldMapOverlayKind.communityEvent,
+                        value: group,
+                        anchorX: group.center.dx,
+                        anchorY: group.center.dy,
+                        width: 58,
+                        height: 62,
+                        priority: 72,
+                        maxDisplacement: 120,
+                      ));
+                    }
+                  }
+
+                  final placements = WorldMapOverlayLayout.layout<Object>(
+                    candidates,
+                    viewport: WorldMapOverlayViewport(
+                      left: 0,
+                      top: safeTop,
+                      right: width,
+                      bottom: height - safeBottom,
+                    ),
+                    spacing: 9,
                   );
-                },
-              ),
-            ),
-          if (!widget.profilePreview && !_worldGalleryOpen && _clanEventGroups.isNotEmpty)
-            Positioned.fill(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  final height = constraints.maxHeight;
-                  final safeTop = widget.embedded ? 116.0 : 212.0;
-                  const safeBottom = 154.0;
+                  final connectors = placements
+                      .where((placement) => placement.isDisplaced)
+                      .toList(growable: false);
+
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      for (final group in _clanEventGroups)
-                        if (group.center.dx >= 28 &&
-                            group.center.dx <= width - 28 &&
-                            group.center.dy >= safeTop + 28 &&
-                            group.center.dy <= height - safeBottom - 20)
-                          Positioned(
-                            left: group.center.dx - 28,
-                            top: _clanEventBadgeTop(group, safeTop, height, safeBottom),
-                            child: _ClanEventMapBadge(
-                              count: group.events.length,
-                              onTap: () => _showClanEventGroup(group),
-                            ),
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: _MapOverlayConnectorPainter(connectors),
                           ),
+                        ),
+                      ),
+                      for (final placement in placements)
+                        Positioned(
+                          left: placement.centerX - placement.width / 2,
+                          top: placement.centerY - placement.height / 2,
+                          child: _buildMapOverlayWidget(placement),
+                        ),
                     ],
                   );
                 },
@@ -1585,6 +1609,49 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
+  Widget _buildMapOverlayWidget(
+    WorldMapOverlayPlacement<Object> placement,
+  ) {
+    final value = placement.candidate.value;
+    if (value is _MemoryDensityPosition) {
+      return _MemoryDensityGlow(
+        count: value.cell.count,
+        onTap: () => _zoomToDensity(value),
+      );
+    }
+    if (value is _MapAdPosition) {
+      return _MapSponsoredBubble(
+        name: '${value.data['business_name'] ?? 'İşletme'}',
+        imageUrl: '${value.data['image_url'] ?? ''}',
+        onTap: () => _showMapAdDetails(value.data),
+      );
+    }
+    if (value is _WorldTilePosition) {
+      return value.isCluster
+          ? _WorldMemoryClusterTile(
+              count: value.memories.length,
+              composition: MapClusterComposition.fromStoryFlags(
+                value.memories.map((memory) => memory.isStory),
+              ),
+              onTap: () => _handleWorldTileTap(value),
+              onLongPress: () => _zoomToWorldTileCluster(value),
+            )
+          : _WorldMemoryTile(
+              mediaRepository: widget.mediaRepository,
+              memory: value.memories.first,
+              personal: value.isPersonal,
+              onTap: () => _openWorldGallery(value.memories),
+            );
+    }
+    if (value is _ClanEventMapGroup) {
+      return _ClanEventMapBadge(
+        count: value.events.length,
+        onTap: () => _showClanEventGroup(value),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
   Future<void> _onStyleLoaded() async {
     final controller = _controller;
     if (controller == null ||
@@ -1760,21 +1827,42 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       final projected = await Future.wait(ads.map((ad) async {
         final lat = double.tryParse('${ad['lat'] ?? ''}');
         final lng = double.tryParse('${ad['lng'] ?? ''}');
-        if (lat == null || lng == null || !lat.isFinite || !lng.isFinite ||
-            lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+        if (lat == null ||
+            lng == null ||
+            !lat.isFinite ||
+            !lng.isFinite ||
+            lat < -90 ||
+            lat > 90 ||
+            lng < -180 ||
+            lng > 180) {
+          return null;
+        }
         try {
-          final point = await controller.toScreenLocation(LatLng(lat,lng));
+          final point = await controller.toScreenLocation(LatLng(lat, lng));
           return _MapAdPosition(
             data: ad,
-            center: Offset(point.x.toDouble(),point.y.toDouble()),
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
           );
-        } catch (_) { return null; }
+        } catch (_) {
+          return null;
+        }
       }));
-      if (!mounted || requestId != _mapAdsRequestId) return;
-      setState(() => _mapAdPositions = projected.whereType<_MapAdPosition>()
-          .where((ad) => ad.center.dx.isFinite && ad.center.dy.isFinite &&
-              ad.center.dx >= -80 && ad.center.dx <= 2000 && ad.center.dy >= -120 && ad.center.dy <= 3000)
-          .toList(growable: false));
+      if (!mounted ||
+          requestId != _mapAdsRequestId ||
+          !_isUsableController(controller)) {
+        return;
+      }
+      final positions = projected.whereType<_MapAdPosition>()
+          .where((ad) =>
+              ad.center.dx.isFinite &&
+              ad.center.dy.isFinite &&
+              ad.center.dx >= -120 &&
+              ad.center.dx <= 2200 &&
+              ad.center.dy >= -140 &&
+              ad.center.dy <= 3200)
+          .toList(growable: false);
+      _externalOverlayProjectionRequest++;
+      setState(() => _mapAdPositions = positions);
     } catch (_) {
       // Ads never block map gestures or the organic memory layer.
     }
@@ -1895,33 +1983,187 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           return y != 0 ? y : a.center.dx.compareTo(b.center.dx);
         });
 
-      // Events in the same small screen area share one map marker instead of
-      // piling up and hiding nearby memory pins.
-      final groups = <_ClanEventMapGroup>[];
-      for (final position in positions) {
-        _ClanEventMapGroup? nearest;
-        var nearestDistance = 68.0;
-        for (final group in groups) {
-          final dx = group.anchor.dx - position.center.dx;
-          final dy = group.anchor.dy - position.center.dy;
-          final distance = math.sqrt(dx * dx + dy * dy);
-          if (distance < nearestDistance) {
-            nearest = group;
-            nearestDistance = distance;
-          }
-        }
-        if (nearest == null) {
-          groups.add(_ClanEventMapGroup(position));
-        } else {
-          nearest.events.add(position);
-        }
-      }
       if (!mounted || requestId != _clanEventRequestId) return;
       _clanEventQuerySignature = signature;
-      setState(() => _clanEventGroups = groups);
+      _externalOverlayProjectionRequest++;
+      setState(() => _clanEventGroups = _groupClanEventPositions(positions));
     } catch (_) {
       // Community event discovery must never block map gestures or memories.
     }
+  }
+
+  void _scheduleExternalOverlayProjection({bool idle = false}) {
+    if (!_styleReady ||
+        !mounted ||
+        widget.profilePreview ||
+        (_mapAdPositions.isEmpty && _clanEventGroups.isEmpty)) {
+      _externalOverlayProjectionTimer?.cancel();
+      _externalOverlayProjectionTimer = null;
+      return;
+    }
+
+    if (idle) {
+      _externalOverlayProjectionTimer?.cancel();
+      _externalOverlayProjectionTimer = null;
+      unawaited(_reprojectCachedMapOverlays());
+      return;
+    }
+
+    // Reproject cached coordinates only; network queries remain on camera idle.
+    // This keeps map pins attached to the 3D world while the user is panning.
+    _externalOverlayProjectionTimer ??= Timer.periodic(
+      const Duration(milliseconds: 180),
+      (_) => unawaited(_reprojectCachedMapOverlays()),
+    );
+  }
+
+  Future<void> _reprojectCachedMapOverlays() async {
+    if (!mounted || !_styleReady || widget.profilePreview) return;
+    if (_externalOverlayProjectionRunning) {
+      _externalOverlayProjectionPending = true;
+      return;
+    }
+
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    _externalOverlayProjectionRunning = true;
+    final requestId = ++_externalOverlayProjectionRequest;
+    try {
+      final adData = _mapAdPositions
+          .map((position) => position.data)
+          .toList(growable: false);
+      final eventDataById = <String, Map<String, dynamic>>{
+        for (final event in _clanEventGroups.expand((group) => group.events))
+          (event.data['event_id']?.toString() ?? event.data.hashCode.toString()): event.data,
+      };
+      final eventData = eventDataById.values.toList(growable: false);
+
+      final projectedAds = await Future.wait(adData.map((data) async {
+        final latitude = double.tryParse('${data['lat'] ?? ''}');
+        final longitude = double.tryParse('${data['lng'] ?? ''}');
+        if (latitude == null ||
+            longitude == null ||
+            !latitude.isFinite ||
+            !longitude.isFinite ||
+            latitude < -90 ||
+            latitude > 90 ||
+            longitude < -180 ||
+            longitude > 180) {
+          return null;
+        }
+        try {
+          final point = await controller.toScreenLocation(
+            LatLng(latitude, longitude),
+          );
+          return _MapAdPosition(
+            data: data,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
+        } catch (_) {
+          return null;
+        }
+      }));
+
+      final projectedEvents = await Future.wait(eventData.map((data) async {
+        final latitude = double.tryParse('${data['latitude'] ?? ''}');
+        final longitude = double.tryParse('${data['longitude'] ?? ''}');
+        final eventId = int.tryParse('${data['event_id'] ?? ''}') ?? 0;
+        final clanId = int.tryParse('${data['clan_id'] ?? ''}') ?? 0;
+        if (eventId <= 0 ||
+            clanId <= 0 ||
+            latitude == null ||
+            longitude == null ||
+            !latitude.isFinite ||
+            !longitude.isFinite ||
+            latitude < -90 ||
+            latitude > 90 ||
+            longitude < -180 ||
+            longitude > 180) {
+          return null;
+        }
+        try {
+          final point = await controller.toScreenLocation(
+            LatLng(latitude, longitude),
+          );
+          return _ClanEventMapPosition(
+            data: data,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
+        } catch (_) {
+          return null;
+        }
+      }));
+
+      if (!mounted ||
+          requestId != _externalOverlayProjectionRequest ||
+          !_isUsableController(controller)) {
+        return;
+      }
+
+      final ads = projectedAds.whereType<_MapAdPosition>()
+          .where((position) =>
+              position.center.dx.isFinite &&
+              position.center.dy.isFinite &&
+              position.center.dx >= -120 &&
+              position.center.dx <= 2200 &&
+              position.center.dy >= -140 &&
+              position.center.dy <= 3200)
+          .toList(growable: false);
+      final events = projectedEvents.whereType<_ClanEventMapPosition>()
+          .where((position) =>
+              position.center.dx.isFinite &&
+              position.center.dy.isFinite &&
+              position.center.dx >= -120 &&
+              position.center.dx <= 2200 &&
+              position.center.dy >= -140 &&
+              position.center.dy <= 3200)
+          .toList(growable: false);
+
+      setState(() {
+        _mapAdPositions = ads;
+        _clanEventGroups = _groupClanEventPositions(events);
+      });
+    } catch (_) {
+      // Cached overlays may lag briefly, but must never interrupt map motion.
+    } finally {
+      _externalOverlayProjectionRunning = false;
+      if (_externalOverlayProjectionPending && mounted) {
+        _externalOverlayProjectionPending = false;
+        unawaited(_reprojectCachedMapOverlays());
+      }
+    }
+  }
+
+  List<_ClanEventMapGroup> _groupClanEventPositions(
+    Iterable<_ClanEventMapPosition> input,
+  ) {
+    final positions = input.toList(growable: false)
+      ..sort((a, b) {
+        final y = a.center.dy.compareTo(b.center.dy);
+        return y != 0 ? y : a.center.dx.compareTo(b.center.dx);
+      });
+
+    final groups = <_ClanEventMapGroup>[];
+    for (final position in positions) {
+      _ClanEventMapGroup? nearest;
+      var nearestDistance = 68.0;
+      for (final group in groups) {
+        final dx = group.anchor.dx - position.center.dx;
+        final dy = group.anchor.dy - position.center.dy;
+        final distance = math.sqrt(dx * dx + dy * dy);
+        if (distance < nearestDistance) {
+          nearest = group;
+          nearestDistance = distance;
+        }
+      }
+      if (nearest == null) {
+        groups.add(_ClanEventMapGroup(position));
+      } else {
+        nearest.events.add(position);
+      }
+    }
+    return groups;
   }
 
   double _clanEventBadgeTop(
@@ -2180,6 +2422,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       longitude: _target.longitude,
     );
     _scheduleWorldTileProjection(idle: true);
+    _scheduleExternalOverlayProjection(idle: true);
     if (!_styleReady || !mounted) return;
     if (!widget.profilePreview) {
       unawaited(_refreshMapAds());
@@ -5067,4 +5310,36 @@ extension _FirstOrNull<T> on Iterable<T> {
     }
     return null;
   }
+}
+
+class _MapOverlayConnectorPainter extends CustomPainter {
+  const _MapOverlayConnectorPainter(this.placements);
+
+  final List<WorldMapOverlayPlacement<Object>> placements;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final placement in placements) {
+      if (!placement.isDisplaced) continue;
+      final color = placement.candidate.kind == WorldMapOverlayKind.sponsored
+          ? const Color(0xFFFFC857)
+          : const Color(0xFF55E8DC);
+      final anchor = Offset(placement.anchorX, placement.anchorY);
+      final center = Offset(placement.centerX, placement.centerY);
+      final linePaint = Paint()
+        ..color = color.withValues(alpha: .34)
+        ..strokeWidth = 1.15
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      final dotPaint = Paint()
+        ..color = color.withValues(alpha: .72)
+        ..style = PaintingStyle.fill;
+      canvas.drawLine(anchor, center, linePaint);
+      canvas.drawCircle(anchor, 3.0, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MapOverlayConnectorPainter oldDelegate) =>
+      oldDelegate.placements != placements;
 }
