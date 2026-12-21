@@ -498,3 +498,98 @@ function ben_trust_media_asset_is_approved(PDO $pdo, int $userId, string $mediaU
 function ben_trust_media_asset_forget(PDO $pdo, string $filename): void {
   $pdo->prepare('DELETE FROM media_moderation_assets WHERE filename=?')->execute([$filename]);
 }
+
+/**
+ * Finalize an uncertain upload from the private quarantine area.
+ * Approval moves the exact, hash-verified file into normal private storage.
+ */
+function ben_trust_resolve_media_review(
+  PDO $pdo,
+  string $filename,
+  int $adminId,
+  string $decision
+): void {
+  if (!preg_match('/^[A-Za-z0-9._-]{1,200}$/', $filename) ||
+      $adminId <= 0 ||
+      !in_array($decision, ['approved', 'rejected'], true)) {
+    throw new DomainException('Medya inceleme bilgileri geçersiz.', 422);
+  }
+
+  $query = $pdo->prepare(
+    "SELECT sha256,mime,status
+       FROM media_moderation_assets
+      WHERE filename=? LIMIT 1"
+  );
+  $query->execute([$filename]);
+  $asset = $query->fetch(PDO::FETCH_ASSOC);
+  if (!is_array($asset) || ($asset['status'] ?? '') !== 'review') {
+    throw new DomainException('Bekleyen medya incelemesi bulunamadı.', 404);
+  }
+
+  $storageRoot = dirname(__DIR__, 2) . '/storage';
+  $quarantineDirectory = $storageRoot . '/media_quarantine';
+  $mediaDirectory = $storageRoot . '/media';
+  $quarantineRoot = realpath($quarantineDirectory);
+  $mediaRoot = realpath($mediaDirectory);
+  if ($quarantineRoot === false || $mediaRoot === false) {
+    throw new DomainException('Medya inceleme deposu kullanılamıyor.', 503);
+  }
+
+  $source = realpath($quarantineRoot . DIRECTORY_SEPARATOR . $filename);
+  if ($source === false || dirname($source) !== $quarantineRoot || !is_file($source)) {
+    throw new DomainException('İncelenecek medya dosyası bulunamadı.', 404);
+  }
+
+  $target = $mediaRoot . DIRECTORY_SEPARATOR . $filename;
+  $moved = false;
+  if ($decision === 'approved') {
+    $actualHash = hash_file('sha256', $source);
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $actualMime = $finfo->file($source);
+    if (!is_string($actualHash) ||
+        !hash_equals((string)$asset['sha256'], $actualHash) ||
+        !is_string($actualMime) ||
+        $actualMime !== (string)$asset['mime']) {
+      throw new DomainException('Karantinadaki medya dosyası değişmiş; onaylanmadı.', 409);
+    }
+
+    if (is_file($target)) {
+      $targetHash = hash_file('sha256', $target);
+      if (!is_string($targetHash) || !hash_equals((string)$asset['sha256'], $targetHash)) {
+        throw new DomainException('Aynı medya adresinde farklı dosya bulunuyor.', 409);
+      }
+      if (!@unlink($source)) {
+        throw new DomainException('Karantina dosyası temizlenemedi.', 503);
+      }
+    } else {
+      if (!@rename($source, $target)) {
+        throw new DomainException('Onaylanan medya normal depoya taşınamadı.', 503);
+      }
+      $moved = true;
+    }
+  }
+
+  try {
+    $pdo->beginTransaction();
+    $update = $pdo->prepare(
+      "UPDATE media_moderation_assets
+          SET status=?,provider=provider || '+admin-review',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP
+        WHERE filename=? AND status='review'"
+    );
+    $update->execute([$decision, $adminId, $filename]);
+    if ($update->rowCount() !== 1) {
+      throw new DomainException('Medya inceleme durumu başka bir yönetici tarafından değiştirilmiş.', 409);
+    }
+    $pdo->commit();
+  } catch (Throwable $error) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    if ($moved && is_file($target) && !is_file($source)) {
+      @rename($target, $source);
+    }
+    throw $error;
+  }
+
+  if ($decision === 'rejected' && is_file($source)) {
+    @unlink($source);
+  }
+}
