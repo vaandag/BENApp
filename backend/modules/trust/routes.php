@@ -84,7 +84,33 @@ if (preg_match('#^users/(\\d+)/block$#', $path, $m) && in_array($method, ['POST'
     ben_json(['is_admin'=>ben_is_admin_user($uid)]);
   }
 
-if ($path === 'admin/reports' && $method === 'GET') {
+if ($path === 'admin/media-moderation' && $method === 'GET') {
+    $uid = ben_require_user_id($pdo);
+    if (!ben_is_admin_user($uid)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
+    $status = trim((string)($query['status'] ?? 'review'));
+    if (!in_array($status, ['review', 'approved', 'rejected'], true)) {
+      ben_error('Medya inceleme durumu geçersiz.', 422, 'INVALID_MEDIA_REVIEW_STATUS');
+    }
+    ben_json(ben_admin_media_moderation_rows($pdo, $status));
+  }
+  if (preg_match('#^admin/media-moderation/([A-Za-z0-9._-]{1,200})/resolve$#', $path, $m) && $method === 'POST') {
+    $uid = ben_require_user_id($pdo);
+    if (!ben_is_admin_user($uid)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
+    $decision = trim((string)($input['status'] ?? ''));
+    if (!in_array($decision, ['approved', 'rejected'], true)) {
+      ben_error('Medya inceleme kararı geçersiz.', 422, 'INVALID_MEDIA_REVIEW_DECISION');
+    }
+    try {
+      ben_trust_resolve_media_review($pdo, $m[1], $uid, $decision);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = in_array($status, [404, 409, 422, 503], true) ? $status : 422;
+      ben_error($error->getMessage(), $status, 'MEDIA_REVIEW_RESOLUTION_FAILED');
+    }
+    ben_ok(['filename' => $m[1], 'status' => $decision]);
+  }
+
+  if ($path === 'admin/reports' && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     if (!ben_is_admin_user($uid)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
     $status = trim((string)($query['status'] ?? 'open'));
