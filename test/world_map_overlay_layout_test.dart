@@ -9,6 +9,33 @@ void main() {
     bottom: 820,
   );
 
+  group('WorldMapOverlayGeometry', () {
+    test('keeps rendered pin footprints aligned with their tail geometry', () {
+      expect(
+        WorldMapOverlayGeometry.memoryPinHeight,
+        WorldMapOverlayGeometry.memoryCardHeight +
+            WorldMapOverlayGeometry.memoryTailHeight -
+            4,
+      );
+      expect(
+        WorldMapOverlayGeometry.featuredPlacePinHeight,
+        WorldMapOverlayGeometry.featuredPlaceBodyHeight +
+            WorldMapOverlayGeometry.featuredPlaceTailHeight -
+            2,
+      );
+      expect(
+        WorldMapOverlayGeometry.sponsoredPinHeight,
+        WorldMapOverlayGeometry.sponsoredBodyHeight +
+            WorldMapOverlayGeometry.sponsoredTailHeight -
+            2,
+      );
+      expect(WorldMapOverlayGeometry.memoryPinWidth, 92);
+      expect(WorldMapOverlayGeometry.featuredPlacePinWidth, 78);
+      expect(WorldMapOverlayGeometry.sponsoredPinWidth, 64);
+      expect(WorldMapOverlayGeometry.communityEventPinHeight, 72);
+    });
+  });
+
   group('WorldMapOverlayLayout', () {
     test('keeps the highest-priority layer at its geographic anchor', () {
       const input = [
