@@ -153,8 +153,9 @@ void main() {
 
       expect(pin.isDisplaced, isTrue);
       expect(
-        Offset(pin.renderedAnchorX, pin.renderedAnchorY),
-        isNot(Offset(pin.anchorX, pin.anchorY)),
+        pin.renderedAnchorX == pin.anchorX &&
+            pin.renderedAnchorY == pin.anchorY,
+        isFalse,
       );
     });
 
