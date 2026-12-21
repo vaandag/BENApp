@@ -171,6 +171,29 @@ void main() {
       expect(clusters.expand((cluster) => cluster.values).toSet(), hasLength(42));
     });
 
+    test('retains dense co-located memory markers in one cluster', () {
+      final clusters = MapClusterProjection.cluster<int>(
+        List.generate(
+          400,
+          (index) => MapProjectedPoint(
+            value: index,
+            x: 240,
+            y: 180,
+          ),
+        ),
+        radius: 46,
+      );
+
+      expect(clusters, hasLength(1));
+      expect(clusters.single.values, hasLength(400));
+      expect(clusters.single.centerX, 240);
+      expect(clusters.single.centerY, 180);
+      expect(
+        clusters.single.values.toSet(),
+        Set<int>.from(List<int>.generate(400, (index) => index)),
+      );
+    });
+
     test('does not lose any item when the input order is reversed', () {
       final points = [
         for (var i = 0; i < 90; i++)
@@ -228,6 +251,44 @@ void main() {
       expect(merged.values.toSet(), {'A', 'B'});
       expect(merged.centerX, 140);
       expect(merged.centerY, 100);
+    });
+
+    test('declutters collisions across negative and positive spatial cells', () {
+      final safe = MapClusterProjection.declutter(
+        const [
+          MapProjectedCluster<String>(
+            values: ['west-a'],
+            centerX: -51,
+            centerY: -57,
+          ),
+          MapProjectedCluster<String>(
+            values: ['west-b'],
+            centerX: 48,
+            centerY: -57,
+          ),
+          MapProjectedCluster<String>(
+            values: ['east-a'],
+            centerX: 410,
+            centerY: 410,
+          ),
+          MapProjectedCluster<String>(
+            values: ['east-b'],
+            centerX: 500,
+            centerY: 410,
+          ),
+        ],
+        singleHalfWidth: 46,
+        singleHalfHeight: 53,
+        clusterHalfWidth: 35,
+        clusterHalfHeight: 35,
+      );
+
+      expect(safe, hasLength(2));
+      final groups = safe.map((cluster) => cluster.values.toSet()).toSet();
+      expect(groups, {
+        {'west-a', 'west-b'},
+        {'east-a', 'east-b'},
+      });
     });
 
     test('rechecks collisions after a merge moves the cluster center', () {
