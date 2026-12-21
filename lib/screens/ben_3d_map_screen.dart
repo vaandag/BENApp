@@ -1709,10 +1709,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                   if (!widget.profilePreview && !_worldGalleryOpen) {
                     for (final group in _clanEventGroups) {
                       if (!nearViewport(group.center)) continue;
-                      final eventIds = WorldMapOverlayIdentity.stableKey(
-                        'event',
+                      final eventIds = WorldMapOverlayIdentity.stableEventKey(
                         group.events.map(
-                          (event) => event.data['event_id']?.toString() ?? '',
+                          (event) => (
+                            event.data['event_source']?.toString() ?? 'clan',
+                            event.data['event_id']?.toString() ?? '',
+                          ),
                         ),
                       );
                       candidates.add(WorldMapOverlayCandidate<Object>(
