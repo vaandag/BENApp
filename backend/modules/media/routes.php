@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../core/auth.php';
+require_once __DIR__ . '/../trust/media_moderation.php';
 
 /**
  * Dispatch authenticated avatar and media upload endpoints.
@@ -25,6 +26,16 @@ if ($path === 'uploads/avatar' && $method === 'POST') {
     $mime=strtolower((string)($info['mime']??''));
     $extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
     if(!$info||!isset($extensions[$mime])){http_response_code(415);echo json_encode(['ok'=>false,'message'=>'Desteklenmeyen profil fotoğrafı.']);exit;}
+    try {
+      $moderation = ben_trust_moderate_media_upload($tmp, $mime);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 503;
+      ben_error($error->getMessage(), $status, 'MEDIA_MODERATION_UNAVAILABLE');
+    }
+    if (($moderation['decision'] ?? '') !== 'allow') {
+      ben_error('Profil fotoğrafı BEN topluluk kurallarına uygun görünmüyor veya otomatik olarak doğrulanamadı.', 422, 'MEDIA_CONTENT_REJECTED');
+    }
     $dir=dirname(__DIR__, 2).'/public/uploads/avatars';
     if(!is_dir($dir)&&!mkdir($dir,0775,true)&&!is_dir($dir)){http_response_code(500);echo json_encode(['ok'=>false,'message'=>'Yükleme klasörü oluşturulamadı.']);exit;}
     $name='u_'.$uid.'_'.bin2hex(random_bytes(8)).'.'.$extensions[$mime];
@@ -59,33 +70,61 @@ if ($path === 'uploads/avatar' && $method === 'POST') {
       http_response_code(422);echo json_encode(['ok'=>false,'message'=>'Medya yükleme anahtarı geçersiz.','code'=>'INVALID_UPLOAD_ID']);exit;
     }
     $target=$dir.'/'.$name;
+    $incomingHash=hash_file('sha256',$tmp);
+    if(!is_string($incomingHash)){
+      ben_error('Medya güvenlik özeti oluşturulamadı.',503,'MEDIA_HASH_FAILED');
+    }
     if($uploadId!=='' && is_file($target)){
       $existingSize=filesize($target);
       $existingHash=hash_file('sha256',$target);
-      $incomingHash=hash_file('sha256',$tmp);
       $existingMime=ben_detect_mime($target);
       if(
         $existingSize===$size &&
         is_string($existingHash) &&
-        is_string($incomingHash) &&
         hash_equals($existingHash,$incomingHash) &&
         $existingMime===$mime
       ){
-        // The first request already stored these exact bytes; return its URL.
+        if (!ben_trust_media_asset_is_approved($pdo, $uid, '/api/media/'.$name)) {
+          ben_error('Bu medya için onaylı güvenlik kaydı bulunamadı. Dosyayı yeniden seçip yükle.', 422, 'MEDIA_MODERATION_STATE_MISSING');
+        }
+        // Return an idempotent URL only when the previous upload was approved.
         $requestPath=parse_url($_SERVER['REQUEST_URI']??'/api/uploads/media',PHP_URL_PATH)?:'/api/uploads/media';
         $apiPrefix=preg_replace('#/uploads/media/?$#','',$requestPath)?:'/api';
         $url=rtrim($apiPrefix,'/').'/media/'.rawurlencode($name);
-        echo json_encode(['ok'=>true,'url'=>$url]);exit;
+        echo json_encode(['ok'=>true,'url'=>$url,'moderation'=>'approved']);exit;
       }
       http_response_code(409);echo json_encode(['ok'=>false,'message'=>'Bu anı için farklı içerikte medya yüklenmiş.','code'=>'UPLOAD_ID_CONFLICT']);exit;
     }
+
+    try {
+      $moderation = ben_trust_moderate_media_upload($tmp, $mime);
+    } catch (DomainException $error) {
+      $status = (int)$error->getCode();
+      $status = $status >= 400 && $status <= 599 ? $status : 503;
+      ben_error($error->getMessage(), $status, 'MEDIA_MODERATION_UNAVAILABLE');
+    }
+    if (($moderation['decision'] ?? '') !== 'allow') {
+      ben_trust_media_asset_record($pdo, $uid, $name, $incomingHash, $mime, $moderation);
+      $code = ($moderation['decision'] ?? '') === 'review' ? 'MEDIA_REVIEW_REQUIRED' : 'MEDIA_CONTENT_REJECTED';
+      $message = $code === 'MEDIA_REVIEW_REQUIRED'
+        ? 'Medya otomatik olarak net doğrulanamadı. Şimdilik paylaşım kabul edilmedi.'
+        : 'Bu fotoğraf veya video BEN topluluk kurallarına uygun görünmüyor.';
+      ben_error($message, 422, $code);
+    }
+
     if(!move_uploaded_file($tmp,$target)){http_response_code(500);echo json_encode(['ok'=>false,'message'=>'Medya kaydedilemedi.']);exit;}
+    try {
+      ben_trust_media_asset_record($pdo, $uid, $name, $incomingHash, $mime, $moderation);
+    } catch (Throwable $error) {
+      @unlink($target);
+      throw $error;
+    }
     $requestPath=parse_url($_SERVER['REQUEST_URI']??'/api/uploads/media',PHP_URL_PATH)?:'/api/uploads/media';
     $apiPrefix=preg_replace('#/uploads/media/?$#','',$requestPath)?:'/api';
     // Return a relative path so clients resolve it against their configured API
     // origin; never trust the inbound Host header for an authenticated media URL.
     $url=rtrim($apiPrefix,'/').'/media/'.rawurlencode($name);
-    echo json_encode(['ok'=>true,'url'=>$url]);exit;
+    echo json_encode(['ok'=>true,'url'=>$url,'moderation'=>'approved']);exit;
   }
 }
 
