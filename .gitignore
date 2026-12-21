@@ -13,3 +13,9 @@ backend/public/uploads/media/*
 /android/key.properties
 /android/*.jks
 /android/*.keystore
+
+# Runtime private uploads and AI moderation quarantine must never enter Git.
+backend/storage/media/*
+!backend/storage/media/.gitkeep
+backend/storage/media_quarantine/*
+!backend/storage/media_quarantine/.gitkeep
