@@ -63,7 +63,7 @@ function ben_memory_validate_world_location(array $input, int $now): array {
       : false;
   if ($capturedAt === false ||
       $capturedAt > $now + 15 ||
-      $now - $capturedAt > 120) {
+      $now - $capturedAt > 30) {
     throw new DomainException(
       'Konum bilgisi güncel değil. Paylaşmadan önce konumunu yenile.',
       422
