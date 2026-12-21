@@ -42,6 +42,9 @@ function ben_memories_schema_migrations(): array {
       4 => 'CREATE INDEX IF NOT EXISTS idx_memory_collection_items_memory ON memory_collection_items(memory_id)',
       5 => 'CREATE INDEX IF NOT EXISTS idx_memory_collections_user_updated ON memory_collections(user_id, updated_at DESC, id DESC)',
     ],
+    '028_current_world_location' => [
+      1 => 'ALTER TABLE memories ADD COLUMN location_captured_at TEXT NULL',
+    ],
   ];
 }
 
