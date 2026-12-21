@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'world_map_zoom_level_policy.dart';
 
 /// A point projected from a memory coordinate into map-screen pixels.
 final class MapProjectedPoint<T> {
@@ -90,8 +91,6 @@ abstract final class MapMemoryClusterInteractionPolicy {
   }) =>
       isCluster && !isProfilePreview && hasDistinctLocations;
 }
-
-import 'world_map_zoom_level_policy.dart';
 
 /// Zoom-aware spatial grouping for dense BEN memory markers.
 final class MapClusterProjection {
