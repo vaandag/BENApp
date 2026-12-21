@@ -79,3 +79,26 @@ SQL;
   $statement->execute([$status]);
   return $statement->fetchAll(PDO::FETCH_ASSOC);
 }
+
+/**
+ * Return bounded metadata for AI-flagged media. Actual bytes are streamed only
+ * through the administrator-only preview endpoint.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function ben_admin_media_moderation_rows(PDO $pdo, string $status): array {
+  if (!in_array($status, ['review', 'approved', 'rejected'], true)) {
+    $status = 'review';
+  }
+  $statement = $pdo->prepare(
+    'SELECT a.filename,a.user_id,a.mime,a.status,a.provider,a.categories,a.moderated_at,
+            a.reviewed_by,a.reviewed_at,u.username
+       FROM media_moderation_assets a
+       LEFT JOIN users u ON u.id=a.user_id
+      WHERE a.status=?
+      ORDER BY a.moderated_at ASC,a.filename ASC
+      LIMIT 100'
+  );
+  $statement->execute([$status]);
+  return $statement->fetchAll(PDO::FETCH_ASSOC);
+}
