@@ -29,7 +29,7 @@ $invalidCases = [
   'missing capture time' => array_diff_key($valid, ['location_captured_at' => true]),
   'malformed capture time' => array_merge($valid, ['location_captured_at' => 'not-a-date']),
   'stale capture time' => array_merge($valid, [
-    'location_captured_at' => gmdate(DATE_ATOM, $now - 121),
+    'location_captured_at' => gmdate(DATE_ATOM, $now - 31),
   ]),
   'future capture time' => array_merge($valid, [
     'location_captured_at' => gmdate(DATE_ATOM, $now + 16),
@@ -50,7 +50,7 @@ foreach ($invalidCases as $label => $candidate) {
 
 $boundary = array_merge($valid, [
   'location_accuracy' => 150,
-  'location_captured_at' => gmdate(DATE_ATOM, $now - 120),
+  'location_captured_at' => gmdate(DATE_ATOM, $now - 30),
 ]);
 ben_memory_validate_world_location($boundary, $now);
 
