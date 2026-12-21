@@ -1372,8 +1372,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
                   final height = constraints.maxHeight;
-                  final safeTop = widget.embedded ? 36.0 : 126.0;
-                  final safeBottom = widget.embedded ? 36.0 : 154.0;
+                  final safeTop = widget.embedded ? 116.0 : 212.0;
+                  final safeBottom = 154.0;
                   if (width < 40 || height - safeBottom <= safeTop) {
                     return const SizedBox.shrink();
                   }
