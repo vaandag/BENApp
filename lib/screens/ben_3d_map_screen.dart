@@ -1514,7 +1514,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                           candidate.kind != WorldMapOverlayKind.density)
                       .toList(growable: false);
                   final unifiedClusters =
-                      WorldMapClusterProjection.cluster<Object>(
+                      WorldMapClusterProjection.cluster<WorldMapOverlayCandidate<Object>>(
                     pointCandidates.map((candidate) =>
                         WorldMapClusterPoint<WorldMapOverlayCandidate<Object>>(
                           key: candidate.key,
