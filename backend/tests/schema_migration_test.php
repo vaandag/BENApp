@@ -33,6 +33,7 @@ $expectedVersions = [
   '025_clan_activities',
   '026_memory_collections',
   '027_world_featured_places',
+  '028_current_world_location',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -84,6 +85,7 @@ $checks = [
   'memories.client_id' => ben_schema_column_exists($pdo, 'memories', 'client_id'),
   'memories.text_card_style' => ben_schema_column_exists($pdo, 'memories', 'text_card_style'),
   'memories.entry_format' => ben_schema_column_exists($pdo, 'memories', 'entry_format'),
+  'memories.location_captured_at' => ben_schema_column_exists($pdo, 'memories', 'location_captured_at'),
   'user_blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),
   'content_reports table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='content_reports'")->fetchColumn(),
   'live chat table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_chat_messages'")->fetchColumn(),
