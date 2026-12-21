@@ -670,24 +670,32 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 ),
               ),
               const SizedBox(height: 8),
-              SwitchListTile(
-                tileColor: const Color(0x99142629),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  side: BorderSide(color: _gold.withValues(alpha: .18)),
-                ),
-                secondary: const Icon(Icons.public_rounded, color: _gold),
-                title: const Text(
-                  '1 milyon kullanıcı demosu',
-                  style: TextStyle(color: _white, fontWeight: FontWeight.w900),
-                ),
-                subtitle: const Text(
-                  '35 şehir · simüle yoğunluk, örnek anılar ve sponsorlu pinler. Geçici test modudur.',
-                  style: TextStyle(color: _muted),
-                ),
-                value: widget.scaleDemoEnabled,
-                activeThumbColor: _gold,
-                onChanged: widget.onScaleDemoChanged,
+              StatefulBuilder(
+                builder: (switchContext, setSwitchState) {
+                  var demoEnabled = widget.scaleDemoEnabled;
+                  return SwitchListTile(
+                    tileColor: const Color(0x99142629),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      side: BorderSide(color: _gold.withValues(alpha: .18)),
+                    ),
+                    secondary: const Icon(Icons.public_rounded, color: _gold),
+                    title: const Text(
+                      '1 milyon kullanıcı demosu',
+                      style: TextStyle(color: _white, fontWeight: FontWeight.w900),
+                    ),
+                    subtitle: const Text(
+                      '35 şehir · 1M simüle yoğunluk, örnek anılar ve sponsorlu pinler. Gerçek yük testi değildir.',
+                      style: TextStyle(color: _muted),
+                    ),
+                    value: demoEnabled,
+                    activeThumbColor: _gold,
+                    onChanged: (enabled) {
+                      setSwitchState(() => demoEnabled = enabled);
+                      widget.onScaleDemoChanged(enabled);
+                    },
+                  );
+                },
               ),
               ListTile(
                 tileColor: const Color(0x99142629),
