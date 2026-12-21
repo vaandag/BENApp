@@ -3,6 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('WorldMapProjectionBatch', () {
+    test('uses a smaller workload during camera motion', () {
+      expect(WorldMapProjectionBatch.gestureProjectionLimit, 96);
+      expect(WorldMapProjectionBatch.settledViewportProjectionLimit, 300);
+      expect(
+        WorldMapProjectionBatch.gestureProjectionLimit,
+        lessThan(WorldMapProjectionBatch.settledViewportProjectionLimit),
+      );
+    });
+
     test('preserves input order while limiting concurrent projections', () async {
       var active = 0;
       var maximumActive = 0;
