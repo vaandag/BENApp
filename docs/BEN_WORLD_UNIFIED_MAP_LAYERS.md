@@ -179,6 +179,16 @@ moderation, scheduling, viewport bounds and status checks.
 - Sponsored business details remain a separate, explicitly sponsored sheet.
   Sponsor data is never merged into the curated-place context.
 
+## Presentation boundary
+
+- The mixed-content cluster badge is an isolated presentation widget. It owns
+  only its ring/count rendering, accessibility label and tap/long-press
+  affordances; screen-space projection, cluster membership and navigation
+  remain in the map screen and domain policies.
+- Widget tests cover the mixed-layer label, count overflow and both gestures,
+  so future visual refinements do not need to exercise the entire MapLibre
+  screen.
+
 ## Visual rules
 
 - Organic memories remain the strongest everyday map signal.
