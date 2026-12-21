@@ -42,6 +42,14 @@ because the viewport is crowded.
 - Aggregated marker counts (for example, a memory tile containing twelve memories) are preserved when that tile joins a larger mixed cluster.
 - Cached sponsored and event coordinates are reprojected during camera motion;
   API refresh remains tied to camera idle/debounced viewport changes.
+- MapLibre screen-coordinate conversion is processed in bounded batches of up
+  to 32 points. Memory tiles, density cells, sponsor pins, curated places and
+  community events share the same failure-isolated projection path, preserving
+  input order without flooding the native map bridge with hundreds of calls.
+- Camera projection requests are single-flight and coalesced: when a projection
+  is still running, the next gesture-timer tick owns the refresh instead of
+  immediately launching another full pass on completion. Camera-idle requests
+  still receive a follow-up pass when necessary.
 - Place discovery follows a country/region → city → district → neighbourhood → venue zoom hierarchy. Results with meaningful provider bounds are fitted into the usable map area; point-like or degenerate bounds use point navigation and the current visible viewport for discovery.
 - Bounds fitting leaves room for map controls and the discovery shelf, then restores BEN's 3D tilt and bearing. The same navigation path is used by explicit place search and the current-region city overview.
 - The map's layer sheet can independently hide or show memories/density,
