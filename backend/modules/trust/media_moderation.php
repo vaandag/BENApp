@@ -210,6 +210,11 @@ function ben_trust_media_taxonomy_check(array $imagePaths, array $imageMimes, st
       throw new DomainException('Görsel güvenliği sonucu okunamadı.', 503);
     }
     $flags = $result['categories'];
+    foreach (['sexual', 'violence', 'violence/graphic'] as $requiredCategory) {
+      if (!array_key_exists($requiredCategory, $flags) || !is_bool($flags[$requiredCategory])) {
+        throw new DomainException('Görsel güvenliği kategorileri eksik. Paylaşım geçici olarak kullanılamıyor.', 503);
+      }
+    }
     foreach (['sexual', 'violence/graphic'] as $blockedCategory) {
       if (($flags[$blockedCategory] ?? false) === true) {
         $categories[$blockedCategory] = true;
