@@ -1,7 +1,77 @@
 import 'package:benapp/features/memories/domain/memory_map_query.dart';
+import 'package:benapp/features/memories/domain/memory_map_density.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('MemoryMapDensityVisualPolicy', () {
+    test('keeps density glows within a compact screen footprint', () {
+      for (final zoom in [0.0, 3.0, 7.5, 10.0, 13.5]) {
+        for (final count in [1, 2, 10, 100, 10000]) {
+          final diameter = MemoryMapDensityVisualPolicy.diameterFor(
+            count: count,
+            zoom: zoom,
+          );
+          expect(diameter, greaterThanOrEqualTo(
+            MemoryMapDensityVisualPolicy.minimumDiameter,
+          ));
+          expect(diameter, lessThanOrEqualTo(
+            MemoryMapDensityVisualPolicy.maximumDiameter,
+          ));
+        }
+      }
+    });
+
+    test('increases gently with zoom and cell count', () {
+      final lowZoom = MemoryMapDensityVisualPolicy.diameterFor(
+        count: 10,
+        zoom: 3,
+      );
+      final highZoom = MemoryMapDensityVisualPolicy.diameterFor(
+        count: 10,
+        zoom: 12,
+      );
+      final lowCount = MemoryMapDensityVisualPolicy.diameterFor(
+        count: 2,
+        zoom: 9,
+      );
+      final highCount = MemoryMapDensityVisualPolicy.diameterFor(
+        count: 100,
+        zoom: 9,
+      );
+
+      expect(highZoom, greaterThan(lowZoom));
+      expect(highCount, greaterThan(lowCount));
+    });
+
+    test('caps very dense cells instead of letting them cover nearby pins', () {
+      final moderate = MemoryMapDensityVisualPolicy.diameterFor(
+        count: 100,
+        zoom: 13.5,
+      );
+      final extreme = MemoryMapDensityVisualPolicy.diameterFor(
+        count: 1000000000,
+        zoom: 13.5,
+      );
+
+      expect(moderate, MemoryMapDensityVisualPolicy.maximumDiameter);
+      expect(extreme, MemoryMapDensityVisualPolicy.maximumDiameter);
+    });
+
+    test('uses a safe fallback for non-finite zoom and rejects empty cells', () {
+      expect(
+        MemoryMapDensityVisualPolicy.diameterFor(
+          count: 3,
+          zoom: double.nan,
+        ),
+        MemoryMapDensityVisualPolicy.diameterFor(count: 3, zoom: 0),
+      );
+      expect(
+        () => MemoryMapDensityVisualPolicy.diameterFor(count: 0, zoom: 8),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('MemoryMapBounds', () {
     test('serializes a regular viewport with stable coordinate precision', () {
       final bounds = MemoryMapBounds(
