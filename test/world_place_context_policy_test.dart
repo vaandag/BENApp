@@ -34,6 +34,52 @@ void main() {
       );
     });
 
+    test('builds a compact query extent around a place', () {
+      final bounds = WorldPlaceContextPolicy.boundsAround(
+        latitude: 41.0082,
+        longitude: 28.9784,
+        radiusMeters: 700,
+      );
+
+      expect(bounds, isNotNull);
+      expect(bounds!.south, lessThan(41.0082));
+      expect(bounds.north, greaterThan(41.0082));
+      expect(bounds.west, lessThan(28.9784));
+      expect(bounds.east, greaterThan(28.9784));
+      expect(bounds.crossesAntimeridian, isFalse);
+    });
+
+    test('wraps query bounds at the antimeridian', () {
+      final bounds = WorldPlaceContextPolicy.boundsAround(
+        latitude: 0,
+        longitude: 179.999,
+        radiusMeters: 700,
+      );
+
+      expect(bounds, isNotNull);
+      expect(bounds!.crossesAntimeridian, isTrue);
+      expect(bounds.west, greaterThan(179));
+      expect(bounds.east, lessThan(-179));
+    });
+
+    test('rejects invalid place centers and non-positive query radii', () {
+      expect(
+        WorldPlaceContextPolicy.boundsAround(
+          latitude: double.nan,
+          longitude: 28.9784,
+        ),
+        isNull,
+      );
+      expect(
+        WorldPlaceContextPolicy.boundsAround(
+          latitude: 41,
+          longitude: 28.9784,
+          radiusMeters: 0,
+        ),
+        isNull,
+      );
+    });
+
     test('handles the antimeridian when measuring distance', () {
       final distance = WorldPlaceContextPolicy.distanceMeters(
         0,

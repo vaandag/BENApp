@@ -13,6 +13,23 @@ final class WorldPlaceContextPoint<T> {
   final double longitude;
 }
 
+/// Bounded geographic search extent for content around one named place.
+final class WorldPlaceContextBounds {
+  const WorldPlaceContextBounds({
+    required this.south,
+    required this.west,
+    required this.north,
+    required this.east,
+  });
+
+  final double south;
+  final double west;
+  final double north;
+  final double east;
+
+  bool get crossesAntimeridian => west > east;
+}
+
 /// Selects a small, nearest-first preview from records already loaded for the
 /// current map viewport. It deliberately performs no repository/network work.
 final class WorldPlaceContextPolicy {
@@ -47,6 +64,49 @@ final class WorldPlaceContextPolicy {
     matches.sort((a, b) => a.distance.compareTo(b.distance));
     return List<T>.unmodifiable(
       matches.take(limit).map((match) => match.value),
+    );
+  }
+
+  /// Builds a compact viewport around a place for server-authorized queries.
+  /// The longitude extent wraps cleanly across the antimeridian.
+  static WorldPlaceContextBounds? boundsAround({
+    required double latitude,
+    required double longitude,
+    double radiusMeters = 700,
+  }) {
+    if (!_isValidCoordinate(latitude, longitude) ||
+        !radiusMeters.isFinite ||
+        radiusMeters <= 0) {
+      return null;
+    }
+
+    const earthRadiusMeters = 6371000.0;
+    final latitudePadding =
+        radiusMeters / earthRadiusMeters * 180 / math.pi;
+    final cosine = math.cos(_toRadians(latitude)).abs();
+    final longitudePadding = cosine < 0.000001
+        ? 180.0
+        : (radiusMeters / (earthRadiusMeters * cosine) * 180 / math.pi)
+            .clamp(0.0, 180.0)
+            .toDouble();
+
+    double normalizeLongitude(double value) =>
+        ((value + 180) % 360 + 360) % 360 - 180;
+
+    if (longitudePadding >= 180) {
+      return WorldPlaceContextBounds(
+        south: (latitude - latitudePadding).clamp(-90.0, 90.0).toDouble(),
+        west: -180,
+        north: (latitude + latitudePadding).clamp(-90.0, 90.0).toDouble(),
+        east: 180,
+      );
+    }
+
+    return WorldPlaceContextBounds(
+      south: (latitude - latitudePadding).clamp(-90.0, 90.0).toDouble(),
+      west: normalizeLongitude(longitude - longitudePadding),
+      north: (latitude + latitudePadding).clamp(-90.0, 90.0).toDouble(),
+      east: normalizeLongitude(longitude + longitudePadding),
     );
   }
 

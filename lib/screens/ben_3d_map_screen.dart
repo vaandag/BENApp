@@ -179,6 +179,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _placeSearchPerformed = false;
   String? _placeSearchNotice;
   int _placeSearchRequestId = 0;
+  int _placeSelectionRequestId = 0;
 
   double _zoom = 15.2;
   List<Memory> _visibleDiscoveryMemories = const <Memory>[];
@@ -936,6 +937,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       WorldPlaceNavigationPolicy.zoomForCategory(place.category);
 
   Future<void> _selectPlace(WorldPlace place) async {
+    final selectionRequestId = ++_placeSelectionRequestId;
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
 
@@ -1044,7 +1046,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       if (!mounted || !_isUsableController(controller)) return;
       // Place discovery and its gallery use the selected place's full provider
       // boundary when present; the visible map pins remain viewport-scoped.
+      if (selectionRequestId != _placeSelectionRequestId) return;
       unawaited(_refreshVisibleDiscoveries());
+      _showSearchedPlaceContext(place);
     } catch (_) {
       if (!mounted || !_isUsableController(controller)) return;
       try {
@@ -1061,7 +1065,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           ),
           duration: const Duration(milliseconds: 700),
         );
-        if (mounted) unawaited(_refreshVisibleDiscoveries());
+        if (mounted && selectionRequestId == _placeSelectionRequestId) {
+          unawaited(_refreshVisibleDiscoveries());
+          _showSearchedPlaceContext(place);
+        }
       } catch (_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1069,6 +1076,40 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         );
       }
     }
+  }
+
+  void _showSearchedPlaceContext(WorldPlace place) {
+    final memoryMapRepository = _memoryRepository is MemoryMapRepositoryContract
+        ? _memoryRepository as MemoryMapRepositoryContract
+        : null;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => _WorldPlaceContextSheet(
+        place: place,
+        memoryMapRepository: memoryMapRepository,
+        socialRepository: widget.socialRepository,
+        postType: _currentMapPostType,
+        mediaType: _currentMapMediaType,
+        showMemories: _showMemoryLayer,
+        showCommunityEvents: _showCommunityEventLayer,
+        onMemorySelected: (memory) {
+          Navigator.of(sheetContext).pop();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _selectMemory(memory.id, fallbackMemory: memory);
+          });
+        },
+        onEventSelected: (event) {
+          Navigator.of(sheetContext).pop();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _showClanEventDetails(event);
+          });
+        },
+      ),
+    );
   }
 
   Future<void> _zoomToDensity(_MemoryDensityPosition density) async {
@@ -6878,6 +6919,271 @@ class _WorldPlaceEventContextRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _WorldPlaceContextSheet extends StatefulWidget {
+  const _WorldPlaceContextSheet({
+    required this.place,
+    required this.memoryMapRepository,
+    required this.socialRepository,
+    required this.postType,
+    required this.mediaType,
+    required this.showMemories,
+    required this.showCommunityEvents,
+    required this.onMemorySelected,
+    required this.onEventSelected,
+  });
+
+  final WorldPlace place;
+  final MemoryMapRepositoryContract? memoryMapRepository;
+  final SocialRepositoryContract socialRepository;
+  final String postType;
+  final String mediaType;
+  final bool showMemories;
+  final bool showCommunityEvents;
+  final ValueChanged<Memory> onMemorySelected;
+  final ValueChanged<Map<String, dynamic>> onEventSelected;
+
+  @override
+  State<_WorldPlaceContextSheet> createState() =>
+      _WorldPlaceContextSheetState();
+}
+
+class _WorldPlaceContextSheetState extends State<_WorldPlaceContextSheet> {
+  List<Memory> _nearbyMemories = const <Memory>[];
+  List<Map<String, dynamic>> _nearbyEvents =
+      const <Map<String, dynamic>>[];
+  bool _loading = true;
+  bool _memoryFailed = false;
+  bool _eventsFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadPlaceContext());
+  }
+
+  Future<void> _loadPlaceContext() async {
+    final tasks = <Future<void>>[];
+
+    if (widget.showMemories && widget.memoryMapRepository != null) {
+      tasks.add(_loadNearbyMemories());
+    }
+    if (widget.showCommunityEvents) {
+      tasks.add(_loadNearbyEvents());
+    }
+
+    await Future.wait(tasks);
+    if (!mounted) return;
+    setState(() => _loading = false);
+  }
+
+  Future<void> _loadNearbyMemories() async {
+    final extent = WorldPlaceContextPolicy.boundsAround(
+      latitude: widget.place.latitude,
+      longitude: widget.place.longitude,
+      radiusMeters: 450,
+    );
+    if (extent == null) {
+      _memoryFailed = true;
+      return;
+    }
+
+    try {
+      final bounds = MemoryMapBounds(
+        south: extent.south,
+        west: extent.west,
+        north: extent.north,
+        east: extent.east,
+      );
+      final collected = <String, Memory>{};
+      int? beforeId;
+      var hasMore = true;
+
+      // Keep this place lookup bounded even in a very dense city-centre area.
+      while (hasMore && collected.length < 300) {
+        final page = await widget.memoryMapRepository!.listMapPage(
+          bounds: bounds,
+          postType: widget.postType,
+          mediaType: widget.mediaType,
+          limit: 100,
+          beforeId: beforeId,
+        );
+        for (final memory in page.items) {
+          if (memory.entryFormat == 'post' &&
+              !memory.isExpired &&
+              memory.hasLocation) {
+            collected[memory.id] = memory;
+          }
+        }
+
+        final nextCursor = page.nextCursor;
+        if (!page.hasMore ||
+            page.items.isEmpty ||
+            nextCursor <= 0 ||
+            nextCursor == beforeId) {
+          hasMore = false;
+        } else {
+          beforeId = nextCursor;
+        }
+      }
+
+      _nearbyMemories = WorldPlaceContextPolicy.nearest<Memory>(
+        points: collected.values.map(
+          (memory) => WorldPlaceContextPoint<Memory>(
+            value: memory,
+            latitude: memory.latitude!,
+            longitude: memory.longitude!,
+          ),
+        ),
+        latitude: widget.place.latitude,
+        longitude: widget.place.longitude,
+        radiusMeters: 450,
+        limit: 4,
+      );
+    } catch (_) {
+      _memoryFailed = true;
+    }
+  }
+
+  Future<void> _loadNearbyEvents() async {
+    final extent = WorldPlaceContextPolicy.boundsAround(
+      latitude: widget.place.latitude,
+      longitude: widget.place.longitude,
+      radiusMeters: 700,
+    );
+    if (extent == null) {
+      _eventsFailed = true;
+      return;
+    }
+
+    try {
+      final events = await widget.socialRepository.listClanMapEvents(
+        south: extent.south,
+        west: extent.west,
+        north: extent.north,
+        east: extent.east,
+      );
+      final uniqueEvents = <String, Map<String, dynamic>>{};
+      for (final event in events) {
+        final eventId = int.tryParse('${event['event_id'] ?? ''}') ?? 0;
+        if (eventId > 0) uniqueEvents[eventId.toString()] = event;
+      }
+
+      _nearbyEvents = WorldPlaceContextPolicy.nearest<Map<String, dynamic>>(
+        points: uniqueEvents.values.map(
+          (event) => WorldPlaceContextPoint<Map<String, dynamic>>(
+            value: event,
+            latitude:
+                double.tryParse('${event['latitude'] ?? ''}') ?? double.nan,
+            longitude:
+                double.tryParse('${event['longitude'] ?? ''}') ?? double.nan,
+          ),
+        ),
+        latitude: widget.place.latitude,
+        longitude: widget.place.longitude,
+        radiusMeters: 700,
+        limit: 3,
+      );
+    } catch (_) {
+      _eventsFailed = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasEnabledLayer = (widget.showMemories &&
+            widget.memoryMapRepository != null) ||
+        widget.showCommunityEvents;
+    final title = widget.place.name.trim().isNotEmpty
+        ? widget.place.name.trim()
+        : 'Mekân keşfi';
+    final subtitle = <String>[
+      if (widget.place.category.trim().isNotEmpty)
+        widget.place.category.trim(),
+      widget.place.displayName,
+    ].join(' · ');
+
+    return _WorldMapDetailSheet(
+      accent: BenTokens.cyan,
+      icon: Icons.place_rounded,
+      eyebrow: 'BEN WORLD / MEKÂN KEŞFİ',
+      title: title,
+      subtitle: subtitle,
+      children: [
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 18),
+            child: Center(
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: BenTokens.cyan,
+                    ),
+                  ),
+                  SizedBox(height: 10),
+                  Text(
+                    'Bu konumun çevresindeki içerikler aranıyor…',
+                    style: TextStyle(color: Colors.white60, fontSize: 10),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (!_loading && _nearbyMemories.isNotEmpty) ...[
+          _WorldPlaceContextHeading(
+            icon: Icons.auto_awesome_mosaic_rounded,
+            title: 'YAKINDAKİ ANILAR',
+            count: _nearbyMemories.length,
+            accent: BenTokens.cyan,
+          ),
+          ..._nearbyMemories.map(
+            (memory) => _WorldPlaceMemoryContextRow(
+              memory: memory,
+              onTap: () => widget.onMemorySelected(memory),
+            ),
+          ),
+        ],
+        if (!_loading && _nearbyEvents.isNotEmpty) ...[
+          _WorldPlaceContextHeading(
+            icon: Icons.event_available_rounded,
+            title: 'YAKINDAKİ ETKİNLİKLER',
+            count: _nearbyEvents.length,
+            accent: BenTokens.cyan,
+          ),
+          ..._nearbyEvents.map(
+            (event) => _WorldPlaceEventContextRow(
+              event: event,
+              onTap: () => widget.onEventSelected(event),
+            ),
+          ),
+        ],
+        if (!_loading && ( _memoryFailed || _eventsFailed))
+          const _WorldDetailDisclosure(
+            text: 'Bazı içerikler şu anda yüklenemedi. Haritayı kullanmaya devam edebilirsin.',
+          ),
+        if (!_loading && hasEnabledLayer &&
+            _nearbyMemories.isEmpty &&
+            _nearbyEvents.isEmpty &&
+            !_memoryFailed &&
+            !_eventsFailed)
+          const _WorldDetailDisclosure(
+            text: 'Bu konumun yakınında şu anda haritada gösterilebilen bir anı veya etkinlik bulunamadı.',
+          ),
+        if (!_loading && !hasEnabledLayer)
+          const _WorldDetailDisclosure(
+            text: 'Yakındaki anıları veya etkinlikleri görmek için ilgili harita katmanını aç.',
+          ),
+        const _WorldDetailDisclosure(
+          text: 'Yakın içerikler, bu noktanın çevresindeki sunucu tarafından izin verilen kayıtlarla sınırlıdır.',
+        ),
+      ],
     );
   }
 }

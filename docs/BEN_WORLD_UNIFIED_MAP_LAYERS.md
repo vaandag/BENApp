@@ -119,6 +119,16 @@ uncoordinated map overlays. Every new type must retain server authorization,
 moderation, scheduling, viewport bounds and status checks.
 
 ## Place context and nearby discovery
+- Selecting an ordinary geocoder result (for example a named landmark
+  or venue) now opens the same place-context experience after preserving the
+  existing 3D camera navigation. It queries a compact server-side area around
+  the selected coordinates instead of reusing records from the previous
+  viewport.
+- The place lookup requests at most 300 nearby memories across bounded pages
+  within 450 metres and up to 120 authorized clan-event candidates within
+  700 metres; the sheet then shows the nearest four memories and three events.
+- Query extents are antimeridian-aware. A failed content request is reported
+  separately and does not prevent the other layer from loading.
 
 - Tapping a BEN-curated place keeps its editorial/public-point identity and
   opens the existing place detail sheet.
