@@ -1315,7 +1315,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         width: density.diameter,
                         height: density.diameter,
                         priority: 15,
-                        maxDisplacement: 96,
+                        maxDisplacement: 144,
                       ));
                     }
                     for (final tile in _worldTilePositions) {
