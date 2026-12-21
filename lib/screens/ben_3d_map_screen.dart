@@ -794,6 +794,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     int requestId, {
     int? cameraRevision,
   }) async {
+    final projectionZoom = _zoom;
     final points = await WorldMapProjectionBatch.project(
       _densityCells.take(240),
       (cell) async {
@@ -806,7 +807,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
             center: Offset(point.x.toDouble(), point.y.toDouble()),
             diameter: MemoryMapDensityVisualPolicy.diameterFor(
               count: cell.count,
-              zoom: _zoom,
+              zoom: projectionZoom,
             ),
           );
         } catch (_) {
@@ -2262,12 +2263,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
     }
     if (value is _MemoryDensityPosition) {
-return (value is _MemoryDensityPosition)
-          ? _MemoryDensityGlow(
-              count: value.cell.count,
-              diameter: value.diameter,
-              onTap: () => _zoomToDensity(value),
-            )
+      return _MemoryDensityGlow(
+        count: value.cell.count,
+        diameter: value.diameter,
+        onTap: () => _zoomToDensity(value),
+      );
     }
     if (value is _FeaturedPlaceMapPosition) {
       return _MapFeaturedPlaceBubble(
