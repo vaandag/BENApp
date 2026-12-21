@@ -3541,10 +3541,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   Future<void> openWorldEvent(int eventId) async {
-    final worldRepository = widget.worldRepository;
-    if (worldRepository is! WorldMapEventsRepositoryContract || eventId <= 0) {
-      return;
-    }
+    final worldRepository =
+        widget.worldRepository is WorldMapEventsRepositoryContract
+            ? widget.worldRepository as WorldMapEventsRepositoryContract
+            : null;
+    if (worldRepository == null || eventId <= 0) return;
     try {
       final event = await worldRepository.getWorldEvent(eventId);
       if (!mounted) return;

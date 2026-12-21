@@ -138,7 +138,7 @@ class _WorldEventChatSheetState extends State<WorldEventChatSheet>
         RegExp(r'[+-][0-9]{2}:[0-9]{2}$').hasMatch(normalized) ||
         RegExp(r'[+-][0-9]{4}$').hasMatch(normalized);
     final parsed = DateTime.tryParse(
-      hasOffset ? normalized : normalized + 'Z',
+      hasOffset ? normalized : '${normalized}Z',
     );
     if (parsed == null) return '';
     final local = parsed.toLocal();
