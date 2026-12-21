@@ -83,6 +83,16 @@ class LocationService {
         );
       }
 
+      if (requireFresh && position.isMocked) {
+        const message =
+            'Sahte konum algılandı. Gerçek konumunla tekrar dene.';
+        if (showFeedback && context.mounted) _snack(context, message);
+        return const LocationResult(
+          errorCode: 'mock_location',
+          message: message,
+        );
+      }
+
       if (requireFresh) {
         final age = DateTime.now().toUtc().difference(
           position.timestamp.toUtc(),
