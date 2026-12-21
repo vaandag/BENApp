@@ -26,6 +26,7 @@ class Memory {
   final double? latitude;
   final double? longitude;
   final double? locationAccuracy;
+  final DateTime? locationCapturedAt;
 
   final String? title;
   final String? description;
@@ -63,6 +64,7 @@ class Memory {
     this.latitude,
     this.longitude,
     this.locationAccuracy,
+    this.locationCapturedAt,
     this.title,
     this.description,
     this.tags = const [],
@@ -85,6 +87,7 @@ class Memory {
     required File photo,
     LatLng? location,
     double? locationAccuracy,
+    DateTime? locationCapturedAt,
     String? title,
     String? description,
     List<String> tags = const [],
@@ -258,6 +261,7 @@ class Memory {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       locationAccuracy: locationAccuracy ?? this.locationAccuracy,
+      locationCapturedAt: locationCapturedAt ?? this.locationCapturedAt,
       title: title ?? this.title,
       description: description ?? this.description,
       tags: List.unmodifiable(
