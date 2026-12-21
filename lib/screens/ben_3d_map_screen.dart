@@ -4459,8 +4459,9 @@ class _WorldMemoryClusterRingPainter extends CustomPainter {
     if (storyCount > 0 && permanentCount > 0) {
       const gap = .075;
       final usableSweep = math.pi * 2 - gap;
-      final storySweep = usableSweep * storyCount / total;
-      final permanentSweep = usableSweep - storySweep;
+      final storySweep = usableSweep * composition.storyShare;
+      final permanentSweep =
+          usableSweep * composition.permanentMemoryShare;
       final storyPaint = Paint()
         ..isAntiAlias = true
         ..style = PaintingStyle.stroke
