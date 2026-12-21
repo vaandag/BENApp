@@ -172,7 +172,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $plan = ben_world_schema_migrations();
 $checks = [
   "021_world_map_ads" => ["map_ad_campaigns", 3],
-  "022_world_featured_places" => ["world_featured_places", 3],
+  "027_world_featured_places" => ["world_featured_places", 3],
 ];
 $parts = [];
 foreach ($checks as $version => [$tableName, $statementCount]) {
