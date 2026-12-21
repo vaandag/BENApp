@@ -20,7 +20,7 @@ abstract final class WorldMapProjectionBatch {
 
     final results = <R?>[];
     for (var start = 0; start < items.length; start += batchSize) {
-      final end = (start + batchSize).clamp(0, items.length);
+      final end = (start + batchSize).clamp(0, items.length).toInt();
       final batch = await Future.wait(
         items.getRange(start, end).map((item) async {
           try {
