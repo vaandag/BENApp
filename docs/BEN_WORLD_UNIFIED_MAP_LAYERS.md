@@ -27,12 +27,23 @@ because the viewport is crowded.
 
 - Memory singles and memory clusters retain the existing zoom-aware
   `MapClusterProjection` and Story/permanent-memory composition.
+- Story pins use BEN turquoise; permanent-memory pins use the warm gold accent.
+  Personal ownership is shown as a separate badge, so content type remains
+  legible in the personal map as well.
+- Cluster rings show the relative Story/permanent-memory mix; cluster diameter
+  scales gently with its item count.
 - Sponsored campaigns retain their API eligibility and viewport bounds.
 - Community events retain their event groups and detail flow.
 - Density glows remain a low-priority city-scale discovery layer.
 - All four visual layers use one collision layout in the 3D map overlay.
 - Cached sponsored and event coordinates are reprojected during camera motion;
   API refresh remains tied to camera idle/debounced viewport changes.
+- The map's layer sheet can independently hide or show memories, sponsored
+  businesses and community events. Hidden layers stop their relevant viewport
+  refresh/projection work.
+- Overlay placement avoids the upper map controls and lower discovery shelf.
+  Displaced markers animate into position and keep a thin leader line to the
+  true geographic coordinate.
 
 ## Future admin-panel content
 
