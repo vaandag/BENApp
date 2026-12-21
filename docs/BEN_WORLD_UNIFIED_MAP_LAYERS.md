@@ -33,7 +33,7 @@ because the viewport is crowded.
 - Cluster rings show the relative Story/permanent-memory mix; cluster diameter
   scales gently with its item count.
 - Sponsored campaigns retain their API eligibility and viewport bounds.
-- Community events retain their event groups and detail flow. The current `map/clan-events` feed covers upcoming events from open clans and private clans only when the viewer is an active member; a clan-independent public World Events directory is a separate future product layer.
+- Clan community events retain their existing event groups and detail flow. The separate public BEN WORLD Events feed is merged into the same 3D event overlay after source qualification; its visibility does not inherit clan membership rules. The `map/clan-events` feed still covers upcoming events from open clans and private clans only when the viewer is an active member.
 - Map event discovery uses its own partial spatial index over active, geolocated clan events; cancelled or unlocated records are excluded from that viewport index.
 - Density glows remain a low-priority city-scale discovery layer. On the public map they come from privacy-filtered `memories/map-density` aggregates; the personal preview derives density only from the signed-in user's own memories.
 - Memory, density, sponsored, curated-place and community-event visuals use one collision layout in the 3D map overlay.
@@ -77,8 +77,14 @@ because the viewport is crowded.
   containing only geolocated `entry_format='post'` records. Journal-only rows
   are excluded from the index used by public map queries.
 - The clan-event map viewport uses a separate partial index for active,
-  geolocated events. The public BEN World Events service now has its own backend model,
-  moderation path and active-location index; it does not reuse clan events.
+  geolocated events. Public BEN WORLD Events use an independent event model,
+  moderation API and active-location index; they do not reuse clan events.
+- Both event sources use the same existing cyan 3D map pin and cluster layer.
+  Their source-qualified IDs keep them distinct in cache and overlay identity.
+  The existing community-event layer toggle controls both feeds.
+- Public event detail supports going/interested RSVP and cancellation, displays
+  organizer and attendance aggregates, and links to nearby-memory discovery.
+  Attendee identities are never projected onto the public map.
 - During a pan/zoom gesture, the nearby memory projection is limited to 96
   points and refreshed on a 120 ms cadence. Once the camera settles, the final
   projection can include up to 300 points. A shared permit pool caps all
@@ -125,17 +131,21 @@ moderation, scheduling, viewport bounds and status checks.
   the selected coordinates instead of reusing records from the previous
   viewport.
 - The place lookup requests at most 300 nearby memories across bounded pages
-  within 450 metres and up to 120 authorized clan-event candidates within
-  700 metres; the sheet then shows the nearest four memories and three events.
+  within 450 metres and up to 120 authorized clan-event and public World Event
+  candidates within 700 metres; the sheet then shows the nearest four memories
+  and three events.
 - Query extents are antimeridian-aware. A failed content request is reported
   separately and does not prevent the other layer from loading.
 
 - Tapping a BEN-curated place keeps its editorial/public-point identity and
   opens the existing place detail sheet.
-- When the corresponding layers have successful viewport data, the place
-  sheet can show up to four nearby authorized map memories within 450 metres
-  and up to three visible clan events within 700 metres. Results are selected
-  by geographic distance, not marker screen position.
+- When the corresponding layers have successful data, the place sheet can
+  show up to four nearby authorized memories within 450 metres and up to three
+  nearby events within 700 metres across the clan and public World Event feeds.
+  Results are selected by geographic distance, not marker screen position.
+- Signed-in users can submit a public event proposal from the selected place
+  sheet. The form uses that geocoder result's name and coordinates; the API
+  stores the proposal as pending until administrator review.
 - A nearby memory opens its existing memory selection/detail flow; a nearby
   event opens its existing event detail flow. No additional private or
   off-viewport data is fetched for this preview.

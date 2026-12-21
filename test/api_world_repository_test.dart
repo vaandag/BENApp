@@ -228,6 +228,15 @@ void main() {
         throwsArgumentError,
       );
       await expectLater(
+        repository.listMapWorldEvents(
+          south: 41,
+          west: 28,
+          north: 41,
+          east: 29,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
         repository.createAdminFeaturedPlace(
           title: 'Invalid',
           kind: 'arbitrary',
@@ -238,6 +247,176 @@ void main() {
           longitude: 29,
           endsAt: DateTime.now().add(const Duration(days: 1)),
         ),
+        throwsArgumentError,
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
+
+  test('public World Event map discovery parses the viewport envelope', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/world/events');
+      expect(request.url.queryParameters, {
+        'south': '40.950000',
+        'west': '28.550000',
+        'north': '41.080000',
+        'east': '28.750000',
+        'limit': '120',
+      });
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'items': [
+            {
+              'id': 41,
+              'event_id': 41,
+              'event_source': 'world',
+              'title': 'BEN World buluşması',
+              'category': 'meetup',
+              'latitude': 41.01,
+              'longitude': 28.65,
+              'going_count': 12,
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final events = await ApiWorldRepository(api).listMapWorldEvents(
+        south: 40.95,
+        west: 28.55,
+        north: 41.08,
+        east: 28.75,
+      );
+      expect(events, hasLength(1));
+      expect(events.single['event_id'], 41);
+      expect(events.single['title'], 'BEN World buluşması');
+      expect(events.single['going_count'], 12);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('World Event proposal always sends validated details without publication status', () async {
+    final start = DateTime.now().toUtc().add(const Duration(days: 2));
+    final end = start.add(const Duration(hours: 3));
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/world/events');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['title'], 'İstanbul fotoğraf buluşması');
+      expect(body['category'], 'meetup');
+      expect(body['location_name'], 'Moda sahili');
+      expect(body['latitude'], 40.9841);
+      expect(body['longitude'], 29.0252);
+      expect(body['capacity'], 25);
+      expect(body['starts_at'], start.toIso8601String());
+      expect(body['ends_at'], end.toIso8601String());
+      expect(body.containsKey('status'), isFalse);
+      return http.Response(
+        jsonEncode({'ok': true, 'id': 52, 'status': 'pending'}),
+        201,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final id = await ApiWorldRepository(api).createWorldEvent(
+        title: ' İstanbul fotoğraf buluşması ',
+        description: 'Birlikte fotoğraf çekelim.',
+        category: 'meetup',
+        locationName: 'Moda sahili',
+        latitude: 40.9841,
+        longitude: 29.0252,
+        startsAt: start,
+        endsAt: end,
+        capacity: 25,
+      );
+      expect(id, 52);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('World Event details, RSVP and cancellation use independent endpoints', () async {
+    var call = 0;
+    final client = MockClient((request) async {
+      call++;
+      if (call == 1) {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/world/events/52');
+        return http.Response(
+          jsonEncode({'ok': true, 'event': {'id': 52, 'title': 'World event'}}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (call == 2) {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/world/events/52/rsvp');
+        expect(jsonDecode(request.body), {'status': 'going'});
+        return http.Response(
+          jsonEncode({'ok': true, 'status': 'going'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/world/events/52/cancel');
+      return http.Response(
+        jsonEncode({'ok': true, 'cancelled': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      expect((await repository.getWorldEvent(52))['title'], 'World event');
+      expect(await repository.updateWorldEventRsvp(eventId: 52, status: 'going'), 'going');
+      await repository.cancelWorldEvent(52);
+      expect(call, 3);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('World Event client validates viewport and proposals before network access', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      await expectLater(
+        repository.listMapWorldEvents(south: 42, west: 28, north: 41, east: 29),
+        throwsArgumentError,
+      );
+      final start = DateTime.now().toUtc().add(const Duration(days: 2));
+      await expectLater(
+        repository.createWorldEvent(
+          title: 'Invalid event',
+          description: '',
+          category: 'invalid',
+          locationName: 'Test place',
+          latitude: 41,
+          longitude: 29,
+          startsAt: start,
+          endsAt: start.add(const Duration(hours: 1)),
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.updateWorldEventRsvp(eventId: 52, status: 'maybe'),
         throwsArgumentError,
       );
       expect(calls, 0);

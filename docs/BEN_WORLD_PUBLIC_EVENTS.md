@@ -49,6 +49,31 @@ Append-only migration 032_world_events creates the event and attendee tables,
 the partial active-location index used by map viewport queries, a moderation
 queue index, organizer lookup index and attendee lookup index.
 
-This is the backend foundation only. Flutter repository integration, map
-layer toggle, event detail and create-event screens, reminders, event chat and
-on-device QA remain separate work and must not be treated as complete.
+## Flutter map integration
+
+The initial client integration is connected to the existing 3D MapLibre event
+overlay and shared collision/cluster layout:
+
+- The existing "Topluluk etkinlikleri" layer switch controls both clan
+  activities and public BEN WORLD events. The clan endpoint and detail flow
+  remain independent.
+- Public events use the current cyan event-pin geometry, projection,
+  collision handling and cluster navigation. Source-qualified IDs keep a
+  public event distinct from a clan event even when numeric IDs match.
+- Selecting a place from the existing geocoder opens its place-context sheet.
+  Signed-in users can propose an event at that named place; its coordinates
+  are taken from the selected place result rather than manually typed.
+- The proposal form supports title, description, category, start date/time,
+  duration and optional capacity. All proposals remain pending until an
+  administrator approves them.
+- Public event detail shows organizer, location, category, schedule and
+  attendance totals. Going/interested RSVP and cancellation use the dedicated
+  event endpoint, without exposing attendee identities.
+- Selecting the event's nearby-memory action reuses the existing map memory
+  discovery path.
+
+Still outstanding: administrator review UI, event editing, reminders and
+notifications, event chat, media/cover uploads, abuse reporting and physical
+device QA. The API and first map client flow are not a finished event product
+until those remaining lifecycle operations are built and exercised in staging.
+

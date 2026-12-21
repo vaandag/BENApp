@@ -5,9 +5,10 @@ import '../domain/world_place_search_repository_contract.dart';
 import '../domain/world_repository_contract.dart';
 import '../domain/world_map_ads_repository_contract.dart';
 import '../domain/world_map_featured_places_repository_contract.dart';
+import '../domain/world_map_events_repository_contract.dart';
 
 /// BEN API adapter for World region and regional-room operations.
-final class ApiWorldRepository implements WorldRepositoryContract, WorldPlaceSearchRepositoryContract, WorldMapAdsRepositoryContract, WorldMapFeaturedPlacesRepositoryContract {
+final class ApiWorldRepository implements WorldRepositoryContract, WorldPlaceSearchRepositoryContract, WorldMapAdsRepositoryContract, WorldMapFeaturedPlacesRepositoryContract, WorldMapEventsRepositoryContract {
   const ApiWorldRepository(this._api);
 
   final ApiClient _api;
@@ -202,6 +203,147 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldPlaceSea
     );
   }
 
+
+  @override
+  Future<List<Map<String, dynamic>>> listMapWorldEvents({
+    required double south,
+    required double west,
+    required double north,
+    required double east,
+    String? category,
+  }) async {
+    _validateViewportBounds(south, west, north, east);
+    final cleanCategory = category?.trim() ?? '';
+    const categories = {
+      'concert',
+      'festival',
+      'meetup',
+      'exhibition',
+      'sports',
+      'walking',
+      'workshop',
+      'community',
+      'other',
+    };
+    if (cleanCategory.isNotEmpty && !categories.contains(cleanCategory)) {
+      throw ArgumentError('BEN World etkinlik kategorisi geçersiz.');
+    }
+    final result = _asMap(
+      await _api.get('world/events', query: {
+        'south': south.toStringAsFixed(6),
+        'west': west.toStringAsFixed(6),
+        'north': north.toStringAsFixed(6),
+        'east': east.toStringAsFixed(6),
+        'limit': '120',
+        if (cleanCategory.isNotEmpty) 'category': cleanCategory,
+      }),
+    );
+    return _asRows(result['items'], 'BEN World etkinlik haritası yanıtı geçersiz.');
+  }
+
+  @override
+  Future<Map<String, dynamic>> getWorldEvent(int eventId) async {
+    if (eventId <= 0) throw ArgumentError('Geçerli BEN World etkinlik kimliği gerekli.');
+    final result = _asMap(await _api.get('world/events/$eventId'));
+    final event = result['event'];
+    if (event is! Map) {
+      throw const FormatException('BEN World etkinlik bilgisi geçersiz biçimde döndü.');
+    }
+    return Map<String, dynamic>.from(event);
+  }
+
+  @override
+  Future<int> createWorldEvent({
+    required String title,
+    required String description,
+    required String category,
+    required String locationName,
+    required double latitude,
+    required double longitude,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    int? capacity,
+  }) async {
+    const categories = {
+      'concert',
+      'festival',
+      'meetup',
+      'exhibition',
+      'sports',
+      'walking',
+      'workshop',
+      'community',
+      'other',
+    };
+    final cleanTitle = title.trim();
+    final cleanDescription = description.trim();
+    final cleanLocation = locationName.trim();
+    final now = DateTime.now().toUtc();
+    final start = startsAt.toUtc();
+    final end = endsAt.toUtc();
+    if (cleanTitle.runes.length < 3 ||
+        cleanTitle.runes.length > 90 ||
+        cleanDescription.runes.length > 2000 ||
+        !categories.contains(category.trim()) ||
+        cleanLocation.runes.length < 2 ||
+        cleanLocation.runes.length > 160 ||
+        !latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180 ||
+        !start.isAfter(now) ||
+        start.isAfter(now.add(const Duration(days: 365))) ||
+        !end.isAfter(start) ||
+        end.difference(start) > const Duration(days: 7) ||
+        (capacity != null && (capacity < 2 || capacity > 100000))) {
+      throw ArgumentError('BEN World etkinlik bilgileri geçersiz.');
+    }
+    final result = _asMap(
+      await _api.post('world/events', body: {
+        'title': cleanTitle,
+        'description': cleanDescription,
+        'category': category.trim(),
+        'location_name': cleanLocation,
+        'latitude': latitude,
+        'longitude': longitude,
+        'starts_at': start.toIso8601String(),
+        'ends_at': end.toIso8601String(),
+        'capacity': capacity,
+      }),
+    );
+    final id = int.tryParse('${result['id'] ?? ''}');
+    if (id == null || id <= 0 || result['status'] != 'pending') {
+      throw const FormatException('Etkinlik önerisi inceleme kaydına alınamadı.');
+    }
+    return id;
+  }
+
+  @override
+  Future<String> updateWorldEventRsvp({
+    required int eventId,
+    required String status,
+  }) async {
+    if (eventId <= 0 || !const {'going', 'interested', 'cancel'}.contains(status)) {
+      throw ArgumentError('BEN World etkinlik katılım durumu geçersiz.');
+    }
+    final result = _asMap(
+      await _api.post('world/events/$eventId/rsvp', body: {'status': status}),
+    );
+    final savedStatus = result['status']?.toString();
+    if (savedStatus == null || savedStatus.isEmpty) {
+      throw const FormatException('BEN World katılım durumu doğrulanamadı.');
+    }
+    return savedStatus;
+  }
+
+  @override
+  Future<void> cancelWorldEvent(int eventId) async {
+    if (eventId <= 0) throw ArgumentError('Geçerli BEN World etkinlik kimliği gerekli.');
+    await _api.post('world/events/$eventId/cancel');
+  }
+
   void _validateViewportBounds(
     double south,
     double west,
@@ -214,7 +356,7 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldPlaceSea
         !east.isFinite ||
         south < -90 ||
         north > 90 ||
-        south > north ||
+        south >= north ||
         west < -180 ||
         west > 180 ||
         east < -180 ||
