@@ -18,7 +18,14 @@ class LocationResult {
 }
 
 class LocationService {
-  Future<LocationResult> getCurrent(BuildContext context, {bool showFeedback = true}) async {
+  static const Duration worldShareMaximumAge = Duration(minutes: 2);
+  static const double worldShareMaximumAccuracyMeters = 150;
+
+  Future<LocationResult> getCurrent(
+    BuildContext context, {
+    bool showFeedback = true,
+    bool requireFresh = false,
+  }) async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (showFeedback && context.mounted) {
@@ -30,8 +37,18 @@ class LocationService {
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
     if (permission == LocationPermission.denied) {
-      if (showFeedback && context.mounted) _snack(context, 'Konum izni verilmedi. Konumsuz da paylaşabilirsin.');
-      return const LocationResult(errorCode: 'permission_denied', message: 'Konum izni verilmedi.');
+      if (showFeedback && context.mounted) {
+        _snack(
+          context,
+          requireFresh
+              ? 'Dünya paylaşımı için konum izni gerekli.'
+              : 'Konum izni verilmedi.',
+        );
+      }
+      return const LocationResult(
+        errorCode: 'permission_denied',
+        message: 'Konum izni verilmedi.',
+      );
     }
     if (permission == LocationPermission.deniedForever) {
       if (showFeedback && context.mounted) {
@@ -47,15 +64,50 @@ class LocationService {
           locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 12)),
         );
       } catch (_) {
-        position = await Geolocator.getLastKnownPosition();
+        // Never replace a failed live fix with cached coordinates for World posts.
+        if (!requireFresh) {
+          position = await Geolocator.getLastKnownPosition();
+        }
       }
       if (position == null) {
         if (showFeedback && context.mounted) _snack(context, 'Konum şu anda alınamadı. Birkaç saniye sonra tekrar deneyebilirsin.');
         return const LocationResult(errorCode: 'unavailable', message: 'Konum alınamadı.');
       }
-      if (!position.latitude.isFinite || !position.longitude.isFinite || position.accuracy.isNaN) {
-        return const LocationResult(errorCode: 'invalid', message: 'Geçersiz konum verisi.');
+      if (!position.latitude.isFinite ||
+          !position.longitude.isFinite ||
+          !position.accuracy.isFinite ||
+          position.accuracy < 0) {
+        return const LocationResult(
+          errorCode: 'invalid',
+          message: 'Geçersiz konum verisi.',
+        );
       }
+
+      if (requireFresh) {
+        final age = DateTime.now().toUtc().difference(
+          position.timestamp.toUtc(),
+        );
+        if (age > worldShareMaximumAge ||
+            age < const Duration(seconds: -15)) {
+          const message =
+              'Güncel konum doğrulanamadı. Konumunu yenileyip tekrar dene.';
+          if (showFeedback && context.mounted) _snack(context, message);
+          return const LocationResult(
+            errorCode: 'stale_location',
+            message: message,
+          );
+        }
+        if (position.accuracy > worldShareMaximumAccuracyMeters) {
+          const message =
+              'Konum doğruluğu yeterli değil. Daha açık bir alanda tekrar dene.';
+          if (showFeedback && context.mounted) _snack(context, message);
+          return const LocationResult(
+            errorCode: 'low_accuracy',
+            message: message,
+          );
+        }
+      }
+
       return LocationResult(snapshot: LocationSnapshot(
         latLng: LatLng(position.latitude, position.longitude),
         accuracy: position.accuracy,
