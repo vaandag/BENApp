@@ -15,6 +15,7 @@ import '../features/world/domain/world_memory_projection.dart';
 import '../features/world/domain/world_location.dart';
 import '../features/world/domain/map_cluster_projection.dart';
 import '../features/world/domain/world_map_cluster_projection.dart';
+import '../features/world/domain/world_map_projection_batch.dart';
 import '../features/world/domain/map_overlay_layout.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_navigation_policy.dart';
@@ -704,8 +705,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     MapLibreMapController controller,
     int requestId,
   ) async {
-    final points = await Future.wait(
-      _densityCells.take(240).map((cell) async {
+    final points = await WorldMapProjectionBatch.project(
+      _densityCells.take(240),
+      (cell) async {
         try {
           final point = await controller.toScreenLocation(
             LatLng(cell.latitude, cell.longitude),
@@ -717,7 +719,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         } catch (_) {
           return null;
         }
-      }),
+      },
     );
     if (!mounted ||
         !_isUsableController(controller) ||
@@ -2129,29 +2131,32 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
       if (!mounted || requestId != _mapAdsRequestId ||
           !_isUsableController(controller)) return;
-      final projected = await Future.wait(ads.map((ad) async {
-        final lat = double.tryParse('${ad['lat'] ?? ''}');
-        final lng = double.tryParse('${ad['lng'] ?? ''}');
-        if (lat == null ||
-            lng == null ||
-            !lat.isFinite ||
-            !lng.isFinite ||
-            lat < -90 ||
-            lat > 90 ||
-            lng < -180 ||
-            lng > 180) {
-          return null;
-        }
-        try {
-          final point = await controller.toScreenLocation(LatLng(lat, lng));
-          return _MapAdPosition(
-            data: ad,
-            center: Offset(point.x.toDouble(), point.y.toDouble()),
-          );
-        } catch (_) {
-          return null;
-        }
-      }));
+      final projected = await WorldMapProjectionBatch.project(
+        ads,
+        (ad) async {
+          final lat = double.tryParse('${ad['lat'] ?? ''}');
+          final lng = double.tryParse('${ad['lng'] ?? ''}');
+          if (lat == null ||
+              lng == null ||
+              !lat.isFinite ||
+              !lng.isFinite ||
+              lat < -90 ||
+              lat > 90 ||
+              lng < -180 ||
+              lng > 180) {
+            return null;
+          }
+          try {
+            final point = await controller.toScreenLocation(LatLng(lat, lng));
+            return _MapAdPosition(
+              data: ad,
+              center: Offset(point.x.toDouble(), point.y.toDouble()),
+            );
+          } catch (_) {
+            return null;
+          }
+        },
+      );
       if (!mounted ||
           requestId != _mapAdsRequestId ||
           !_isUsableController(controller)) {
@@ -2211,33 +2216,36 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
 
-      final projected = await Future.wait(items.map((data) async {
-        final id = int.tryParse('${data['id'] ?? ''}') ?? 0;
-        final latitude = double.tryParse('${data['lat'] ?? ''}');
-        final longitude = double.tryParse('${data['lng'] ?? ''}');
-        if (id <= 0 ||
-            latitude == null ||
-            longitude == null ||
-            !latitude.isFinite ||
-            !longitude.isFinite ||
-            latitude < -90 ||
-            latitude > 90 ||
-            longitude < -180 ||
-            longitude > 180) {
-          return null;
-        }
-        try {
-          final point = await controller.toScreenLocation(
-            LatLng(latitude, longitude),
-          );
-          return _FeaturedPlaceMapPosition(
-            data: data,
-            center: Offset(point.x.toDouble(), point.y.toDouble()),
-          );
-        } catch (_) {
-          return null;
-        }
-      }));
+      final projected = await WorldMapProjectionBatch.project(
+        items,
+        (data) async {
+          final id = int.tryParse('${data['id'] ?? ''}') ?? 0;
+          final latitude = double.tryParse('${data['lat'] ?? ''}');
+          final longitude = double.tryParse('${data['lng'] ?? ''}');
+          if (id <= 0 ||
+              latitude == null ||
+              longitude == null ||
+              !latitude.isFinite ||
+              !longitude.isFinite ||
+              latitude < -90 ||
+              latitude > 90 ||
+              longitude < -180 ||
+              longitude > 180) {
+            return null;
+          }
+          try {
+            final point = await controller.toScreenLocation(
+              LatLng(latitude, longitude),
+            );
+            return _FeaturedPlaceMapPosition(
+              data: data,
+              center: Offset(point.x.toDouble(), point.y.toDouble()),
+            );
+          } catch (_) {
+            return null;
+          }
+        },
+      );
 
       if (!mounted ||
           requestId != _featuredPlacesRequestId ||
@@ -2467,30 +2475,38 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       if (!mounted || requestId != _clanEventRequestId ||
           !_isUsableController(controller)) return;
 
-      final projected = await Future.wait(events.map((event) async {
-        final latitude = double.tryParse('${event['latitude'] ?? ''}');
-        final longitude = double.tryParse('${event['longitude'] ?? ''}');
-        final eventId = int.tryParse('${event['event_id'] ?? ''}') ?? 0;
-        final clanId = int.tryParse('${event['clan_id'] ?? ''}') ?? 0;
-        if (eventId <= 0 || clanId <= 0 ||
-            latitude == null || longitude == null ||
-            !latitude.isFinite || !longitude.isFinite ||
-            latitude < -90 || latitude > 90 ||
-            longitude < -180 || longitude > 180) {
-          return null;
-        }
-        try {
-          final point = await controller.toScreenLocation(
-            LatLng(latitude, longitude),
-          );
-          return _ClanEventMapPosition(
-            data: event,
-            center: Offset(point.x.toDouble(), point.y.toDouble()),
-          );
-        } catch (_) {
-          return null;
-        }
-      }));
+      final projected = await WorldMapProjectionBatch.project(
+        events,
+        (event) async {
+          final latitude = double.tryParse('${event['latitude'] ?? ''}');
+          final longitude = double.tryParse('${event['longitude'] ?? ''}');
+          final eventId = int.tryParse('${event['event_id'] ?? ''}') ?? 0;
+          final clanId = int.tryParse('${event['clan_id'] ?? ''}') ?? 0;
+          if (eventId <= 0 ||
+              clanId <= 0 ||
+              latitude == null ||
+              longitude == null ||
+              !latitude.isFinite ||
+              !longitude.isFinite ||
+              latitude < -90 ||
+              latitude > 90 ||
+              longitude < -180 ||
+              longitude > 180) {
+            return null;
+          }
+          try {
+            final point = await controller.toScreenLocation(
+              LatLng(latitude, longitude),
+            );
+            return _ClanEventMapPosition(
+              data: event,
+              center: Offset(point.x.toDouble(), point.y.toDouble()),
+            );
+          } catch (_) {
+            return null;
+          }
+        },
+      );
 
       if (!mounted || requestId != _clanEventRequestId ||
           !_isUsableController(controller)) return;
@@ -2570,8 +2586,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           .map((position) => position.data)
           .toList(growable: false);
 
-      final projectedFeaturedPlaces = await Future.wait(
-        featuredPlaceData.map((data) async {
+      final projectedFeaturedPlaces = await WorldMapProjectionBatch.project(
+        featuredPlaceData,
+        (data) async {
           final latitude = double.tryParse('${data['lat'] ?? ''}');
           final longitude = double.tryParse('${data['lng'] ?? ''}');
           final id = int.tryParse('${data['id'] ?? ''}') ?? 0;
@@ -2597,64 +2614,70 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           } catch (_) {
             return null;
           }
-        }),
+        },
       );
 
-      final projectedAds = await Future.wait(adData.map((data) async {
-        final latitude = double.tryParse('${data['lat'] ?? ''}');
-        final longitude = double.tryParse('${data['lng'] ?? ''}');
-        if (latitude == null ||
-            longitude == null ||
-            !latitude.isFinite ||
-            !longitude.isFinite ||
-            latitude < -90 ||
-            latitude > 90 ||
-            longitude < -180 ||
-            longitude > 180) {
-          return null;
-        }
-        try {
-          final point = await controller.toScreenLocation(
-            LatLng(latitude, longitude),
-          );
-          return _MapAdPosition(
-            data: data,
-            center: Offset(point.x.toDouble(), point.y.toDouble()),
-          );
-        } catch (_) {
-          return null;
-        }
-      }));
+      final projectedAds = await WorldMapProjectionBatch.project(
+        adData,
+        (data) async {
+          final latitude = double.tryParse('${data['lat'] ?? ''}');
+          final longitude = double.tryParse('${data['lng'] ?? ''}');
+          if (latitude == null ||
+              longitude == null ||
+              !latitude.isFinite ||
+              !longitude.isFinite ||
+              latitude < -90 ||
+              latitude > 90 ||
+              longitude < -180 ||
+              longitude > 180) {
+            return null;
+          }
+          try {
+            final point = await controller.toScreenLocation(
+              LatLng(latitude, longitude),
+            );
+            return _MapAdPosition(
+              data: data,
+              center: Offset(point.x.toDouble(), point.y.toDouble()),
+            );
+          } catch (_) {
+            return null;
+          }
+        },
+      );
 
-      final projectedEvents = await Future.wait(eventData.map((data) async {
-        final latitude = double.tryParse('${data['latitude'] ?? ''}');
-        final longitude = double.tryParse('${data['longitude'] ?? ''}');
-        final eventId = int.tryParse('${data['event_id'] ?? ''}') ?? 0;
-        final clanId = int.tryParse('${data['clan_id'] ?? ''}') ?? 0;
-        if (eventId <= 0 ||
-            clanId <= 0 ||
-            latitude == null ||
-            longitude == null ||
-            !latitude.isFinite ||
-            !longitude.isFinite ||
-            latitude < -90 ||
-            latitude > 90 ||
-            longitude < -180 ||
-            longitude > 180) {
-          return null;
-        }
-        try {
-          final point = await controller.toScreenLocation(
-            LatLng(latitude, longitude),
-          );
-          return _ClanEventMapPosition(
-            data: data,
-            center: Offset(point.x.toDouble(), point.y.toDouble()),
-          );
-        } catch (_) {
-          return null;
-        }
-      }));
+      final projectedEvents = await WorldMapProjectionBatch.project(
+        eventData,
+        (data) async {
+          final latitude = double.tryParse('${data['latitude'] ?? ''}');
+          final longitude = double.tryParse('${data['longitude'] ?? ''}');
+          final eventId = int.tryParse('${data['event_id'] ?? ''}') ?? 0;
+          final clanId = int.tryParse('${data['clan_id'] ?? ''}') ?? 0;
+          if (eventId <= 0 ||
+              clanId <= 0 ||
+              latitude == null ||
+              longitude == null ||
+              !latitude.isFinite ||
+              !longitude.isFinite ||
+              latitude < -90 ||
+              latitude > 90 ||
+              longitude < -180 ||
+              longitude > 180) {
+            return null;
+          }
+          try {
+            final point = await controller.toScreenLocation(
+              LatLng(latitude, longitude),
+            );
+            return _ClanEventMapPosition(
+              data: data,
+              center: Offset(point.x.toDouble(), point.y.toDouble()),
+            );
+          } catch (_) {
+            return null;
+          }
+        },
+      );
 
       if (!mounted ||
           requestId != _externalOverlayProjectionRequest ||
@@ -3055,19 +3078,22 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       // Larger regions remain discoverable through the complete paginated gallery.
       const projectionLimit = 300;
       final selected = candidates.take(projectionLimit).toList(growable: false);
-      final projected = await Future.wait(selected.map((memory) async {
-        try {
-          final point = await controller.toScreenLocation(
-            LatLng(memory.latitude!, memory.longitude!),
-          );
-          return _ProjectedWorldMemory(
-            memory: memory,
-            center: Offset(point.x.toDouble(), point.y.toDouble()),
-          );
-        } catch (_) {
-          return null;
-        }
-      }));
+      final projected = await WorldMapProjectionBatch.project(
+        selected,
+        (memory) async {
+          try {
+            final point = await controller.toScreenLocation(
+              LatLng(memory.latitude!, memory.longitude!),
+            );
+            return _ProjectedWorldMemory(
+              memory: memory,
+              center: Offset(point.x.toDouble(), point.y.toDouble()),
+            );
+          } catch (_) {
+            return null;
+          }
+        },
+      );
 
       if (!mounted ||
           !_isUsableController(controller) ||
