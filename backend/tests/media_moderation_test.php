@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../modules/trust/media_moderation.php';
 require __DIR__ . '/../public/lib/schema.php';
+require __DIR__ . '/../modules/trust/moderation.php';
 
 function media_moderation_expect(bool $condition, string $message): void {
   if (!$condition) throw new RuntimeException($message);
@@ -200,6 +201,11 @@ try {
     'categories' => ['visual_uncertain'],
     'provider' => 'test',
   ]);
+  $reviewQueue = ben_admin_media_moderation_rows($pdo, 'review');
+  media_moderation_expect(
+    count(array_filter($reviewQueue, static fn(array $row): bool => ($row['filename'] ?? '') === $approvedReviewFilename)) === 1,
+    'Uncertain media must appear in the administrator review queue.'
+  );
   ben_trust_resolve_media_review($pdo, $approvedReviewFilename, 99, 'approved');
   media_moderation_expect(
     is_file($mediaDirectory . '/' . $approvedReviewFilename) && !is_file($approvedReviewPath),
