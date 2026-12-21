@@ -865,7 +865,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     setState(() {
       _placeSearchExpanded = false;
       _selectedMemory = null;
-      _selectedPlaceBounds = place.bounds;
+      _selectedPlaceBounds = WorldPlaceNavigationPolicy.shouldFitBounds(place.bounds)
+          ? place.bounds
+          : null;
       _selectedPlaceName = place.name;
       _activeWorldPlace = place;
       _visibleDiscoveryMemories = const <Memory>[];
