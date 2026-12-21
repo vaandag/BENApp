@@ -1979,38 +1979,73 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   void _showMapAdDetails(Map<String, dynamic> ad) {
+    final name = ad['business_name']?.toString().trim();
+    final category = ad['category']?.toString().trim() ?? '';
+    final address = ad['address']?.toString().trim() ?? '';
+    final description = ad['description']?.toString().trim() ?? '';
+    final website = ad['website_url']?.toString().trim() ?? '';
+    final imageUrl = ad['image_url']?.toString().trim() ?? '';
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF0A171D),
+      backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20,18,20,28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(children:[
-                Icon(Icons.campaign_rounded,color:Color(0xFFFFC857)),
-                SizedBox(width:8),
-                Text('SPONSORLU İŞLETME',style:TextStyle(color:Color(0xFFFFC857),fontSize:10,fontWeight:FontWeight.w900,letterSpacing:1)),
-              ]),
-              const SizedBox(height:12),
-              Text('${ad['business_name'] ?? 'İşletme'}',style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),
-              const SizedBox(height:5),
-              Text('${ad['category'] ?? ''} · ${ad['address'] ?? ''}',style:const TextStyle(color:Colors.white70,fontSize:12)),
-              const SizedBox(height:12),
-              Text('${ad['description'] ?? ''}',style:const TextStyle(color:Colors.white,fontSize:14,height:1.4)),
-              const SizedBox(height:12),
-              if ('${ad['website_url'] ?? ''}'.trim().isNotEmpty)
-                SelectableText('${ad['website_url']}',style:const TextStyle(color:Color(0xFF35D5C2))),
-            ],
+      useSafeArea: false,
+      builder: (sheetContext) => _WorldMapDetailSheet(
+        accent: BenTokens.gold,
+        icon: Icons.storefront_rounded,
+        eyebrow: 'SPONSORLU İŞLETME',
+        title: name?.isNotEmpty == true ? name! : 'İşletme',
+        subtitle: [
+          if (category.isNotEmpty) category,
+          if (address.isNotEmpty) address,
+        ].join(' · '),
+        hero: imageUrl.startsWith('https://')
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(
+                  aspectRatio: 16 / 7,
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _WorldDetailImageFallback(
+                      icon: Icons.storefront_rounded,
+                      accent: BenTokens.gold,
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        children: [
+          if (description.isNotEmpty)
+            Text(
+              description,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                height: 1.48,
+              ),
+            ),
+          if (address.isNotEmpty)
+            _WorldMapDetailLine(
+              icon: Icons.place_outlined,
+              label: address,
+              accent: BenTokens.gold,
+            ),
+          if (website.isNotEmpty)
+            _WorldMapDetailLine(
+              icon: Icons.language_rounded,
+              label: website,
+              accent: BenTokens.gold,
+              selectable: true,
+            ),
+          const SizedBox(height: 2),
+          const _WorldDetailDisclosure(
+            text: 'Bu konum BEN World üzerinde sponsorlu içerik olarak gösterilir.',
           ),
-        ),
+        ],
       ),
     );
   }
-
 
   void _scheduleClanEventRefresh() {
     _clanEventRefreshTimer?.cancel();
@@ -2348,110 +2383,108 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     final clanId = int.tryParse('${event['clan_id'] ?? ''}') ?? 0;
     final latitude = double.tryParse('${event['latitude'] ?? ''}');
     final longitude = double.tryParse('${event['longitude'] ?? ''}');
+    final placeName = event['location_name']?.toString().trim();
+    final clanName = event['clan_name']?.toString().trim();
+
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Container(
-          decoration: const BoxDecoration(
-            color: BenTokens.night,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: Color(0x5538D9D0))),
+      useSafeArea: false,
+      builder: (sheetContext) => _WorldMapDetailSheet(
+        accent: BenTokens.cyan,
+        icon: Icons.event_available_rounded,
+        eyebrow: 'BEN TOPLULUK ETKİNLİĞİ',
+        title: event['title']?.toString().trim().isNotEmpty == true
+            ? event['title'].toString().trim()
+            : 'Klan etkinliği',
+        subtitle: clanName?.isNotEmpty == true ? clanName! : 'BEN Topluluğu',
+        children: [
+          if (event['description']?.toString().trim().isNotEmpty == true)
+            Text(
+              event['description'].toString().trim(),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+          _WorldMapDetailLine(
+            icon: Icons.place_outlined,
+            label: placeName?.isNotEmpty == true
+                ? placeName!
+                : 'Buluşma noktası belirtilmemiş',
+            accent: BenTokens.cyan,
           ),
-          padding: const EdgeInsets.fromLTRB(18, 15, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
-              const SizedBox(height: 15),
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: BenTokens.cyan.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
-                    child: const Icon(Icons.event_available_rounded, color: BenTokens.cyan),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('BEN TOPLULUK ETKİNLİĞİ', style: TextStyle(color: BenTokens.cyan, fontSize: 8, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 3),
-                        Text(event['clan_name']?.toString() ?? 'BEN Klanı', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(event['title']?.toString() ?? 'Klan etkinliği', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-              if ((event['description']?.toString() ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(event['description'].toString(), style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.45)),
-              ],
-              const SizedBox(height: 12),
-              _ClanEventDetailLine(
-                icon: Icons.place_outlined,
-                label: event['location_name']?.toString() ?? 'Buluşma noktası',
-              ),
-              const SizedBox(height: 7),
-              _ClanEventDetailLine(
-                icon: Icons.calendar_month_outlined,
-                label: startsAt == null ? 'Tarih belirtilmemiş' : _formatClanEventDate(startsAt),
-              ),
-              const SizedBox(height: 7),
-              _ClanEventDetailLine(
-                icon: Icons.people_alt_outlined,
-                label: capacity == null ? '${going} katılımcı' : '${going} / ${capacity} kişi',
-              ),
-              const SizedBox(height: 15),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: latitude == null || longitude == null
-                          ? null
-                          : () {
-                              Navigator.pop(sheetContext);
-                              unawaited(_exploreClanEventMemories(latitude, longitude, event['location_name']?.toString() ?? 'Etkinlik noktası'));
-                            },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: BenTokens.cyan,
-                        side: BorderSide(color: BenTokens.cyan.withValues(alpha: .35)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.auto_awesome_mosaic_outlined, size: 16),
-                      label: const Text('Yakındaki anılar', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: clanId <= 0
-                          ? null
-                          : () {
-                              Navigator.pop(sheetContext);
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (mounted) unawaited(_openClanFromMap(clanId));
-                              });
-                            },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BenTokens.cyan,
-                        foregroundColor: BenTokens.night,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.groups_2_outlined, size: 16),
-                      label: const Text('Klana git', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          _WorldMapDetailLine(
+            icon: Icons.calendar_month_outlined,
+            label: startsAt == null
+                ? 'Tarih belirtilmemiş'
+                : _formatClanEventDate(startsAt),
+            accent: BenTokens.cyan,
           ),
+          _WorldMapDetailLine(
+            icon: Icons.people_alt_outlined,
+            label: capacity == null
+                ? '$going katılımcı'
+                : '$going / $capacity kişi',
+            accent: BenTokens.cyan,
+          ),
+        ],
+        footer: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: latitude == null || longitude == null
+                    ? null
+                    : () {
+                        Navigator.pop(sheetContext);
+                        unawaited(_exploreClanEventMemories(
+                          latitude,
+                          longitude,
+                          placeName?.isNotEmpty == true
+                              ? placeName!
+                              : 'Etkinlik noktası',
+                        ));
+                      },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: BenTokens.cyan,
+                  side: BorderSide(
+                    color: BenTokens.cyan.withValues(alpha: .35),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.auto_awesome_mosaic_outlined, size: 16),
+                label: const Text(
+                  'Yakındaki anılar',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: clanId <= 0
+                    ? null
+                    : () {
+                        Navigator.pop(sheetContext);
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) unawaited(_openClanFromMap(clanId));
+                        });
+                      },
+                style: FilledButton.styleFrom(
+                  backgroundColor: BenTokens.cyan,
+                  foregroundColor: BenTokens.night,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.groups_2_outlined, size: 16),
+                label: const Text(
+                  'Klana git',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -4829,6 +4862,267 @@ class _WorldMemoryGalleryOverlayState extends State<_WorldMemoryGalleryOverlay> 
       );
 }
 
+
+
+class _WorldMapDetailSheet extends StatelessWidget {
+  const _WorldMapDetailSheet({
+    required this.accent,
+    required this.icon,
+    required this.eyebrow,
+    required this.title,
+    this.subtitle,
+    this.hero,
+    this.children = const <Widget>[],
+    this.footer,
+  });
+
+  final Color accent;
+  final IconData icon;
+  final String eyebrow;
+  final String title;
+  final String? subtitle;
+  final Widget? hero;
+  final List<Widget> children;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.sizeOf(context).height * .84;
+    return SafeArea(
+      top: false,
+      child: Container(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        decoration: BoxDecoration(
+          color: const Color(0xF20A171D),
+          borderRadius: BorderRadius.circular(26),
+          border: Border(
+            top: BorderSide(color: accent.withValues(alpha: .55), width: 1.2),
+            left: BorderSide(color: Colors.white.withValues(alpha: .06)),
+            right: BorderSide(color: Colors.white.withValues(alpha: .06)),
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x99000000),
+              blurRadius: 30,
+              offset: Offset(0, -8),
+            ),
+          ],
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white30,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: .13),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: accent.withValues(alpha: .24),
+                      ),
+                    ),
+                    child: Icon(icon, color: accent, size: 21),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          eyebrow,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.05,
+                          ),
+                        ),
+                        if (subtitle?.trim().isNotEmpty == true) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white60,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: Colors.white.withValues(alpha: .07),
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Kapat',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white70,
+                        size: 19,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  height: 1.12,
+                ),
+              ),
+              if (hero != null) ...[
+                const SizedBox(height: 14),
+                hero!,
+              ],
+              if (children.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                ...children.map(
+                  (child) => Padding(
+                    padding: const EdgeInsets.only(bottom: 11),
+                    child: child,
+                  ),
+                ),
+              ],
+              if (footer != null) ...[
+                const SizedBox(height: 10),
+                footer!,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorldMapDetailLine extends StatelessWidget {
+  const _WorldMapDetailLine({
+    required this.icon,
+    required this.label,
+    required this.accent,
+    this.selectable = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color accent;
+  final bool selectable;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, color: accent, size: 16),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: selectable
+                  ? SelectableText(
+                      label,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        height: 1.35,
+                      ),
+                    )
+                  : Text(
+                      label,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        height: 1.35,
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      );
+}
+
+class _WorldDetailImageFallback extends StatelessWidget {
+  const _WorldDetailImageFallback({
+    required this.icon,
+    required this.accent,
+  });
+
+  final IconData icon;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: BenTokens.panel,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Center(
+          child: Icon(icon, color: accent, size: 34),
+        ),
+      );
+}
+
+class _WorldDetailDisclosure extends StatelessWidget {
+  const _WorldDetailDisclosure({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .035),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: .07)),
+        ),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white54,
+            fontSize: 9,
+            height: 1.35,
+          ),
+        ),
+      );
+}
 
 class _WorldMapLayerSheet extends StatefulWidget {
   const _WorldMapLayerSheet({
