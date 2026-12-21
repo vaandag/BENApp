@@ -5,7 +5,7 @@ abstract final class WorldMapViewportSignature {
     required double west,
     required double north,
     required double east,
-    int decimalPlaces = 3,
+    int decimalPlaces = 4,
   }) {
     if (decimalPlaces < 0 || decimalPlaces > 6) {
       throw ArgumentError.value(
