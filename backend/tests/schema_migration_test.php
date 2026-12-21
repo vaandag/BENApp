@@ -32,6 +32,7 @@ $expectedVersions = [
   '024_clans',
   '025_clan_activities',
   '026_memory_collections',
+  '027_world_featured_places',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -61,6 +62,8 @@ $checks = [
   'world rooms table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='regional_rooms'")->fetchColumn(),
   'world region cache table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_region_cache'")->fetchColumn(),
   'world map ads table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='map_ad_campaigns'")->fetchColumn(),
+  'world featured places table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_featured_places'")->fetchColumn(),
+  'world featured places active bounds index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_world_featured_places_active_bounds'")->fetchColumn(),
   'clans table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clans'")->fetchColumn(),
   'clan members table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_members'")->fetchColumn(),
   'clan messages table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_messages'")->fetchColumn(),
