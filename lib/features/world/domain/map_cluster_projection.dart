@@ -79,6 +79,9 @@ final class MapClusterComposition {
 final class MapClusterProjection {
   const MapClusterProjection._();
 
+  static const double individualPinZoomThreshold=15.0;
+  static bool shouldShowIndividualPins(double zoom)=>zoom.isFinite&&zoom>=individualPinZoomThreshold;
+
   static double radiusForZoom(double zoom) {
     if (!zoom.isFinite) return 82;
 

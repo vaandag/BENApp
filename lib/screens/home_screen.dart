@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import '../services/auth_service.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:video_player/video_player.dart';
@@ -22,6 +23,7 @@ import '../core/events/app_event_bus.dart';
 import '../features/memories/domain/text_card_style.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
+import '../features/world/domain/world_scale_demo_dataset.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
@@ -50,6 +52,8 @@ class HomeScreen extends StatefulWidget {
   final Future<bool?> Function(int filter)? onLoadMore;
   final BenUser? currentUser;
   final int activeFeedTab;
+  final bool scaleDemoEnabled;
+  final ValueChanged<bool>? onScaleDemoChanged;
 
   const HomeScreen({
     super.key,
@@ -70,6 +74,8 @@ class HomeScreen extends StatefulWidget {
     this.onLoadMore,
     this.currentUser,
     this.activeFeedTab = 2,
+    this.scaleDemoEnabled = false,
+    this.onScaleDemoChanged,
   });
 
   @override
@@ -98,6 +104,7 @@ class _HomeScreenState extends State<HomeScreen>
     // stories from the general feed.
     final candidates = <Memory>[
       ...widget.connectionMemories,
+      if(widget.scaleDemoEnabled&&kDebugMode&&_activeFilter!=1)...WorldScaleDemoDataset.feedMemories,
       ...widget.memories.where((memory) =>
           memory.ownerId == user.id ||
           (memory.ownerId == null &&
@@ -320,7 +327,9 @@ class _HomeScreenState extends State<HomeScreen>
     // sağlayabilir; UI yine tek ve tutarlı bir akış deneyimi sunar.
     final source = _activeFilter == 1 ? widget.connectionMemories : widget.memories;
     final real = source.map(_FeedMemory.fromReal).toList();
-    return real;
+    if(!widget.scaleDemoEnabled||!kDebugMode||_activeFilter==1)return real;
+    final demo=WorldScaleDemoDataset.feedMemories.map(_FeedMemory.fromReal).toList(growable:false);
+    return <_FeedMemory>[...real,...demo]..sort((a,b)=>b.memory!.createdAt.compareTo(a.memory!.createdAt));
   }
 
   @override
@@ -347,6 +356,8 @@ class _HomeScreenState extends State<HomeScreen>
             bottom: false,
             child: Column(
               children: [
+                if(kDebugMode)_scaleDemoControl(),
+                if(widget.scaleDemoEnabled&&kDebugMode)const Padding(padding:EdgeInsets.fromLTRB(14,0,14,6),child:Align(alignment:Alignment.centerRight,child:Text('1.000.000 SİMÜLE KULLANICI · GERÇEK HESAPLARA KAYDEDİLMEZ',style:TextStyle(color:BenTokens.gold,fontSize:8,fontWeight:FontWeight.w800)))),
                 if (_people.isNotEmpty) _stories(context),
                 Expanded(
                   child: RefreshIndicator(
@@ -405,6 +416,8 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
+
+  Widget _scaleDemoControl()=>Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.fromLTRB(12,5,14,5),child:InkWell(borderRadius:BorderRadius.circular(99),onTap:widget.onScaleDemoChanged==null?null:()=>widget.onScaleDemoChanged!(!widget.scaleDemoEnabled),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:widget.scaleDemoEnabled?BenTokens.gold.withValues(alpha:.16):BenTokens.panel.withValues(alpha:.72),borderRadius:BorderRadius.circular(99),border:Border.all(color:widget.scaleDemoEnabled?BenTokens.gold.withValues(alpha:.48):Colors.white.withValues(alpha:.12))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.public_rounded,size:13,color:widget.scaleDemoEnabled?BenTokens.gold:Colors.white60),const SizedBox(width:5),Text(widget.scaleDemoEnabled?'1M DEMO AÇIK':'1M DEMO',style:TextStyle(color:widget.scaleDemoEnabled?BenTokens.gold:Colors.white70,fontSize:9,fontWeight:FontWeight.w900))])))));
 
   Widget _stories(BuildContext context) {
     final people = _people;

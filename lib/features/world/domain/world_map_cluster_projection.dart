@@ -39,6 +39,12 @@ final class WorldMapCluster<T> {
   int get count => points.length;
 }
 
+/// Sponsored and density layers never collapse into actionable count badges.
+/// Sponsored placements remain independent and only use collision offsets.
+abstract final class WorldMapClusterLayerPolicy {
+  static bool canCluster(WorldMapOverlayKind kind)=>kind!=WorldMapOverlayKind.sponsored&&kind!=WorldMapOverlayKind.density;
+}
+
 /// Counts the different BEN World content layers inside one visual cluster.
 final class WorldMapClusterComposition {
   WorldMapClusterComposition._(Map<WorldMapOverlayKind, int> counts)

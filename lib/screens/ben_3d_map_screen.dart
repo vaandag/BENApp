@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -17,6 +18,7 @@ import '../features/world/domain/map_cluster_projection.dart';
 import '../features/world/domain/world_map_cluster_projection.dart';
 import '../features/world/domain/world_map_projection_batch.dart';
 import '../features/world/domain/world_map_viewport_cache.dart';
+import '../features/world/domain/world_scale_demo_dataset.dart';
 import '../features/world/domain/map_overlay_layout.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_navigation_policy.dart';
@@ -53,6 +55,8 @@ class Ben3DMapScreen extends StatefulWidget {
   final TrustRepositoryContract trustRepository;
   final bool embedded;
   final bool profilePreview;
+  final bool scaleDemoEnabled;
+  final ValueChanged<bool>? onScaleDemoChanged;
   final Memory? focusMemory;
   final ValueChanged<Uint8List>? onPreviewImage;
   final Future<bool> Function(Memory memory)? onDelete;
@@ -69,6 +73,8 @@ class Ben3DMapScreen extends StatefulWidget {
     required this.trustRepository,
     this.embedded = false,
     this.profilePreview = false,
+    this.scaleDemoEnabled = false,
+    this.onScaleDemoChanged,
     this.focusMemory,
     this.onPreviewImage,
     this.onDelete,
@@ -230,6 +236,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       source = byId.values.toList(growable: false);
     }
 
+    if (!widget.profilePreview && widget.scaleDemoEnabled) {
+      final merged=<String,Memory>{for(final memory in source)memory.id:memory};
+      for(final memory in WorldScaleDemoDataset.mapMemories){merged.putIfAbsent(memory.id,()=>memory);}
+      source=merged.values.toList(growable:false);
+    }
     if (widget.profilePreview || _mediaFilter == _MapMediaFilter.all) {
       return source;
     }
@@ -393,6 +404,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       backgroundColor: Colors.transparent,
       isScrollControlled: false,
       builder: (sheetContext) => _WorldMapLayerSheet(
+        scaleDemoEnabled: widget.scaleDemoEnabled,
+        onScaleDemoChanged: widget.onScaleDemoChanged,
         showMemories: _showMemoryLayer,
         showSponsored: _showSponsoredLayer,
         showCommunityEvents: _showCommunityEventLayer,
@@ -636,7 +649,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     final controller = _controller;
     if (controller == null ||
         !_isUsableController(controller) ||
-        (!widget.profilePreview &&
+        (!widget.profilePreview && !widget.scaleDemoEnabled &&
             _memoryRepository is! MemoryMapRepositoryContract)) {
       return;
     }
@@ -687,6 +700,16 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
 
+      if(widget.scaleDemoEnabled&&!widget.profilePreview){
+        final visible=visibleBounds??await controller.getVisibleRegion();
+        if(!mounted||!_isUsableController(controller)||activeCameraRevision!=_cameraMoveRevision||requestId!=_densityRequestId||!_showMemoryLayer||_zoom>13.5)return;
+        final bounds=MemoryMapBounds(south:math.min(visible.southwest.latitude,visible.northeast.latitude).toDouble(),west:visible.southwest.longitude,north:math.max(visible.southwest.latitude,visible.northeast.latitude).toDouble(),east:visible.northeast.longitude);
+        bool containsLongitude(double value)=>bounds.west<=bounds.east?value>=bounds.west&&value<=bounds.east:value>=bounds.west||value<=bounds.east;
+        final cells=WorldScaleDemoDataset.densityCells.where((cell)=>cell.latitude>=bounds.south&&cell.latitude<=bounds.north&&containsLongitude(cell.longitude)).toList(growable:false);
+        setState(()=>{_densityCells=cells,_densityQuerySignature='scale-demo',_densityQueryAt=DateTime.now(),_densityQuerySucceeded=true});
+        await _projectMemoryDensity(controller,requestId,cameraRevision:activeCameraRevision);
+        return;
+      }
       final visible = visibleBounds ?? await controller.getVisibleRegion();
       if (!mounted ||
           !_isUsableController(controller) ||
@@ -793,10 +816,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           final point = await controller.toScreenLocation(
             LatLng(cell.latitude, cell.longitude),
           );
-          return _MemoryDensityPosition(
-            cell: cell,
-            center: Offset(point.x.toDouble(), point.y.toDouble()),
-          );
+          String? label;
+          if(widget.scaleDemoEnabled&&!widget.profilePreview){for(final region in WorldScaleDemoDataset.regions){if(region.latitude==cell.latitude&&region.longitude==cell.longitude){label=region.city;break;}}}
+          return _MemoryDensityPosition(cell:cell,center:Offset(point.x.toDouble(),point.y.toDouble()),isSimulation:label!=null,regionLabel:label);
         } catch (_) {
           return null;
         }
@@ -1077,7 +1099,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       CameraUpdate.newCameraPosition(
         CameraPosition(
           target: LatLng(density.cell.latitude, density.cell.longitude),
-          zoom: math.min(16.5, _zoom + 2.6).toDouble(),
+          zoom: density.isSimulation ? math.max(15.4,_zoom+2.6).clamp(15.4,16.5).toDouble() : math.min(16.5,_zoom+2.6).toDouble(),
           tilt: math.max(_tilt, 52),
           bearing: _bearing,
         ),
@@ -1309,6 +1331,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   void didUpdateWidget(covariant Ben3DMapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    if(widget.scaleDemoEnabled!=oldWidget.scaleDemoEnabled&&!widget.profilePreview&&_styleReady){
+      _mapAdsQueryAt=null; _mapAdsRequestId++; _scheduleMapViewportRefresh();
+      _worldTileProjectionRequest++; _densityRequestId++; _densityQuerySignature=''; _densityQueryAt=null;
+      if(_zoom<=13.5){if(widget.scaleDemoEnabled){unawaited(_refreshMemoryDensity());}else{_scheduleMapViewportRefresh();}}
+      else{_scheduleWorldTileProjection(idle:true);}
+    }
     if (widget.profilePreview != oldWidget.profilePreview) {
       _mapViewportRefreshTimer?.cancel();
       _mapViewportRefreshTimer = null;
@@ -1577,7 +1605,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         anchor: tile.isCluster
                             ? WorldMapOverlayAnchor.center
                             : WorldMapOverlayAnchor.bottomCenter,
-                        maxDisplacement: 128,
+                        maxDisplacement: 220,
                       ));
                     }
                   }
@@ -1656,10 +1684,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       .where((candidate) =>
                           candidate.kind == WorldMapOverlayKind.density)
                       .toList(growable: false);
-                  final pointCandidates = candidates
-                      .where((candidate) =>
-                          candidate.kind != WorldMapOverlayKind.density)
-                      .toList(growable: false);
+                  final pointCandidates=candidates.where((candidate)=>WorldMapClusterLayerPolicy.canCluster(candidate.kind)).toList(growable:false);
+                  final independentCandidates=candidates.where((candidate)=>candidate.kind!=WorldMapOverlayKind.density&&!WorldMapClusterLayerPolicy.canCluster(candidate.kind)).toList(growable:false);
                   final unifiedClusters =
                       WorldMapClusterProjection.cluster<WorldMapOverlayCandidate<Object>>(
                     pointCandidates.map((candidate) =>
@@ -1680,8 +1706,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       spacing: 9,
                     ),
                   );
-                  final unifiedCandidates =
-                      <WorldMapOverlayCandidate<Object>>[...densityCandidates];
+                  final unifiedCandidates=<WorldMapOverlayCandidate<Object>>[...densityCandidates,...independentCandidates];
                   for (final cluster in unifiedClusters) {
                     if (!cluster.isCluster) {
                       unifiedCandidates.add(cluster.points.single.value);
@@ -2141,10 +2166,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
     }
     if (value is _MemoryDensityPosition) {
-      return _MemoryDensityGlow(
-        count: value.cell.count,
-        onTap: () => _zoomToDensity(value),
-      );
+      return _MemoryDensityGlow(count:value.cell.count,isSimulation:value.isSimulation,regionLabel:value.regionLabel,onTap:()=>_zoomToDensity(value));
     }
     if (value is _FeaturedPlaceMapPosition) {
       return _MapFeaturedPlaceBubble(
@@ -2340,7 +2362,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     required int cameraRevision,
   }) async {
     final repository = widget.worldRepository;
-    if (repository is! WorldMapAdsRepositoryContract ||
+    if ((repository is! WorldMapAdsRepositoryContract && !widget.scaleDemoEnabled) ||
         !_showSponsoredLayer ||
         widget.profilePreview ||
         !_styleReady ||
@@ -2353,7 +2375,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
 
-    final adsRepository = repository as WorldMapAdsRepositoryContract;
+    final adsRepository = repository is WorldMapAdsRepositoryContract ? repository : null;
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
 
@@ -2373,9 +2395,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         now: now,
       );
 
-      final ads = reuseCache
+      final apiAds = reuseCache
           ? _mapAdsData
-          : await adsRepository.listMapAds(
+          : adsRepository == null
+              ? const <Map<String,dynamic>>[]
+              : await adsRepository.listMapAds(
               south: math.min(
                 visibleBounds.southwest.latitude,
                 visibleBounds.northeast.latitude,
@@ -2396,11 +2420,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
       if (!reuseCache) {
-        _mapAdsData = List<Map<String, dynamic>>.unmodifiable(ads);
+        _mapAdsData = List<Map<String, dynamic>>.unmodifiable(apiAds);
         _mapAdsQuerySignature = signature;
         _mapAdsQueryAt = DateTime.now();
       }
 
+      final ads=<Map<String,dynamic>>[...apiAds,if(widget.scaleDemoEnabled)...WorldScaleDemoDataset.sponsoredPlacements];
       final projected = await WorldMapProjectionBatch.project(
         ads,
         (ad) async {
@@ -3566,16 +3591,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           markerHeight: memoryPinHeight,
         ),
       );
-      final collisionSafeClusters = MapClusterProjection.declutter(
-        clusters,
-        singleHalfWidth: memoryPinWidth / 2,
-        singleHalfHeight: memoryPinHeight / 2,
-        clusterHalfWidth: 40 * memoryPinScale,
-        clusterHalfHeight: 40 * memoryPinScale,
-        spacing: 8,
-      );
+      final displayClusters=MapClusterProjection.shouldShowIndividualPins(_zoom)
+          ? usable.map((item)=>MapProjectedCluster<_ProjectedWorldMemory>(values:[item],centerX:item.center.dx,centerY:item.center.dy)).toList(growable:false)
+          : MapClusterProjection.declutter(clusters,singleHalfWidth:memoryPinWidth/2,singleHalfHeight:memoryPinHeight/2,clusterHalfWidth:40*memoryPinScale,clusterHalfHeight:40*memoryPinScale,spacing:8);
       final viewerId = AuthService.currentUser?.id;
-      final tiles = collisionSafeClusters.map((cluster) {
+      final tiles = displayClusters.map((cluster) {
         final memories = cluster.values
             .map((item) => item.memory)
             .toList(growable: false);
@@ -4247,26 +4267,23 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 }
 
 class _MemoryDensityPosition {
-  const _MemoryDensityPosition({
-    required this.cell,
-    required this.center,
-  });
-
+  const _MemoryDensityPosition({required this.cell,required this.center,this.isSimulation=false,this.regionLabel});
   final MemoryMapDensityCell cell;
   final Offset center;
+  final bool isSimulation;
+  final String? regionLabel;
 
   double get diameter =>
       (58 + math.min(36, math.log(cell.count + 1) * 8)).toDouble();
 }
 
 class _MemoryDensityGlow extends StatelessWidget {
-  const _MemoryDensityGlow({
-    required this.count,
-    required this.onTap,
-  });
-
+  const _MemoryDensityGlow({required this.count,required this.onTap,this.isSimulation=false,this.regionLabel});
   final int count;
   final VoidCallback onTap;
+  final bool isSimulation;
+  final String? regionLabel;
+  String get _countLabel=>!isSimulation?(count>999?'999+':'$count'):(count>=100000?'\${(count/1000).round()}K':'\${(count/1000).toStringAsFixed(1)}K');
 
   @override
   Widget build(BuildContext context) {
@@ -4274,8 +4291,8 @@ class _MemoryDensityGlow extends StatelessWidget {
         (58 + math.min(36, math.log(count + 1) * 8)).toDouble();
     return Semantics(
       button: true,
-      label: '$count anı içeren harita yoğunluğu',
-      hint: 'Bu bölgedeki anı noktalarına yaklaşır.',
+      label: isSimulation?'$count simüle BEN kullanıcısı · \${regionLabel??'Dünya bölgesi'}':'$count anı içeren harita yoğunluğu',
+      hint: isSimulation?'Bu sanal kullanıcı bölgesine yakınlaşır.':'Bu bölgedeki anı noktalarına yaklaşır.',
       onTap: onTap,
       child: ExcludeSemantics(
         child: GestureDetector(
@@ -4301,8 +4318,9 @@ class _MemoryDensityGlow extends StatelessWidget {
                 ),
               ),
               child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                child: Column(mainAxisSize:MainAxisSize.min,children:[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                   decoration: BoxDecoration(
                     color: const Color(0xDD07151B),
                     borderRadius: BorderRadius.circular(99),
@@ -4311,14 +4329,15 @@ class _MemoryDensityGlow extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    count > 999 ? '999+' : '$count',
+                    _countLabel,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                ),
+                  if(isSimulation&&regionLabel!=null)...[const SizedBox(height:3),Text(regionLabel!,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:8,fontWeight:FontWeight.w800))],
+                ]),
               ),
             ),
           ),
@@ -6504,6 +6523,8 @@ class _WorldDetailDisclosure extends StatelessWidget {
 
 class _WorldMapLayerSheet extends StatefulWidget {
   const _WorldMapLayerSheet({
+    required this.scaleDemoEnabled,
+    required this.onScaleDemoChanged,
     required this.showMemories,
     required this.showSponsored,
     required this.showCommunityEvents,
@@ -6514,6 +6535,8 @@ class _WorldMapLayerSheet extends StatefulWidget {
     required this.onFeaturedPlacesChanged,
   });
 
+  final bool scaleDemoEnabled;
+  final ValueChanged<bool>? onScaleDemoChanged;
   final bool showMemories;
   final bool showSponsored;
   final bool showCommunityEvents;
@@ -6528,6 +6551,7 @@ class _WorldMapLayerSheet extends StatefulWidget {
 }
 
 class _WorldMapLayerSheetState extends State<_WorldMapLayerSheet> {
+  late bool _scaleDemoEnabled;
   late bool _showMemories;
   late bool _showSponsored;
   late bool _showCommunityEvents;
@@ -6536,6 +6560,7 @@ class _WorldMapLayerSheetState extends State<_WorldMapLayerSheet> {
   @override
   void initState() {
     super.initState();
+    _scaleDemoEnabled = widget.scaleDemoEnabled;
     _showMemories = widget.showMemories;
     _showSponsored = widget.showSponsored;
     _showCommunityEvents = widget.showCommunityEvents;
@@ -6667,6 +6692,10 @@ class _WorldMapLayerSheetState extends State<_WorldMapLayerSheet> {
                   widget.onCommunityEventsChanged(value);
                 },
               ),
+              if(kDebugMode&&widget.onScaleDemoChanged!=null)...[
+                const Divider(color:Color(0x1FFFFFFF),height:1),
+                _WorldMapLayerSwitch(icon:Icons.public_rounded,color:BenTokens.gold,title:'1 milyon kullanıcı demosu',subtitle:'35 şehir · simüle yoğunluk ve örnek anı akışı',value:_scaleDemoEnabled,onChanged:(value){setState(()=>_scaleDemoEnabled=value);widget.onScaleDemoChanged!(value);}),
+              ],
               const SizedBox(height: 4),
             ],
           ),

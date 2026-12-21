@@ -1,8 +1,40 @@
 import 'package:benapp/features/world/domain/map_cluster_projection.dart';
+import 'package:benapp/features/world/domain/map_overlay_layout.dart';
+import 'package:benapp/features/world/domain/world_map_cluster_projection.dart';
+import 'package:benapp/features/world/domain/world_scale_demo_dataset.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('BEN World scale demo', () {
+    test('represents exactly one million users across 35 regions', () {
+      expect(WorldScaleDemoDataset.regions,hasLength(35));
+      expect(WorldScaleDemoDataset.regions.fold<int>(0,(sum,r)=>sum+r.userCount),1000000);
+      expect(WorldScaleDemoDataset.densityCells.fold<int>(0,(sum,c)=>sum+c.count),1000000);
+    });
+    test('keeps bounded global samples and two separate sponsor identities', () {
+      expect(WorldScaleDemoDataset.mapMemories,hasLength(980));
+      expect(WorldScaleDemoDataset.feedMemories,hasLength(70));
+      expect(WorldScaleDemoDataset.feedMemories.any((m)=>m.isStory),isTrue);
+      expect(WorldScaleDemoDataset.mapMemories.every((m)=>m.id.startsWith('demo-world-')&&m.hasLocation),isTrue);
+      expect(WorldScaleDemoDataset.sponsoredPlacements,hasLength(6));
+      expect(WorldScaleDemoDataset.sponsoredPlacements[0]['lat'],WorldScaleDemoDataset.sponsoredPlacements[1]['lat']);
+      expect(WorldScaleDemoDataset.sponsoredPlacements[0]['lng'],WorldScaleDemoDataset.sponsoredPlacements[1]['lng']);
+    });
+  });
+
+  group('Map layer clustering policy', () {
+    test('keeps sponsored pins separate while organic layers may cluster', () {
+      expect(WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.sponsored),isFalse);
+      expect(WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.memory),isTrue);
+      expect(WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.place),isTrue);
+    });
+  });
   group('MapClusterProjection', () {
+    test('switches to individual pins at detail zoom', () {
+      expect(MapClusterProjection.shouldShowIndividualPins(14.99),isFalse);
+      expect(MapClusterProjection.shouldShowIndividualPins(15),isTrue);
+      expect(MapClusterProjection.shouldShowIndividualPins(double.nan),isFalse);
+    });
     test('groups nearby projected memories by connected screen distance', () {
       final clusters = MapClusterProjection.cluster<String>(
         const [

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'dart:ui';
 
@@ -86,6 +87,7 @@ class _MainScreenState
   int _homeFeedTab = 2;
   bool _mapInitialized = false;
   bool _mapSearchActive = false;
+  bool _scaleDemoEnabled = false;
   final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
   final FocusNode _messagesSearchFocusNode =
       FocusNode(debugLabel: 'ben-messages-search');
@@ -944,6 +946,8 @@ class _MainScreenState
       connectionMemories: _connectionMemories,
       currentUser: widget.currentUser,
       activeFeedTab: _homeFeedTab,
+      scaleDemoEnabled: kDebugMode&&_scaleDemoEnabled,
+      onScaleDemoChanged:(enabled){if(mounted)setState(()=>_scaleDemoEnabled=enabled);},
       onDelete: _deleteMemory,
       onRefresh: _refreshMemories,
       onLoadMore: _loadMoreFeed,
@@ -974,6 +978,8 @@ class _MainScreenState
             focusMemory: _mapFocusMemory,
             embedded: true,
             profilePreview: _selectedIndex == 4,
+            scaleDemoEnabled: kDebugMode&&_scaleDemoEnabled,
+            onScaleDemoChanged:(enabled){if(mounted)setState(()=>_scaleDemoEnabled=enabled);},
             onDelete: _deleteMemory,
             onRefresh: _refreshMemories,
           )

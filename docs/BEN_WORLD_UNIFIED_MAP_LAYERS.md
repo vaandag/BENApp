@@ -36,9 +36,17 @@ because the viewport is crowded.
 - Community events retain their event groups and detail flow.
 - Density glows remain a low-priority city-scale discovery layer.
 - Memory, density, sponsored, curated-place and community-event visuals use one collision layout in the 3D map overlay.
-- Point-based layers are first grouped into zoom-aware mixed-content clusters. Memories, sponsored businesses, curated places and community events can share one cluster while retaining per-layer counts and original detail actions.
+- Organic memories, curated places and community events may form zoom-aware
+  discovery clusters. Sponsored campaigns are excluded: two nearby ads remain
+  two separate gold pins. The collision layout offsets overlapping pins without
+  turning ads into numeric clusters.
 - Density glows remain a separate low-priority background layer and are not absorbed into actionable content clusters.
-- Mixed clusters open a regional discovery sheet that lists each original map item/group and routes selection to its existing detail flow.
+- Mixed organic clusters open a regional discovery sheet that lists each
+  original item/group and routes selection to its existing detail flow.
+- From zoom 15 onward, memory aggregates expand into individual pins. The
+  overlay collision layout fans co-located markers outward with leader lines.
+- Debug-only 1M fixture: 35 regions, 980 sample map memories, 70 feed posts and
+  six sample sponsor pins. It is client-only and never seeds the API or database.
 - Aggregated marker counts (for example, a memory tile containing twelve memories) are preserved when that tile joins a larger mixed cluster.
 - Cached sponsored and event coordinates are reprojected during camera motion;
   API refresh remains tied to camera idle/debounced viewport changes.
