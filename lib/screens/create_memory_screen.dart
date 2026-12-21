@@ -254,8 +254,8 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
       }
 
       if (!mounted) return;
-      worldLocation = locationResult.snapshot;
-      if (worldLocation == null) {
+      final currentLocation = locationResult.snapshot;
+      if (currentLocation == null) {
         setState(() => _busy = false);
         _snack(
           locationResult.message ??
@@ -263,11 +263,12 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
         );
         return;
       }
+      worldLocation = currentLocation;
 
       setState(() {
-        _latLng = worldLocation.latLng;
-        _locationAccuracy = worldLocation.accuracy;
-        _locationCapturedAt = worldLocation.timestamp.toUtc();
+        _latLng = currentLocation.latLng;
+        _locationAccuracy = currentLocation.accuracy;
+        _locationCapturedAt = currentLocation.timestamp.toUtc();
       });
     }
 
