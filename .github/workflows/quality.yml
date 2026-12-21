@@ -90,6 +90,8 @@ jobs:
         run: php backend/tests/media_access_test.php
       - name: PHP media MIME
         run: php backend/tests/media_mime_test.php
+      - name: PHP image and video moderation
+        run: php backend/tests/media_moderation_test.php
       - name: PHP memory updates
         run: php backend/tests/memory_update_test.php
       - name: PHP current world location integrity
