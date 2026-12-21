@@ -150,7 +150,7 @@ final class WorldMapOverlayLayout {
               : candidate.height) /
           2;
       final firstRadius = footprint + spacing + 8;
-      final step = (footprint * .72).clamp(22.0, 48.0).toDouble();
+      final step = (footprint * .5).clamp(20.0, 32.0).toDouble();
       final directionOffset = _stableDirectionOffset(candidate.key);
 
       for (var ring = 0; ring < 5; ring++) {
