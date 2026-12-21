@@ -1326,8 +1326,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         value: tile,
                         anchorX: tile.center.dx,
                         anchorY: tile.center.dy,
-                        width: tile.isCluster ? 74 : 92,
-                        height: tile.isCluster ? 74 : 106,
+                        width: tile.isCluster ? tile.clusterDiameter : 92,
+                        height: tile.isCluster ? tile.clusterDiameter : 106,
                         priority: 100,
                         maxDisplacement: 128,
                       ));
@@ -1640,6 +1640,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               composition: MapClusterComposition.fromStoryFlags(
                 value.memories.map((memory) => memory.isStory),
               ),
+              size: value.clusterDiameter,
               onTap: () => _handleWorldTileTap(value),
               onLongPress: () => _zoomToWorldTileCluster(value),
             )
@@ -3771,6 +3772,11 @@ class _WorldTilePosition {
     required this.isPersonal,
   });
   bool get isCluster => memories.length > 1;
+
+  double get clusterDiameter =>
+      (66.0 + math.min(14.0, math.log(memories.length + 1) * 2.3))
+          .clamp(66.0, 80.0)
+          .toDouble();
 }
 
 
@@ -3934,7 +3940,7 @@ class _WorldMemoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = personal ? BenTokens.gold : BenTokens.cyan;
+    final accent = memory.isStory ? BenTokens.cyan : BenTokens.gold;
     final title = memory.title?.trim().isNotEmpty == true
         ? memory.title!.trim()
         : 'BEN anısı';
@@ -4041,34 +4047,71 @@ class _WorldMemoryTile extends StatelessWidget {
                             color: accent.withValues(alpha: .65),
                           ),
                         ),
-                        child: Text(
-                          memory.isStory ? 'STORY' : 'ANI',
-                          style: TextStyle(
-                            color: accent,
-                            fontSize: 7,
-                            letterSpacing: .35,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 7,
-                      right: 7,
-                      child: Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(alpha: .8),
-                              blurRadius: 8,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              memory.isStory
+                                  ? Icons.bolt_rounded
+                                  : Icons.bookmark_rounded,
+                              color: accent,
+                              size: 9,
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              memory.isStory ? 'STORY' : 'KALICI',
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 7,
+                                letterSpacing: .35,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                           ],
                         ),
                       ),
+                    ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: personal
+                          ? Container(
+                              width: 19,
+                              height: 19,
+                              decoration: BoxDecoration(
+                                color: const Color(0xE6071117),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: BenTokens.gold.withValues(alpha: .9),
+                                  width: 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: BenTokens.gold.withValues(alpha: .28),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.person_rounded,
+                                color: BenTokens.gold,
+                                size: 11,
+                              ),
+                            )
+                          : Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: accent,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: accent.withValues(alpha: .8),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                            ),
                     ),
                     Positioned(
                       left: 7,
@@ -4117,12 +4160,14 @@ class _WorldMemoryTile extends StatelessWidget {
 class _WorldMemoryClusterTile extends StatelessWidget {
   final int count;
   final MapClusterComposition composition;
+  final double size;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
   const _WorldMemoryClusterTile({
     required this.count,
     required this.composition,
+    required this.size,
     required this.onTap,
     required this.onLongPress,
   });
@@ -4215,19 +4260,19 @@ class _WorldMemoryClusterTile extends StatelessWidget {
             onLongPress: onLongPress,
             customBorder: const CircleBorder(),
             child: SizedBox(
-              width: 74,
-              height: 74,
+              width: size,
+              height: size,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   Container(
-                    width: 72,
-                    height: 72,
+                    width: size - 2,
+                    height: size - 2,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: BenTokens.cyan.withValues(alpha: .08),
+                      color: BenTokens.cyan.withValues(alpha: .055),
                       border: Border.all(
-                        color: BenTokens.cyan.withValues(alpha: .28),
+                        color: Colors.white.withValues(alpha: .12),
                         width: 1,
                       ),
                       boxShadow: const [
@@ -4239,11 +4284,15 @@ class _WorldMemoryClusterTile extends StatelessWidget {
                       ],
                     ),
                   ),
+                  CustomPaint(
+                    size: Size.square(size),
+                    painter: _WorldMemoryClusterRingPainter(composition),
+                  ),
                   ClipPath(
                     clipper: _HexagonClipper(),
                     child: Container(
-                      width: 62,
-                      height: 62,
+                      width: size * .84,
+                      height: size * .84,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           begin: Alignment.topLeft,
@@ -4257,9 +4306,9 @@ class _WorldMemoryClusterTile extends StatelessWidget {
                         children: [
                           Text(
                             _countLabel,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: Colors.white,
-                              fontSize: 18,
+                              fontSize: size * .245,
                               fontWeight: FontWeight.w900,
                               height: 1,
                             ),
@@ -4278,6 +4327,78 @@ class _WorldMemoryClusterTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _WorldMemoryClusterRingPainter extends CustomPainter {
+  const _WorldMemoryClusterRingPainter(this.composition);
+
+  final MapClusterComposition composition;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = composition.totalCount;
+    if (total <= 0 || size.isEmpty) return;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) * .455;
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    final track = Paint()
+      ..isAntiAlias = true
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withValues(alpha: .13);
+    canvas.drawArc(bounds, -math.pi / 2, math.pi * 2, false, track);
+
+    final storyCount = composition.storyCount;
+    final permanentCount = composition.permanentMemoryCount;
+    if (storyCount > 0 && permanentCount > 0) {
+      const gap = .075;
+      final usableSweep = math.pi * 2 - gap;
+      final storySweep = usableSweep * storyCount / total;
+      final permanentSweep = usableSweep - storySweep;
+      final storyPaint = Paint()
+        ..isAntiAlias = true
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round
+        ..color = BenTokens.cyan;
+      final permanentPaint = Paint()
+        ..isAntiAlias = true
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round
+        ..color = BenTokens.gold;
+      canvas.drawArc(
+        bounds,
+        -math.pi / 2,
+        storySweep,
+        false,
+        storyPaint,
+      );
+      canvas.drawArc(
+        bounds,
+        -math.pi / 2 + storySweep + gap,
+        permanentSweep,
+        false,
+        permanentPaint,
+      );
+    } else {
+      final paint = Paint()
+        ..isAntiAlias = true
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round
+        ..color = storyCount > 0 ? BenTokens.cyan : BenTokens.gold;
+      canvas.drawArc(bounds, -math.pi / 2, math.pi * 2, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WorldMemoryClusterRingPainter oldDelegate) =>
+      oldDelegate.composition.storyCount != composition.storyCount ||
+      oldDelegate.composition.permanentMemoryCount !=
+          composition.permanentMemoryCount;
 }
 
 class _HexagonClipper extends CustomClipper<Path> {
