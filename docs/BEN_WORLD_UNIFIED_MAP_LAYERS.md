@@ -118,6 +118,22 @@ editorial content should extend this typed contract rather than adding
 uncoordinated map overlays. Every new type must retain server authorization,
 moderation, scheduling, viewport bounds and status checks.
 
+## Place context and nearby discovery
+
+- Tapping a BEN-curated place keeps its editorial/public-point identity and
+  opens the existing place detail sheet.
+- When the corresponding layers have successful viewport data, the place
+  sheet can show up to four nearby authorized map memories within 450 metres
+  and up to three visible clan events within 700 metres. Results are selected
+  by geographic distance, not marker screen position.
+- A nearby memory opens its existing memory selection/detail flow; a nearby
+  event opens its existing event detail flow. No additional private or
+  off-viewport data is fetched for this preview.
+- If a layer is hidden, its viewport query has not succeeded, or no nearby
+  records exist, that section is omitted instead of showing invented content.
+- Sponsored business details remain a separate, explicitly sponsored sheet.
+  Sponsor data is never merged into the curated-place context.
+
 ## Visual rules
 
 - Organic memories remain the strongest everyday map signal.

@@ -19,6 +19,7 @@ import '../features/world/domain/world_map_projection_batch.dart';
 import '../features/world/domain/world_map_viewport_cache.dart';
 import '../features/world/domain/map_overlay_layout.dart';
 import '../features/world/domain/world_place.dart';
+import '../features/world/domain/world_place_context_policy.dart';
 import '../features/world/domain/world_place_navigation_policy.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_region_resolver.dart';
@@ -2720,6 +2721,66 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _ => 'ÖNE ÇIKAN MEKÂN',
       };
 
+  List<Memory> _nearbyMemoriesForPlace(Map<String, dynamic> place) {
+    if (!_showMemoryLayer || !_viewportQuerySucceeded) {
+      return const <Memory>[];
+    }
+    final latitude = double.tryParse('${place['lat'] ?? ''}');
+    final longitude = double.tryParse('${place['lng'] ?? ''}');
+    if (latitude == null || longitude == null) {
+      return const <Memory>[];
+    }
+
+    return WorldPlaceContextPolicy.nearest<Memory>(
+      points: _viewportMemories
+          .where((memory) =>
+              memory.entryFormat == 'post' &&
+              !memory.isExpired &&
+              memory.hasLocation)
+          .map((memory) => WorldPlaceContextPoint<Memory>(
+                value: memory,
+                latitude: memory.latitude!,
+                longitude: memory.longitude!,
+              )),
+      latitude: latitude,
+      longitude: longitude,
+      radiusMeters: 450,
+      limit: 4,
+    );
+  }
+
+  List<Map<String, dynamic>> _nearbyClanEventsForPlace(
+    Map<String, dynamic> place,
+  ) {
+    if (!_showCommunityEventLayer || _clanEventQueryAt == null) {
+      return const <Map<String, dynamic>>[];
+    }
+    final latitude = double.tryParse('${place['lat'] ?? ''}');
+    final longitude = double.tryParse('${place['lng'] ?? ''}');
+    if (latitude == null || longitude == null) {
+      return const <Map<String, dynamic>>[];
+    }
+
+    final seenIds = <String>{};
+    final points = _clanEventData.where((event) {
+      final id = event['id']?.toString().trim() ?? '';
+      if (id.isEmpty || !seenIds.add(id)) return false;
+      return true;
+    }).map((event) => WorldPlaceContextPoint<Map<String, dynamic>>(
+          value: event,
+          latitude: double.tryParse('${event['latitude'] ?? ''}') ?? double.nan,
+          longitude: double.tryParse('${event['longitude'] ?? ''}') ?? double.nan,
+        ));
+
+    return WorldPlaceContextPolicy.nearest<Map<String, dynamic>>(
+      points: points,
+      latitude: latitude,
+      longitude: longitude,
+      radiusMeters: 700,
+      limit: 3,
+    );
+  }
+
   void _showFeaturedPlaceDetails(Map<String, dynamic> place) {
     final kind = place['kind']?.toString() ?? 'featured_place';
     final accent = _featuredPlaceAccent(kind);
@@ -2729,6 +2790,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     final imageUrl = place['image_url']?.toString().trim() ?? '';
     final actionLabel = place['action_label']?.toString().trim() ?? '';
     final actionUrl = place['action_url']?.toString().trim() ?? '';
+    final nearbyMemories = _nearbyMemoriesForPlace(place);
+    final nearbyEvents = _nearbyClanEventsForPlace(place);
 
     showModalBottomSheet<void>(
       context: context,
@@ -2790,6 +2853,46 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               accent: accent,
               selectable: true,
             ),
+          if (nearbyMemories.isNotEmpty) ...[
+            _WorldPlaceContextHeading(
+              icon: Icons.auto_awesome_mosaic_rounded,
+              title: 'YAKINDAKİ ANILAR',
+              count: nearbyMemories.length,
+              accent: BenTokens.cyan,
+            ),
+            ...nearbyMemories.map(
+              (memory) => _WorldPlaceMemoryContextRow(
+                memory: memory,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                      _selectMemory(memory.id, fallbackMemory: memory);
+                    }
+                  });
+                },
+              ),
+            ),
+          ],
+          if (nearbyEvents.isNotEmpty) ...[
+            _WorldPlaceContextHeading(
+              icon: Icons.event_available_rounded,
+              title: 'YAKINDAKİ ETKİNLİKLER',
+              count: nearbyEvents.length,
+              accent: BenTokens.cyan,
+            ),
+            ...nearbyEvents.map(
+              (event) => _WorldPlaceEventContextRow(
+                event: event,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _showClanEventDetails(event);
+                  });
+                },
+              ),
+            ),
+          ],
           const _WorldDetailDisclosure(
             text: 'Bu nokta BEN World yönetiminden seçilmiş içeriktir; sponsorlu reklam değildir.',
           ),
@@ -6554,6 +6657,228 @@ class _WorldDetailImageFallback extends StatelessWidget {
           child: Icon(icon, color: accent, size: 34),
         ),
       );
+}
+
+class _WorldPlaceContextHeading extends StatelessWidget {
+  const _WorldPlaceContextHeading({
+    required this.icon,
+    required this.title,
+    required this.count,
+    required this.accent,
+  });
+
+  final IconData icon;
+  final String title;
+  final int count;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 7, bottom: 2),
+        child: Row(
+          children: [
+            Icon(icon, color: accent, size: 15),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: accent,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .65,
+                ),
+              ),
+            ),
+            Text(
+              count.toString(),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: .58),
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _WorldPlaceMemoryContextRow extends StatelessWidget {
+  const _WorldPlaceMemoryContextRow({
+    required this.memory,
+    required this.onTap,
+  });
+
+  final Memory memory;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = memory.isStory ? BenTokens.cyan : BenTokens.gold;
+    final title = memory.title?.trim().isNotEmpty == true
+        ? memory.title!.trim()
+        : memory.hasText
+            ? memory.text!.trim()
+            : 'BEN Anısı';
+    final owner = memory.ownerUsername?.trim().isNotEmpty == true
+        ? '@${memory.ownerUsername!.trim()}'
+        : 'Yakınlarda paylaşıldı';
+    final icon = switch (memory.type) {
+      MemoryType.photo => Icons.photo_camera_rounded,
+      MemoryType.video => Icons.play_circle_fill_rounded,
+      MemoryType.text => Icons.article_rounded,
+      MemoryType.music => Icons.music_note_rounded,
+      MemoryType.location => Icons.place_rounded,
+    };
+
+    return Material(
+      color: BenTokens.panel2,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: accent.withValues(alpha: .18)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: accent, size: 17),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${memory.isStory ? 'Story' : 'Kalıcı Anı'} · $owner',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded,
+                  color: accent.withValues(alpha: .8), size: 19),
+            ],
+          ),
+        ),
+      ),
+    );
+}
+
+class _WorldPlaceEventContextRow extends StatelessWidget {
+  const _WorldPlaceEventContextRow({
+    required this.event,
+    required this.onTap,
+  });
+
+  final Map<String, dynamic> event;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = event['title']?.toString().trim();
+    final clan = event['clan_name']?.toString().trim();
+    final location = event['location_name']?.toString().trim();
+    final startsAt = _parseClanEventDate(event['starts_at']);
+    final details = <String>[
+      if (clan?.isNotEmpty == true) clan!,
+      if (location?.isNotEmpty == true) location!,
+      if (startsAt != null) _formatClanEventDate(startsAt),
+    ].join(' · ');
+
+    return Material(
+      color: BenTokens.panel2,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: BenTokens.cyan.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.event_available_rounded,
+                  color: BenTokens.cyan,
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title?.isNotEmpty == true ? title! : 'Topluluk etkinliği',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (details.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        details,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded,
+                  color: BenTokens.cyan, size: 19),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _WorldDetailDisclosure extends StatelessWidget {
