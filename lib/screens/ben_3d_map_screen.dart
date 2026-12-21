@@ -117,6 +117,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   int _memoryDensityFadeStep = -1;
   bool _densityQueryRunning = false;
   bool _densityQueryPending = false;
+  bool _densityProjectionRunning = false;
+  bool _densityProjectionPending = false;
   bool _densityQuerySucceeded = false;
   String _densityQuerySignature = '';
   DateTime? _densityQueryAt;
@@ -787,6 +789,46 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         }
       } else {
         _densityQueryPending = false;
+      }
+    }
+  }
+
+  Future<void> _reprojectCachedMemoryDensity() async {
+    final controller = _controller;
+    if (!_cameraIsMoving ||
+        !_showMemoryLayer ||
+        !_styleReady ||
+        !mounted ||
+        !WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom) ||
+        _densityCells.isEmpty ||
+        controller == null ||
+        !_isUsableController(controller)) {
+      _densityProjectionPending = false;
+      return;
+    }
+
+    if (_densityProjectionRunning) {
+      _densityProjectionPending = true;
+      return;
+    }
+
+    _densityProjectionRunning = true;
+    try {
+      await _projectMemoryDensity(
+        controller,
+        _densityRequestId,
+        cameraRevision: _cameraMoveRevision,
+      );
+    } finally {
+      _densityProjectionRunning = false;
+      if (_densityProjectionPending &&
+          _worldTileTimer != null &&
+          _cameraIsMoving &&
+          mounted) {
+        _densityProjectionPending = false;
+        unawaited(_reprojectCachedMemoryDensity());
+      } else {
+        _densityProjectionPending = false;
       }
     }
   }
@@ -3882,7 +3924,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     // The settled-camera pass restores the full visible projection.
     _worldTileTimer ??= Timer.periodic(
       const Duration(milliseconds: 120),
-      (_) => unawaited(_refreshWorldTilePositions()),
+      (_) {
+        unawaited(_refreshWorldTilePositions());
+        // Reuse the last authorized density aggregates while the camera moves;
+        // no viewport or density API request is started by this projection.
+        unawaited(_reprojectCachedMemoryDensity());
+      },
     );
   }
 
