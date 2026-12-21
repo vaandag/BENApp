@@ -33,7 +33,8 @@ because the viewport is crowded.
 - Cluster rings show the relative Story/permanent-memory mix; cluster diameter
   scales gently with its item count.
 - Sponsored campaigns retain their API eligibility and viewport bounds.
-- Community events retain their event groups and detail flow.
+- Community events retain their event groups and detail flow. The current `map/clan-events` feed covers upcoming events from open clans and private clans only when the viewer is an active member; a clan-independent public World Events directory is a separate future product layer.
+- Map event discovery uses its own partial spatial index over active, geolocated clan events; cancelled or unlocated records are excluded from that viewport index.
 - Density glows remain a low-priority city-scale discovery layer. On the public map they come from privacy-filtered `memories/map-density` aggregates; the personal preview derives density only from the signed-in user's own memories.
 - Memory, density, sponsored, curated-place and community-event visuals use one collision layout in the 3D map overlay.
 - Organic memories, curated places and community events may form zoom-aware
@@ -73,6 +74,9 @@ because the viewport is crowded.
 - Public memory viewport and density queries use a partial SQLite spatial index
   containing only geolocated `entry_format='post'` records. Journal-only rows
   are excluded from the index used by public map queries.
+- The clan-event map viewport uses a separate partial index for active,
+  geolocated events. A future clan-independent World Events layer must use its
+  own typed repository and visibility policy rather than overloading clan events.
 - During a pan/zoom gesture, the nearby memory projection is limited to 96
   points and refreshed on a 120 ms cadence. Once the camera settles, the final
   projection can include up to 300 points. A shared permit pool caps all

@@ -36,6 +36,7 @@ $expectedVersions = [
   '028_current_world_location',
   '029_media_moderation',
   '030_world_map_posts_location_index',
+  '031_world_map_clan_event_spatial_index',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -80,6 +81,7 @@ $checks = [
   'memory collection item index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_memory_collection_items_memory'")->fetchColumn(),
   'clan mission contributions table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_mission_contributions'")->fetchColumn(),
   'clan events index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_events_clan_start'")->fetchColumn(),
+  'world map clan event spatial index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_events_map_active_location'")->fetchColumn(),
   'clan missions index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_clan_missions_clan_status_end'")->fetchColumn(),
   'economy ledger table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coin_transactions'")->fetchColumn(),
   'trust blocks table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn(),

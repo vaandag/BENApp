@@ -40,5 +40,10 @@ function ben_social_schema_migrations(): array {
       7 => 'CREATE INDEX IF NOT EXISTS idx_clan_missions_clan_status_end ON clan_missions(clan_id,status,ends_at)',
       8 => 'CREATE INDEX IF NOT EXISTS idx_clan_mission_contributions_clan ON clan_mission_contributions(clan_id,user_id)',
     ],
+    '031_world_map_clan_event_spatial_index' => [
+      1 => "CREATE INDEX IF NOT EXISTS idx_clan_events_map_active_location
+            ON clan_events(latitude, longitude, ends_at, id)
+            WHERE status = 'active' AND latitude IS NOT NULL AND longitude IS NOT NULL",
+    ],
   ];
 }

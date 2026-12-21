@@ -64,6 +64,44 @@ $eventId = ben_clan_create_event($pdo, $clanId, $ownerId, [
 expect_activity($eventId > 0, 'A valid clan event was not created.');
 
 $mapBounds = ['south'=>40.9,'west'=>29.0,'north'=>41.0,'east'=>29.1];
+
+// Map event discovery must use the dedicated partial spatial index so
+// cancelled/no-coordinate records do not inflate the viewport scan.
+$eventMapPlan = $pdo->prepare(
+  "EXPLAIN QUERY PLAN
+   SELECT e.id
+   FROM clan_events e
+   JOIN clans c ON c.id=e.clan_id
+   WHERE c.status='active'
+     AND e.status='active'
+     AND e.ends_at>=CURRENT_TIMESTAMP
+     AND (c.join_policy='open' OR EXISTS(
+       SELECT 1 FROM clan_members own
+       WHERE own.clan_id=e.clan_id
+         AND own.user_id=?
+         AND own.status='active'
+     ))
+     AND e.latitude BETWEEN ? AND ?
+     AND e.longitude BETWEEN ? AND ?
+   ORDER BY e.starts_at ASC,e.id ASC
+   LIMIT 120"
+);
+$eventMapPlan->execute([
+  $ownerId,
+  $mapBounds['south'],
+  $mapBounds['north'],
+  $mapBounds['west'],
+  $mapBounds['east'],
+]);
+$eventMapPlanText = implode(' ', array_column(
+  $eventMapPlan->fetchAll(PDO::FETCH_ASSOC),
+  'detail'
+));
+expect_activity(
+  str_contains($eventMapPlanText, 'idx_clan_events_map_active_location'),
+  'World map event discovery did not use its dedicated spatial index.'
+);
+
 $publicMapEvents = ben_clan_map_event_list($pdo,$ownerId,$mapBounds);
 expect_activity(count($publicMapEvents) === 1, 'Open clan event did not appear in map discovery.');
 expect_activity($publicMapEvents[0]['event_id'] === $eventId, 'Map discovery returned a different event.');
