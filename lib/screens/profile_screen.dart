@@ -51,6 +51,8 @@ class ProfileScreen extends StatefulWidget {
   final List<Memory> memories;
   final VoidCallback onLogout;
   final BenUser? currentUser;
+  final bool scaleDemoEnabled;
+  final ValueChanged<bool> onScaleDemoChanged;
   final VoidCallback onOpenMap;
   final VoidCallback onOpenNotifications;
   final VoidCallback onOpenCollections;
@@ -74,6 +76,8 @@ class ProfileScreen extends StatefulWidget {
     required this.memories,
     required this.onLogout,
     this.currentUser,
+    required this.scaleDemoEnabled,
+    required this.onScaleDemoChanged,
     required this.onOpenMap,
     required this.onOpenNotifications,
     required this.onOpenCollections,
@@ -269,6 +273,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           AuthService.currentUser?.username ??
           'Bican',
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
+      scaleDemoEnabled: widget.scaleDemoEnabled,
+      onScaleDemoChanged: widget.onScaleDemoChanged,
       onOpenMap: widget.onOpenMap,
       onOpenNotifications: widget.onOpenNotifications,
       onOpenCollections: widget.onOpenCollections,
@@ -304,6 +310,8 @@ class _ProfileExperience extends StatefulWidget {
   final bool useLiveMapBackground;
   final Future<bool> Function(Memory memory)? onDeleteMemory;
   final Future<void> Function()? onRefreshMemories;
+  final bool scaleDemoEnabled;
+  final ValueChanged<bool> onScaleDemoChanged;
 
   const _ProfileExperience({
     required this.memories,
@@ -329,6 +337,8 @@ class _ProfileExperience extends StatefulWidget {
     this.useLiveMapBackground = false,
     this.onDeleteMemory,
     this.onRefreshMemories,
+    required this.scaleDemoEnabled,
+    required this.onScaleDemoChanged,
   });
 
   @override
@@ -660,6 +670,25 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 ),
               ),
               const SizedBox(height: 8),
+              SwitchListTile(
+                tileColor: const Color(0x99142629),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _gold.withValues(alpha: .18)),
+                ),
+                secondary: const Icon(Icons.public_rounded, color: _gold),
+                title: const Text(
+                  '1 milyon kullanıcı demosu',
+                  style: TextStyle(color: _white, fontWeight: FontWeight.w900),
+                ),
+                subtitle: const Text(
+                  '35 şehir · simüle yoğunluk, örnek anılar ve sponsorlu pinler. Geçici test modudur.',
+                  style: TextStyle(color: _muted),
+                ),
+                value: widget.scaleDemoEnabled,
+                activeThumbColor: _gold,
+                onChanged: widget.onScaleDemoChanged,
+              ),
               ListTile(
                 tileColor: const Color(0x99142629),
                 shape: RoundedRectangleBorder(

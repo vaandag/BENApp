@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'dart:ui';
 
@@ -946,7 +945,7 @@ class _MainScreenState
       connectionMemories: _connectionMemories,
       currentUser: widget.currentUser,
       activeFeedTab: _homeFeedTab,
-      scaleDemoEnabled: kDebugMode&&_scaleDemoEnabled,
+      scaleDemoEnabled: _scaleDemoEnabled,
       onScaleDemoChanged:(enabled){if(mounted)setState(()=>_scaleDemoEnabled=enabled);},
       onDelete: _deleteMemory,
       onRefresh: _refreshMemories,
@@ -995,6 +994,10 @@ class _MainScreenState
       key: const PageStorageKey('ben-profile'),
       memories: _memories,
       currentUser: widget.currentUser,
+      scaleDemoEnabled: _scaleDemoEnabled,
+      onScaleDemoChanged: (enabled) {
+        if (mounted) setState(() => _scaleDemoEnabled = enabled);
+      },
       eventBus: widget.dependencies.eventBus,
       memoryRepository: widget.dependencies.memories,
       socialRepository: widget.dependencies.social,

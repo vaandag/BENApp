@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -6736,7 +6735,7 @@ class _WorldMapLayerSheetState extends State<_WorldMapLayerSheet> {
                   widget.onCommunityEventsChanged(value);
                 },
               ),
-              if(kDebugMode&&widget.onScaleDemoChanged!=null)...[
+              if(widget.onScaleDemoChanged!=null)...[
                 const Divider(color:Color(0x1FFFFFFF),height:1),
                 _WorldMapLayerSwitch(icon:Icons.public_rounded,color:BenTokens.gold,title:'1 milyon kullanıcı demosu',subtitle:'35 şehir · simüle yoğunluk ve örnek anı akışı',value:_scaleDemoEnabled,onChanged:(value){setState(()=>_scaleDemoEnabled=value);widget.onScaleDemoChanged!(value);}),
               ],

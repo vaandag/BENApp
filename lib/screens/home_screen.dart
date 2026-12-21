@@ -104,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen>
     // stories from the general feed.
     final candidates = <Memory>[
       ...widget.connectionMemories,
-      if(widget.scaleDemoEnabled&&kDebugMode&&_activeFilter!=1)...WorldScaleDemoDataset.feedMemories,
+      if(widget.scaleDemoEnabled&&_activeFilter!=1)...WorldScaleDemoDataset.feedMemories,
       ...widget.memories.where((memory) =>
           memory.ownerId == user.id ||
           (memory.ownerId == null &&
@@ -327,7 +327,7 @@ class _HomeScreenState extends State<HomeScreen>
     // sağlayabilir; UI yine tek ve tutarlı bir akış deneyimi sunar.
     final source = _activeFilter == 1 ? widget.connectionMemories : widget.memories;
     final real = source.map(_FeedMemory.fromReal).toList();
-    if(!widget.scaleDemoEnabled||!kDebugMode||_activeFilter==1)return real;
+    if(!widget.scaleDemoEnabled||_activeFilter==1)return real;
     final demo=WorldScaleDemoDataset.feedMemories.map(_FeedMemory.fromReal).toList(growable:false);
     return <_FeedMemory>[...real,...demo]..sort((a,b)=>b.memory!.createdAt.compareTo(a.memory!.createdAt));
   }
@@ -357,7 +357,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: Column(
               children: [
                 if(kDebugMode)_scaleDemoControl(),
-                if(widget.scaleDemoEnabled&&kDebugMode)const Padding(padding:EdgeInsets.fromLTRB(14,0,14,6),child:Align(alignment:Alignment.centerRight,child:Text('1.000.000 SİMÜLE KULLANICI · GERÇEK HESAPLARA KAYDEDİLMEZ',style:TextStyle(color:BenTokens.gold,fontSize:8,fontWeight:FontWeight.w800)))),
+                if(widget.scaleDemoEnabled)const Padding(padding:EdgeInsets.fromLTRB(14,0,14,6),child:Align(alignment:Alignment.centerRight,child:Text('1.000.000 SİMÜLE KULLANICI · GERÇEK HESAPLARA KAYDEDİLMEZ',style:TextStyle(color:BenTokens.gold,fontSize:8,fontWeight:FontWeight.w800)))),
                 if (_people.isNotEmpty) _stories(context),
                 Expanded(
                   child: RefreshIndicator(
