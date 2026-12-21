@@ -79,6 +79,10 @@ class ApiClient {
     );
   }
 
+  /// Resolve an API endpoint on the configured BEN origin.
+  /// Callers must still authorize the request with [authorizationHeaders].
+  Uri resolveEndpointUri(String endpoint) => _buildUri(endpoint);
+
   Future<void> setToken(String? value) async {
     _token = value?.trim().isEmpty == true ? null : value?.trim();
     final store = _tokenStore;
