@@ -148,6 +148,34 @@ try {
     'Rejected asset must never be attachable.'
   );
 
+  $rejectedHash = hash('sha256', 'rejected');
+  $priorRejected = ben_trust_media_asset_previous_decision($pdo, 7, $rejectedHash);
+  media_moderation_expect(
+    ($priorRejected['status'] ?? null) === 'rejected',
+    'The same rejected bytes must not be eligible for another model attempt.'
+  );
+  media_moderation_expect(
+    ben_trust_media_asset_previous_decision($pdo, 8, $rejectedHash) === null,
+    'A rejected-upload fingerprint must remain scoped to its account.'
+  );
+
+  $reviewFilename = 'u_7_review.jpg';
+  $reviewHash = hash('sha256', 'review');
+  ben_trust_media_asset_record($pdo, 7, $reviewFilename, $reviewHash, 'image/jpeg', [
+    'decision' => 'review',
+    'categories' => ['visual_uncertain'],
+    'provider' => 'test',
+  ]);
+  $priorReview = ben_trust_media_asset_previous_decision($pdo, 7, $reviewHash);
+  media_moderation_expect(
+    ($priorReview['status'] ?? null) === 'review',
+    'Uncertain assets must retain their separate review state.'
+  );
+  media_moderation_expect(
+    !ben_trust_media_asset_is_approved($pdo, 7, '/api/media/' . $reviewFilename),
+    'Uncertain asset must not be attachable before moderator approval.'
+  );
+
   echo "BEN image/video moderation tests passed.\n";
 } finally {
   unset($GLOBALS['ben_trust_media_http_transport']);
