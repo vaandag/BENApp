@@ -17,6 +17,7 @@ import '../features/world/domain/map_cluster_projection.dart';
 import '../features/world/domain/world_map_cluster_projection.dart';
 import '../features/world/domain/world_map_projection_batch.dart';
 import '../features/world/domain/world_map_viewport_cache.dart';
+import '../features/world/domain/world_map_zoom_level_policy.dart';
 import '../features/world/domain/map_overlay_layout.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_context_policy.dart';
@@ -113,6 +114,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<Memory> _profileOwnMemories = const <Memory>[];
   int _profileOwnMemoriesRequestId = 0;
   int _densityRequestId = 0;
+  int _memoryDensityFadeStep = -1;
   bool _densityQueryRunning = false;
   bool _densityQueryPending = false;
   bool _densityQuerySucceeded = false;
@@ -627,7 +629,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_showMemoryLayer ||
         !_styleReady ||
         !mounted ||
-        _zoom > 13.5) {
+        !WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
       _densityRequestId++;
       _densityQueryPending = false;
       if (_densityPositions.isNotEmpty || _densityCells.isNotEmpty) {
@@ -679,7 +681,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
             !_isUsableController(controller) ||
             requestId != _densityRequestId ||
             !_showMemoryLayer ||
-            _zoom > 13.5) {
+            !WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
           return;
         }
         setState(() {
@@ -701,7 +703,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           activeCameraRevision != _cameraMoveRevision ||
           requestId != _densityRequestId ||
           !_showMemoryLayer ||
-          _zoom > 13.5) {
+          !WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
         return;
       }
 
@@ -757,7 +759,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           activeCameraRevision != _cameraMoveRevision ||
           requestId != _densityRequestId ||
           !_showMemoryLayer ||
-          _zoom > 13.5) {
+          !WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
         return;
       }
 
@@ -776,7 +778,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       // Density is supplemental and never blocks the 3D map.
     } finally {
       _densityQueryRunning = false;
-      if (_densityQueryPending && mounted && _showMemoryLayer && _zoom <= 13.5) {
+      if (_densityQueryPending && mounted && _showMemoryLayer && WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
         _densityQueryPending = false;
         if (widget.profilePreview) {
           unawaited(_refreshMemoryDensity());
@@ -821,6 +823,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         requestId != _densityRequestId) {
       return;
     }
+    _memoryDensityFadeStep =
+        (WorldMapZoomLevelPolicy.memoryDensityOpacity(projectionZoom) * 20)
+            .round();
     setState(() {
       _densityPositions = points
           .whereType<_MemoryDensityPosition>()
@@ -1571,6 +1576,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                     _cameraMoveRevision++;
                     _cameraIsMoving = true;
                     _zoom = position.zoom;
+                    _syncMemoryDensityFade(position.zoom);
                     _bearing = position.bearing;
                     _tilt = position.tilt;
                     _target = position.target;
@@ -1627,8 +1633,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                   final candidates = <WorldMapOverlayCandidate<Object>>[];
 
                   if (_showMemoryLayer) {
+                    final densityOpacity =
+                        WorldMapZoomLevelPolicy.memoryDensityOpacity(_zoom);
                     for (final density in _densityPositions) {
-                      if (!nearViewport(density.center)) continue;
+                      if (densityOpacity <= 0 || !nearViewport(density.center)) continue;
                       candidates.add(WorldMapOverlayCandidate<Object>(
                         key: 'density:${density.cell.latitude.toStringAsFixed(4)}:${density.cell.longitude.toStringAsFixed(4)}',
                         kind: WorldMapOverlayKind.density,
@@ -2266,6 +2274,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return _MemoryDensityGlow(
         count: value.cell.count,
         diameter: value.diameter,
+        opacity: WorldMapZoomLevelPolicy.memoryDensityOpacity(_zoom),
         onTap: () => _zoomToDensity(value),
       );
     }
@@ -3842,6 +3851,16 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _schedulePreviewSnapshot(controller);
   }
 
+  void _syncMemoryDensityFade(double zoom) {
+    final nextStep =
+        (WorldMapZoomLevelPolicy.memoryDensityOpacity(zoom) * 20).round();
+    if (nextStep == _memoryDensityFadeStep) return;
+    _memoryDensityFadeStep = nextStep;
+    if (_densityPositions.isNotEmpty && mounted) {
+      setState(() {});
+    }
+  }
+
   void _scheduleWorldTileProjection({bool idle = false}) {
     if (!_showMemoryLayer || !_styleReady || !mounted) {
       _worldTileTimer?.cancel();
@@ -3883,7 +3902,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     // At city scale, the density layer is clearer and avoids overlapping
     // hundreds of individual cards.
-    if (_zoom <= 13.5) {
+    if (!WorldMapZoomLevelPolicy.shouldProjectMemoryClusters(_zoom)) {
       _worldTileProjectionRequest++;
       _worldTileProjectionPending = false;
       if (_worldTilePositions.isNotEmpty) {
@@ -4667,11 +4686,13 @@ class _MemoryDensityGlow extends StatelessWidget {
   const _MemoryDensityGlow({
     required this.count,
     required this.diameter,
+    required this.opacity,
     required this.onTap,
   });
 
   final int count;
   final double diameter;
+  final double opacity;
   final VoidCallback onTap;
 
   String get _countLabel => count > 999 ? '999+' : '$count';
@@ -4684,9 +4705,13 @@ class _MemoryDensityGlow extends StatelessWidget {
       hint: 'Bu bölgedeki anı noktalarına yaklaşır.',
       onTap: onTap,
       child: ExcludeSemantics(
-        child: GestureDetector(
-          onTap: onTap,
-          child: SizedBox(
+        child: AnimatedOpacity(
+          opacity: opacity.clamp(0.0, 1.0).toDouble(),
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
+          child: GestureDetector(
+            onTap: onTap,
+            child: SizedBox(
             width: diameter,
             height: diameter,
             child: DecoratedBox(
