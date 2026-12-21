@@ -2804,10 +2804,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
-  List<Map<String, dynamic>> _nearbyClanEventsForPlace(
+  List<Map<String, dynamic>> _nearbyEventsForPlace(
     Map<String, dynamic> place,
   ) {
-    if (!_showCommunityEventLayer || _clanEventQueryAt == null) {
+    if (!_showCommunityEventLayer || _clanEventGroups.isEmpty) {
       return const <Map<String, dynamic>>[];
     }
     final latitude = double.tryParse('${place['lat'] ?? ''}');
@@ -2816,16 +2816,26 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return const <Map<String, dynamic>>[];
     }
 
-    final seenIds = <String>{};
-    final points = _clanEventData.where((event) {
+    // Use the same successfully projected event records that are visible on
+    // the map. This includes both clan and public BEN WORLD event sources and
+    // avoids leaking a stale unprojected cache into the place detail sheet.
+    final uniqueEvents = <String, Map<String, dynamic>>{};
+    for (final position in _clanEventGroups.expand((group) => group.events)) {
+      final event = position.data;
+      final source = event['event_source']?.toString() ?? 'clan';
       final id = (event['event_id'] ?? event['id'])?.toString().trim() ?? '';
-      if (id.isEmpty || !seenIds.add(id)) return false;
-      return true;
-    }).map((event) => WorldPlaceContextPoint<Map<String, dynamic>>(
-          value: event,
-          latitude: double.tryParse('${event['latitude'] ?? ''}') ?? double.nan,
-          longitude: double.tryParse('${event['longitude'] ?? ''}') ?? double.nan,
-        ));
+      if (id.isEmpty) continue;
+      final key = WorldMapOverlayIdentity.stableEventKey([(source, id)]);
+      uniqueEvents.putIfAbsent(key, () => event);
+    }
+
+    final points = uniqueEvents.values.map(
+      (event) => WorldPlaceContextPoint<Map<String, dynamic>>(
+        value: event,
+        latitude: double.tryParse('${event['latitude'] ?? ''}') ?? double.nan,
+        longitude: double.tryParse('${event['longitude'] ?? ''}') ?? double.nan,
+      ),
+    );
 
     return WorldPlaceContextPolicy.nearest<Map<String, dynamic>>(
       points: points,
@@ -2846,7 +2856,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     final actionLabel = place['action_label']?.toString().trim() ?? '';
     final actionUrl = place['action_url']?.toString().trim() ?? '';
     final nearbyMemories = _nearbyMemoriesForPlace(place);
-    final nearbyEvents = _nearbyClanEventsForPlace(place);
+    final nearbyEvents = _nearbyEventsForPlace(place);
 
     showModalBottomSheet<void>(
       context: context,
@@ -2942,7 +2952,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 onTap: () {
                   Navigator.pop(sheetContext);
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) _showClanEventDetails(event);
+                    if (mounted) _showMapEventDetails(event);
                   });
                 },
               ),
