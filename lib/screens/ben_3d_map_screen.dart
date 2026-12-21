@@ -20,6 +20,7 @@ import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_region_resolver.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/world/domain/world_map_ads_repository_contract.dart';
+import '../features/world/domain/world_map_featured_places_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/memories/domain/memory_map_query.dart';
@@ -112,6 +113,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
   List<_MapAdPosition> _mapAdPositions = const <_MapAdPosition>[];
   int _mapAdsRequestId = 0;
+  List<_FeaturedPlaceMapPosition> _featuredPlacePositions = const <_FeaturedPlaceMapPosition>[];
+  int _featuredPlacesRequestId = 0;
   List<_ClanEventMapGroup> _clanEventGroups = const <_ClanEventMapGroup>[];
   int _clanEventRequestId = 0;
   String _clanEventQuerySignature = '';
@@ -134,6 +137,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   int _worldGalleryRequestId = 0;
   bool _showMemoryLayer = true;
   bool _showSponsoredLayer = true;
+  bool _showFeaturedPlaceLayer = true;
   bool _showCommunityEventLayer = true;
   final bool _cinematic = true;
   bool _streetMode = false;
@@ -329,6 +333,23 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
+  void _setFeaturedPlaceLayerVisible(bool visible) {
+    if (_showFeaturedPlaceLayer == visible || !mounted) return;
+    setState(() {
+      _showFeaturedPlaceLayer = visible;
+      if (!visible) {
+        _featuredPlacePositions = const <_FeaturedPlaceMapPosition>[];
+      }
+    });
+    _featuredPlacesRequestId++;
+    _externalOverlayProjectionRequest++;
+    if (visible) {
+      unawaited(_refreshMapFeaturedPlaces());
+    } else {
+      _scheduleExternalOverlayProjection();
+    }
+  }
+
   void _setCommunityEventLayerVisible(bool visible) {
     if (_showCommunityEventLayer == visible || !mounted) return;
     setState(() {
@@ -359,9 +380,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         showMemories: _showMemoryLayer,
         showSponsored: _showSponsoredLayer,
         showCommunityEvents: _showCommunityEventLayer,
+        showFeaturedPlaces: _showFeaturedPlaceLayer,
         onMemoriesChanged: _setMemoryLayerVisible,
         onSponsoredChanged: _setSponsoredLayerVisible,
         onCommunityEventsChanged: _setCommunityEventLayerVisible,
+        onFeaturedPlacesChanged: _setFeaturedPlaceLayerVisible,
       ),
     );
   }
@@ -1366,6 +1389,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           ),
           if (_showMemoryLayer ||
               _mapAdPositions.isNotEmpty ||
+              _featuredPlacePositions.isNotEmpty ||
               (!widget.profilePreview && _clanEventGroups.isNotEmpty))
             Positioned.fill(
               child: LayoutBuilder(
@@ -1415,6 +1439,24 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         maxDisplacement: 128,
                       ));
                     }
+                  }
+
+                  for (final place in _featuredPlacePositions) {
+                    if (!nearViewport(place.center)) continue;
+                    final placeId = place.data['id']?.toString() ??
+                        place.data['title']?.toString() ??
+                        'featured-place';
+                    candidates.add(WorldMapOverlayCandidate<Object>(
+                      key: 'place:$placeId',
+                      kind: WorldMapOverlayKind.place,
+                      value: place,
+                      anchorX: place.center.dx,
+                      anchorY: place.center.dy,
+                      width: 78,
+                      height: 88,
+                      priority: 84,
+                      maxDisplacement: 138,
+                    ));
                   }
 
                   for (final ad in _mapAdPositions) {
@@ -1584,6 +1626,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                   tooltip: 'Harita katmanlarını düzenle',
                   active: !_showMemoryLayer ||
                       !_showSponsoredLayer ||
+                      !_showFeaturedPlaceLayer ||
                       !_showCommunityEventLayer,
                   onTap: _showMapLayersSheet,
                 ),
@@ -1725,6 +1768,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         onTap: () => _zoomToDensity(value),
       );
     }
+    if (value is _FeaturedPlaceMapPosition) {
+      return _MapFeaturedPlaceBubble(
+        title: value.data['title']?.toString() ?? 'BEN World',
+        kind: value.data['kind']?.toString() ?? 'featured_place',
+        onTap: () => _showFeaturedPlaceDetails(value.data),
+      );
+    }
     if (value is _MapAdPosition) {
       return _MapSponsoredBubble(
         name: '${value.data['business_name'] ?? 'İşletme'}',
@@ -1858,7 +1908,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
 
       unawaited(_refreshVisibleDiscoveries());
-      if (!widget.profilePreview) unawaited(_refreshClanEventPositions());
+      if (!widget.profilePreview) {
+        unawaited(_refreshClanEventPositions());
+        unawaited(_refreshMapFeaturedPlaces());
+      }
 
       if (!buildingsReady && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1978,6 +2031,93 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
+  Future<void> _refreshMapFeaturedPlaces() async {
+    final repository = widget.worldRepository;
+    if (repository is! WorldMapFeaturedPlacesRepositoryContract ||
+        !_showFeaturedPlaceLayer ||
+        widget.profilePreview ||
+        !_styleReady ||
+        _zoom < 3 ||
+        !mounted) {
+      _featuredPlacesRequestId++;
+      _externalOverlayProjectionRequest++;
+      if (_featuredPlacePositions.isNotEmpty && mounted) {
+        setState(() {
+          _featuredPlacePositions = const <_FeaturedPlaceMapPosition>[];
+        });
+      }
+      return;
+    }
+
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+    final requestId = ++_featuredPlacesRequestId;
+    try {
+      final bounds = await controller.getVisibleRegion();
+      final items = await repository.listMapFeaturedPlaces(
+        south: math.min(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
+        west: bounds.southwest.longitude,
+        north: math.max(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
+        east: bounds.northeast.longitude,
+      );
+      if (!mounted ||
+          requestId != _featuredPlacesRequestId ||
+          !_isUsableController(controller) ||
+          !_showFeaturedPlaceLayer) {
+        return;
+      }
+
+      final projected = await Future.wait(items.map((data) async {
+        final id = int.tryParse('${data['id'] ?? ''}') ?? 0;
+        final latitude = double.tryParse('${data['lat'] ?? ''}');
+        final longitude = double.tryParse('${data['lng'] ?? ''}');
+        if (id <= 0 ||
+            latitude == null ||
+            longitude == null ||
+            !latitude.isFinite ||
+            !longitude.isFinite ||
+            latitude < -90 ||
+            latitude > 90 ||
+            longitude < -180 ||
+            longitude > 180) {
+          return null;
+        }
+        try {
+          final point = await controller.toScreenLocation(
+            LatLng(latitude, longitude),
+          );
+          return _FeaturedPlaceMapPosition(
+            data: data,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
+        } catch (_) {
+          return null;
+        }
+      }));
+
+      if (!mounted ||
+          requestId != _featuredPlacesRequestId ||
+          !_isUsableController(controller) ||
+          !_showFeaturedPlaceLayer) {
+        return;
+      }
+
+      final positions = projected.whereType<_FeaturedPlaceMapPosition>()
+          .where((position) =>
+              position.center.dx.isFinite &&
+              position.center.dy.isFinite &&
+              position.center.dx >= -120 &&
+              position.center.dx <= 2200 &&
+              position.center.dy >= -140 &&
+              position.center.dy <= 3200)
+          .toList(growable: false);
+      _externalOverlayProjectionRequest++;
+      setState(() => _featuredPlacePositions = positions);
+    } catch (_) {
+      // Curated map content never interrupts organic memory discovery.
+    }
+  }
+
   void _showMapAdDetails(Map<String, dynamic> ad) {
     final name = ad['business_name']?.toString().trim();
     final category = ad['category']?.toString().trim() ?? '';
@@ -2041,6 +2181,98 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           const SizedBox(height: 2),
           const _WorldDetailDisclosure(
             text: 'Bu konum BEN World üzerinde sponsorlu içerik olarak gösterilir.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _featuredPlaceAccent(String kind) => switch (kind) {
+        'editorial' => BenTokens.violet,
+        'event_zone' => BenTokens.gold,
+        'public_point' => BenTokens.success,
+        _ => BenTokens.cyan,
+      };
+
+  String _featuredPlaceKindLabel(String kind) => switch (kind) {
+        'editorial' => 'BEN EDİTORYAL KEŞİF',
+        'event_zone' => 'ETKİNLİK ALANI',
+        'public_point' => 'KAMUSAL NOKTA',
+        _ => 'ÖNE ÇIKAN MEKÂN',
+      };
+
+  void _showFeaturedPlaceDetails(Map<String, dynamic> place) {
+    final kind = place['kind']?.toString() ?? 'featured_place';
+    final accent = _featuredPlaceAccent(kind);
+    final address = place['address']?.toString().trim() ?? '';
+    final category = place['category']?.toString().trim() ?? '';
+    final description = place['description']?.toString().trim() ?? '';
+    final imageUrl = place['image_url']?.toString().trim() ?? '';
+    final actionLabel = place['action_label']?.toString().trim() ?? '';
+    final actionUrl = place['action_url']?.toString().trim() ?? '';
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: false,
+      builder: (sheetContext) => _WorldMapDetailSheet(
+        accent: accent,
+        icon: switch (kind) {
+          'editorial' => Icons.auto_awesome_rounded,
+          'event_zone' => Icons.event_available_rounded,
+          'public_point' => Icons.public_rounded,
+          _ => Icons.place_rounded,
+        },
+        eyebrow: _featuredPlaceKindLabel(kind),
+        title: place['title']?.toString().trim().isNotEmpty == true
+            ? place['title'].toString().trim()
+            : 'BEN World noktası',
+        subtitle: [
+          if (category.isNotEmpty) category,
+          if (address.isNotEmpty) address,
+        ].join(' · '),
+        hero: imageUrl.startsWith('https://')
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(
+                  aspectRatio: 16 / 7,
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _WorldDetailImageFallback(
+                      icon: Icons.place_rounded,
+                      accent: accent,
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        children: [
+          if (description.isNotEmpty)
+            Text(
+              description,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+          if (address.isNotEmpty)
+            _WorldMapDetailLine(
+              icon: Icons.place_outlined,
+              label: address,
+              accent: accent,
+            ),
+          if (actionUrl.isNotEmpty)
+            _WorldMapDetailLine(
+              icon: Icons.open_in_new_rounded,
+              label: actionLabel.isEmpty ? actionUrl : '$actionLabel · $actionUrl',
+              accent: accent,
+              selectable: true,
+            ),
+          const _WorldDetailDisclosure(
+            text: 'Bu nokta BEN World yönetiminden seçilmiş içeriktir; sponsorlu reklam değildir.',
           ),
         ],
       ),
@@ -2146,7 +2378,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_styleReady ||
         !mounted ||
         widget.profilePreview ||
-        (_mapAdPositions.isEmpty && _clanEventGroups.isEmpty)) {
+        (_mapAdPositions.isEmpty &&
+            _featuredPlacePositions.isEmpty &&
+            _clanEventGroups.isEmpty)) {
       _externalOverlayProjectionTimer?.cancel();
       _externalOverlayProjectionTimer = null;
       return;
@@ -2188,6 +2422,39 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           (event.data['event_id']?.toString() ?? event.data.hashCode.toString()): event.data,
       };
       final eventData = eventDataById.values.toList(growable: false);
+      final featuredPlaceData = _featuredPlacePositions
+          .map((position) => position.data)
+          .toList(growable: false);
+
+      final projectedFeaturedPlaces = await Future.wait(
+        featuredPlaceData.map((data) async {
+          final latitude = double.tryParse('${data['lat'] ?? ''}');
+          final longitude = double.tryParse('${data['lng'] ?? ''}');
+          final id = int.tryParse('${data['id'] ?? ''}') ?? 0;
+          if (id <= 0 ||
+              latitude == null ||
+              longitude == null ||
+              !latitude.isFinite ||
+              !longitude.isFinite ||
+              latitude < -90 ||
+              latitude > 90 ||
+              longitude < -180 ||
+              longitude > 180) {
+            return null;
+          }
+          try {
+            final point = await controller.toScreenLocation(
+              LatLng(latitude, longitude),
+            );
+            return _FeaturedPlaceMapPosition(
+              data: data,
+              center: Offset(point.x.toDouble(), point.y.toDouble()),
+            );
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
 
       final projectedAds = await Future.wait(adData.map((data) async {
         final latitude = double.tryParse('${data['lat'] ?? ''}');
@@ -2251,6 +2518,16 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
 
+      final featuredPlaces = projectedFeaturedPlaces
+          .whereType<_FeaturedPlaceMapPosition>()
+          .where((position) =>
+              position.center.dx.isFinite &&
+              position.center.dy.isFinite &&
+              position.center.dx >= -120 &&
+              position.center.dx <= 2200 &&
+              position.center.dy >= -140 &&
+              position.center.dy <= 3200)
+          .toList(growable: false);
       final ads = projectedAds.whereType<_MapAdPosition>()
           .where((position) =>
               position.center.dx.isFinite &&
@@ -2272,6 +2549,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       setState(() {
         _mapAdPositions = ads;
+        _featuredPlacePositions = featuredPlaces;
         _clanEventGroups = _groupClanEventPositions(events);
       });
     } catch (_) {
@@ -2553,6 +2831,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_styleReady || !mounted) return;
     if (!widget.profilePreview) {
       if (_showSponsoredLayer) unawaited(_refreshMapAds());
+      if (_showFeaturedPlaceLayer) unawaited(_refreshMapFeaturedPlaces());
       if (_showCommunityEventLayer) _scheduleClanEventRefresh();
     }
     final controller = _controller;
@@ -3794,10 +4073,137 @@ String _formatClanEventDate(DateTime date) =>
     date.hour.toString().padLeft(2, '0') + ':' +
     date.minute.toString().padLeft(2, '0');
 
+class _FeaturedPlaceMapPosition {
+  const _FeaturedPlaceMapPosition({
+    required this.data,
+    required this.center,
+  });
+
+  final Map<String, dynamic> data;
+  final Offset center;
+}
+
 class _MapAdPosition {
   const _MapAdPosition({required this.data, required this.center});
   final Map<String, dynamic> data;
   final Offset center;
+}
+
+class _MapFeaturedPlaceBubble extends StatelessWidget {
+  const _MapFeaturedPlaceBubble({
+    required this.title,
+    required this.kind,
+    required this.onTap,
+  });
+
+  final String title;
+  final String kind;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = switch (kind) {
+      'editorial' => BenTokens.violet,
+      'event_zone' => BenTokens.gold,
+      'public_point' => BenTokens.success,
+      _ => BenTokens.cyan,
+    };
+    final icon = switch (kind) {
+      'editorial' => Icons.auto_awesome_rounded,
+      'event_zone' => Icons.event_available_rounded,
+      'public_point' => Icons.public_rounded,
+      _ => Icons.place_rounded,
+    };
+    final label = switch (kind) {
+      'editorial' => 'KEŞİF',
+      'event_zone' => 'ETKİNLİK',
+      'public_point' => 'KAMUSAL',
+      _ => 'MEKÂN',
+    };
+
+    return Semantics(
+      button: true,
+      label: '$title, BEN World $label',
+      child: Tooltip(
+        message: '$title · $label',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: SizedBox(
+              width: 78,
+              height: 88,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 43,
+                    height: 43,
+                    decoration: BoxDecoration(
+                      color: const Color(0xF20B171D),
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: accent, width: 1.6),
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: .32),
+                          blurRadius: 14,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                    child: Icon(icon, color: accent, size: 21),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    constraints: const BoxConstraints(maxWidth: 76),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xE90A171D),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: accent.withValues(alpha: .4),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 6.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .45,
+                          ),
+                        ),
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _MapSponsoredBubble extends StatelessWidget {
