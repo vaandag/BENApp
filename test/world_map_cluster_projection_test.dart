@@ -53,6 +53,13 @@ void main() {
         ),
         20,
       );
+      expect(
+        WorldMapClusterNavigationPolicy.targetZoom(
+          currentZoom: 21,
+          screenSpread: 146,
+        ),
+        20,
+      );
     });
 
     test('rejects invalid zoom and spread inputs', () {

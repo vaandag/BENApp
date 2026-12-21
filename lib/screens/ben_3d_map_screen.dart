@@ -2030,16 +2030,16 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (group.members.length < 2) return 0;
     final minX = group.members
         .map((member) => member.anchorX)
-        .reduce(math.min);
+        .reduce((a, b) => math.min(a, b).toDouble());
     final maxX = group.members
         .map((member) => member.anchorX)
-        .reduce(math.max);
+        .reduce((a, b) => math.max(a, b).toDouble());
     final minY = group.members
         .map((member) => member.anchorY)
-        .reduce(math.min);
+        .reduce((a, b) => math.min(a, b).toDouble());
     final maxY = group.members
         .map((member) => member.anchorY)
-        .reduce(math.max);
+        .reduce((a, b) => math.max(a, b).toDouble());
     final width = maxX - minX;
     final height = maxY - minY;
     return math.sqrt(width * width + height * height);

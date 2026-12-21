@@ -110,11 +110,12 @@ abstract final class WorldMapClusterNavigationPolicy {
         screenSpread < 0) {
       throw ArgumentError('Yakınlaştırma seviyesi ve küme yayılımı geçerli olmalı.');
     }
+    final baseZoom = currentZoom.clamp(0.0, maximumZoom).toDouble();
     final extraZoom = ((screenSpread - minimumScreenSpread) / 120)
         .clamp(0.0, .6)
         .toDouble();
-    return (currentZoom + 2.35 + extraZoom)
-        .clamp(currentZoom, maximumZoom)
+    return (baseZoom + 2.35 + extraZoom)
+        .clamp(baseZoom, maximumZoom)
         .toDouble();
   }
 }
