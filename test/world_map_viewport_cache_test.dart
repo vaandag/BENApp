@@ -45,7 +45,7 @@ void main() {
         east: -179.6,
       );
 
-      expect(signature, '-10.000:179.600:10.000:-179.600');
+      expect(signature, '-10.0000:179.6000:10.0000:-179.6000');
     });
 
     test('rejects invalid coordinates and precision', () {
@@ -112,6 +112,15 @@ void main() {
       expect(
         canReuse(requested: 'same', cached: 'same',
             cachedAt: now.subtract(const Duration(seconds: 46))),
+        isFalse,
+      );
+      expect(
+        WorldMapViewportQueryCache.canReuse(
+          requestedSignature: 'same',
+          cachedSignature: 'same',
+          cachedAt: now.subtract(const Duration(seconds: 45)),
+          now: now,
+        ),
         isFalse,
       );
       expect(canReuse(requested: 'same', cached: 'same'), isFalse);
