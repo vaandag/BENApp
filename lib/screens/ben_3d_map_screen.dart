@@ -2725,7 +2725,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _externalOverlayProjectionRunning = false;
       if (_externalOverlayProjectionPending && mounted) {
         _externalOverlayProjectionPending = false;
-        unawaited(_reprojectCachedMapOverlays());
+        // A running gesture timer already owns the next refresh. Only schedule
+        // a delayed pass here when the previous projection was requested at
+        // camera idle and no gesture timer remains.
+        if (_externalOverlayProjectionTimer == null) {
+          _scheduleExternalOverlayProjection();
+        }
       }
     }
   }
@@ -3147,7 +3152,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _worldTileProjectionRunning = false;
       if (_worldTileProjectionPending && mounted) {
         _worldTileProjectionPending = false;
-        _scheduleWorldTileProjection(idle: true);
+        // If a gesture timer is already active, let its next tick coalesce
+        // the latest camera position instead of immediately starting another
+        // native projection pass.
+        _scheduleWorldTileProjection();
       }
     }
   }
