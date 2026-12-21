@@ -46,6 +46,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   File? _file;
   LatLng? _latLng;
   double? _locationAccuracy;
+  DateTime? _locationCapturedAt;
   bool _locationLoading = false;
   String _privacy = 'Herkese açık';
   String _textCardStyle = 'paper';
@@ -56,13 +57,25 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
 
   bool get _hasValidLocation {
     final point = _latLng;
-    return point != null &&
-        point.latitude.isFinite &&
-        point.longitude.isFinite &&
-        point.latitude >= -90 &&
-        point.latitude <= 90 &&
-        point.longitude >= -180 &&
-        point.longitude <= 180;
+    final accuracy = _locationAccuracy;
+    final capturedAt = _locationCapturedAt;
+    if (point == null ||
+        accuracy == null ||
+        capturedAt == null ||
+        !point.latitude.isFinite ||
+        !point.longitude.isFinite ||
+        point.latitude < -90 ||
+        point.latitude > 90 ||
+        point.longitude < -180 ||
+        point.longitude > 180 ||
+        !accuracy.isFinite ||
+        accuracy < 0 ||
+        accuracy > LocationService.worldShareMaximumAccuracyMeters) {
+      return false;
+    }
+    final age = DateTime.now().toUtc().difference(capturedAt.toUtc());
+    return age <= LocationService.worldShareMaximumAge &&
+        age >= const Duration(seconds: -15);
   }
 
   @override
@@ -107,9 +120,18 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   Future<void> _autoAttachLocation() async {
     if (widget.journalMode || !mounted || _latLng != null) return;
     setState(() => _locationLoading = true);
-    final result = await _location.getCurrent(context, showFeedback: false);
+    final result = await _location.getCurrent(
+      context,
+      showFeedback: false,
+      requireFresh: true,
+    );
     if (!mounted) return;
-    setState(() { _locationLoading = false; _latLng = result.snapshot?.latLng; _locationAccuracy = result.snapshot?.accuracy; });
+    setState(() {
+      _locationLoading = false;
+      _latLng = result.snapshot?.latLng;
+      _locationAccuracy = result.snapshot?.accuracy;
+      _locationCapturedAt = result.snapshot?.timestamp.toUtc();
+    });
   }
 
   @override
@@ -166,48 +188,182 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   }
 
   Future<void> _addLocation() async {
+    if (_locationLoading || _busy) return;
     setState(() => _locationLoading = true);
-    final result = await _location.getCurrent(context, showFeedback: true);
+    final result = await _location.getCurrent(
+      context,
+      showFeedback: true,
+      requireFresh: true,
+    );
     if (!mounted) return;
-    setState(() { _locationLoading = false; _latLng = result.snapshot?.latLng; _locationAccuracy = result.snapshot?.accuracy; });
+    setState(() {
+      _locationLoading = false;
+      _latLng = result.snapshot?.latLng;
+      _locationAccuracy = result.snapshot?.accuracy;
+      _locationCapturedAt = result.snapshot?.timestamp.toUtc();
+    });
   }
 
   Future<void> _publish() async {
-    final validationMessage = _contentSpec.validate(
+    if (_busy) return;
+
+    // Validate media/text first. The map location is refreshed after the
+    // user chooses Story/Kalıcı Anı and immediately before the payload is built.
+    final contentValidation = _contentSpec.validate(
       body: _body.text,
       hasMedia: _file != null,
-      hasLocation: _hasValidLocation,
+      hasLocation: true,
     );
-    if (validationMessage != null) {
-      _snack(validationMessage);
+    if (contentValidation != null) {
+      _snack(contentValidation);
       return;
     }
+
     final tags = _tags.text
         .split(RegExp('[,\\\\s]+'))
         .map((tag) => tag.trim().replaceFirst(RegExp(r'^#+'), ''))
         .where((tag) => tag.isNotEmpty)
         .toSet()
         .toList();
-    // The API performs the authoritative Unicode/character validation.
     if (tags.length > 12 || tags.any((tag) => tag.length > 32)) {
       _snack('En fazla 12 etiket ekleyebilirsin. Etiketler 32 karakteri geçmemeli.');
       return;
     }
-    final choice = widget.journalMode ? 'memory' : widget.initialPostType ?? await _showPublishTypeChooser();
+
+    final choice = widget.journalMode
+        ? 'memory'
+        : widget.initialPostType ?? await _showPublishTypeChooser();
     if (!mounted || choice == null) return;
+
     setState(() => _busy = true);
+
+    LocationSnapshot? worldLocation;
+    if (!widget.journalMode) {
+      LocationResult locationResult;
+      try {
+        locationResult = await _location.getCurrent(
+          context,
+          showFeedback: false,
+          requireFresh: true,
+        );
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _busy = false);
+        _snack('Güncel konum alınamadı. Konum iznini ve GPS ayarını kontrol et.');
+        return;
+      }
+
+      if (!mounted) return;
+      worldLocation = locationResult.snapshot;
+      if (worldLocation == null) {
+        setState(() => _busy = false);
+        _snack(
+          locationResult.message ??
+              'Paylaşım yapabilmek için bulunduğun konum doğrulanmalı.',
+        );
+        return;
+      }
+
+      setState(() {
+        _latLng = worldLocation!.latLng;
+        _locationAccuracy = worldLocation!.accuracy;
+        _locationCapturedAt = worldLocation!.timestamp.toUtc();
+      });
+    }
+
+    final validationMessage = _contentSpec.validate(
+      body: _body.text,
+      hasMedia: _file != null,
+      hasLocation: widget.journalMode || worldLocation != null,
+    );
+    if (validationMessage != null) {
+      setState(() => _busy = false);
+      _snack(validationMessage);
+      return;
+    }
+
+    final tagsForMemory = List<String>.unmodifiable(tags);
     final title = _title.text.trim().isEmpty ? null : _title.text.trim();
     final description = _body.text.trim().isEmpty ? null : _body.text.trim();
     final isStory = choice == 'story';
     final expiresAt = isStory ? DateTime.now().add(const Duration(hours: 24)) : null;
-    final privacy = widget.journalMode ? 'private' : _privacy == 'Takipçiler' ? 'followers' : _privacy == 'Sadece BEN' ? 'private' : 'public';
-    final memory = switch (_type) {
-      MemoryActionType.text => Memory.text(text: _body.text.trim(), location: widget.journalMode ? null : _latLng, locationAccuracy: widget.journalMode ? null : _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt, textCardStyle: _textCardStyle, entryFormat: widget.journalMode ? 'journal' : 'post'),
-      MemoryActionType.photo => Memory.photo(photo: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
-      MemoryActionType.video => Memory.video(video: _file!, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
-      MemoryActionType.music => Memory.music(music: _file!.path, location: _latLng, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
-      MemoryActionType.location => Memory.location(latitude: _latLng!.latitude, longitude: _latLng!.longitude, locationAccuracy: _locationAccuracy, title: title, description: description, privacy: privacy, tags: tags, postType: choice, expiresAt: expiresAt),
+    final privacy = widget.journalMode
+        ? 'private'
+        : _privacy == 'Takipçiler'
+            ? 'followers'
+            : _privacy == 'Sadece BEN'
+                ? 'private'
+                : 'public';
+
+    final shareLocation = widget.journalMode ? null : worldLocation!.latLng;
+    final shareAccuracy = widget.journalMode ? null : worldLocation!.accuracy;
+    final shareCapturedAt = widget.journalMode
+        ? null
+        : worldLocation!.timestamp.toUtc();
+
+    final baseMemory = switch (_type) {
+      MemoryActionType.text => Memory.text(
+          text: _body.text.trim(),
+          location: shareLocation,
+          locationAccuracy: shareAccuracy,
+          title: title,
+          description: description,
+          privacy: privacy,
+          tags: tagsForMemory,
+          postType: choice,
+          expiresAt: expiresAt,
+          textCardStyle: _textCardStyle,
+          entryFormat: widget.journalMode ? 'journal' : 'post',
+        ),
+      MemoryActionType.photo => Memory.photo(
+          photo: _file!,
+          location: shareLocation,
+          locationAccuracy: shareAccuracy,
+          title: title,
+          description: description,
+          privacy: privacy,
+          tags: tagsForMemory,
+          postType: choice,
+          expiresAt: expiresAt,
+        ),
+      MemoryActionType.video => Memory.video(
+          video: _file!,
+          location: shareLocation,
+          locationAccuracy: shareAccuracy,
+          title: title,
+          description: description,
+          privacy: privacy,
+          tags: tagsForMemory,
+          postType: choice,
+          expiresAt: expiresAt,
+        ),
+      MemoryActionType.music => Memory.music(
+          music: _file!.path,
+          location: shareLocation,
+          locationAccuracy: shareAccuracy,
+          title: title,
+          description: description,
+          privacy: privacy,
+          tags: tagsForMemory,
+          postType: choice,
+          expiresAt: expiresAt,
+        ),
+      MemoryActionType.location => Memory.location(
+          latitude: shareLocation!.latitude,
+          longitude: shareLocation.longitude,
+          locationAccuracy: shareAccuracy,
+          title: title,
+          description: description,
+          privacy: privacy,
+          tags: tagsForMemory,
+          postType: choice,
+          expiresAt: expiresAt,
+        ),
     };
+    final memory = baseMemory.copyWith(
+      locationCapturedAt: shareCapturedAt,
+    );
+
     if (!mounted) return;
     Navigator.pop(context, memory);
   }
@@ -424,14 +580,12 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
           const SizedBox(height: 16),
           if (!widget.journalMode) _optionTile(
             Icons.location_on_rounded,
-            _contentSpec.requiresLocation ? 'Konum (gerekli)' : 'Konum ekle',
+            'Konum (zorunlu)',
             _locationLoading
-                ? 'Konum alınıyor…'
+                ? 'Güncel konum alınıyor…'
                 : _hasValidLocation
-                    ? 'Konum hazır • ${_latLng!.latitude.toStringAsFixed(5)}, ${_latLng!.longitude.toStringAsFixed(5)}'
-                : _contentSpec.requiresLocation
-                    ? 'Bu paylaşım için geçerli bir konum alınmalı.'
-                    : 'İstersen bu anıyı haritada da gösterebilirsin.',
+                    ? 'Konum hazır • yayınlarken yeniden doğrulanacak'
+                    : 'BEN World paylaşımı için bulunduğun konum doğrulanmalı.',
             _addLocation,
           ),
           if (!widget.journalMode) ...[
