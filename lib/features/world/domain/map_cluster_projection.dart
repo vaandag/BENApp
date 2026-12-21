@@ -75,6 +75,22 @@ final class MapClusterComposition {
   }
 }
 
+/// Keeps taps on map-memory clusters spatial-first on the public map.
+///
+/// A cluster with distinct coordinates zooms into the area so finer map
+/// detail can be discovered progressively. Co-located clusters and personal
+/// profile previews open their memory gallery instead.
+abstract final class MapMemoryClusterInteractionPolicy {
+  const MapMemoryClusterInteractionPolicy._();
+
+  static bool shouldZoomOnTap({
+    required bool isCluster,
+    required bool isProfilePreview,
+    required bool hasDistinctLocations,
+  }) =>
+      isCluster && !isProfilePreview && hasDistinctLocations;
+}
+
 /// Zoom-aware spatial grouping for dense BEN memory markers.
 final class MapClusterProjection {
   const MapClusterProjection._();

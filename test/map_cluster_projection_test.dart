@@ -4,6 +4,46 @@ import 'package:benapp/features/world/domain/world_map_cluster_projection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('Map memory cluster interaction policy', () {
+    test('zooms on tap for public clusters with distinct locations', () {
+      expect(
+        MapMemoryClusterInteractionPolicy.shouldZoomOnTap(
+          isCluster: true,
+          isProfilePreview: false,
+          hasDistinctLocations: true,
+        ),
+        isTrue,
+      );
+    });
+
+    test('opens the gallery for co-located, single and personal-preview pins', () {
+      expect(
+        MapMemoryClusterInteractionPolicy.shouldZoomOnTap(
+          isCluster: true,
+          isProfilePreview: false,
+          hasDistinctLocations: false,
+        ),
+        isFalse,
+      );
+      expect(
+        MapMemoryClusterInteractionPolicy.shouldZoomOnTap(
+          isCluster: false,
+          isProfilePreview: false,
+          hasDistinctLocations: true,
+        ),
+        isFalse,
+      );
+      expect(
+        MapMemoryClusterInteractionPolicy.shouldZoomOnTap(
+          isCluster: true,
+          isProfilePreview: true,
+          hasDistinctLocations: true,
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('Map layer clustering policy', () {
     test('keeps sponsored pins separate while organic layers may cluster', () {
       expect(WorldMapClusterLayerPolicy.canCluster(WorldMapOverlayKind.sponsored),isFalse);

@@ -1101,17 +1101,40 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
 
-    // Open the selected cluster immediately from its on-screen records.
-    // The complete server-backed page is fetched in the background and replaces
-    // the preview when ready, so latency never makes a tap appear unresponsive.
-    _openWorldGallery(tile.memories, title: 'BEN WORLD / KÜME KEŞFİ');
+    final target = _clusterCameraTarget(tile);
+    final shouldZoom = MapMemoryClusterInteractionPolicy.shouldZoomOnTap(
+      isCluster: tile.isCluster,
+      isProfilePreview: widget.profilePreview,
+      hasDistinctLocations:
+          target != null && !target.isEffectivelySameLocation,
+    );
+    if (shouldZoom && await _zoomToWorldTileCluster(tile, target: target)) {
+      return;
+    }
 
-    final target = MapClusterCameraTarget.fromCoordinates(
+    // Co-located clusters cannot be separated by zoom. Open their complete
+    // gallery instead; if a camera transition fails, keep discovery available.
+    _openWorldTileClusterGallery(tile);
+  }
+
+  MapClusterCameraTarget? _clusterCameraTarget(_WorldTilePosition tile) {
+    if (!tile.isCluster) return null;
+    return MapClusterCameraTarget.fromCoordinates(
       tile.memories.map((memory) => MapClusterCoordinate(
         latitude: memory.latitude!,
         longitude: memory.longitude!,
       )),
     );
+  }
+
+  void _openWorldTileClusterGallery(_WorldTilePosition tile) {
+    if (widget.profilePreview) {
+      _openWorldGallery(tile.memories, title: 'AĞACIM / KÜME ANILARI');
+      return;
+    }
+    _openWorldGallery(tile.memories, title: 'BEN WORLD / KÜME KEŞFİ');
+
+    final target = _clusterCameraTarget(tile);
     if (target == null) return;
 
     final bounds = target.paddedBounds;
@@ -1127,29 +1150,34 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     ));
   }
 
-  Future<void> _zoomToWorldTileCluster(_WorldTilePosition tile) async {
-    if (!tile.isCluster) return;
-    final target = MapClusterCameraTarget.fromCoordinates(
-      tile.memories.map((memory) => MapClusterCoordinate(
-        latitude: memory.latitude!,
-        longitude: memory.longitude!,
-      )),
-    );
-    if (target == null || target.isEffectivelySameLocation) return;
+  Future<bool> _zoomToWorldTileCluster(
+    _WorldTilePosition tile, {
+    MapClusterCameraTarget? target,
+  }) async {
+    if (!tile.isCluster) return false;
+    final cameraTarget = target ?? _clusterCameraTarget(tile);
+    if (cameraTarget == null || cameraTarget.isEffectivelySameLocation) {
+      return false;
+    }
 
     final controller = _controller;
-    if (controller == null || !_isUsableController(controller)) return;
-    await controller.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: LatLng(target.latitude, target.longitude),
-          zoom: math.min(20, _zoom + 2.4).toDouble(),
-          tilt: math.max(_tilt, 58).toDouble(),
-          bearing: _bearing,
+    if (controller == null || !_isUsableController(controller)) return false;
+    try {
+      await controller.animateCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: LatLng(cameraTarget.latitude, cameraTarget.longitude),
+            zoom: math.min(20, _zoom + 2.4).toDouble(),
+            tilt: math.max(_tilt, 58).toDouble(),
+            bearing: _bearing,
+          ),
         ),
-      ),
-      duration: const Duration(milliseconds: 700),
-    );
+        duration: const Duration(milliseconds: 700),
+      );
+      return mounted && _isUsableController(controller);
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -2163,7 +2191,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               ),
               size: value.clusterDiameter,
               onTap: () => _handleWorldTileTap(value),
-              onLongPress: () => _zoomToWorldTileCluster(value),
+              onLongPress: () => widget.profilePreview
+                  ? _zoomToWorldTileCluster(value)
+                  : _openWorldTileClusterGallery(value),
+              interactionHint: widget.profilePreview
+                  ? 'Anıları açmak için dokun; haritada yakınlaştırmak için basılı tut.'
+                  : 'Haritada yakınlaştırmak için dokun; kümedeki anıları açmak için basılı tut.',
             )
           : _WorldMemoryTile(
               mediaRepository: widget.mediaRepository,
@@ -5678,6 +5711,7 @@ class _WorldMemoryClusterTile extends StatelessWidget {
   final double size;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final String interactionHint;
 
   const _WorldMemoryClusterTile({
     required this.count,
@@ -5685,6 +5719,7 @@ class _WorldMemoryClusterTile extends StatelessWidget {
     required this.size,
     required this.onTap,
     required this.onLongPress,
+    required this.interactionHint,
   });
 
   String get _countLabel => count > 999
@@ -5765,9 +5800,9 @@ class _WorldMemoryClusterTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      hint: 'Anıları açmak için dokun; haritada yakınlaştırmak için basılı tut.',
+      hint: interactionHint,
       child: Tooltip(
-        message: '$label • Dokun: aç | Basılı tut: yakınlaştır',
+        message: '$label • $interactionHint',
         child: Material(
           color: Colors.transparent,
           child: InkWell(

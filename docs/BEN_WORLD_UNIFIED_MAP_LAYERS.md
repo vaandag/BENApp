@@ -37,6 +37,7 @@ because the viewport is crowded.
 - Map event discovery uses its own partial spatial index over active, geolocated clan events; cancelled or unlocated records are excluded from that viewport index.
 - Density glows remain a low-priority city-scale discovery layer. On the public map they come from privacy-filtered `memories/map-density` aggregates; the personal preview derives density only from the signed-in user's own memories.
 - Memory, density, sponsored, curated-place and community-event visuals use one collision layout in the 3D map overlay.
+- On the public map, tapping a memory cluster zooms into its geographic extent so the next detail level can render. A co-located cluster that cannot be separated by zoom opens its gallery; long-press opens the cluster gallery directly. Personal "Ağacım" previews retain tap-to-open and long-press-to-zoom behavior.
 - Organic memories, curated places and community events may form zoom-aware
   discovery clusters. Sponsored campaigns are excluded: two nearby ads remain
   two separate gold pins. The collision layout offsets overlapping pins without
