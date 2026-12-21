@@ -26,6 +26,17 @@ if ($path === 'uploads/avatar' && $method === 'POST') {
     $mime=strtolower((string)($info['mime']??''));
     $extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
     if(!$info||!isset($extensions[$mime])){http_response_code(415);echo json_encode(['ok'=>false,'message'=>'Desteklenmeyen profil fotoğrafı.']);exit;}
+    $previousDecision = ben_trust_media_asset_previous_decision($pdo, $uid, $incomingHash);
+    if ($previousDecision !== null) {
+      $code = $previousDecision['status'] === 'review'
+        ? 'MEDIA_REVIEW_REQUIRED'
+        : 'MEDIA_CONTENT_REJECTED';
+      $message = $code === 'MEDIA_REVIEW_REQUIRED'
+        ? 'Bu dosya daha önce şüpheli olarak işaretlendi ve paylaşılmadı.'
+        : 'Bu dosya daha önce BEN topluluk kurallarına uygun bulunmadı.';
+      ben_error($message, 422, $code);
+    }
+
     try {
       $moderation = ben_trust_moderate_media_upload($tmp, $mime);
     } catch (DomainException $error) {
