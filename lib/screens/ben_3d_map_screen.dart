@@ -3298,6 +3298,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     _externalOverlayProjectionRunning = true;
     final requestId = ++_externalOverlayProjectionRequest;
+    final cameraRevision = _cameraMoveRevision;
     try {
       final adData = _mapAdPositions
           .map((position) => position.data)
@@ -3407,7 +3408,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           requestId != _externalOverlayProjectionRequest ||
+          cameraRevision != _cameraMoveRevision ||
           !_isUsableController(controller)) {
+        // Projection is a snapshot of one camera revision. A later gesture
+        // owns the next pass; stale positions must not flash over fresh pins.
         return;
       }
 
@@ -3923,9 +3927,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           !_isUsableController(controller) ||
-          (activeCameraRevision != _cameraMoveRevision && !_cameraIsMoving) ||
+          activeCameraRevision != _cameraMoveRevision ||
           requestId != _worldTileProjectionRequest ||
           !_showMemoryLayer) {
+        // Never publish screen coordinates projected against an older camera.
+        // The active gesture timer will request a fresh pass after this one ends.
         return;
       }
 
