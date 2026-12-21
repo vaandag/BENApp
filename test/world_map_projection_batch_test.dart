@@ -47,7 +47,7 @@ void main() {
       );
       expect(empty, isEmpty);
       expect(
-        () => WorldMapProjectionBatch.project<int, int>(
+        WorldMapProjectionBatch.project<int, int>(
           [1],
           (value) async => value,
           batchSize: 0,
