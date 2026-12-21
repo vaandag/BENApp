@@ -29,7 +29,7 @@ final class WorldPlaceContextPolicy {
         !radiusMeters.isFinite ||
         radiusMeters < 0 ||
         limit <= 0) {
-      return const <T>[];
+      return <T>[];
     }
 
     final matches = <({T value, double distance})>[];

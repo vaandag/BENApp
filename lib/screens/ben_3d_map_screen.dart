@@ -6790,6 +6790,7 @@ class _WorldPlaceMemoryContextRow extends StatelessWidget {
         ),
       ),
     );
+  }
 }
 
 class _WorldPlaceEventContextRow extends StatelessWidget {
