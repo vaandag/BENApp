@@ -1,8 +1,48 @@
 import 'package:benapp/features/memories/domain/memory_map_query.dart';
 import 'package:benapp/features/memories/domain/memory_map_density.dart';
+import 'package:benapp/features/world/domain/world_map_zoom_level_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('WorldMapZoomLevelPolicy', () {
+    test('overlaps fading city density with clusters before street pins', () {
+      expect(WorldMapZoomLevelPolicy.memoryDensityOpacity(12.8), 1);
+      expect(
+        WorldMapZoomLevelPolicy.memoryDensityOpacity(13.525),
+        closeTo(0.5, 0.001),
+      );
+      expect(WorldMapZoomLevelPolicy.memoryDensityOpacity(14.25), 0);
+
+      expect(WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(13.5), isTrue);
+      expect(WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(14.25), isTrue);
+      expect(WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(14.251), isFalse);
+
+      expect(WorldMapZoomLevelPolicy.shouldProjectMemoryClusters(13.5), isFalse);
+      expect(WorldMapZoomLevelPolicy.shouldProjectMemoryClusters(13.501), isTrue);
+      expect(
+        WorldMapZoomLevelPolicy.shouldShowIndividualMemoryPins(14.99),
+        isFalse,
+      );
+      expect(
+        WorldMapZoomLevelPolicy.shouldShowIndividualMemoryPins(15),
+        isTrue,
+      );
+    });
+
+    test('does not expose map layers for non-finite zoom values', () {
+      expect(WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(double.nan), isFalse);
+      expect(
+        WorldMapZoomLevelPolicy.shouldProjectMemoryClusters(double.infinity),
+        isFalse,
+      );
+      expect(
+        WorldMapZoomLevelPolicy.shouldShowIndividualMemoryPins(double.nan),
+        isFalse,
+      );
+      expect(WorldMapZoomLevelPolicy.memoryDensityOpacity(double.nan), 0);
+    });
+  });
+
   group('MemoryMapDensityVisualPolicy', () {
     test('keeps density glows within a compact screen footprint', () {
       for (final zoom in [0.0, 3.0, 7.5, 10.0, 13.5]) {
