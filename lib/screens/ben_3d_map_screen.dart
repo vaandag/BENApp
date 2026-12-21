@@ -4712,51 +4712,53 @@ class _MemoryDensityGlow extends StatelessWidget {
           child: GestureDetector(
             onTap: onTap,
             child: SizedBox(
-            width: diameter,
-            height: diameter,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF49E9DD).withValues(alpha: .32),
-                    const Color(0xFF21AFAF).withValues(alpha: .19),
-                    const Color(0xFF1B8092).withValues(alpha: .03),
-                    Colors.transparent,
-                  ],
-                  stops: const [0, .38, .78, 1],
+              width: diameter,
+              height: diameter,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF49E9DD).withValues(alpha: .32),
+                      const Color(0xFF21AFAF).withValues(alpha: .19),
+                      const Color(0xFF1B8092).withValues(alpha: .03),
+                      Colors.transparent,
+                    ],
+                    stops: const [0, .38, .78, 1],
+                  ),
+                  border: Border.all(
+                    color: const Color(0xFF67F2E7).withValues(alpha: .35),
+                    width: 1,
+                  ),
                 ),
-                border: Border.all(
-                  color: const Color(0xFF67F2E7).withValues(alpha: .35),
-                  width: 1,
-                ),
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xDD07151B),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                          color: const Color(0xFF67F2E7).withValues(alpha: .52),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xDD07151B),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color:
+                                const Color(0xFF67F2E7).withValues(alpha: .52),
+                          ),
+                        ),
+                        child: Text(
+                          _countLabel,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
-                      child: Text(
-                        _countLabel,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
