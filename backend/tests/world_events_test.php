@@ -328,9 +328,9 @@ ben_world_event_update($pdo,$editableId,$organizer,[
   'title'=>'Güncellenmiş şehir buluşması',
   'description'=>'Güncellenen etkinlik açıklaması.',
   'category'=>'community',
-  'location_name'=>'Kadıköy yeni buluşma noktası',
-  'latitude'=>40.991,
-  'longitude'=>29.031,
+  'location_name'=>'Kadıköy',
+  'latitude'=>40.99,
+  'longitude'=>29.03,
   'starts_at'=>$revisedStartsAt,
   'ends_at'=>$revisedEndsAt,
   'capacity'=>8,
@@ -344,7 +344,8 @@ expect_world_event(
   $revisedEvent['status'] === 'pending' &&
   $revisedEvent['title'] === 'Güncellenmiş şehir buluşması' &&
   $revisedEvent['moderation_note'] !== '' &&
-  (float)$revisedEvent['latitude'] === 40.991,
+  (float)$revisedEvent['latitude'] === 40.99 &&
+  (float)$revisedEvent['longitude'] === 29.03,
   'An organizer edit did not save the revised fields and reset moderation state.'
 );
 $oldReminderCount->execute([$editableId]);
@@ -442,9 +443,9 @@ try {
     'title'=>'Rota ile düzenlenen buluşma',
     'description'=>'API edit route test.',
     'category'=>'community',
-    'location_name'=>'Kadıköy yeni buluşma noktası',
-    'latitude'=>40.991,
-    'longitude'=>29.031,
+    'location_name'=>'Kadıköy',
+    'latitude'=>40.99,
+    'longitude'=>29.03,
     'starts_at'=>$revisedStartsAt,
     'ends_at'=>$revisedEndsAt,
     'capacity'=>8,
