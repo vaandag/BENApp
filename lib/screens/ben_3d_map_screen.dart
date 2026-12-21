@@ -1202,6 +1202,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _clanEventQuerySignature = '';
       _clanEventGroups = const <_ClanEventMapGroup>[];
       _mapAdPositions = const <_MapAdPosition>[];
+      _featuredPlacePositions = const <_FeaturedPlaceMapPosition>[];
+      _featuredPlacesRequestId++;
       _viewportQueryRequest++;
       _densityRequestId++;
       _discoveryRequestId++;
@@ -1222,6 +1224,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || widget.profilePreview || !_styleReady) return;
           unawaited(_refreshViewportMemories());
+          if (_showSponsoredLayer) unawaited(_refreshMapAds());
+          if (_showFeaturedPlaceLayer) unawaited(_refreshMapFeaturedPlaces());
           unawaited(_refreshMemoryDensity());
           unawaited(_refreshVisibleDiscoveries());
           unawaited(_refreshWorldTilePositions());
@@ -1292,6 +1296,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _placeSearchRequestId++;
     _densityRequestId++;
     _clanEventRequestId++;
+    _featuredPlacesRequestId++;
     _clanEventRefreshTimer?.cancel();
     _externalOverlayProjectionTimer?.cancel();
     _externalOverlayProjectionRequest++;
@@ -5535,17 +5540,21 @@ class _WorldMapLayerSheet extends StatefulWidget {
     required this.showMemories,
     required this.showSponsored,
     required this.showCommunityEvents,
+    required this.showFeaturedPlaces,
     required this.onMemoriesChanged,
     required this.onSponsoredChanged,
     required this.onCommunityEventsChanged,
+    required this.onFeaturedPlacesChanged,
   });
 
   final bool showMemories;
   final bool showSponsored;
   final bool showCommunityEvents;
+  final bool showFeaturedPlaces;
   final ValueChanged<bool> onMemoriesChanged;
   final ValueChanged<bool> onSponsoredChanged;
   final ValueChanged<bool> onCommunityEventsChanged;
+  final ValueChanged<bool> onFeaturedPlacesChanged;
 
   @override
   State<_WorldMapLayerSheet> createState() => _WorldMapLayerSheetState();
@@ -5555,6 +5564,7 @@ class _WorldMapLayerSheetState extends State<_WorldMapLayerSheet> {
   late bool _showMemories;
   late bool _showSponsored;
   late bool _showCommunityEvents;
+  late bool _showFeaturedPlaces;
 
   @override
   void initState() {
@@ -5562,6 +5572,7 @@ class _WorldMapLayerSheetState extends State<_WorldMapLayerSheet> {
     _showMemories = widget.showMemories;
     _showSponsored = widget.showSponsored;
     _showCommunityEvents = widget.showCommunityEvents;
+    _showFeaturedPlaces = widget.showFeaturedPlaces;
   }
 
   @override
@@ -5658,11 +5669,23 @@ class _WorldMapLayerSheetState extends State<_WorldMapLayerSheet> {
                 icon: Icons.storefront_rounded,
                 color: BenTokens.gold,
                 title: 'Sponsorlu işletmeler',
-                subtitle: 'Harita reklamları ve öne çıkan işletmeler',
+                subtitle: 'Sponsorlu harita reklam kampanyaları',
                 value: _showSponsored,
                 onChanged: (value) {
                   setState(() => _showSponsored = value);
                   widget.onSponsoredChanged(value);
+                },
+              ),
+              const Divider(color: Color(0x1FFFFFFF), height: 1),
+              _WorldMapLayerSwitch(
+                icon: Icons.add_location_alt_rounded,
+                color: BenTokens.gold,
+                title: 'BEN World mekânları',
+                subtitle: 'Yönetimden eklenen özel keşif ve kamusal noktalar',
+                value: _showFeaturedPlaces,
+                onChanged: (value) {
+                  setState(() => _showFeaturedPlaces = value);
+                  widget.onFeaturedPlacesChanged(value);
                 },
               ),
               const Divider(color: Color(0x1FFFFFFF), height: 1),
