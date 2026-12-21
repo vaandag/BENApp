@@ -547,7 +547,6 @@ class _AdminModerationVideoPreview extends StatefulWidget {
   const _AdminModerationVideoPreview({
     required this.uri,
     required this.headers,
-    super.key,
   });
 
   final Uri uri;
