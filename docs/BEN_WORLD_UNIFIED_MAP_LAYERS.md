@@ -50,6 +50,15 @@ because the viewport is crowded.
   is still running, the next gesture-timer tick owns the refresh instead of
   immediately launching another full pass on completion. Camera-idle requests
   still receive a follow-up pass when necessary.
+- Sponsor, featured-place and community-event API refreshes share one debounced
+  viewport snapshot after camera idle. The viewport identity is normalized to
+  four decimal places and each successful layer response is cached for 45
+  seconds; cached raw records are reprojected for the current camera rather
+  than reusing stale screen coordinates.
+- Camera movement revisions invalidate in-flight viewport responses, so a slow
+  request from an earlier map position cannot replace newer visible content.
+  A failed request does not poison the cache and can be retried on the next
+  settled viewport refresh.
 - Place discovery follows a country/region → city → district → neighbourhood → venue zoom hierarchy. Results with meaningful provider bounds are fitted into the usable map area; point-like or degenerate bounds use point navigation and the current visible viewport for discovery.
 - Bounds fitting leaves room for map controls and the discovery shelf, then restores BEN's 3D tilt and bearing. The same navigation path is used by explicit place search and the current-region city overview.
 - The map's layer sheet can independently hide or show memories/density,
