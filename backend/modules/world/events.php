@@ -151,7 +151,7 @@ function ben_world_event_map_list(PDO $pdo, int $viewerId, array $query): array 
                   WHERE a.event_id=e.id AND a.status='interested') AS interested_count,
                  (SELECT a.status FROM world_event_attendees a
                   WHERE a.event_id=e.id AND a.user_id=?) AS viewer_status
-          FROM world_events e
+          FROM world_events e INDEXED BY idx_world_events_active_location
           JOIN users u ON u.id=e.organizer_id
           WHERE e.status='active'
             AND e.ends_at>=CURRENT_TIMESTAMP

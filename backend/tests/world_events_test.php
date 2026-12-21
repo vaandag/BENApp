@@ -81,7 +81,7 @@ expect_world_event(
 
 $mapPlan = $pdo->prepare(
   "EXPLAIN QUERY PLAN
-   SELECT e.id FROM world_events e
+   SELECT e.id FROM world_events e INDEXED BY idx_world_events_active_location
    WHERE e.status='active'
      AND e.ends_at>=CURRENT_TIMESTAMP
      AND e.latitude BETWEEN ? AND ?
