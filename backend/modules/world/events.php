@@ -314,9 +314,9 @@ function ben_world_admin_event_list(PDO $pdo, string $status, int $limit = 100):
              WHERE a.event_id=e.id AND a.status='going') AS going_count,
             (SELECT COUNT(*) FROM world_event_attendees a
              WHERE a.event_id=e.id AND a.status='interested') AS interested_count
-     FROM world_events e JOIN users u ON u.id=e.organizer_id"
+     FROM world_events e JOIN users u ON u.id=e.organizer_id
      WHERE e.status=?
-     ORDER BY e.created_at ASC,e.id ASC LIMIT ' . $limit
+     ORDER BY e.created_at ASC,e.id ASC LIMIT $limit"
   );
   $statement->execute([$status]);
   return $statement->fetchAll(PDO::FETCH_ASSOC);
