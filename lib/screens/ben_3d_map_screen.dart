@@ -3809,6 +3809,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
     if (widget.profilePreview) {
       _scheduleWorldTileProjection(idle: true);
+    } else {
+      // Public-map viewport refresh owns the final settled projection below.
+      // Stop the 120 ms gesture timer while idle to avoid re-projecting the
+      // same memory pins continuously when the user is not moving the map.
+      _worldTileTimer?.cancel();
+      _worldTileTimer = null;
     }
     _scheduleExternalOverlayProjection(idle: true);
     if (!_styleReady || !mounted) return;
