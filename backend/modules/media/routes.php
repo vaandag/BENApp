@@ -149,6 +149,76 @@ function ben_dispatch_media_stream(
   string $method,
   string $privateMediaDir
 ): void {
+if (preg_match('#^admin/media-moderation/([A-Za-z0-9._-]{1,200})/preview$#', $path, $reviewMatch) && $method === 'GET') {
+    $viewerId = ben_require_user_id($pdo);
+    if (!ben_is_admin_user($viewerId)) ben_error('Yönetici yetkisi gerekli.', 403, 'ADMIN_REQUIRED');
+
+    $filename = $reviewMatch[1];
+    $query = $pdo->prepare(
+      "SELECT mime FROM media_moderation_assets WHERE filename=? AND status='review' LIMIT 1"
+    );
+    $query->execute([$filename]);
+    $mime = $query->fetchColumn();
+    $allowedPreviewMimes = [
+      'image/jpeg', 'image/png', 'image/webp',
+      'video/mp4', 'video/quicktime', 'video/webm',
+    ];
+    if (!is_string($mime) || !in_array($mime, $allowedPreviewMimes, true)) {
+      ben_error('İncelenecek medya bulunamadı.', 404, 'MEDIA_REVIEW_NOT_FOUND');
+    }
+
+    $quarantineDirectory = realpath(dirname($privateMediaDir) . '/media_quarantine');
+    if ($quarantineDirectory === false) ben_error('Medya inceleme deposu bulunamadı.', 404, 'MEDIA_REVIEW_NOT_FOUND');
+    $mediaFile = realpath($quarantineDirectory . DIRECTORY_SEPARATOR . $filename);
+    if ($mediaFile === false || dirname($mediaFile) !== $quarantineDirectory ||
+        !is_file($mediaFile) || !is_readable($mediaFile)) {
+      ben_error('İncelenecek medya dosyası bulunamadı.', 404, 'MEDIA_REVIEW_NOT_FOUND');
+    }
+
+    $size = filesize($mediaFile);
+    if ($size === false) ben_error('Medya dosyası okunamadı.', 500, 'MEDIA_READ_FAILED');
+    header_remove('Content-Type');
+    header('Content-Type: ' . $mime);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store');
+    header('Content-Disposition: inline; filename="' . rawurlencode($filename) . '"');
+    header('Accept-Ranges: bytes');
+
+    $start = 0;
+    $end = $size - 1;
+    $range = $_SERVER['HTTP_RANGE'] ?? '';
+    if ($range !== '' && preg_match('/bytes=(\\d*)-(\\d*)/', $range, $rangeMatch)) {
+      if ($rangeMatch[1] === '' && $rangeMatch[2] !== '') {
+        $suffix = (int)$rangeMatch[2];
+        $start = max(0, $size - $suffix);
+      } else {
+        $start = (int)$rangeMatch[1];
+        if ($rangeMatch[2] !== '') $end = min($end, (int)$rangeMatch[2]);
+      }
+      if ($start > $end || $start >= $size) {
+        http_response_code(416);
+        header('Content-Range: bytes */' . $size);
+        exit;
+      }
+      http_response_code(206);
+      header("Content-Range: bytes $start-$end/$size");
+    }
+    $length = max(0, $end - $start + 1);
+    header('Content-Length: ' . $length);
+    $handle = fopen($mediaFile, 'rb');
+    if ($handle === false) ben_error('Medya dosyası açılamadı.', 500, 'MEDIA_READ_FAILED');
+    fseek($handle, $start);
+    $remaining = $length;
+    while ($remaining > 0 && !feof($handle)) {
+      $chunk = fread($handle, min(1024 * 1024, $remaining));
+      if ($chunk === false || $chunk === '') break;
+      echo $chunk;
+      $remaining -= strlen($chunk);
+    }
+    fclose($handle);
+    exit;
+  }
+
 if (preg_match('#^media/([A-Za-z0-9._-]{1,200})$#', $path, $mediaMatch) && $method === 'GET') {
     $viewerId = ben_require_user_id($pdo);
     $filename = basename($mediaMatch[1]);
