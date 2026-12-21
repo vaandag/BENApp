@@ -44,17 +44,20 @@ is rejected temporarily rather than silently published. Do not set
   feces/urine), and graphic severe violence. A second standard moderation pass
   checks the sexual and graphic-violence categories.
 - A clear violation is rejected. Ambiguous or uncertain results are not
-  published; the upload currently returns a review-required response. A staffed
-  review queue and moderator decision UI are a separate follow-up slice.
+  published; the file is moved to a private quarantine folder and appears in
+  the existing admin moderation screen under Fotoğraf / video. Admin previews
+  are authenticated, and only admins can approve or reject a quarantined item.
 - Videos must be 60 seconds or shorter. FFprobe reads the duration, FFmpeg
   extracts one frame per second across the accepted clip, and every extracted
   frame is checked in batches. If frame extraction or any moderation call fails,
   the video is not published.
 - Audio uploads are outside this image/video moderation feature.
-- Moderated files are moved into private media storage only after an allow
-  decision. The memory-create API independently verifies that the attached
-  media belongs to the authenticated user and has an approved moderation
-  record.
+- Automatically approved files are moved into private media storage only after
+  an allow decision. Uncertain files remain in the separate private quarantine
+  directory until an administrator decides. An approved quarantined file is
+  promoted only after its SHA-256 and MIME type are rechecked. The memory-create
+  API independently verifies that the attached media belongs to the
+  authenticated user and has an approved moderation record.
 
 This is an automated screening layer, not a guarantee that every violation will
 be recognized. One sample per second can miss a brief visual change between
