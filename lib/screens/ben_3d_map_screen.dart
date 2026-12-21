@@ -1562,8 +1562,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         anchorX: tile.center.dx,
                         anchorY: tile.center.dy,
                         width: tile.isCluster ? tile.clusterDiameter : 92,
-                        height: tile.isCluster ? tile.clusterDiameter : 106,
+                        height: tile.isCluster ? tile.clusterDiameter : 118,
                         priority: 100,
+                        anchor: tile.isCluster
+                            ? WorldMapOverlayAnchor.center
+                            : WorldMapOverlayAnchor.bottomCenter,
                         maxDisplacement: 128,
                       ));
                     }
@@ -1581,8 +1584,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       anchorX: place.center.dx,
                       anchorY: place.center.dy,
                       width: 78,
-                      height: 88,
+                      height: 100,
                       priority: 84,
+                      anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 138,
                     ));
                   }
@@ -1599,8 +1603,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                       anchorX: ad.center.dx,
                       anchorY: ad.center.dy,
                       width: 64,
-                      height: 72,
+                      height: 76,
                       priority: 90,
+                      anchor: WorldMapOverlayAnchor.bottomCenter,
                       maxDisplacement: 144,
                     ));
                   }
@@ -1618,8 +1623,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                         anchorX: group.center.dx,
                         anchorY: group.center.dy,
                         width: 58,
-                        height: 62,
+                        height: 72,
                         priority: 72,
+                        anchor: WorldMapOverlayAnchor.bottomCenter,
                         maxDisplacement: 120,
                       ));
                     }
@@ -4725,7 +4731,7 @@ class _ClanEventMapBadge extends StatelessWidget {
             onTap: onTap,
             child: SizedBox(
               width: 58,
-              height: 62,
+              height: 72,
               child: Stack(
                 alignment: Alignment.topCenter,
                 children: [
@@ -4744,20 +4750,10 @@ class _ClanEventMapBadge extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.event_available_rounded, color: BenTokens.cyan, size: 20),
-                  ),
-                  Positioned(
-                    top: 35,
-                    child: Transform.rotate(
-                      angle: math.pi / 4,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: BenTokens.cyan,
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                      ),
+                    child: const Icon(
+                      Icons.event_available_rounded,
+                      color: BenTokens.cyan,
+                      size: 20,
                     ),
                   ),
                   if (count > 1)
@@ -4765,18 +4761,46 @@ class _ClanEventMapBadge extends StatelessWidget {
                       top: -1,
                       right: 2,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: BenTokens.cyan,
                           borderRadius: BorderRadius.circular(99),
                           border: Border.all(color: BenTokens.night, width: 1),
                         ),
-                        child: Text('$count', style: const TextStyle(color: BenTokens.night, fontSize: 8, fontWeight: FontWeight.w900)),
+                        child: Text(
+                          '$count',
+                          style: const TextStyle(
+                            color: BenTokens.night,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                       ),
                     ),
                   const Positioned(
+                    bottom: 13,
+                    child: Text(
+                      'ETKİNLİK',
+                      style: TextStyle(
+                        color: BenTokens.cyan,
+                        fontSize: 7,
+                        letterSpacing: .55,
+                        fontWeight: FontWeight.w900,
+                        shadows: [Shadow(color: Colors.black, blurRadius: 5)],
+                      ),
+                    ),
+                  ),
+                  Positioned(
                     bottom: 0,
-                    child: Text('ETKİNLİK', style: TextStyle(color: BenTokens.cyan, fontSize: 7, letterSpacing: .55, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black, blurRadius: 5)])),
+                    child: _MapPinTail(
+                      width: 16,
+                      height: 12,
+                      accent: BenTokens.cyan,
+                      fill: BenTokens.night,
+                    ),
                   ),
                 ],
               ),
@@ -4864,67 +4888,90 @@ class _MapFeaturedPlaceBubble extends StatelessWidget {
             onTap: onTap,
             child: SizedBox(
               width: 78,
-              height: 88,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              height: 100,
+              child: Stack(
+                alignment: Alignment.topCenter,
                 children: [
-                  Container(
-                    width: 43,
-                    height: 43,
-                    decoration: BoxDecoration(
-                      color: const Color(0xF20B171D),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: accent, width: 1.6),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: .32),
-                          blurRadius: 14,
-                          spreadRadius: 1,
-                        ),
-                      ],
-                    ),
-                    child: Icon(icon, color: accent, size: 21),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    constraints: const BoxConstraints(maxWidth: 76),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xE90A171D),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: accent.withValues(alpha: .4),
-                      ),
-                    ),
+                  SizedBox(
+                    width: 78,
+                    height: 88,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: accent,
-                            fontSize: 6.5,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: .45,
+                        Container(
+                          width: 43,
+                          height: 43,
+                          decoration: BoxDecoration(
+                            color: const Color(0xF20B171D),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(color: accent, width: 1.6),
+                            boxShadow: [
+                              BoxShadow(
+                                color: accent.withValues(alpha: .32),
+                                blurRadius: 14,
+                                spreadRadius: 1,
+                              ),
+                              const BoxShadow(
+                                color: Color(0x88000000),
+                                blurRadius: 8,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
                           ),
+                          child: Icon(icon, color: accent, size: 21),
                         ),
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15,
+                        const SizedBox(height: 4),
+                        Container(
+                          constraints: const BoxConstraints(maxWidth: 76),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xE90A171D),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: accent.withValues(alpha: .4),
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: accent,
+                                  fontSize: 6.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: .45,
+                                ),
+                              ),
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    child: _MapPinTail(
+                      width: 18,
+                      height: 12,
+                      accent: accent,
+                      fill: const Color(0xF20B171D),
                     ),
                   ),
                 ],
@@ -4957,69 +5004,93 @@ class _MapSponsoredBubble extends StatelessWidget {
         child: ExcludeSemantics(
           child: GestureDetector(
             onTap: onTap,
-            child: Container(
-              width: 58,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: const Color(0xF51A2020),
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(
-                  color: const Color(0xFFFFC857),
-                  width: 1.5,
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+            child: SizedBox(
+              width: 64,
+              height: 76,
+              child: Stack(
+                alignment: Alignment.topCenter,
                 children: [
                   Container(
-                    width: 46,
-                    height: 34,
+                    width: 58,
+                    height: 66,
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2A3432),
-                      borderRadius: BorderRadius.circular(9),
+                      color: const Color(0xF51A2020),
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(
+                        color: const Color(0xFFFFC857),
+                        width: 1.5,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x66000000),
+                          blurRadius: 10,
+                          offset: Offset(0, 3),
+                        ),
+                        BoxShadow(
+                          color: Color(0x33FFC857),
+                          blurRadius: 14,
+                          spreadRadius: 1,
+                        ),
+                      ],
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: imageUrl.startsWith('https://')
-                        ? Image.network(
-                            imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.storefront_rounded,
-                              color: Color(0xFFFFC857),
-                              size: 20,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.storefront_rounded,
-                            color: Color(0xFFFFC857),
-                            size: 20,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2A3432),
+                            borderRadius: BorderRadius.circular(9),
                           ),
-                  ),
-                  const SizedBox(height: 3),
-                  const Text(
-                    'REKLAM',
-                    style: TextStyle(
-                      color: Color(0xFFFFC857),
-                      fontSize: 7,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .5,
+                          clipBehavior: Clip.antiAlias,
+                          child: imageUrl.startsWith('https://')
+                              ? Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.storefront_rounded,
+                                    color: Color(0xFFFFC857),
+                                    size: 20,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.storefront_rounded,
+                                  color: Color(0xFFFFC857),
+                                  size: 20,
+                                ),
+                        ),
+                        const SizedBox(height: 3),
+                        const Text(
+                          'REKLAM',
+                          style: TextStyle(
+                            color: Color(0xFFFFC857),
+                            fontSize: 7,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .5,
+                          ),
+                        ),
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w900,
+                  Positioned(
+                    bottom: 0,
+                    child: _MapPinTail(
+                      width: 16,
+                      height: 10,
+                      accent: const Color(0xFFFFC857),
+                      fill: const Color(0xF51A2020),
                     ),
                   ),
                 ],
@@ -5230,13 +5301,20 @@ class _WorldMemoryTile extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, .001)
-              ..rotateX(-.045)
-              ..rotateY(.035),
-            child: Container(
+          child: SizedBox(
+            width: 92,
+            height: 118,
+            child: Stack(
+              alignment: Alignment.topCenter,
+              clipBehavior: Clip.none,
+              children: [
+                Transform(
+                  alignment: Alignment.bottomCenter,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, .001)
+                    ..rotateX(-.045)
+                    ..rotateY(.035),
+                  child: Container(
               width: 92,
               height: 106,
               padding: const EdgeInsets.all(2),
@@ -5409,6 +5487,18 @@ class _WorldMemoryTile extends StatelessWidget {
                   ],
                 ),
               ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 0,
+                  child: _MapPinTail(
+                    width: 22,
+                    height: 16,
+                    accent: accent,
+                    fill: BenTokens.panel,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -7183,6 +7273,60 @@ extension _FirstOrNull<T> on Iterable<T> {
   }
 }
 
+class _MapPinTail extends StatelessWidget {
+  const _MapPinTail({
+    required this.width,
+    required this.height,
+    required this.accent,
+    required this.fill,
+  });
+
+  final double width;
+  final double height;
+  final Color accent;
+  final Color fill;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size(width, height),
+        painter: _MapPinTailPainter(accent: accent, fill: fill),
+      );
+}
+
+class _MapPinTailPainter extends CustomPainter {
+  const _MapPinTailPainter({required this.accent, required this.fill});
+
+  final Color accent;
+  final Color fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawShadow(shape, Colors.black.withValues(alpha: .48), 4, true);
+    canvas.drawPath(shape, Paint()..color = fill);
+    final outline = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..lineTo(size.width, 0);
+    canvas.drawPath(
+      outline,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.35
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MapPinTailPainter oldDelegate) =>
+      oldDelegate.accent != accent || oldDelegate.fill != fill;
+}
+
 class _MapOverlayConnectorPainter extends CustomPainter {
   const _MapOverlayConnectorPainter(this.placements);
 
@@ -7196,7 +7340,10 @@ class _MapOverlayConnectorPainter extends CustomPainter {
           ? const Color(0xFFFFC857)
           : const Color(0xFF55E8DC);
       final anchor = Offset(placement.anchorX, placement.anchorY);
-      final center = Offset(placement.centerX, placement.centerY);
+      final center = Offset(
+        placement.renderedAnchorX,
+        placement.renderedAnchorY,
+      );
       final linePaint = Paint()
         ..color = color.withValues(alpha: .34)
         ..strokeWidth = 1.15
