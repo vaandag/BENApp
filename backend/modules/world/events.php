@@ -168,7 +168,7 @@ function ben_world_event_update(PDO $pdo, int $eventId, int $organizerId, array 
   $pdo->beginTransaction();
   try {
     $eventQuery = $pdo->prepare(
-      'SELECT organizer_id,status,starts_at FROM world_events WHERE id=?'
+      'SELECT organizer_id,status,starts_at,location_name,latitude,longitude FROM world_events WHERE id=?'
     );
     $eventQuery->execute([$eventId]);
     $event = $eventQuery->fetch(PDO::FETCH_ASSOC);
@@ -178,6 +178,16 @@ function ben_world_event_update(PDO $pdo, int $eventId, int $organizerId, array 
     }
     if (!in_array($event['status'], ['pending','active'], true)) {
       throw new DomainException('İncelemesi sonuçlanmış veya kapatılmış etkinlik düzenlenemez.', 409);
+    }
+    // This editor changes event information, not its physical place. Enforce
+    // the locked map pin on the server too; clients cannot submit new coords.
+    if ($locationName !== (string)$event['location_name'] ||
+        abs($latitude - (float)$event['latitude']) > 0.0000001 ||
+        abs($longitude - (float)$event['longitude']) > 0.0000001) {
+      throw new DomainException(
+        'Etkinlik konumu bu düzenleme ekranından değiştirilemez. Doğru yer için yeni bir etkinlik önerisi oluştur.',
+        409
+      );
     }
     if (new DateTimeImmutable((string)$event['starts_at'], new DateTimeZone('UTC')) <= $now) {
       throw new DomainException('Başlamış etkinlik artık düzenlenemez.', 409);

@@ -313,6 +313,15 @@ expect_world_event_error(
   403,
   'A non-organizer was allowed to edit a public event.'
 );
+expect_world_event_error(
+  fn() => ben_world_event_update($pdo,$editableId,$organizer,[
+    'title'=>'Yer değiştirme denemesi','category'=>'meetup',
+    'location_name'=>'Farklı bir mekân','latitude'=>41.01,'longitude'=>29.10,
+    'starts_at'=>$startsAt,'ends_at'=>$endsAt,'capacity'=>8,
+  ]),
+  409,
+  'The organizer changed the physical event pin through the edit API.'
+);
 $revisedStartsAt = gmdate('Y-m-d\TH:i:s\Z',time()+259200);
 $revisedEndsAt = gmdate('Y-m-d\TH:i:s\Z',time()+262800);
 ben_world_event_update($pdo,$editableId,$organizer,[
