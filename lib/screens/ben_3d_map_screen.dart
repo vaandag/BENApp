@@ -2380,7 +2380,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       return;
     }
 
-    final adsRepository = repository is WorldMapAdsRepositoryContract ? repository : null;
+    final WorldMapAdsRepositoryContract? adsRepository = repository is WorldMapAdsRepositoryContract
+        ? repository as WorldMapAdsRepositoryContract
+        : null;
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
 
