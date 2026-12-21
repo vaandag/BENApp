@@ -306,11 +306,15 @@ function ben_world_admin_event_list(PDO $pdo, string $status, int $limit = 100):
   }
   $limit = max(1, min(200, $limit));
   $statement = $pdo->prepare(
-    'SELECT e.id,e.organizer_id,e.title,e.description,e.category,e.location_name,
+    "SELECT e.id,e.organizer_id,e.title,e.description,e.category,e.location_name,
             e.latitude,e.longitude,e.starts_at,e.ends_at,e.capacity,e.status,
             e.moderation_note,e.reviewed_by,e.reviewed_at,e.created_at,
-            u.username AS organizer_username
-     FROM world_events e JOIN users u ON u.id=e.organizer_id
+            u.username AS organizer_username,
+            (SELECT COUNT(*) FROM world_event_attendees a
+             WHERE a.event_id=e.id AND a.status='going') AS going_count,
+            (SELECT COUNT(*) FROM world_event_attendees a
+             WHERE a.event_id=e.id AND a.status='interested') AS interested_count
+     FROM world_events e JOIN users u ON u.id=e.organizer_id"
      WHERE e.status=?
      ORDER BY e.created_at ASC,e.id ASC LIMIT ' . $limit
   );

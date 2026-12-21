@@ -31,4 +31,15 @@ abstract interface class WorldMapEventsRepositoryContract {
   });
 
   Future<void> cancelWorldEvent(int eventId);
+
+  Future<List<Map<String, dynamic>>> listAdminWorldEvents({
+    String status = 'pending',
+    int limit = 100,
+  });
+
+  Future<void> setAdminWorldEventStatus({
+    required int eventId,
+    required String status,
+    String moderationNote = '',
+  });
 }

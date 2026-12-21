@@ -164,6 +164,18 @@ expect_world_event(
   'The aggregate attendance counters are incorrect.'
 );
 
+$adminActiveEvents = ben_world_admin_event_list($pdo,'active');
+$adminActiveEvent = array_values(array_filter(
+  $adminActiveEvents,
+  static fn(array $event): bool => (int)$event['id'] === $proposalId
+))[0] ?? null;
+expect_world_event(
+  is_array($adminActiveEvent) &&
+  (int)$adminActiveEvent['going_count'] === 2 &&
+  (int)$adminActiveEvent['interested_count'] === 0,
+  'The administrator event review response omitted real attendance aggregates.'
+);
+
 // Category and viewport filters remain server-side and bounded.
 expect_world_event(
   count(ben_world_event_map_list($pdo,0,[

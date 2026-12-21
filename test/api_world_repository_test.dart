@@ -388,6 +388,101 @@ void main() {
     }
   });
 
+
+  test('admin World Event review reads bounded queue and records moderator decision', () async {
+    var call = 0;
+    final client = MockClient((request) async {
+      call++;
+      if (call == 1) {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/admin/world-events');
+        expect(request.url.queryParameters, {'status': 'pending', 'limit': '200'});
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'items': [
+              {
+                'id': 52,
+                'title': 'İstanbul fotoğraf buluşması',
+                'status': 'pending',
+                'organizer_username': 'organizer',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/admin/world-events/52/status');
+      expect(jsonDecode(request.body), {
+        'status': 'active',
+        'moderation_note': 'İnceleme tamamlandı.',
+      });
+      return http.Response(
+        jsonEncode({'ok': true, 'updated': true}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      final pending = await repository.listAdminWorldEvents(limit: 999);
+      expect(pending, hasLength(1));
+      expect(pending.single['organizer_username'], 'organizer');
+      await repository.setAdminWorldEventStatus(
+        eventId: 52,
+        status: 'active',
+        moderationNote: ' İnceleme tamamlandı. ',
+      );
+      expect(call, 2);
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('admin World Event review validates status, ID and moderation note before network', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      return http.Response('{}', 200);
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiWorldRepository(api);
+      await expectLater(
+        repository.listAdminWorldEvents(status: 'all'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.setAdminWorldEventStatus(
+          eventId: 0,
+          status: 'active',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.setAdminWorldEventStatus(
+          eventId: 52,
+          status: 'published',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.setAdminWorldEventStatus(
+          eventId: 52,
+          status: 'rejected',
+          moderationNote: List<String>.filled(501, 'x').join(),
+        ),
+        throwsArgumentError,
+      );
+      expect(calls, 0);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('World Event client validates viewport and proposals before network access', () async {
     var calls = 0;
     final client = MockClient((request) async {

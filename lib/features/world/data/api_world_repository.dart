@@ -344,6 +344,48 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldPlaceSea
     await _api.post('world/events/$eventId/cancel');
   }
 
+  @override
+  Future<List<Map<String, dynamic>>> listAdminWorldEvents({
+    String status = 'pending',
+    int limit = 100,
+  }) async {
+    const statuses = {'pending', 'active', 'rejected', 'cancelled'};
+    if (!statuses.contains(status)) {
+      throw ArgumentError('BEN World etkinlik inceleme durumu geçersiz.');
+    }
+    final boundedLimit = limit.clamp(1, 200);
+    final result = _asMap(
+      await _api.get(
+        'admin/world-events',
+        query: {'status': status, 'limit': '$boundedLimit'},
+      ),
+    );
+    return _asRows(
+      result['items'],
+      'BEN World yönetici etkinlik listesi yanıtı geçersiz.',
+    );
+  }
+
+  @override
+  Future<void> setAdminWorldEventStatus({
+    required int eventId,
+    required String status,
+    String moderationNote = '',
+  }) async {
+    if (eventId <= 0 ||
+        !const {'active', 'rejected', 'cancelled'}.contains(status) ||
+        moderationNote.runes.length > 500) {
+      throw ArgumentError('BEN World etkinlik moderasyon kararı geçersiz.');
+    }
+    await _api.post(
+      'admin/world-events/$eventId/status',
+      body: {
+        'status': status,
+        'moderation_note': moderationNote.trim(),
+      },
+    );
+  }
+
   void _validateViewportBounds(
     double south,
     double west,

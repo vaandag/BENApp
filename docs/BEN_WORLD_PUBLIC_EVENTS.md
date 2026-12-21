@@ -72,8 +72,25 @@ overlay and shared collision/cluster layout:
 - Selecting the event's nearby-memory action reuses the existing map memory
   discovery path.
 
-Still outstanding: administrator review UI, event editing, reminders and
-notifications, event chat, media/cover uploads, abuse reporting and physical
-device QA. The API and first map client flow are not a finished event product
-until those remaining lifecycle operations are built and exercised in staging.
+## BEN Control review queue
+
+BEN Control Center includes a dedicated "Etkinlikler" section. It retrieves up
+to 200 entries per status and supports:
+
+- Reviewing pending proposals with organizer, category, place, schedule,
+  description, capacity and attendee aggregate counts.
+- Publishing an eligible proposal after an explicit admin action, with an
+  optional review note.
+- Rejecting a proposal with an optional reason.
+- Cancelling a published event with an optional cancellation note.
+- Filtering records by pending, active, rejected and cancelled status.
+
+The server re-checks administrator authorization and publication eligibility;
+the client screen is not an authorization boundary. Existing profile access
+and BEN's five primary tabs remain unchanged.
+
+Still outstanding: event editing, reminders and notifications, event chat,
+media/cover uploads, abuse reporting, moderation workflow QA in staging and
+physical device QA. No production database migration or device test is implied
+by these source changes.
 

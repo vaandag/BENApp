@@ -5,10 +5,12 @@ import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_map_featured_places_repository_contract.dart';
+import '../features/world/domain/world_map_events_repository_contract.dart';
 import '../services/auth_service.dart';
 import 'admin_announcement_history_screen.dart';
 import 'admin_map_ads_screen.dart';
 import 'admin_world_places_screen.dart';
+import 'admin_world_events_screen.dart';
 import 'admin_moderation_screen.dart';
 import 'admin_users_screen.dart';
 
@@ -21,12 +23,14 @@ class AdminControlCenterScreen extends StatefulWidget {
     required this.connectRepository,
     this.placeSearchRepository,
     this.featuredPlacesRepository,
+    this.worldEventsRepository,
   });
 
   final TrustRepositoryContract trustRepository;
   final ConnectRepositoryContract connectRepository;
   final WorldPlaceSearchRepositoryContract? placeSearchRepository;
   final WorldMapFeaturedPlacesRepositoryContract? featuredPlacesRepository;
+  final WorldMapEventsRepositoryContract? worldEventsRepository;
 
   @override
   State<AdminControlCenterScreen> createState() =>
@@ -45,6 +49,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
   int _announcements = 0;
   int _activeFeaturedPlaces = 0;
   int _draftFeaturedPlaces = 0;
+  int _pendingWorldEvents = 0;
 
   static const _sections = [
     _AdminSection('Özet', Icons.dashboard_rounded),
@@ -53,6 +58,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
     _AdminSection('Mekânlar', Icons.add_location_alt_rounded),
     _AdminSection('Moderasyon', Icons.shield_outlined),
     _AdminSection('Duyurular', Icons.campaign_outlined),
+    _AdminSection('Etkinlikler', Icons.event_available_rounded),
   ];
 
   @override
@@ -95,6 +101,11 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
               .then<Object?>((value) => value)
               .catchError((_) => null) ??
           Future<Object?>.value(null),
+      widget.worldEventsRepository
+              ?.listAdminWorldEvents(status: 'pending', limit: 200)
+              .then<Object?>((value) => value)
+              .catchError((_) => null) ??
+          Future<Object?>.value(null),
     ]);
 
     if (!mounted) return;
@@ -102,6 +113,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
     final reports = results[1];
     final announcements = results[2];
     final featuredPlaces = results[3];
+    final worldEvents = results[4];
     var successCount = 0;
     if (campaigns is List<Map<String, dynamic>>) {
       _activeCampaigns = campaigns
@@ -125,6 +137,10 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
           featuredPlaces.where((item) => item['status'] == 'active').length;
       _draftFeaturedPlaces =
           featuredPlaces.where((item) => item['status'] == 'draft').length;
+      successCount++;
+    }
+    if (worldEvents is List<Map<String, dynamic>>) {
+      _pendingWorldEvents = worldEvents.length;
       successCount++;
     }
     setState(() {
@@ -248,6 +264,13 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
             repository: widget.connectRepository,
             showBenBottomNav: false,
           ),
+          if (widget.worldEventsRepository != null)
+            AdminWorldEventsScreen(
+              repository: widget.worldEventsRepository!,
+              showBenBottomNav: false,
+            )
+          else
+            const _AdminWorldEventsUnavailable(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -438,6 +461,13 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
                   accent: BenTokens.gold,
                   onTap: () => _selectSection(3),
                 ),
+                _MetricCard(
+                  label: 'Bekleyen etkinlik önerisi',
+                  value: '$_pendingWorldEvents',
+                  icon: Icons.event_available_rounded,
+                  accent: BenTokens.gold,
+                  onTap: () => _selectSection(6),
+                ),
               ],
             ),
           const SizedBox(height: 22),
@@ -472,6 +502,14 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
             title: 'BEN World mekânları',
             subtitle: 'Öne çıkan mekânlar, kamusal noktalar ve editoryal keşif işaretleri ekle.',
             onTap: () => _selectSection(3),
+          ),
+          const SizedBox(height: 9),
+          _ActionTile(
+            icon: Icons.event_available_rounded,
+            color: BenTokens.cyan,
+            title: 'BEN WORLD etkinlikleri',
+            subtitle: 'Kullanıcı önerilerini incele, onayla veya reddet; yayınlanan etkinlikleri yönet.',
+            onTap: () => _selectSection(6),
           ),
           const SizedBox(height: 9),
           _ActionTile(
@@ -552,6 +590,22 @@ class _AdminWorldPlacesUnavailable extends StatelessWidget {
           padding: EdgeInsets.all(24),
           child: Text(
             'BEN World mekân yönetimi bu API yapılandırmasında kullanılamıyor.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: BenTokens.muted),
+          ),
+        ),
+      );
+}
+
+class _AdminWorldEventsUnavailable extends StatelessWidget {
+  const _AdminWorldEventsUnavailable();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'BEN WORLD etkinlik yönetimi bu API yapılandırmasında kullanılamıyor.',
             textAlign: TextAlign.center,
             style: TextStyle(color: BenTokens.muted),
           ),
