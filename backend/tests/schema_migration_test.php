@@ -91,6 +91,7 @@ $checks = [
   'content_reports table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='content_reports'")->fetchColumn(),
   'media moderation assets table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_moderation_assets'")->fetchColumn(),
   'media moderation lookup index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_media_moderation_user_status'")->fetchColumn(),
+  'media moderation fingerprint index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_media_moderation_user_hash'")->fetchColumn(),
   'live chat table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_chat_messages'")->fetchColumn(),
   'live gifts table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_gifts'")->fetchColumn(),
   'notification target column' => ben_schema_column_exists($pdo, 'notifications', 'target_type'),
