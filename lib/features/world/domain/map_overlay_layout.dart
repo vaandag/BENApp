@@ -1,0 +1,278 @@
+/// Screen-space placement for every BEN World map overlay.
+///
+/// Geographic data stays canonical. This engine only arranges rendered
+/// overlays after MapLibre has projected their coordinates to screen pixels.
+/// New panel-managed layers can join by supplying a kind, footprint and
+/// priority; they automatically participate in the same collision system.
+enum WorldMapOverlayKind {
+  memory,
+  sponsored,
+  communityEvent,
+  density,
+  place,
+  custom,
+}
+
+final class WorldMapOverlayCandidate<T> {
+  const WorldMapOverlayCandidate({
+    required this.key,
+    required this.kind,
+    required this.value,
+    required this.anchorX,
+    required this.anchorY,
+    required this.width,
+    required this.height,
+    required this.priority,
+    this.maxDisplacement = 112,
+  });
+
+  final String key;
+  final WorldMapOverlayKind kind;
+  final T value;
+  final double anchorX;
+  final double anchorY;
+  final double width;
+  final double height;
+  final int priority;
+  final double maxDisplacement;
+}
+
+final class WorldMapOverlayViewport {
+  const WorldMapOverlayViewport({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+
+  bool get isValid =>
+      left.isFinite &&
+      top.isFinite &&
+      right.isFinite &&
+      bottom.isFinite &&
+      right > left &&
+      bottom > top;
+}
+
+final class WorldMapOverlayPlacement<T> {
+  const WorldMapOverlayPlacement({
+    required this.candidate,
+    required this.centerX,
+    required this.centerY,
+    required this.hasCollision,
+  });
+
+  final WorldMapOverlayCandidate<T> candidate;
+  final double centerX;
+  final double centerY;
+  final bool hasCollision;
+
+  double get anchorX => candidate.anchorX;
+  double get anchorY => candidate.anchorY;
+  double get width => candidate.width;
+  double get height => candidate.height;
+  bool get isDisplaced =>
+      (centerX - anchorX) * (centerX - anchorX) +
+          (centerY - anchorY) * (centerY - anchorY) >
+      100;
+}
+
+/// Deterministic priority placement with bounded radial alternatives.
+///
+/// Higher-priority content keeps the true projected coordinate whenever
+/// possible. Lower-priority overlays move into the nearest free pocket and
+/// can render a subtle leader line back to their geographic anchor. If a
+/// viewport is genuinely saturated, all items are retained and the least
+/// overlapping fallback is returned instead of silently dropping content.
+final class WorldMapOverlayLayout {
+  const WorldMapOverlayLayout._();
+
+  static List<WorldMapOverlayPlacement<T>> layout<T>(
+    Iterable<WorldMapOverlayCandidate<T>> input, {
+    required WorldMapOverlayViewport viewport,
+    double spacing = 10,
+  }) {
+    if (!viewport.isValid ||
+        !spacing.isFinite ||
+        spacing < 0) {
+      throw ArgumentError('Harita görünüm alanı ve aralık geçerli olmalı.');
+    }
+
+    final candidates = input.toList(growable: false);
+    for (final candidate in candidates) {
+      if (candidate.key.trim().isEmpty ||
+          !candidate.anchorX.isFinite ||
+          !candidate.anchorY.isFinite ||
+          !candidate.width.isFinite ||
+          !candidate.height.isFinite ||
+          !candidate.maxDisplacement.isFinite ||
+          candidate.width <= 0 ||
+          candidate.height <= 0 ||
+          candidate.maxDisplacement < 0) {
+        throw ArgumentError('Harita katmanı için geçerli konum ve boyut gerekli.');
+      }
+    }
+
+    final ordered = candidates.indexed.toList()
+      ..sort((a, b) {
+        final priority = b.$2.priority.compareTo(a.$2.priority);
+        if (priority != 0) return priority;
+        final key = a.$2.key.compareTo(b.$2.key);
+        return key != 0 ? key : a.$1.compareTo(b.$1);
+      });
+
+    final placed = <WorldMapOverlayPlacement<T>>[];
+    for (final entry in ordered) {
+      final candidate = entry.$2;
+      final minimumX = viewport.left + candidate.width / 2;
+      final maximumX = viewport.right - candidate.width / 2;
+      final minimumY = viewport.top + candidate.height / 2;
+      final maximumY = viewport.bottom - candidate.height / 2;
+      final canFit = minimumX <= maximumX && minimumY <= maximumY;
+
+      double clampX(double value) => canFit
+          ? value.clamp(minimumX, maximumX).toDouble()
+          : (viewport.left + viewport.right) / 2;
+      double clampY(double value) => canFit
+          ? value.clamp(minimumY, maximumY).toDouble()
+          : (viewport.top + viewport.bottom) / 2;
+
+      final baseX = clampX(candidate.anchorX);
+      final baseY = clampY(candidate.anchorY);
+      final options = <(double, double)>[(baseX, baseY)];
+      final footprint = (candidate.width > candidate.height
+              ? candidate.width
+              : candidate.height) /
+          2;
+      final firstRadius = footprint + spacing + 8;
+      final step = (footprint * .72).clamp(22.0, 48.0).toDouble();
+      final directionOffset = _stableDirectionOffset(candidate.key);
+
+      for (var ring = 0; ring < 5; ring++) {
+        final radius = firstRadius + step * ring;
+        if (radius > candidate.maxDisplacement) break;
+        for (var direction = 0; direction < 8; direction++) {
+          final angle = (direction + directionOffset) * 0.7853981633974483;
+          options.add((
+            clampX(baseX + _cos(angle) * radius),
+            clampY(baseY + _sin(angle) * radius),
+          ));
+        }
+      }
+
+      var bestX = baseX;
+      var bestY = baseY;
+      var bestPenalty = double.infinity;
+      var foundFreePosition = false;
+
+      for (final option in options) {
+        final x = option.$1;
+        final y = option.$2;
+        final collisionPenalty = _collisionPenalty(
+          x,
+          y,
+          candidate.width,
+          candidate.height,
+          placed,
+          spacing,
+        );
+        final displacementX = x - candidate.anchorX;
+        final displacementY = y - candidate.anchorY;
+        final displacement = displacementX * displacementX +
+            displacementY * displacementY;
+        final score = collisionPenalty * 10000 + displacement;
+
+        if (collisionPenalty == 0) {
+          bestX = x;
+          bestY = y;
+          foundFreePosition = true;
+          break;
+        }
+        if (score < bestPenalty) {
+          bestPenalty = score;
+          bestX = x;
+          bestY = y;
+        }
+      }
+
+      placed.add(WorldMapOverlayPlacement<T>(
+        candidate: candidate,
+        centerX: bestX,
+        centerY: bestY,
+        hasCollision: !foundFreePosition && placed.isNotEmpty,
+      ));
+    }
+
+    return List<WorldMapOverlayPlacement<T>>.unmodifiable(placed);
+  }
+
+  static double _collisionPenalty<T>(
+    double x,
+    double y,
+    double width,
+    double height,
+    List<WorldMapOverlayPlacement<T>> placed,
+    double spacing,
+  ) {
+    var penalty = 0.0;
+    for (final other in placed) {
+      final overlapX = width / 2 +
+          other.width / 2 +
+          spacing -
+          (x - other.centerX).abs();
+      final overlapY = height / 2 +
+          other.height / 2 +
+          spacing -
+          (y - other.centerY).abs();
+      if (overlapX > 0 && overlapY > 0) {
+        penalty += overlapX * overlapY;
+      }
+    }
+    return penalty;
+  }
+
+  static int _stableDirectionOffset(String key) {
+    var hash = 2166136261;
+    for (final unit in key.codeUnits) {
+      hash = ((hash ^ unit) * 16777619) & 0x7fffffff;
+    }
+    return hash % 8;
+  }
+
+  static double _cos(double value) {
+    // The fixed set of eight directions keeps the layout lightweight and
+    // avoids introducing a math dependency into this small projection layer.
+    const values = <double>[
+      1,
+      .7071067811865476,
+      0,
+      -.7071067811865476,
+      -1,
+      -.7071067811865476,
+      0,
+      .7071067811865476,
+    ];
+    final index = ((value / .7853981633974483).round() % 8 + 8) % 8;
+    return values[index];
+  }
+
+  static double _sin(double value) {
+    const values = <double>[
+      0,
+      .7071067811865476,
+      1,
+      .7071067811865476,
+      0,
+      -.7071067811865476,
+      -1,
+      -.7071067811865476,
+    ];
+    final index = ((value / .7853981633974483).round() % 8 + 8) % 8;
+    return values[index];
+  }
+}
