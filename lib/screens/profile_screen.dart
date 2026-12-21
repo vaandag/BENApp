@@ -22,6 +22,7 @@ import '../features/media/domain/media_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
+import '../features/world/domain/world_map_featured_places_repository_contract.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
@@ -703,6 +704,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           connectRepository: widget.connectRepository,
                           placeSearchRepository: widget.worldRepository is WorldPlaceSearchRepositoryContract
                               ? widget.worldRepository as WorldPlaceSearchRepositoryContract
+                              : null,
+                          featuredPlacesRepository: widget.worldRepository is WorldMapFeaturedPlacesRepositoryContract
+                              ? widget.worldRepository as WorldMapFeaturedPlacesRepositoryContract
                               : null,
                         ),
                       ),
