@@ -136,6 +136,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   bool _externalMapLayerRefreshRunning = false;
   bool _externalMapLayerRefreshPending = false;
   int _cameraMoveRevision = 0;
+  bool _cameraIsMoving = false;
   Timer? _externalOverlayProjectionTimer;
   bool _externalOverlayProjectionRunning = false;
   bool _externalOverlayProjectionPending = false;
@@ -1476,6 +1477,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                   onStyleLoadedCallback: _onStyleLoaded,
                   onCameraMove: (position) {
                     _cameraMoveRevision++;
+                    _cameraIsMoving = true;
                     _zoom = position.zoom;
                     _bearing = position.bearing;
                     _tilt = position.tilt;
@@ -3248,6 +3250,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   void _onCameraIdle() {
+    _cameraIsMoving = false;
     _regionResolver.onCameraIdle(
       latitude: _target.latitude,
       longitude: _target.longitude,
@@ -3287,9 +3290,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       unawaited(_refreshWorldTilePositions());
       return;
     }
-    // One periodic throttle is shared during a pan/zoom gesture.
+    // During camera motion, refresh a smaller nearby set at a bounded cadence.
+    // The settled-camera pass restores the full visible projection.
     _worldTileTimer ??= Timer.periodic(
-      const Duration(milliseconds: 120),
+      const Duration(milliseconds: 180),
       (_) => unawaited(_refreshWorldTilePositions()),
     );
   }
@@ -3345,7 +3349,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       // Match the viewport repository's 300-memory client cap so visible
       // clusters do not silently omit the last 60 authorized viewport records.
       // Larger regions remain discoverable through the complete paginated gallery.
-      const projectionLimit = 300;
+      final projectionLimit = _cameraIsMoving
+          ? WorldMapProjectionBatch.gestureProjectionLimit
+          : WorldMapProjectionBatch.settledViewportProjectionLimit;
       final selected = candidates.take(projectionLimit).toList(growable: false);
       final projected = await WorldMapProjectionBatch.project(
         selected,
