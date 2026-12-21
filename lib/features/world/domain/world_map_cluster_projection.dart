@@ -74,7 +74,11 @@ final class WorldMapClusterComposition {
   ) {
     final counts = <WorldMapOverlayKind, int>{};
     for (final point in points) {
-      counts.update(point.kind, (count) => count + 1, ifAbsent: () => 1);
+      counts.update(
+        point.kind,
+        (count) => count + point.itemCount,
+        ifAbsent: () => point.itemCount,
+      );
     }
     return WorldMapClusterComposition._(counts);
   }
