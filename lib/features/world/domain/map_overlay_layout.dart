@@ -268,6 +268,20 @@ final class WorldMapOverlayLayout {
         return key != 0 ? key : a.$1.compareTo(b.$1);
       });
 
+    // A candidate can only collide with another placement whose centre is
+    // within the sum of their half-footprints plus spacing. Using the largest
+    // candidate footprint as the cell size means every possible collision
+    // is contained in the current or one of the eight neighbouring buckets.
+    var maximumWidth = 1.0;
+    var maximumHeight = 1.0;
+    for (final candidate in candidates) {
+      if (candidate.width > maximumWidth) maximumWidth = candidate.width;
+      if (candidate.height > maximumHeight) maximumHeight = candidate.height;
+    }
+    final cellWidth = maximumWidth + spacing;
+    final cellHeight = maximumHeight + spacing;
+    final placedByCell =
+        <(int, int), List<WorldMapOverlayPlacement<T>>>{};
     final placed = <WorldMapOverlayPlacement<T>>[];
     for (final entry in ordered) {
       final candidate = entry.$2;
@@ -320,8 +334,10 @@ final class WorldMapOverlayLayout {
           y,
           candidate.width,
           candidate.height,
-          placed,
+          placedByCell,
           spacing,
+          cellWidth,
+          cellHeight,
         );
         final displacementX = x - candidate.preferredCenterX;
         final displacementY = y - candidate.preferredCenterY;
@@ -342,12 +358,17 @@ final class WorldMapOverlayLayout {
         }
       }
 
-      placed.add(WorldMapOverlayPlacement<T>(
+      final placement = WorldMapOverlayPlacement<T>(
         candidate: candidate,
         centerX: bestX,
         centerY: bestY,
         hasCollision: !foundFreePosition && placed.isNotEmpty,
-      ));
+      );
+      placed.add(placement);
+      final bucketX = (placement.centerX / cellWidth).floor();
+      final bucketY = (placement.centerY / cellHeight).floor();
+      (placedByCell[(bucketX, bucketY)] ??=
+          <WorldMapOverlayPlacement<T>>[]).add(placement);
     }
 
     return List<WorldMapOverlayPlacement<T>>.unmodifiable(placed);
@@ -358,21 +379,31 @@ final class WorldMapOverlayLayout {
     double y,
     double width,
     double height,
-    List<WorldMapOverlayPlacement<T>> placed,
+    Map<(int, int), List<WorldMapOverlayPlacement<T>>> placedByCell,
     double spacing,
+    double cellWidth,
+    double cellHeight,
   ) {
     var penalty = 0.0;
-    for (final other in placed) {
-      final overlapX = width / 2 +
-          other.width / 2 +
-          spacing -
-          (x - other.centerX).abs();
-      final overlapY = height / 2 +
-          other.height / 2 +
-          spacing -
-          (y - other.centerY).abs();
-      if (overlapX > 0 && overlapY > 0) {
-        penalty += overlapX * overlapY;
+    final cellX = (x / cellWidth).floor();
+    final cellY = (y / cellHeight).floor();
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dy = -1; dy <= 1; dy++) {
+        final neighbours = placedByCell[(cellX + dx, cellY + dy)];
+        if (neighbours == null) continue;
+        for (final other in neighbours) {
+          final overlapX = width / 2 +
+              other.width / 2 +
+              spacing -
+              (x - other.centerX).abs();
+          final overlapY = height / 2 +
+              other.height / 2 +
+              spacing -
+              (y - other.centerY).abs();
+          if (overlapX > 0 && overlapY > 0) {
+            penalty += overlapX * overlapY;
+          }
+        }
       }
     }
     return penalty;
