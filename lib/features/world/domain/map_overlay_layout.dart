@@ -22,6 +22,39 @@ enum WorldMapOverlayAnchor {
   bottomCenter,
 }
 
+/// Shared pixel geometry for map widgets and their collision footprints.
+///
+/// Keep widget dimensions and candidate dimensions tied to these values so
+/// the painted pin tip cannot drift away from the layout engine's anchor.
+abstract final class WorldMapOverlayGeometry {
+  static const memoryPinWidth = 92.0;
+  static const memoryCardHeight = 106.0;
+  static const memoryTailWidth = 22.0;
+  static const memoryTailHeight = 16.0;
+  static const memoryPinHeight =
+      memoryCardHeight + memoryTailHeight - 4.0;
+
+  static const featuredPlacePinWidth = 78.0;
+  static const featuredPlaceBodyHeight = 76.0;
+  static const featuredPlaceTailWidth = 18.0;
+  static const featuredPlaceTailHeight = 16.0;
+  static const featuredPlacePinHeight =
+      featuredPlaceBodyHeight + featuredPlaceTailHeight - 2.0;
+
+  static const sponsoredPinWidth = 64.0;
+  static const sponsoredBodyWidth = 58.0;
+  static const sponsoredBodyHeight = 66.0;
+  static const sponsoredTailWidth = 16.0;
+  static const sponsoredTailHeight = 12.0;
+  static const sponsoredPinHeight =
+      sponsoredBodyHeight + sponsoredTailHeight - 2.0;
+
+  static const communityEventPinWidth = 58.0;
+  static const communityEventPinHeight = 72.0;
+  static const communityEventTailWidth = 16.0;
+  static const communityEventTailHeight = 14.0;
+}
+
 final class WorldMapOverlayCandidate<T> {
   const WorldMapOverlayCandidate({
     required this.key,
