@@ -91,12 +91,16 @@ abstract final class MapMemoryClusterInteractionPolicy {
       isCluster && !isProfilePreview && hasDistinctLocations;
 }
 
+import 'world_map_zoom_level_policy.dart';
+
 /// Zoom-aware spatial grouping for dense BEN memory markers.
 final class MapClusterProjection {
   const MapClusterProjection._();
 
-  static const double individualPinZoomThreshold=15.0;
-  static bool shouldShowIndividualPins(double zoom)=>zoom.isFinite&&zoom>=individualPinZoomThreshold;
+  static const double individualPinZoomThreshold =
+      WorldMapZoomLevelPolicy.individualMemoryPinsStartZoom;
+  static bool shouldShowIndividualPins(double zoom) =>
+      WorldMapZoomLevelPolicy.shouldShowIndividualMemoryPins(zoom);
 
   static double radiusForZoom(double zoom) {
     if (!zoom.isFinite) return 82;
