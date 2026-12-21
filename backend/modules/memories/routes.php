@@ -25,6 +25,60 @@ function ben_memory_feed_scope_sql(int $uid, string $scope): string {
 }
 
 /**
+ * Validate the current device location required by every map/feed publication.
+ *
+ * @return array{lat:float,lng:float,location_accuracy:float,location_captured_at:string}
+ */
+function ben_memory_validate_world_location(array $input, int $now): array {
+  $lat = $input['lat'] ?? null;
+  $lng = $input['lng'] ?? null;
+  if (($lat === null) !== ($lng === null) ||
+      $lat === null ||
+      !is_numeric($lat) ||
+      !is_numeric($lng) ||
+      !is_finite((float)$lat) ||
+      !is_finite((float)$lng) ||
+      abs((float)$lat) > 90 ||
+      abs((float)$lng) > 180) {
+    throw new DomainException(
+      'Paylaşım için bulunduğun güncel konum gerekli.',
+      422
+    );
+  }
+
+  $accuracy = $input['location_accuracy'] ?? null;
+  if (!is_numeric($accuracy) ||
+      !is_finite((float)$accuracy) ||
+      (float)$accuracy < 0 ||
+      (float)$accuracy > 150) {
+    throw new DomainException(
+      'Konum doğruluğu yeterli değil. Konumunu yenileyip tekrar dene.',
+      422
+    );
+  }
+
+  $capturedAtValue = $input['location_captured_at'] ?? null;
+  $capturedAt = is_string($capturedAtValue)
+      ? strtotime($capturedAtValue)
+      : false;
+  if ($capturedAt === false ||
+      $capturedAt > $now + 15 ||
+      $now - $capturedAt > 120) {
+    throw new DomainException(
+      'Konum bilgisi güncel değil. Paylaşmadan önce konumunu yenile.',
+      422
+    );
+  }
+
+  return [
+    'lat' => (float)$lat,
+    'lng' => (float)$lng,
+    'location_accuracy' => (float)$accuracy,
+    'location_captured_at' => gmdate('Y-m-d H:i:s', $capturedAt),
+  ];
+}
+
+/**
  * Dispatch BEN Memory feed, detail, create, edit, delete and reactions.
  * Visibility, expiry, idempotency, owner checks and API payloads stay intact.
  */
@@ -221,8 +275,22 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     if($entryFormat==='journal' && ($type!=='text' || $postType!=='memory' || $privacy!=='private' || trim($body)==='' || $lat!==null || $lng!==null || $mediaUrl!=='')){
       ben_error('Günlük kaydı yalnızca özel, konumsuz ve metin tabanlı olmalı.',422,'INVALID_JOURNAL_ENTRY');
     }
-    if(($lat===null)!==($lng===null) || ($lat!==null && (!is_numeric($lat)||!is_numeric($lng)||!is_finite((float)$lat)||!is_finite((float)$lng)||abs((float)$lat)>90||abs((float)$lng)>180))){
-      ben_error('Anı konumu geçersiz.',422,'INVALID_COORDINATES');
+    $locationAccuracy = null;
+    $locationCapturedAt = null;
+    if ($entryFormat !== 'journal') {
+      try {
+        $location = ben_memory_validate_world_location($input, time());
+      } catch (DomainException $error) {
+        ben_error(
+          $error->getMessage(),
+          422,
+          'CURRENT_LOCATION_REQUIRED'
+        );
+      }
+      $lat = $location['lat'];
+      $lng = $location['lng'];
+      $locationAccuracy = $location['location_accuracy'];
+      $locationCapturedAt = $location['location_captured_at'];
     }
     if($mediaUrl!==''){
       $mediaPath=parse_url($mediaUrl,PHP_URL_PATH);
@@ -240,7 +308,7 @@ if ($path === 'memories/map-density' && $method === 'GET') {
       $expiresAt=date('Y-m-d H:i:s',strtotime((string)$expiresAt));
     }
 
-    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,media_type,privacy,post_type,expires_at,media_url,tags,text_card_style,entry_format) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
+    $sql = 'INSERT INTO memories(user_id,client_id,title,body,lat,lng,location_accuracy,location_captured_at,media_type,privacy,post_type,expires_at,media_url,tags,text_card_style,entry_format) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
     try {
       $s = $pdo->prepare($sql);
       $s->execute([
@@ -250,7 +318,8 @@ if ($path === 'memories/map-density' && $method === 'GET') {
         $body,
         $lat,
         $lng,
-        $input['location_accuracy'] ?? null,
+        $locationAccuracy,
+        $locationCapturedAt,
         $type,
         $privacy,
         $postType,
