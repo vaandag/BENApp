@@ -977,7 +977,7 @@ class _MainScreenState
             focusMemory: _mapFocusMemory,
             embedded: true,
             profilePreview: _selectedIndex == 4,
-            scaleDemoEnabled: kDebugMode&&_scaleDemoEnabled,
+            scaleDemoEnabled: _scaleDemoEnabled,
             onScaleDemoChanged:(enabled){if(mounted)setState(()=>_scaleDemoEnabled=enabled);},
             onDelete: _deleteMemory,
             onRefresh: _refreshMemories,
