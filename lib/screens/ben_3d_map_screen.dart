@@ -132,9 +132,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   int _clanEventRequestId = 0;
   String _clanEventQuerySignature = '';
   DateTime? _clanEventQueryAt;
-  Timer? _externalMapLayerRefreshTimer;
-  bool _externalMapLayerRefreshRunning = false;
-  bool _externalMapLayerRefreshPending = false;
+  Timer? _mapViewportRefreshTimer;
+  bool _mapViewportRefreshRunning = false;
+  bool _mapViewportRefreshPending = false;
   int _cameraMoveRevision = 0;
   bool _cameraIsMoving = false;
   Timer? _externalOverlayProjectionTimer;
@@ -283,7 +283,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       unawaited(_refreshMemoryDensity());
       unawaited(_refreshWorldTilePositions());
     } else {
-      _scheduleExternalMapLayerRefresh();
+      _scheduleMapViewportRefresh();
     }
   }
 
@@ -309,7 +309,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       unawaited(_refreshMemoryDensity());
       unawaited(_refreshWorldTilePositions());
     } else {
-      _scheduleExternalMapLayerRefresh();
+      _scheduleMapViewportRefresh();
     }
   }
 
@@ -341,7 +341,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       unawaited(_refreshWorldTilePositions());
     } else if (!widget.profilePreview) {
       if (!visible) _clearVisibleDiscoveries();
-      _scheduleExternalMapLayerRefresh();
+      _scheduleMapViewportRefresh();
     } else {
       _clearVisibleDiscoveries();
     }
@@ -357,7 +357,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     _mapAdsRequestId++;
     _externalOverlayProjectionRequest++;
-    _scheduleExternalMapLayerRefresh();
+    _scheduleMapViewportRefresh();
   }
 
   void _setFeaturedPlaceLayerVisible(bool visible) {
@@ -370,7 +370,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     _featuredPlacesRequestId++;
     _externalOverlayProjectionRequest++;
-    _scheduleExternalMapLayerRefresh();
+    _scheduleMapViewportRefresh();
   }
 
   void _setCommunityEventLayerVisible(bool visible) {
@@ -383,7 +383,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     _clanEventRequestId++;
     _externalOverlayProjectionRequest++;
-    _scheduleExternalMapLayerRefresh();
+    _scheduleMapViewportRefresh();
   }
 
   void _showMapLayersSheet() {
@@ -548,7 +548,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _viewportQueryRunning = false;
       if (_viewportQueryPending && mounted && _showMemoryLayer) {
         _viewportQueryPending = false;
-        _scheduleExternalMapLayerRefresh();
+        _scheduleMapViewportRefresh();
       } else {
         _viewportQueryPending = false;
       }
@@ -767,7 +767,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         if (widget.profilePreview) {
           unawaited(_refreshMemoryDensity());
         } else {
-          _scheduleExternalMapLayerRefresh();
+          _scheduleMapViewportRefresh();
         }
       } else {
         _densityQueryPending = false;
@@ -1304,9 +1304,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     super.didUpdateWidget(oldWidget);
 
     if (widget.profilePreview != oldWidget.profilePreview) {
-      _externalMapLayerRefreshTimer?.cancel();
-      _externalMapLayerRefreshTimer = null;
-      _externalMapLayerRefreshPending = false;
+      _mapViewportRefreshTimer?.cancel();
+      _mapViewportRefreshTimer = null;
+      _mapViewportRefreshPending = false;
       _cameraMoveRevision++;
       _externalOverlayProjectionTimer?.cancel();
       _externalOverlayProjectionTimer = null;
@@ -1345,7 +1345,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _densityQuerySignature = '';
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || widget.profilePreview || !_styleReady) return;
-          _scheduleExternalMapLayerRefresh();
+          _scheduleMapViewportRefresh();
           unawaited(_refreshWorldTilePositions());
         });
       }
@@ -1386,7 +1386,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final controller = _controller;
           if (controller == null) return;
-          _scheduleExternalMapLayerRefresh();
+          _scheduleMapViewportRefresh();
           unawaited(
             _enqueueAnnotationUpdate(
               controller,
@@ -1413,7 +1413,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _densityRequestId++;
     _clanEventRequestId++;
     _featuredPlacesRequestId++;
-    _externalMapLayerRefreshTimer?.cancel();
+    _mapViewportRefreshTimer?.cancel();
     _externalOverlayProjectionTimer?.cancel();
     _externalOverlayProjectionRequest++;
     _placeSearchController.dispose();
@@ -2137,7 +2137,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
 
       if (!widget.profilePreview) {
-        _scheduleExternalMapLayerRefresh();
+        _scheduleMapViewportRefresh();
       }
 
       if (!buildingsReady && mounted) {
@@ -2579,11 +2579,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
-  void _scheduleClanEventRefresh() {
-    _scheduleExternalMapLayerRefresh();
-  }
-
-  void _scheduleExternalMapLayerRefresh() {
+  void _scheduleMapViewportRefresh() {
     if (!_styleReady ||
         !mounted ||
         widget.profilePreview ||
@@ -2591,33 +2587,33 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
             !_showSponsoredLayer &&
             !_showFeaturedPlaceLayer &&
             !_showCommunityEventLayer)) {
-      _externalMapLayerRefreshTimer?.cancel();
-      _externalMapLayerRefreshTimer = null;
-      _externalMapLayerRefreshPending = false;
+      _mapViewportRefreshTimer?.cancel();
+      _mapViewportRefreshTimer = null;
+      _mapViewportRefreshPending = false;
       return;
     }
 
-    _externalMapLayerRefreshTimer?.cancel();
-    _externalMapLayerRefreshTimer = Timer(
+    _mapViewportRefreshTimer?.cancel();
+    _mapViewportRefreshTimer = Timer(
       const Duration(milliseconds: 260),
       () {
-        _externalMapLayerRefreshTimer = null;
-        unawaited(_refreshExternalMapLayers());
+        _mapViewportRefreshTimer = null;
+        unawaited(_refreshMapViewportSnapshot());
       },
     );
   }
 
-  Future<void> _refreshExternalMapLayers() async {
+  Future<void> _refreshMapViewportSnapshot() async {
     if (!mounted || !_styleReady || widget.profilePreview) return;
-    if (_externalMapLayerRefreshRunning) {
-      _externalMapLayerRefreshPending = true;
+    if (_mapViewportRefreshRunning) {
+      _mapViewportRefreshPending = true;
       return;
     }
 
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
 
-    _externalMapLayerRefreshRunning = true;
+    _mapViewportRefreshRunning = true;
     final cameraRevision = _cameraMoveRevision;
     try {
       // Read the viewport once. Memories, density, discovery, ads, curated
@@ -2668,10 +2664,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     } catch (_) {
       // Discovery layers are optional; camera interaction always takes priority.
     } finally {
-      _externalMapLayerRefreshRunning = false;
-      if (_externalMapLayerRefreshPending && mounted) {
-        _externalMapLayerRefreshPending = false;
-        _scheduleExternalMapLayerRefresh();
+      _mapViewportRefreshRunning = false;
+      if (_mapViewportRefreshPending && mounted) {
+        _mapViewportRefreshPending = false;
+        _scheduleMapViewportRefresh();
       }
     }
   }
@@ -3211,7 +3207,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
     if (!mounted) return;
     _clanEventQuerySignature = '';
-    _scheduleClanEventRefresh();
+    _scheduleMapViewportRefresh();
   }
 
   Future<void> _exploreClanEventMemories(
@@ -3259,7 +3255,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _scheduleExternalOverlayProjection(idle: true);
     if (!_styleReady || !mounted) return;
     if (!widget.profilePreview) {
-      _scheduleExternalMapLayerRefresh();
+      _scheduleMapViewportRefresh();
     }
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
