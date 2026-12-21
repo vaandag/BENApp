@@ -3,6 +3,76 @@ import 'package:benapp/features/world/domain/world_map_cluster_projection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('WorldMapClusterNavigationPolicy', () {
+    test('zooms into spatially spread clusters before listing their content', () {
+      expect(
+        WorldMapClusterNavigationPolicy.shouldZoomIn(
+          currentZoom: 14,
+          screenSpread: 25.9,
+        ),
+        isFalse,
+      );
+      expect(
+        WorldMapClusterNavigationPolicy.shouldZoomIn(
+          currentZoom: 14,
+          screenSpread: 26,
+        ),
+        isTrue,
+      );
+      expect(
+        WorldMapClusterNavigationPolicy.shouldZoomIn(
+          currentZoom: 20,
+          screenSpread: 80,
+        ),
+        isFalse,
+      );
+      expect(
+        WorldMapClusterNavigationPolicy.shouldZoomIn(
+          currentZoom: double.nan,
+          screenSpread: 80,
+        ),
+        isFalse,
+      );
+    });
+
+    test('increases zoom with cluster spread and respects the street-level cap', () {
+      final small = WorldMapClusterNavigationPolicy.targetZoom(
+        currentZoom: 14,
+        screenSpread: 26,
+      );
+      final large = WorldMapClusterNavigationPolicy.targetZoom(
+        currentZoom: 14,
+        screenSpread: 146,
+      );
+      expect(small, closeTo(16.35, .001));
+      expect(large, closeTo(16.95, .001));
+      expect(
+        WorldMapClusterNavigationPolicy.targetZoom(
+          currentZoom: 19.7,
+          screenSpread: 146,
+        ),
+        20,
+      );
+    });
+
+    test('rejects invalid zoom and spread inputs', () {
+      expect(
+        () => WorldMapClusterNavigationPolicy.targetZoom(
+          currentZoom: double.nan,
+          screenSpread: 40,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => WorldMapClusterNavigationPolicy.targetZoom(
+          currentZoom: 14,
+          screenSpread: -1,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('WorldMapClusterProjection', () {
     test('combines different content layers and exposes their composition', () {
       final clusters = WorldMapClusterProjection.cluster<String>(

@@ -2026,6 +2026,108 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       ),
     );
   }
+  double _mixedClusterScreenSpread(_WorldMapMixedClusterGroup group) {
+    if (group.members.length < 2) return 0;
+    final minX = group.members
+        .map((member) => member.anchorX)
+        .reduce(math.min);
+    final maxX = group.members
+        .map((member) => member.anchorX)
+        .reduce(math.max);
+    final minY = group.members
+        .map((member) => member.anchorY)
+        .reduce(math.min);
+    final maxY = group.members
+        .map((member) => member.anchorY)
+        .reduce(math.max);
+    final width = maxX - minX;
+    final height = maxY - minY;
+    return math.sqrt(width * width + height * height);
+  }
+
+  Iterable<MapClusterCoordinate> _coordinatesForMapOverlayCandidate(
+    WorldMapOverlayCandidate<Object> candidate,
+  ) sync* {
+    final value = candidate.value;
+    if (value is _WorldTilePosition) {
+      for (final memory in value.memories) {
+        final latitude = memory.latitude;
+        final longitude = memory.longitude;
+        if (latitude != null && longitude != null) {
+          yield MapClusterCoordinate(
+            latitude: latitude,
+            longitude: longitude,
+          );
+        }
+      }
+      return;
+    }
+
+    Iterable<Map<String, dynamic>> coordinateRecords = const [];
+    if (value is _MapAdPosition) {
+      coordinateRecords = [value.data];
+    } else if (value is _FeaturedPlaceMapPosition) {
+      coordinateRecords = [value.data];
+    } else if (value is _ClanEventMapGroup) {
+      coordinateRecords = value.events.map((event) => event.data);
+    }
+
+    for (final record in coordinateRecords) {
+      final latitude = double.tryParse(
+        '${record['lat'] ?? record['latitude'] ?? ''}',
+      );
+      final longitude = double.tryParse(
+        '${record['lng'] ?? record['longitude'] ?? ''}',
+      );
+      if (latitude == null || longitude == null) continue;
+      yield MapClusterCoordinate(
+        latitude: latitude,
+        longitude: longitude,
+      );
+    }
+  }
+
+  Future<void> _handleWorldMapMixedClusterTap(
+    _WorldMapMixedClusterGroup group,
+  ) async {
+    final screenSpread = _mixedClusterScreenSpread(group);
+    if (WorldMapClusterNavigationPolicy.shouldZoomIn(
+      currentZoom: _zoom,
+      screenSpread: screenSpread,
+    )) {
+      final target = MapClusterCameraTarget.fromCoordinates(
+        group.members.expand(_coordinatesForMapOverlayCandidate),
+      );
+      final controller = _controller;
+      if (target != null &&
+          !target.isEffectivelySameLocation &&
+          controller != null &&
+          _isUsableController(controller)) {
+        try {
+          await controller.animateCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target: LatLng(target.latitude, target.longitude),
+                zoom: WorldMapClusterNavigationPolicy.targetZoom(
+                  currentZoom: _zoom,
+                  screenSpread: screenSpread,
+                ),
+                tilt: math.max(_tilt, 54).clamp(0.0, 76.0).toDouble(),
+                bearing: _bearing,
+              ),
+            ),
+            duration: const Duration(milliseconds: 760),
+          );
+          return;
+        } catch (_) {
+          // A failed camera transition falls back to the complete item list.
+        }
+      }
+    }
+
+    if (mounted) _showWorldMapMixedClusterDetails(group);
+  }
+
 
   Widget _buildMapOverlayWidget(
     WorldMapOverlayPlacement<Object> placement,
@@ -2034,7 +2136,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (value is _WorldMapMixedClusterGroup) {
       return _WorldMapMixedClusterBadge(
         composition: value.composition,
-        onTap: () => _showWorldMapMixedClusterDetails(value),
+        onTap: () => _handleWorldMapMixedClusterTap(value),
+        onLongPress: () => _showWorldMapMixedClusterDetails(value),
       );
     }
     if (value is _MemoryDensityPosition) {
@@ -4468,16 +4571,18 @@ class _WorldMapMixedClusterBadge extends StatelessWidget {
   const _WorldMapMixedClusterBadge({
     required this.composition,
     required this.onTap,
+    required this.onLongPress,
   });
 
   final WorldMapClusterComposition composition;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
         label: 'Harita keşif kümesi: ${composition.accessibilityLabel}',
-        hint: 'Kümedeki anıları, mekânları ve etkinlikleri listeler.',
+        hint: 'Yayılmış içerikleri haritada yakınlaştırır. Basılı tutarak tüm içerikleri listele.',
         onTap: onTap,
         child: ExcludeSemantics(
           child: Material(
@@ -4485,6 +4590,7 @@ class _WorldMapMixedClusterBadge extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: onTap,
+              onLongPress: onLongPress,
               child: SizedBox(
                 width: 74,
                 height: 84,

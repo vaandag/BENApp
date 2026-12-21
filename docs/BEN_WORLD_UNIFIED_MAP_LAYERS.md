@@ -127,6 +127,10 @@ moderation, scheduling, viewport bounds and status checks.
 - Cluster widget keys are derived from sorted member identities, not API
   response order. Reordered viewport results therefore preserve the same
   animated overlay while its membership is unchanged.
+- Mixed clusters with meaningful spatial spread zoom toward their geographic
+  center on tap, allowing the next zoom level to reveal smaller groups. A
+  long-press opens the full mixed-content list immediately. Co-located items
+  open that list on tap instead of triggering a pointless camera movement.
 - Collision placement compares and connects the rendered pin tip to the true
   coordinate. A displaced pin's leader line terminates at its actual tip, and
   the tip carries a restrained layer-colored glow for precise visual reading.

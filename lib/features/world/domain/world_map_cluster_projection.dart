@@ -84,6 +84,41 @@ final class WorldMapClusterComposition {
   }
 }
 
+
+/// Decides whether a mixed-content cluster can be explored spatially before
+/// its item list is shown. Co-located content remains a tap-to-list group.
+abstract final class WorldMapClusterNavigationPolicy {
+  static const minimumScreenSpread = 26.0;
+  static const maximumZoom = 20.0;
+
+  static bool shouldZoomIn({
+    required double currentZoom,
+    required double screenSpread,
+  }) =>
+      currentZoom.isFinite &&
+      screenSpread.isFinite &&
+      currentZoom < maximumZoom - .05 &&
+      screenSpread >= minimumScreenSpread;
+
+  static double targetZoom({
+    required double currentZoom,
+    required double screenSpread,
+  }) {
+    if (!currentZoom.isFinite ||
+        !screenSpread.isFinite ||
+        currentZoom < 0 ||
+        screenSpread < 0) {
+      throw ArgumentError('Yakınlaştırma seviyesi ve küme yayılımı geçerli olmalı.');
+    }
+    final extraZoom = ((screenSpread - minimumScreenSpread) / 120)
+        .clamp(0.0, .6)
+        .toDouble();
+    return (currentZoom + 2.35 + extraZoom)
+        .clamp(currentZoom, maximumZoom)
+        .toDouble();
+  }
+}
+
 /// Shared, zoom-aware clustering for point-based BEN World layers.
 ///
 /// Memory Story/permanent-memory composition can still be shown by its
