@@ -56,8 +56,9 @@ because the viewport is crowded.
   campaigns, curated places and community events share one debounced viewport
   snapshot after camera idle. Server-backed layer queries therefore use the
   same geographic extent and avoid separate bounds reads for every API layer.
-  The independent memory-pin projection still reads camera bounds for its
-  camera-specific screen placement during gestures.
+  The settled memory-pin projection also consumes this shared snapshot. During
+  active gestures, pin positioning keeps its own camera-specific bounds reads
+  so visible memories can follow the moving map without waiting for API idle.
 - Viewport identity is normalized to four decimal places. Successful memory,
   density and external-layer responses are cached for 45 seconds; raw records
   are reprojected for the current camera rather than reusing stale screen
