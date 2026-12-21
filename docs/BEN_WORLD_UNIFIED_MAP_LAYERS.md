@@ -35,25 +35,36 @@ because the viewport is crowded.
 - Sponsored campaigns retain their API eligibility and viewport bounds.
 - Community events retain their event groups and detail flow.
 - Density glows remain a low-priority city-scale discovery layer.
-- All four visual layers use one collision layout in the 3D map overlay.
+- Memory, density, sponsored, curated-place and community-event visuals use one collision layout in the 3D map overlay.
 - Cached sponsored and event coordinates are reprojected during camera motion;
   API refresh remains tied to camera idle/debounced viewport changes.
-- The map's layer sheet can independently hide or show memories, sponsored
-  businesses and community events. Hidden layers stop their relevant viewport
-  refresh/projection work.
+- The map's layer sheet can independently hide or show memories/density,
+  sponsored businesses, BEN World curated places and community events. Hidden
+  layers stop their relevant viewport refresh/projection work.
 - Overlay placement avoids the upper map controls and lower discovery shelf.
   Displaced markers animate into position and keep a thin leader line to the
   true geographic coordinate.
 
-## Future admin-panel content
+## Panel-managed BEN World places
 
-Future items such as promoted places, public gathering points, featured
-locations, temporary event zones, partner locations or BEN editorial markers
-must join through a typed layer adapter. The adapter must not bypass API
-authorization, moderation, scheduling, viewport bounds or status checks.
-The current implementation provides the client-side placement contract; it
-does not claim that these future server endpoints or admin controls already
-exist.
+The first panel-managed content layer is now implemented separately from
+sponsored campaigns:
+- `world_featured_places` stores curated points with the kinds
+  `featured_place`, `public_point`, `event_zone` and `editorial`.
+- Admin routes use `admin/map/featured-places` for listing/creating
+  drafts and `admin/map/featured-places/{id}/status` for publication
+  status changes. The server authorizes every write.
+- Public map discovery uses `map/featured-places` and returns only
+  active, in-date items inside the requested viewport.
+- The app's BEN Control centre has a separate Mekânlar screen. Each new item is
+  saved as a draft; admins explicitly activate, pause or end it.
+- On the map, these points have their own visual identity, details sheet and
+  visibility switch. They do not masquerade as sponsored business pins.
+
+Future layer types such as partner locations, temporary notices or other BEN
+editorial content should extend this typed contract rather than adding
+uncoordinated map overlays. Every new type must retain server authorization,
+moderation, scheduling, viewport bounds and status checks.
 
 ## Visual rules
 
