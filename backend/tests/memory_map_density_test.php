@@ -8,6 +8,41 @@ $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 ben_migrate($pdo);
 
+// The World viewport and density queries only read geolocated post records.
+// Assert that SQLite can use the smaller partial index instead of scanning
+// journal rows and other non-map records in the general location index.
+$mapIndexes = $pdo->query("PRAGMA index_list('memories')")->fetchAll(PDO::FETCH_ASSOC);
+$hasMapSpatialIndex = false;
+foreach ($mapIndexes as $index) {
+  if (($index['name'] ?? '') === 'idx_memories_map_posts_location') {
+    $hasMapSpatialIndex = true;
+    break;
+  }
+}
+if (!$hasMapSpatialIndex) {
+  throw new RuntimeException('World map partial spatial index was not installed.');
+}
+
+$mapPlan = $pdo->prepare(
+  "EXPLAIN QUERY PLAN
+   SELECT m.id FROM memories m
+   WHERE m.entry_format = 'post'
+     AND m.lat IS NOT NULL
+     AND m.lng IS NOT NULL
+     AND m.lat BETWEEN ? AND ?
+     AND m.lng BETWEEN ? AND ?
+   ORDER BY m.id DESC
+   LIMIT 100"
+);
+$mapPlan->execute([40.0, 42.0, 28.0, 30.0]);
+$mapPlanText = implode(' ', array_column(
+  $mapPlan->fetchAll(PDO::FETCH_ASSOC),
+  'detail'
+));
+if (!str_contains($mapPlanText, 'idx_memories_map_posts_location')) {
+  throw new RuntimeException('SQLite did not select the World map partial spatial index: ' . $mapPlanText);
+}
+
 $insertUser = $pdo->prepare(
   'INSERT INTO users(username,email,password_hash) VALUES(?,?,?)'
 );

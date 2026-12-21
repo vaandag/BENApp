@@ -45,6 +45,11 @@ function ben_memories_schema_migrations(): array {
     '028_current_world_location' => [
       1 => 'ALTER TABLE memories ADD COLUMN location_captured_at TEXT NULL',
     ],
+    '030_world_map_posts_location_index' => [
+      1 => "CREATE INDEX IF NOT EXISTS idx_memories_map_posts_location
+            ON memories(lat, lng, id DESC)
+            WHERE entry_format = 'post' AND lat IS NOT NULL AND lng IS NOT NULL",
+    ],
   ];
 }
 

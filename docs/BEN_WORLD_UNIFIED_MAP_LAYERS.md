@@ -34,7 +34,7 @@ because the viewport is crowded.
   scales gently with its item count.
 - Sponsored campaigns retain their API eligibility and viewport bounds.
 - Community events retain their event groups and detail flow.
-- Density glows remain a low-priority city-scale discovery layer.
+- Density glows remain a low-priority city-scale discovery layer. On the public map they come from privacy-filtered `memories/map-density` aggregates; the personal preview derives density only from the signed-in user's own memories.
 - Memory, density, sponsored, curated-place and community-event visuals use one collision layout in the 3D map overlay.
 - Organic memories, curated places and community events may form zoom-aware
   discovery clusters. Sponsored campaigns are excluded: two nearby ads remain
@@ -45,8 +45,6 @@ because the viewport is crowded.
   original item/group and routes selection to its existing detail flow.
 - From zoom 15 onward, memory aggregates expand into individual pins. The
   overlay collision layout fans co-located markers outward with leader lines.
-- Debug-only 1M fixture: 35 regions, 980 sample map memories, 70 feed posts and
-  six sample sponsor pins. It is client-only and never seeds the API or database.
 - Aggregated marker counts (for example, a memory tile containing twelve memories) are preserved when that tile joins a larger mixed cluster.
 - Cached sponsored and event coordinates are reprojected during camera motion;
   API refresh remains tied to camera idle/debounced viewport changes.
@@ -72,6 +70,9 @@ because the viewport is crowded.
   are reprojected for the current camera rather than reusing stale screen
   coordinates. A failed request does not poison the cache and can be retried
   on the next settled viewport refresh.
+- Public memory viewport and density queries use a partial SQLite spatial index
+  containing only geolocated `entry_format='post'` records. Journal-only rows
+  are excluded from the index used by public map queries.
 - During a pan/zoom gesture, the nearby memory projection is limited to 96
   points and refreshed on a 120 ms cadence. Once the camera settles, the final
   projection can include up to 300 points. A shared permit pool caps all
