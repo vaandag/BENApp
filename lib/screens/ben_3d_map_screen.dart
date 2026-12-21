@@ -4434,7 +4434,7 @@ class _WorldMemoryClusterRingPainter extends CustomPainter {
     if (total <= 0 || size.isEmpty) return;
 
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) * .455;
+    final radius = math.min(size.width, size.height).toDouble() * .455;
     final bounds = Rect.fromCircle(center: center, radius: radius);
     final track = Paint()
       ..isAntiAlias = true
