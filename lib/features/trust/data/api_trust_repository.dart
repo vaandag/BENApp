@@ -98,6 +98,70 @@ final class ApiTrustRepository implements TrustRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listMediaModeration({String status = 'review'}) async {
+    const allowed = {'review', 'approved', 'rejected'};
+    if (!allowed.contains(status)) {
+      throw ArgumentError('Medya inceleme durumu geçersiz.');
+    }
+    final result = await _api.get('admin/media-moderation', query: {'status': status});
+    final rows = result is List ? result : const <dynamic>[];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> resolveMediaModeration({
+    required String filename,
+    required String status,
+  }) async {
+    if (!RegExp(r'^[A-Za-z0-9._-]{1,200}
+    final normalized = query.trim();
+    if (normalized.length < 2 || normalized.length > 40) return const [];
+    final result = await _api.get('admin/users', query: {'q': normalized});
+    final rows = result is List ? result : const <dynamic>[];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+}
+).hasMatch(filename) ||
+        !const {'approved', 'rejected'}.contains(status)) {
+      throw ArgumentError('Medya inceleme kararı geçersiz.');
+    }
+    await _api.post(
+      'admin/media-moderation/${Uri.encodeComponent(filename)}/resolve',
+      body: {'status': status},
+    );
+  }
+
+  @override
+  ProtectedMediaRequest resolveMediaModerationPreview(String filename) {
+    if (!RegExp(r'^[A-Za-z0-9._-]{1,200}
+    final normalized = query.trim();
+    if (normalized.length < 2 || normalized.length > 40) return const [];
+    final result = await _api.get('admin/users', query: {'q': normalized});
+    final rows = result is List ? result : const <dynamic>[];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+}
+).hasMatch(filename)) {
+      throw ArgumentError('Medya inceleme anahtarı geçersiz.');
+    }
+    return ProtectedMediaRequest(
+      uri: _api.resolveEndpointUri(
+        'admin/media-moderation/${Uri.encodeComponent(filename)}/preview',
+      ),
+      headers: Map<String, String>.unmodifiable(_api.authorizationHeaders),
+    );
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> searchAdminUsers(String query) async {
     final normalized = query.trim();
     if (normalized.length < 2 || normalized.length > 40) return const [];
