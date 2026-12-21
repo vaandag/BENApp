@@ -2804,7 +2804,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     final seenIds = <String>{};
     final points = _clanEventData.where((event) {
-      final id = event['id']?.toString().trim() ?? '';
+      final id = (event['event_id'] ?? event['id'])?.toString().trim() ?? '';
       if (id.isEmpty || !seenIds.add(id)) return false;
       return true;
     }).map((event) => WorldPlaceContextPoint<Map<String, dynamic>>(
