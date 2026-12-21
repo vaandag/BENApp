@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../media/domain/media_repository_contract.dart';
 import '../domain/trust_repository_contract.dart';
 
 /// Existing BEN API adapter for Trust. Routes and payloads stay compatible.
