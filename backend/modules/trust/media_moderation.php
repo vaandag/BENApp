@@ -542,6 +542,7 @@ function ben_trust_resolve_media_review(
 
   $target = $mediaRoot . DIRECTORY_SEPARATOR . $filename;
   $moved = false;
+  $removeQuarantineAfterCommit = false;
   if ($decision === 'approved') {
     $actualHash = hash_file('sha256', $source);
     $finfo = new finfo(FILEINFO_MIME_TYPE);
@@ -558,9 +559,7 @@ function ben_trust_resolve_media_review(
       if (!is_string($targetHash) || !hash_equals((string)$asset['sha256'], $targetHash)) {
         throw new DomainException('Aynı medya adresinde farklı dosya bulunuyor.', 409);
       }
-      if (!@unlink($source)) {
-        throw new DomainException('Karantina dosyası temizlenemedi.', 503);
-      }
+      $removeQuarantineAfterCommit = true;
     } else {
       if (!@rename($source, $target)) {
         throw new DomainException('Onaylanan medya normal depoya taşınamadı.', 503);
@@ -589,7 +588,7 @@ function ben_trust_resolve_media_review(
     throw $error;
   }
 
-  if ($decision === 'rejected' && is_file($source)) {
+  if (($decision === 'rejected' || $removeQuarantineAfterCommit) && is_file($source)) {
     @unlink($source);
   }
 }
