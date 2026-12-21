@@ -13,6 +13,15 @@ enum WorldMapOverlayKind {
   custom,
 }
 
+/// Describes which point of a rendered marker must touch its map coordinate.
+enum WorldMapOverlayAnchor {
+  /// The rendered widget is centered on the projected geographic point.
+  center,
+
+  /// The bottom-center pin tip is placed on the projected geographic point.
+  bottomCenter,
+}
+
 final class WorldMapOverlayCandidate<T> {
   const WorldMapOverlayCandidate({
     required this.key,
@@ -23,6 +32,7 @@ final class WorldMapOverlayCandidate<T> {
     required this.width,
     required this.height,
     required this.priority,
+    this.anchor = WorldMapOverlayAnchor.center,
     this.maxDisplacement = 112,
   });
 
@@ -34,7 +44,18 @@ final class WorldMapOverlayCandidate<T> {
   final double width;
   final double height;
   final int priority;
+  final WorldMapOverlayAnchor anchor;
   final double maxDisplacement;
+
+  double get anchorOffsetX => width / 2;
+  double get anchorOffsetY => switch (anchor) {
+        WorldMapOverlayAnchor.center => height / 2,
+        WorldMapOverlayAnchor.bottomCenter => height,
+      };
+
+  /// The preferred center of the widget rectangle for an exact map anchor.
+  double get preferredCenterX => anchorX + width / 2 - anchorOffsetX;
+  double get preferredCenterY => anchorY + height / 2 - anchorOffsetY;
 }
 
 final class WorldMapOverlayViewport {
@@ -76,9 +97,16 @@ final class WorldMapOverlayPlacement<T> {
   double get anchorY => candidate.anchorY;
   double get width => candidate.width;
   double get height => candidate.height;
+
+  /// Where the rendered marker's anchor currently sits on screen.
+  double get renderedAnchorX =>
+      centerX - width / 2 + candidate.anchorOffsetX;
+  double get renderedAnchorY =>
+      centerY - height / 2 + candidate.anchorOffsetY;
+
   bool get isDisplaced =>
-      (centerX - anchorX) * (centerX - anchorX) +
-          (centerY - anchorY) * (centerY - anchorY) >
+      (renderedAnchorX - anchorX) * (renderedAnchorX - anchorX) +
+          (renderedAnchorY - anchorY) * (renderedAnchorY - anchorY) >
       100;
 }
 
@@ -142,8 +170,8 @@ final class WorldMapOverlayLayout {
           ? value.clamp(minimumY, maximumY).toDouble()
           : (viewport.top + viewport.bottom) / 2;
 
-      final baseX = clampX(candidate.anchorX);
-      final baseY = clampY(candidate.anchorY);
+      final baseX = clampX(candidate.preferredCenterX);
+      final baseY = clampY(candidate.preferredCenterY);
       final options = <(double, double)>[(baseX, baseY)];
       final footprint = (candidate.width > candidate.height
               ? candidate.width
@@ -181,8 +209,8 @@ final class WorldMapOverlayLayout {
           placed,
           spacing,
         );
-        final displacementX = x - candidate.anchorX;
-        final displacementY = y - candidate.anchorY;
+        final displacementX = x - candidate.preferredCenterX;
+        final displacementY = y - candidate.preferredCenterY;
         final displacement = displacementX * displacementX +
             displacementY * displacementY;
         final score = collisionPenalty * 10000 + displacement;
