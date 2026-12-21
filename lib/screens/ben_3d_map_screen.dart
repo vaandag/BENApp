@@ -4797,7 +4797,7 @@ class _ClanEventMapBadge extends StatelessWidget {
                     bottom: 0,
                     child: _MapPinTail(
                       width: 16,
-                      height: 12,
+                      height: 14,
                       accent: BenTokens.cyan,
                       fill: BenTokens.night,
                     ),
@@ -4969,7 +4969,7 @@ class _MapFeaturedPlaceBubble extends StatelessWidget {
                     bottom: 0,
                     child: _MapPinTail(
                       width: 18,
-                      height: 12,
+                      height: 14,
                       accent: accent,
                       fill: const Color(0xF20B171D),
                     ),
@@ -5088,7 +5088,7 @@ class _MapSponsoredBubble extends StatelessWidget {
                     bottom: 0,
                     child: _MapPinTail(
                       width: 16,
-                      height: 10,
+                      height: 12,
                       accent: const Color(0xFFFFC857),
                       fill: const Color(0xF51A2020),
                     ),
@@ -7308,6 +7308,15 @@ class _MapPinTailPainter extends CustomPainter {
       ..close();
     canvas.drawShadow(shape, Colors.black.withValues(alpha: .48), 4, true);
     canvas.drawPath(shape, Paint()..color = fill);
+    final anchor = Offset(size.width / 2, size.height);
+    canvas.drawCircle(
+      anchor,
+      3.6,
+      Paint()
+        ..color = accent.withValues(alpha: .5)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5),
+    );
+    canvas.drawCircle(anchor, 1.7, Paint()..color = accent);
     final outline = Path()
       ..moveTo(0, 0)
       ..lineTo(size.width / 2, size.height)
