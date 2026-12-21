@@ -1396,7 +1396,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                           ),
                         ),
                       ),
-                      for (final placement in placements)
+                      for (final placement in placements.reversed)
                         Positioned(
                           left: placement.centerX - placement.width / 2,
                           top: placement.centerY - placement.height / 2,
