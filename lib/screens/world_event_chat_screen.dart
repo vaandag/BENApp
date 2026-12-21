@@ -142,9 +142,9 @@ class _WorldEventChatSheetState extends State<WorldEventChatSheet>
     );
     if (parsed == null) return '';
     final local = parsed.toLocal();
-    return local.hour.toString().padLeft(2, '0') +
-        ':' +
-        local.minute.toString().padLeft(2, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 
   @override
