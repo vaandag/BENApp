@@ -4051,6 +4051,24 @@ class _ClanEventMapBadge extends StatelessWidget {
       );
 }
 
+DateTime? _parseClanEventDate(dynamic value) {
+  if (value is! String || value.trim().isEmpty) return null;
+  var raw = value.trim().replaceFirst(' ', 'T');
+  if (!raw.endsWith('Z') && raw.length == 19) raw = '$raw' + 'Z';
+  return DateTime.tryParse(raw)?.toLocal();
+}
+
+String _formatClanEventDate(DateTime date) =>
+    date.day.toString().padLeft(2, '0') +
+    '.' +
+    date.month.toString().padLeft(2, '0') +
+    '.' +
+    date.year.toString() +
+    ' · ' +
+    date.hour.toString().padLeft(2, '0') +
+    ':' +
+    date.minute.toString().padLeft(2, '0');
+
 class _FeaturedPlaceMapPosition {
   const _FeaturedPlaceMapPosition({
     required this.data,
