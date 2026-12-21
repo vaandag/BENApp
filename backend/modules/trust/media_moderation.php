@@ -414,7 +414,12 @@ function ben_trust_media_asset_record(
   string $mime,
   array $moderation
 ): void {
-  $status = ($moderation['decision'] ?? '') === 'allow' ? 'approved' : 'rejected';
+  $decision = (string)($moderation['decision'] ?? 'block');
+  $status = match ($decision) {
+    'allow' => 'approved',
+    'review' => 'review',
+    default => 'rejected',
+  };
   $categories = json_encode(
     array_values(array_filter($moderation['categories'] ?? [], 'is_string')),
     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
@@ -440,6 +445,32 @@ function ben_trust_media_asset_record(
     (string)($moderation['provider'] ?? 'unknown'),
     is_string($categories) ? $categories : '[]',
   ]);
+}
+
+/**
+ * Return a prior non-approved decision for the same bytes owned by this user.
+ * Re-uploading identical rejected/uncertain media must not trigger model retries.
+ *
+ * @return array{status:string,categories:string}|null
+ */
+function ben_trust_media_asset_previous_decision(
+  PDO $pdo,
+  int $userId,
+  string $sha256
+): ?array {
+  if ($userId <= 0 || !preg_match('/^[a-f0-9]{64}$/', $sha256)) return null;
+  $statement = $pdo->prepare(
+    "SELECT status,categories
+       FROM media_moderation_assets
+      WHERE user_id=? AND sha256=? AND status IN ('rejected','review')
+      ORDER BY moderated_at DESC, filename ASC
+      LIMIT 1"
+  );
+  $statement->execute([$userId, $sha256]);
+  $row = $statement->fetch(PDO::FETCH_ASSOC);
+  return is_array($row)
+    ? ['status' => (string)$row['status'], 'categories' => (string)($row['categories'] ?? '[]')]
+    : null;
 }
 
 /**
