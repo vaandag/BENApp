@@ -645,6 +645,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   }
 
   Future<void> _showProfileOptions() async {
+    var demoEnabled = widget.scaleDemoEnabled;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -672,7 +673,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               const SizedBox(height: 8),
               StatefulBuilder(
                 builder: (switchContext, setSwitchState) {
-                  var demoEnabled = widget.scaleDemoEnabled;
                   return SwitchListTile(
                     tileColor: const Color(0x99142629),
                     shape: RoundedRectangleBorder(
