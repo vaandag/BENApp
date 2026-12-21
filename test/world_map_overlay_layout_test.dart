@@ -298,6 +298,78 @@ void main() {
       );
     });
 
+    test('finds collisions across negative and positive screen-cell edges', () {
+      const candidates = [
+        WorldMapOverlayCandidate<String>(
+          key: 'west',
+          kind: WorldMapOverlayKind.memory,
+          value: 'west',
+          anchorX: -1,
+          anchorY: 200,
+          width: 80,
+          height: 80,
+          priority: 100,
+          maxDisplacement: 0,
+        ),
+        WorldMapOverlayCandidate<String>(
+          key: 'east',
+          kind: WorldMapOverlayKind.density,
+          value: 'east',
+          anchorX: 88,
+          anchorY: 200,
+          width: 80,
+          height: 80,
+          priority: 10,
+          maxDisplacement: 0,
+        ),
+      ];
+
+      final result = WorldMapOverlayLayout.layout(
+        candidates,
+        viewport: viewport,
+        spacing: 10,
+      );
+
+      expect(result, hasLength(2));
+      expect(result.first.hasCollision, isFalse);
+      expect(result.last.hasCollision, isTrue);
+      expect(result.last.centerX, 60);
+    });
+
+    test('keeps separated high-density viewport overlays at their anchors', () {
+      final candidates = List.generate(
+        240,
+        (index) => WorldMapOverlayCandidate<int>(
+          key: 'density:$index',
+          kind: WorldMapOverlayKind.density,
+          value: index,
+          anchorX: 70 + (index % 4) * 100,
+          anchorY: 80 + (index ~/ 4) * 120,
+          width: 58,
+          height: 58,
+          priority: 15,
+          maxDisplacement: 144,
+        ),
+      );
+
+      final result = WorldMapOverlayLayout.layout(
+        candidates,
+        viewport: const WorldMapOverlayViewport(
+          left: 0,
+          top: 0,
+          right: 420,
+          bottom: 8200,
+        ),
+      );
+
+      expect(result, hasLength(240));
+      expect(result.every((placement) => !placement.hasCollision), isTrue);
+      for (final placement in result) {
+        expect(placement.centerX, placement.candidate.anchorX);
+        expect(placement.centerY, placement.candidate.anchorY);
+      }
+    });
+
     test('keeps every candidate when the viewport is saturated', () {
       const input = [
         WorldMapOverlayCandidate<int>(
