@@ -183,16 +183,45 @@ final class MapClusterProjection {
       double halfHeight(MapProjectedCluster<T> cluster) =>
           cluster.isCluster ? clusterHalfHeight : singleHalfHeight;
 
+      // Marker footprints are bounded by the largest single/cluster card.
+      // A spatial cell this wide guarantees that every possible collision is
+      // found in the current or one of the eight neighbouring cells.
+      final maxHalfWidth =
+          math.max(singleHalfWidth, clusterHalfWidth).toDouble();
+      final maxHalfHeight =
+          math.max(singleHalfHeight, clusterHalfHeight).toDouble();
+      final cellWidth = maxHalfWidth * 2 + spacing;
+      final cellHeight = maxHalfHeight * 2 + spacing;
+      final buckets = <(int, int), List<int>>{};
+
       for (var first = 0; first < clusters.length; first++) {
         final a = clusters[first];
-        for (var second = first + 1; second < clusters.length; second++) {
-          final b = clusters[second];
-          final overlapX = (a.centerX - b.centerX).abs() <
-              halfWidth(a) + halfWidth(b) + spacing;
-          final overlapY = (a.centerY - b.centerY).abs() <
-              halfHeight(a) + halfHeight(b) + spacing;
-          if (overlapX && overlapY) union(first, second);
+        if (!a.centerX.isFinite || !a.centerY.isFinite) continue;
+
+        final cellX = (a.centerX / cellWidth).floor();
+        final cellY = (a.centerY / cellHeight).floor();
+
+        for (var dx = -1; dx <= 1; dx++) {
+          for (var dy = -1; dy <= 1; dy++) {
+            final neighbours = buckets[(cellX + dx, cellY + dy)];
+            if (neighbours == null) continue;
+
+            for (final second in neighbours) {
+              // An edge inside an existing connected component cannot change
+              // the result. Avoid repeating footprint math for that pair.
+              if (find(first) == find(second)) continue;
+
+              final b = clusters[second];
+              final overlapX = (a.centerX - b.centerX).abs() <
+                  halfWidth(a) + halfWidth(b) + spacing;
+              final overlapY = (a.centerY - b.centerY).abs() <
+                  halfHeight(a) + halfHeight(b) + spacing;
+              if (overlapX && overlapY) union(first, second);
+            }
+          }
         }
+
+        (buckets[(cellX, cellY)] ??= <int>[]).add(first);
       }
 
       final groups = <int, List<MapProjectedCluster<T>>>{};
@@ -278,6 +307,7 @@ final class MapClusterProjection {
           final neighbors = buckets['${cellX + dx}:${cellY + dy}'];
           if (neighbors == null) continue;
           for (final neighborIndex in neighbors) {
+            if (find(index) == find(neighborIndex)) continue;
             final other = points[neighborIndex];
             final deltaX = point.x - other.x;
             final deltaY = point.y - other.y;
