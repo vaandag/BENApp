@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// One aggregated BEN memory-density cell returned for a map viewport.
 final class MemoryMapDensityCell {
   const MemoryMapDensityCell({
@@ -31,6 +33,36 @@ final class MemoryMapDensityCell {
       longitude: longitude,
       count: count,
     );
+  }
+}
+
+/// Keeps low-zoom memory-density glows visually subordinate to real pins.
+abstract final class MemoryMapDensityVisualPolicy {
+  static const double minimumDiameter = 40;
+  static const double maximumDiameter = 68;
+
+  /// Returns the exact on-screen footprint used by both collision layout and
+  /// the painted density marker. Cell count and zoom influence size gently,
+  /// without allowing a single dense cell to cover nearby memories.
+  static double diameterFor({
+    required int count,
+    required double zoom,
+  }) {
+    if (count < 1) {
+      throw ArgumentError('Yoğunluk hücresi en az bir anı içermeli.');
+    }
+
+    final safeZoom = zoom.isFinite
+        ? zoom.clamp(0.0, 13.5).toDouble()
+        : 0.0;
+    final zoomProgress = safeZoom / 13.5;
+    final zoomBase = 38.0 + zoomProgress * 12.0;
+    final countBoost =
+        (math.log(count + 1) * 4.2).clamp(0.0, 18.0).toDouble();
+
+    return (zoomBase + countBoost)
+        .clamp(minimumDiameter, maximumDiameter)
+        .toDouble();
   }
 }
 
