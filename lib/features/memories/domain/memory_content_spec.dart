@@ -32,7 +32,7 @@ final class MemoryContentSpec {
   final bool requiresBody;
   final bool requiresLocation;
 
-  bool get supportsOptionalLocation => type != MemoryType.location;
+  bool get supportsOptionalLocation => false;
 
   String? validate({
     required String body,
@@ -63,7 +63,7 @@ final class MemoryContentSpec {
             mediaPrompt: 'Fotoğraf',
             requiresMedia: true,
             requiresBody: false,
-            requiresLocation: false,
+            requiresLocation: true,
           ),
         MemoryType.video => const MemoryContentSpec(
             type: MemoryType.video,
@@ -76,7 +76,7 @@ final class MemoryContentSpec {
             mediaPrompt: 'Video',
             requiresMedia: true,
             requiresBody: false,
-            requiresLocation: false,
+            requiresLocation: true,
           ),
         MemoryType.music => const MemoryContentSpec(
             type: MemoryType.music,
@@ -89,7 +89,7 @@ final class MemoryContentSpec {
             mediaPrompt: 'Ses dosyası',
             requiresMedia: true,
             requiresBody: false,
-            requiresLocation: false,
+            requiresLocation: true,
           ),
         MemoryType.location => const MemoryContentSpec(
             type: MemoryType.location,
@@ -115,7 +115,7 @@ final class MemoryContentSpec {
             mediaPrompt: 'Medya',
             requiresMedia: false,
             requiresBody: true,
-            requiresLocation: false,
+            requiresLocation: true,
           ),
       };
 }
