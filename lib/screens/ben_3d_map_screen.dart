@@ -16,6 +16,7 @@ import '../features/world/domain/world_location.dart';
 import '../features/world/domain/map_cluster_projection.dart';
 import '../features/world/domain/world_map_cluster_projection.dart';
 import '../features/world/domain/world_map_projection_batch.dart';
+import '../features/world/domain/world_map_viewport_cache.dart';
 import '../features/world/domain/map_overlay_layout.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_navigation_policy.dart';
@@ -115,13 +116,24 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   List<_MemoryDensityPosition> _densityPositions = const <_MemoryDensityPosition>[];
   List<_WorldTilePosition> _worldTilePositions = const <_WorldTilePosition>[];
   List<_MapAdPosition> _mapAdPositions = const <_MapAdPosition>[];
+  List<Map<String, dynamic>> _mapAdsData = const <Map<String, dynamic>>[];
   int _mapAdsRequestId = 0;
+  String _mapAdsQuerySignature = '';
+  DateTime? _mapAdsQueryAt;
   List<_FeaturedPlaceMapPosition> _featuredPlacePositions = const <_FeaturedPlaceMapPosition>[];
+  List<Map<String, dynamic>> _featuredPlacesData = const <Map<String, dynamic>>[];
   int _featuredPlacesRequestId = 0;
+  String _featuredPlacesQuerySignature = '';
+  DateTime? _featuredPlacesQueryAt;
   List<_ClanEventMapGroup> _clanEventGroups = const <_ClanEventMapGroup>[];
+  List<Map<String, dynamic>> _clanEventData = const <Map<String, dynamic>>[];
   int _clanEventRequestId = 0;
   String _clanEventQuerySignature = '';
-  Timer? _clanEventRefreshTimer;
+  DateTime? _clanEventQueryAt;
+  Timer? _externalMapLayerRefreshTimer;
+  bool _externalMapLayerRefreshRunning = false;
+  bool _externalMapLayerRefreshPending = false;
+  int _cameraMoveRevision = 0;
   Timer? _externalOverlayProjectionTimer;
   bool _externalOverlayProjectionRunning = false;
   bool _externalOverlayProjectionPending = false;
@@ -329,11 +341,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     _mapAdsRequestId++;
     _externalOverlayProjectionRequest++;
-    if (visible) {
-      unawaited(_refreshMapAds());
-    } else {
-      _scheduleExternalOverlayProjection();
-    }
+    _scheduleExternalMapLayerRefresh();
   }
 
   void _setFeaturedPlaceLayerVisible(bool visible) {
@@ -346,11 +354,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
     _featuredPlacesRequestId++;
     _externalOverlayProjectionRequest++;
-    if (visible) {
-      unawaited(_refreshMapFeaturedPlaces());
-    } else {
-      _scheduleExternalOverlayProjection();
-    }
+    _scheduleExternalMapLayerRefresh();
   }
 
   void _setCommunityEventLayerVisible(bool visible) {
@@ -362,15 +366,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
     });
     _clanEventRequestId++;
-    _clanEventQuerySignature = '';
     _externalOverlayProjectionRequest++;
-    if (visible) {
-      _scheduleClanEventRefresh();
-    } else {
-      _clanEventRefreshTimer?.cancel();
-      _clanEventRefreshTimer = null;
-      _scheduleExternalOverlayProjection();
-    }
+    _scheduleExternalMapLayerRefresh();
   }
 
   void _showMapLayersSheet() {
@@ -1228,14 +1225,25 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     super.didUpdateWidget(oldWidget);
 
     if (widget.profilePreview != oldWidget.profilePreview) {
-      _clanEventRefreshTimer?.cancel();
+      _externalMapLayerRefreshTimer?.cancel();
+      _externalMapLayerRefreshTimer = null;
+      _externalMapLayerRefreshPending = false;
+      _cameraMoveRevision++;
       _externalOverlayProjectionTimer?.cancel();
       _externalOverlayProjectionTimer = null;
       _externalOverlayProjectionRequest++;
       _clanEventRequestId++;
       _clanEventQuerySignature = '';
+      _clanEventQueryAt = null;
+      _clanEventData = const <Map<String, dynamic>>[];
       _clanEventGroups = const <_ClanEventMapGroup>[];
+      _mapAdsQuerySignature = '';
+      _mapAdsQueryAt = null;
+      _mapAdsData = const <Map<String, dynamic>>[];
       _mapAdPositions = const <_MapAdPosition>[];
+      _featuredPlacesQuerySignature = '';
+      _featuredPlacesQueryAt = null;
+      _featuredPlacesData = const <Map<String, dynamic>>[];
       _featuredPlacePositions = const <_FeaturedPlaceMapPosition>[];
       _featuredPlacesRequestId++;
       _viewportQueryRequest++;
@@ -1258,13 +1266,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || widget.profilePreview || !_styleReady) return;
           unawaited(_refreshViewportMemories());
-          if (_showSponsoredLayer) unawaited(_refreshMapAds());
-          if (_showFeaturedPlaceLayer) unawaited(_refreshMapFeaturedPlaces());
+          _scheduleExternalMapLayerRefresh();
           unawaited(_refreshMemoryDensity());
           unawaited(_refreshVisibleDiscoveries());
           unawaited(_refreshWorldTilePositions());
-          _scheduleClanEventRefresh();
         });
+      }
       }
     }
 
@@ -1331,7 +1338,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _densityRequestId++;
     _clanEventRequestId++;
     _featuredPlacesRequestId++;
-    _clanEventRefreshTimer?.cancel();
+    _externalMapLayerRefreshTimer?.cancel();
     _externalOverlayProjectionTimer?.cancel();
     _externalOverlayProjectionRequest++;
     _placeSearchController.dispose();
@@ -1394,6 +1401,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                   },
                   onStyleLoadedCallback: _onStyleLoaded,
                   onCameraMove: (position) {
+                    _cameraMoveRevision++;
                     _zoom = position.zoom;
                     _bearing = position.bearing;
                     _tilt = position.tilt;
@@ -2102,7 +2110,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
 
-  Future<void> _refreshMapAds() async {
+  Future<void> _refreshMapAds({
+    required LatLngBounds visibleBounds,
+    required int cameraRevision,
+  }) async {
     final repository = widget.worldRepository;
     if (repository is! WorldMapAdsRepositoryContract ||
         !_showSponsoredLayer ||
@@ -2111,26 +2122,60 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _zoom < 3 ||
         !mounted) {
       _mapAdsRequestId++;
-      _externalOverlayProjectionRequest++;
       if (_mapAdPositions.isNotEmpty && mounted) {
         setState(() => _mapAdPositions = const <_MapAdPosition>[]);
       }
       return;
     }
+
     final adsRepository = repository as WorldMapAdsRepositoryContract;
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
+
     final requestId = ++_mapAdsRequestId;
     try {
-      final bounds = await controller.getVisibleRegion();
-      final ads = await adsRepository.listMapAds(
-        south: bounds.southwest.latitude,
-        west: bounds.southwest.longitude,
-        north: bounds.northeast.latitude,
-        east: bounds.northeast.longitude,
+      final signature = WorldMapViewportSignature.create(
+        south: visibleBounds.southwest.latitude,
+        west: visibleBounds.southwest.longitude,
+        north: visibleBounds.northeast.latitude,
+        east: visibleBounds.northeast.longitude,
       );
-      if (!mounted || requestId != _mapAdsRequestId ||
-          !_isUsableController(controller)) return;
+      final now = DateTime.now();
+      final reuseCache = WorldMapViewportQueryCache.canReuse(
+        requestedSignature: signature,
+        cachedSignature: _mapAdsQuerySignature,
+        cachedAt: _mapAdsQueryAt,
+        now: now,
+      );
+
+      final ads = reuseCache
+          ? _mapAdsData
+          : await adsRepository.listMapAds(
+              south: math.min(
+                visibleBounds.southwest.latitude,
+                visibleBounds.northeast.latitude,
+              ).toDouble(),
+              west: visibleBounds.southwest.longitude,
+              north: math.max(
+                visibleBounds.southwest.latitude,
+                visibleBounds.northeast.latitude,
+              ).toDouble(),
+              east: visibleBounds.northeast.longitude,
+            );
+
+      if (!mounted ||
+          requestId != _mapAdsRequestId ||
+          cameraRevision != _cameraMoveRevision ||
+          !_isUsableController(controller) ||
+          !_showSponsoredLayer) {
+        return;
+      }
+      if (!reuseCache) {
+        _mapAdsData = List<Map<String, dynamic>>.unmodifiable(ads);
+        _mapAdsQuerySignature = signature;
+        _mapAdsQueryAt = DateTime.now();
+      }
+
       final projected = await WorldMapProjectionBatch.project(
         ads,
         (ad) async {
@@ -2146,22 +2191,21 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               lng > 180) {
             return null;
           }
-          try {
-            final point = await controller.toScreenLocation(LatLng(lat, lng));
-            return _MapAdPosition(
-              data: ad,
-              center: Offset(point.x.toDouble(), point.y.toDouble()),
-            );
-          } catch (_) {
-            return null;
-          }
+          final point = await controller.toScreenLocation(LatLng(lat, lng));
+          return _MapAdPosition(
+            data: ad,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
         },
       );
       if (!mounted ||
           requestId != _mapAdsRequestId ||
-          !_isUsableController(controller)) {
+          cameraRevision != _cameraMoveRevision ||
+          !_isUsableController(controller) ||
+          !_showSponsoredLayer) {
         return;
       }
+
       final positions = projected.whereType<_MapAdPosition>()
           .where((ad) =>
               ad.center.dx.isFinite &&
@@ -2178,7 +2222,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
-  Future<void> _refreshMapFeaturedPlaces() async {
+  Future<void> _refreshMapFeaturedPlaces({
+    required LatLngBounds visibleBounds,
+    required int cameraRevision,
+  }) async {
     final repository = widget.worldRepository;
     if (repository is! WorldMapFeaturedPlacesRepositoryContract ||
         !_showFeaturedPlaceLayer ||
@@ -2187,7 +2234,6 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _zoom < 3 ||
         !mounted) {
       _featuredPlacesRequestId++;
-      _externalOverlayProjectionRequest++;
       if (_featuredPlacePositions.isNotEmpty && mounted) {
         setState(() {
           _featuredPlacePositions = const <_FeaturedPlaceMapPosition>[];
@@ -2200,20 +2246,50 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         repository as WorldMapFeaturedPlacesRepositoryContract;
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
+
     final requestId = ++_featuredPlacesRequestId;
     try {
-      final bounds = await controller.getVisibleRegion();
-      final items = await featuredRepository.listMapFeaturedPlaces(
-        south: math.min(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
-        west: bounds.southwest.longitude,
-        north: math.max(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
-        east: bounds.northeast.longitude,
+      final signature = WorldMapViewportSignature.create(
+        south: visibleBounds.southwest.latitude,
+        west: visibleBounds.southwest.longitude,
+        north: visibleBounds.northeast.latitude,
+        east: visibleBounds.northeast.longitude,
       );
+      final now = DateTime.now();
+      final reuseCache = WorldMapViewportQueryCache.canReuse(
+        requestedSignature: signature,
+        cachedSignature: _featuredPlacesQuerySignature,
+        cachedAt: _featuredPlacesQueryAt,
+        now: now,
+      );
+
+      final items = reuseCache
+          ? _featuredPlacesData
+          : await featuredRepository.listMapFeaturedPlaces(
+              south: math.min(
+                visibleBounds.southwest.latitude,
+                visibleBounds.northeast.latitude,
+              ).toDouble(),
+              west: visibleBounds.southwest.longitude,
+              north: math.max(
+                visibleBounds.southwest.latitude,
+                visibleBounds.northeast.latitude,
+              ).toDouble(),
+              east: visibleBounds.northeast.longitude,
+            );
+
       if (!mounted ||
           requestId != _featuredPlacesRequestId ||
+          cameraRevision != _cameraMoveRevision ||
           !_isUsableController(controller) ||
           !_showFeaturedPlaceLayer) {
         return;
+      }
+      if (!reuseCache) {
+        _featuredPlacesData =
+            List<Map<String, dynamic>>.unmodifiable(items);
+        _featuredPlacesQuerySignature = signature;
+        _featuredPlacesQueryAt = DateTime.now();
       }
 
       final projected = await WorldMapProjectionBatch.project(
@@ -2233,22 +2309,19 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               longitude > 180) {
             return null;
           }
-          try {
-            final point = await controller.toScreenLocation(
-              LatLng(latitude, longitude),
-            );
-            return _FeaturedPlaceMapPosition(
-              data: data,
-              center: Offset(point.x.toDouble(), point.y.toDouble()),
-            );
-          } catch (_) {
-            return null;
-          }
+          final point = await controller.toScreenLocation(
+            LatLng(latitude, longitude),
+          );
+          return _FeaturedPlaceMapPosition(
+            data: data,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
         },
       );
 
       if (!mounted ||
           requestId != _featuredPlacesRequestId ||
+          cameraRevision != _cameraMoveRevision ||
           !_isUsableController(controller) ||
           !_showFeaturedPlaceLayer) {
         return;
@@ -2432,22 +2505,95 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   void _scheduleClanEventRefresh() {
-    _clanEventRefreshTimer?.cancel();
-    _clanEventRefreshTimer = Timer(
-      const Duration(milliseconds: 280),
-      () => unawaited(_refreshClanEventPositions()),
+    _scheduleExternalMapLayerRefresh();
+  }
+
+  void _scheduleExternalMapLayerRefresh() {
+    if (!_styleReady ||
+        !mounted ||
+        widget.profilePreview ||
+        (!_showSponsoredLayer &&
+            !_showFeaturedPlaceLayer &&
+            !_showCommunityEventLayer)) {
+      _externalMapLayerRefreshTimer?.cancel();
+      _externalMapLayerRefreshTimer = null;
+      _externalMapLayerRefreshPending = false;
+      return;
+    }
+
+    _externalMapLayerRefreshTimer?.cancel();
+    _externalMapLayerRefreshTimer = Timer(
+      const Duration(milliseconds: 260),
+      () {
+        _externalMapLayerRefreshTimer = null;
+        unawaited(_refreshExternalMapLayers());
+      },
     );
   }
 
-  Future<void> _refreshClanEventPositions() async {
+  Future<void> _refreshExternalMapLayers() async {
+    if (!mounted || !_styleReady || widget.profilePreview) return;
+    if (_externalMapLayerRefreshRunning) {
+      _externalMapLayerRefreshPending = true;
+      return;
+    }
+
+    final controller = _controller;
+    if (controller == null || !_isUsableController(controller)) return;
+
+    _externalMapLayerRefreshRunning = true;
+    final cameraRevision = _cameraMoveRevision;
+    try {
+      // Read the viewport once. Ads, curated places and events must all query
+      // precisely the same camera snapshot after the gesture has settled.
+      final visibleBounds = await controller.getVisibleRegion();
+      if (!mounted ||
+          cameraRevision != _cameraMoveRevision ||
+          !_isUsableController(controller)) {
+        return;
+      }
+
+      final refreshes = <Future<void>>[];
+      if (_showSponsoredLayer) {
+        refreshes.add(_refreshMapAds(
+          visibleBounds: visibleBounds,
+          cameraRevision: cameraRevision,
+        ));
+      }
+      if (_showFeaturedPlaceLayer) {
+        refreshes.add(_refreshMapFeaturedPlaces(
+          visibleBounds: visibleBounds,
+          cameraRevision: cameraRevision,
+        ));
+      }
+      if (_showCommunityEventLayer) {
+        refreshes.add(_refreshClanEventPositions(
+          visibleBounds: visibleBounds,
+          cameraRevision: cameraRevision,
+        ));
+      }
+      await Future.wait(refreshes);
+    } catch (_) {
+      // External discovery is optional; camera interaction always takes priority.
+    } finally {
+      _externalMapLayerRefreshRunning = false;
+      if (_externalMapLayerRefreshPending && mounted) {
+        _externalMapLayerRefreshPending = false;
+        _scheduleExternalMapLayerRefresh();
+      }
+    }
+  }
+
+  Future<void> _refreshClanEventPositions({
+    required LatLngBounds visibleBounds,
+    required int cameraRevision,
+  }) async {
     if (widget.profilePreview ||
         !_showCommunityEventLayer ||
         !_styleReady ||
         _zoom < 6.5 ||
         !mounted) {
       _clanEventRequestId++;
-      _externalOverlayProjectionRequest++;
-      _clanEventQuerySignature = '';
       if (_clanEventGroups.isNotEmpty && mounted) {
         setState(() => _clanEventGroups = const <_ClanEventMapGroup>[]);
       }
@@ -2458,22 +2604,48 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     final requestId = ++_clanEventRequestId;
     try {
-      final bounds = await controller.getVisibleRegion();
-      final signature = [
-        bounds.southwest.latitude.toStringAsFixed(3),
-        bounds.southwest.longitude.toStringAsFixed(3),
-        bounds.northeast.latitude.toStringAsFixed(3),
-        bounds.northeast.longitude.toStringAsFixed(3),
-      ].join(':');
-      if (signature == _clanEventQuerySignature) return;
-      final events = await widget.socialRepository.listClanMapEvents(
-        south: math.min(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
-        west: bounds.southwest.longitude,
-        north: math.max(bounds.southwest.latitude, bounds.northeast.latitude).toDouble(),
-        east: bounds.northeast.longitude,
+      final signature = WorldMapViewportSignature.create(
+        south: visibleBounds.southwest.latitude,
+        west: visibleBounds.southwest.longitude,
+        north: visibleBounds.northeast.latitude,
+        east: visibleBounds.northeast.longitude,
       );
-      if (!mounted || requestId != _clanEventRequestId ||
-          !_isUsableController(controller)) return;
+      final now = DateTime.now();
+      final reuseCache = WorldMapViewportQueryCache.canReuse(
+        requestedSignature: signature,
+        cachedSignature: _clanEventQuerySignature,
+        cachedAt: _clanEventQueryAt,
+        now: now,
+      );
+
+      final events = reuseCache
+          ? _clanEventData
+          : await widget.socialRepository.listClanMapEvents(
+              south: math.min(
+                visibleBounds.southwest.latitude,
+                visibleBounds.northeast.latitude,
+              ).toDouble(),
+              west: visibleBounds.southwest.longitude,
+              north: math.max(
+                visibleBounds.southwest.latitude,
+                visibleBounds.northeast.latitude,
+              ).toDouble(),
+              east: visibleBounds.northeast.longitude,
+            );
+
+      if (!mounted ||
+          requestId != _clanEventRequestId ||
+          cameraRevision != _cameraMoveRevision ||
+          !_isUsableController(controller) ||
+          !_showCommunityEventLayer) {
+        return;
+      }
+      if (!reuseCache) {
+        _clanEventData =
+            List<Map<String, dynamic>>.unmodifiable(events);
+        _clanEventQuerySignature = signature;
+        _clanEventQueryAt = DateTime.now();
+      }
 
       final projected = await WorldMapProjectionBatch.project(
         events,
@@ -2494,22 +2666,23 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
               longitude > 180) {
             return null;
           }
-          try {
-            final point = await controller.toScreenLocation(
-              LatLng(latitude, longitude),
-            );
-            return _ClanEventMapPosition(
-              data: event,
-              center: Offset(point.x.toDouble(), point.y.toDouble()),
-            );
-          } catch (_) {
-            return null;
-          }
+          final point = await controller.toScreenLocation(
+            LatLng(latitude, longitude),
+          );
+          return _ClanEventMapPosition(
+            data: event,
+            center: Offset(point.x.toDouble(), point.y.toDouble()),
+          );
         },
       );
 
-      if (!mounted || requestId != _clanEventRequestId ||
-          !_isUsableController(controller)) return;
+      if (!mounted ||
+          requestId != _clanEventRequestId ||
+          cameraRevision != _cameraMoveRevision ||
+          !_isUsableController(controller) ||
+          !_showCommunityEventLayer) {
+        return;
+      }
 
       final positions = projected.whereType<_ClanEventMapPosition>()
           .where((position) =>
@@ -2525,8 +2698,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           return y != 0 ? y : a.center.dx.compareTo(b.center.dx);
         });
 
-      if (!mounted || requestId != _clanEventRequestId) return;
-      _clanEventQuerySignature = signature;
+      if (!mounted ||
+          requestId != _clanEventRequestId ||
+          cameraRevision != _cameraMoveRevision) {
+        return;
+      }
       _externalOverlayProjectionRequest++;
       setState(() => _clanEventGroups = _groupClanEventPositions(positions));
     } catch (_) {
@@ -2993,9 +3169,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _scheduleExternalOverlayProjection(idle: true);
     if (!_styleReady || !mounted) return;
     if (!widget.profilePreview) {
-      if (_showSponsoredLayer) unawaited(_refreshMapAds());
-      if (_showFeaturedPlaceLayer) unawaited(_refreshMapFeaturedPlaces());
-      if (_showCommunityEventLayer) _scheduleClanEventRefresh();
+      _scheduleExternalMapLayerRefresh();
     }
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
