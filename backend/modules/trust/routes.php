@@ -69,13 +69,33 @@ if (preg_match('#^users/(\\d+)/block$#', $path, $m) && in_array($method, ['POST'
     $reason = trim((string)($input['reason'] ?? ''));
     $details = trim((string)($input['details'] ?? ''));
     $allowedReasons = ['spam','harassment','hate','nudity','violence','self_harm','false_information','copyright','other'];
-    if (!in_array($type, ['user','memory','comment','live'], true) || $target <= 0 || !in_array($reason, $allowedReasons, true) || strlen($details) > 2000) {
+    $allowedTypes = ['user','memory','comment','live','world_event','world_event_chat_message'];
+    if (!in_array($type, $allowedTypes, true) || $target <= 0 ||
+        !in_array($reason, $allowedReasons, true) || strlen($details) > 2000) {
       ben_error('Şikâyet bilgileri geçersiz.', 422, 'INVALID_REPORT');
     }
-    $tables = ['user'=>'users','memory'=>'memories','comment'=>'comments','live'=>'lives'];
+    $tables = [
+      'user'=>'users','memory'=>'memories','comment'=>'comments','live'=>'lives',
+      'world_event'=>'world_events','world_event_chat_message'=>'world_event_chat_messages',
+    ];
     $check = $pdo->prepare('SELECT 1 FROM '.$tables[$type].' WHERE id=?');
     $check->execute([$target]);
-    if (!$check->fetchColumn()) ben_error('Şikâyet edilen içerik bulunamadı.', 404, 'REPORT_TARGET_NOT_FOUND');
+    if (!$check->fetchColumn()) {
+      ben_error('Şikâyet edilen içerik bulunamadı.', 404, 'REPORT_TARGET_NOT_FOUND');
+    }
+    if ($type === 'world_event') {
+      $owner = $pdo->prepare('SELECT organizer_id FROM world_events WHERE id=?');
+      $owner->execute([$target]);
+      if ((int)$owner->fetchColumn() === $uid) {
+        ben_error('Kendi etkinliğini şikâyet edemezsin.', 422, 'REPORT_OWN_CONTENT');
+      }
+    } elseif ($type === 'world_event_chat_message') {
+      $author = $pdo->prepare('SELECT user_id FROM world_event_chat_messages WHERE id=?');
+      $author->execute([$target]);
+      if ((int)$author->fetchColumn() === $uid) {
+        ben_error('Kendi mesajını şikâyet edemezsin.', 422, 'REPORT_OWN_CONTENT');
+      }
+    }
     $pdo->prepare('INSERT INTO content_reports(reporter_id,target_type,target_id,reason,details) VALUES(?,?,?,?,?)')->execute([$uid,$type,$target,$reason,$details]);
     ben_ok(['report_id'=>(int)$pdo->lastInsertId()]);
   }

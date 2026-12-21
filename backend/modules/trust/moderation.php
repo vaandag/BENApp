@@ -45,6 +45,12 @@ SELECT
         COALESCE(NULLIF(target_comment.body, ''), 'Yorum bulunamadı')
       WHEN 'live' THEN
         COALESCE(NULLIF(target_live.title, ''), 'Canlı yayın bulunamadı')
+      WHEN 'world_event' THEN
+        'Etkinlik: ' || COALESCE(NULLIF(target_world_event.title, ''), 'Etkinlik bulunamadı')
+        || CASE WHEN target_world_event.location_name IS NULL THEN ''
+                ELSE ' · ' || target_world_event.location_name END
+      WHEN 'world_event_chat_message' THEN
+        COALESCE(NULLIF(target_world_message.body, ''), 'Etkinlik mesajı bulunamadı')
       ELSE 'İçerik bulunamadı'
     END,
     1,
@@ -55,8 +61,12 @@ SELECT
     WHEN 'memory' THEN memory_owner.username
     WHEN 'comment' THEN comment_owner.username
     WHEN 'live' THEN live_owner.username
+    WHEN 'world_event' THEN world_event_owner.username
+    WHEN 'world_event_chat_message' THEN world_message_author.username
     ELSE NULL
-  END AS target_author_username
+  END AS target_author_username,
+  CASE WHEN r.target_type = 'world_event_chat_message'
+       THEN world_message_event.title ELSE NULL END AS target_event_title
 FROM content_reports r
 LEFT JOIN users reporter ON reporter.id = r.reporter_id
 LEFT JOIN users target_user
@@ -70,6 +80,13 @@ LEFT JOIN users comment_owner ON comment_owner.id = target_comment.user_id
 LEFT JOIN lives target_live
   ON r.target_type = 'live' AND target_live.id = r.target_id
 LEFT JOIN users live_owner ON live_owner.id = target_live.user_id
+LEFT JOIN world_events target_world_event
+  ON r.target_type = 'world_event' AND target_world_event.id = r.target_id
+LEFT JOIN users world_event_owner ON world_event_owner.id = target_world_event.organizer_id
+LEFT JOIN world_event_chat_messages target_world_message
+  ON r.target_type = 'world_event_chat_message' AND target_world_message.id = r.target_id
+LEFT JOIN users world_message_author ON world_message_author.id = target_world_message.user_id
+LEFT JOIN world_events world_message_event ON world_message_event.id = target_world_message.event_id
 WHERE r.status = ?
 ORDER BY r.created_at ASC, r.id ASC
 LIMIT 200
