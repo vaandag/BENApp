@@ -3122,8 +3122,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       var worldEvents = const <Map<String, dynamic>>[];
       var worldEventCacheNeedsCommit = false;
-      final worldEventsRepository = widget.worldRepository;
-      if (worldEventsRepository is WorldMapEventsRepositoryContract) {
+      final worldEventsRepository =
+          widget.worldRepository is WorldMapEventsRepositoryContract
+              ? widget.worldRepository as WorldMapEventsRepositoryContract
+              : null;
+      if (worldEventsRepository != null) {
         final reuseWorldCache = WorldMapViewportQueryCache.canReuse(
           requestedSignature: signature,
           cachedSignature: _worldEventQuerySignature,
@@ -3537,8 +3540,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
   void _showWorldEventDetails(Map<String, dynamic> event) {
-    final repository = widget.worldRepository;
-    if (repository is! WorldMapEventsRepositoryContract) return;
+    final worldRepository = widget.worldRepository;
+    if (worldRepository is! WorldMapEventsRepositoryContract) return;
+    final repository = worldRepository as WorldMapEventsRepositoryContract;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -7226,8 +7230,8 @@ class _WorldPlaceContextSheetState extends State<_WorldPlaceContextSheet> {
           }
         }
       } catch (_) {}
-      final worldEventsRepository = widget.worldRepository;
-      if (worldEventsRepository is WorldMapEventsRepositoryContract) {
+      final worldEventsRepository = widget.worldEventsRepository;
+      if (worldEventsRepository != null) {
         try {
           final worldEvents = await worldEventsRepository.listMapWorldEvents(
             south: extent.south,
