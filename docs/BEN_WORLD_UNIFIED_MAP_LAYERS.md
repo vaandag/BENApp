@@ -114,6 +114,9 @@ moderation, scheduling, viewport bounds and status checks.
   anchoring: the visible pointer tip, not the card center, is aligned to the
   MapLibre-projected latitude/longitude. Cluster badges and density glows remain
   center-anchored at their aggregate geographic point.
+- Pin footprints are defined once by `WorldMapOverlayGeometry` and reused by
+  both the collision candidates and the rendered widgets. Geometry tests keep
+  the card, pointer tail and full hit target in sync as these visuals evolve.
 - Collision placement compares and connects the rendered pin tip to the true
   coordinate. A displaced pin's leader line terminates at its actual tip, and
   the tip carries a restrained layer-colored glow for precise visual reading.
