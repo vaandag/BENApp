@@ -276,10 +276,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _worldTilePositions = const <_WorldTilePosition>[];
     });
     _worldTileProjectionRequest++;
-    unawaited(_refreshViewportMemories());
-    unawaited(_refreshMemoryDensity());
-    unawaited(_refreshWorldTilePositions());
-    unawaited(_refreshVisibleDiscoveries());
+    if (widget.profilePreview) {
+      unawaited(_refreshMemoryDensity());
+      unawaited(_refreshWorldTilePositions());
+    } else {
+      _scheduleExternalMapLayerRefresh();
+    }
   }
 
   void _setMediaFilter(_MapMediaFilter filter) {
@@ -321,11 +323,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _worldTileTimer = null;
       _worldTileProjectionPending = false;
     }
-    if (visible) {
-      unawaited(_refreshViewportMemories());
+    if (visible && widget.profilePreview) {
       unawaited(_refreshMemoryDensity());
       unawaited(_refreshWorldTilePositions());
-      unawaited(_refreshVisibleDiscoveries());
+    } else if (!widget.profilePreview) {
+      if (!visible) _clearVisibleDiscoveries();
+      _scheduleExternalMapLayerRefresh();
     } else {
       _clearVisibleDiscoveries();
     }
@@ -389,7 +392,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
-  Future<void> _refreshViewportMemories() async {
+  Future<void> _refreshViewportMemories({
+    LatLngBounds? visibleBounds,
+    int? cameraRevision,
+  }) async {
+    final activeCameraRevision = cameraRevision ?? _cameraMoveRevision;
     if (widget.profilePreview ||
         !_showMemoryLayer ||
         !_styleReady ||
@@ -418,8 +425,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _viewportQueryRunning = true;
     final requestId = ++_viewportQueryRequest;
     try {
-      final visible = await controller.getVisibleRegion();
+      final visible = visibleBounds ?? await controller.getVisibleRegion();
       if (!_isUsableController(controller) ||
+          activeCameraRevision != _cameraMoveRevision ||
           requestId != _viewportQueryRequest ||
           !_showMemoryLayer ||
           !mounted) {
@@ -484,6 +492,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           !_isUsableController(controller) ||
+          activeCameraRevision != _cameraMoveRevision ||
           requestId != _viewportQueryRequest ||
           !_showMemoryLayer) {
         return;
@@ -498,9 +507,14 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _viewportQuerySucceeded = true;
       });
       _worldTileProjectionRequest++;
-      unawaited(_refreshWorldTilePositions());
-      unawaited(_refreshMemoryDensity());
-      unawaited(_refreshVisibleDiscoveries());
+      unawaited(_refreshWorldTilePositions(
+        visibleBounds: visible,
+        cameraRevision: activeCameraRevision,
+      ));
+      if (visibleBounds == null) {
+        unawaited(_refreshMemoryDensity());
+        unawaited(_refreshVisibleDiscoveries());
+      }
     } catch (_) {
       // Keep the last good viewport data (or the local feed fallback) during
       // temporary network/API failures. Camera movement must remain responsive.
@@ -508,7 +522,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _viewportQueryRunning = false;
       if (_viewportQueryPending && mounted && _showMemoryLayer) {
         _viewportQueryPending = false;
-        unawaited(_refreshViewportMemories());
+        _scheduleExternalMapLayerRefresh();
       } else {
         _viewportQueryPending = false;
       }
@@ -565,7 +579,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     return cells.take(240).toList(growable: false);
   }
 
-  Future<void> _refreshMemoryDensity() async {
+  Future<void> _refreshMemoryDensity({
+    LatLngBounds? visibleBounds,
+    int? cameraRevision,
+  }) async {
+    final activeCameraRevision = cameraRevision ?? _cameraMoveRevision;
     if (!_showMemoryLayer ||
         !_styleReady ||
         !mounted ||
@@ -629,9 +647,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
 
-      final visible = await controller.getVisibleRegion();
+      final visible = visibleBounds ?? await controller.getVisibleRegion();
       if (!mounted ||
           !_isUsableController(controller) ||
+          activeCameraRevision != _cameraMoveRevision ||
           requestId != _densityRequestId ||
           !_showMemoryLayer ||
           _zoom > 13.5) {
@@ -673,6 +692,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
       if (!mounted ||
           !_isUsableController(controller) ||
+          activeCameraRevision != _cameraMoveRevision ||
           requestId != _densityRequestId ||
           !_showMemoryLayer ||
           _zoom > 13.5) {
@@ -691,7 +711,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _densityQueryRunning = false;
       if (_densityQueryPending && mounted && _showMemoryLayer && _zoom <= 13.5) {
         _densityQueryPending = false;
-        unawaited(_refreshMemoryDensity());
+        if (widget.profilePreview) {
+          unawaited(_refreshMemoryDensity());
+        } else {
+          _scheduleExternalMapLayerRefresh();
+        }
       } else {
         _densityQueryPending = false;
       }
@@ -1266,10 +1290,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _densityQuerySignature = '';
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || widget.profilePreview || !_styleReady) return;
-          unawaited(_refreshViewportMemories());
           _scheduleExternalMapLayerRefresh();
-          unawaited(_refreshMemoryDensity());
-          unawaited(_refreshVisibleDiscoveries());
           unawaited(_refreshWorldTilePositions());
         });
       }
@@ -2054,9 +2075,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
           controller,
           () => _addBenMemoryLayer(controller),
         );
-        unawaited(_refreshViewportMemories());
-        unawaited(_refreshMemoryDensity());
         unawaited(_refreshWorldTilePositions());
+        if (widget.profilePreview) {
+          unawaited(_refreshMemoryDensity());
+        }
       }
 
       unawaited(_refreshVisibleDiscoveries());
@@ -2511,7 +2533,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_styleReady ||
         !mounted ||
         widget.profilePreview ||
-        (!_showSponsoredLayer &&
+        (!_showMemoryLayer &&
+            !_showSponsoredLayer &&
             !_showFeaturedPlaceLayer &&
             !_showCommunityEventLayer)) {
       _externalMapLayerRefreshTimer?.cancel();
@@ -2553,6 +2576,22 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
 
       final refreshes = <Future<void>>[];
+      if (_showMemoryLayer) {
+        refreshes.add(_refreshViewportMemories(
+          visibleBounds: visibleBounds,
+          cameraRevision: cameraRevision,
+        ));
+        refreshes.add(_refreshMemoryDensity(
+          visibleBounds: visibleBounds,
+          cameraRevision: cameraRevision,
+        ));
+        refreshes.add(_refreshVisibleDiscoveries(
+          visibleBounds: visibleBounds,
+          cameraRevision: cameraRevision,
+        ));
+      } else {
+        _clearVisibleDiscoveries();
+      }
       if (_showSponsoredLayer) {
         refreshes.add(_refreshMapAds(
           visibleBounds: visibleBounds,
@@ -3173,11 +3212,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
 
-    if (_showMemoryLayer) {
-      unawaited(_refreshViewportMemories());
+    if (widget.profilePreview) {
       unawaited(_refreshMemoryDensity());
-      unawaited(_refreshVisibleDiscoveries());
-    } else {
+      _refreshVisibleDiscoveries();
+    } else if (!_showMemoryLayer) {
       _clearVisibleDiscoveries();
     }
     _schedulePreviewSnapshot(controller);
@@ -3207,7 +3245,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
   }
 
-  Future<void> _refreshWorldTilePositions() async {
+  Future<void> _refreshWorldTilePositions({
+    LatLngBounds? visibleBounds,
+    int? cameraRevision,
+  }) async {
+    final activeCameraRevision = cameraRevision ?? _cameraMoveRevision;
     final controller = _controller;
     if (!_showMemoryLayer ||
         !_styleReady ||
@@ -3236,8 +3278,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     _worldTileProjectionRunning = true;
     final requestId = ++_worldTileProjectionRequest;
     try {
-      final bounds = await controller.getVisibleRegion();
+      final bounds = visibleBounds ?? await controller.getVisibleRegion();
       if (!_isUsableController(controller) ||
+          activeCameraRevision != _cameraMoveRevision ||
           requestId != _worldTileProjectionRequest ||
           !_showMemoryLayer) {
         return;
@@ -3274,6 +3317,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           !_isUsableController(controller) ||
+          activeCameraRevision != _cameraMoveRevision ||
           requestId != _worldTileProjectionRequest ||
           !_showMemoryLayer) {
         return;
@@ -3569,7 +3613,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     });
   }
 
-  Future<void> _refreshVisibleDiscoveries() async {
+  Future<void> _refreshVisibleDiscoveries({
+    LatLngBounds? visibleBounds,
+    int? cameraRevision,
+  }) async {
+    final activeCameraRevision = cameraRevision ?? _cameraMoveRevision;
     if (!mounted) return;
     if (widget.profilePreview) {
       _discoveryRequestId++;
@@ -3611,6 +3659,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         if (!mounted ||
             !_isUsableController(controller) ||
             requestId != _discoveryRequestId ||
+            activeCameraRevision != _cameraMoveRevision ||
             placeBounds != _selectedPlaceBounds ||
             postType != _currentMapPostType ||
             mediaType != _currentMapMediaType) {
@@ -3628,8 +3677,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
 
-      final visible = await controller.getVisibleRegion();
+      final visible = visibleBounds ?? await controller.getVisibleRegion();
       if (!_isUsableController(controller) ||
+          activeCameraRevision != _cameraMoveRevision ||
           requestId != _discoveryRequestId) {
         return;
       }
