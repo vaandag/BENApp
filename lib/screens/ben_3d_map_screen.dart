@@ -2051,23 +2051,59 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       ),
     );
   }
-  double _mixedClusterScreenSpread(_WorldMapMixedClusterGroup group) {
-    if (group.members.length < 2) return 0;
-    final minX = group.members
-        .map((member) => member.anchorX)
-        .reduce((a, b) => math.min(a, b).toDouble());
-    final maxX = group.members
-        .map((member) => member.anchorX)
-        .reduce((a, b) => math.max(a, b).toDouble());
-    final minY = group.members
-        .map((member) => member.anchorY)
-        .reduce((a, b) => math.min(a, b).toDouble());
-    final maxY = group.members
-        .map((member) => member.anchorY)
-        .reduce((a, b) => math.max(a, b).toDouble());
-    final width = maxX - minX;
-    final height = maxY - minY;
-    return math.sqrt(width * width + height * height);
+  double _mixedClusterScreenSpread(_WorldMapMixedClusterGroup group) =>
+      WorldMapClusterNavigationPolicy.screenSpread(
+        group.members.map((member) => (member.anchorX, member.anchorY)),
+      );
+
+  Future<void> _handleClanEventGroupTap(_ClanEventMapGroup group) async {
+    if (group.events.length == 1) {
+      _showClanEventGroup(group);
+      return;
+    }
+
+    final screenSpread = WorldMapClusterNavigationPolicy.screenSpread(
+      group.events.map((event) => (event.center.dx, event.center.dy)),
+    );
+    final target = MapClusterCameraTarget.fromCoordinates(
+      group.events.map((event) => MapClusterCoordinate(
+        latitude: double.tryParse('${event.data['latitude'] ?? ''}') ??
+            double.nan,
+        longitude: double.tryParse('${event.data['longitude'] ?? ''}') ??
+            double.nan,
+      )),
+    );
+    final controller = _controller;
+    if (WorldMapClusterNavigationPolicy.shouldZoomIn(
+          currentZoom: _zoom,
+          screenSpread: screenSpread,
+        ) &&
+        target != null &&
+        !target.isEffectivelySameLocation &&
+        controller != null &&
+        _isUsableController(controller)) {
+      try {
+        await controller.animateCamera(
+          CameraUpdate.newCameraPosition(
+            CameraPosition(
+              target: LatLng(target.latitude, target.longitude),
+              zoom: WorldMapClusterNavigationPolicy.targetZoom(
+                currentZoom: _zoom,
+                screenSpread: screenSpread,
+              ),
+              tilt: math.max(_tilt, 54).clamp(0.0, 76.0).toDouble(),
+              bearing: _bearing,
+            ),
+          ),
+          duration: const Duration(milliseconds: 760),
+        );
+        return;
+      } catch (_) {
+        // If camera navigation fails, the complete event list remains usable.
+      }
+    }
+
+    if (mounted) _showClanEventGroup(group);
   }
 
   Iterable<MapClusterCoordinate> _coordinatesForMapOverlayCandidate(
@@ -2208,7 +2244,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (value is _ClanEventMapGroup) {
       return _ClanEventMapBadge(
         count: value.events.length,
-        onTap: () => _showClanEventGroup(value),
+        onTap: () => _handleClanEventGroupTap(value),
+        onLongPress: () => _showClanEventGroup(value),
       );
     }
     return const SizedBox.shrink();
@@ -4899,20 +4936,27 @@ class _ClanEventMapGroup {
 }
 
 class _ClanEventMapBadge extends StatelessWidget {
-  const _ClanEventMapBadge({required this.count, required this.onTap});
+  const _ClanEventMapBadge({
+    required this.count,
+    required this.onTap,
+    required this.onLongPress,
+  });
 
   final int count;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
         label: count == 1 ? 'Klan etkinliği' : '$count klan etkinliği',
-        hint: 'Etkinlik ayrıntılarını açar.',
+        hint: 'Haritada yakınlaştırır; basılı tutarak etkinlikleri listeler.',
         onTap: onTap,
+        onLongPress: onLongPress,
         child: ExcludeSemantics(
           child: GestureDetector(
             onTap: onTap,
+            onLongPress: onLongPress,
             child: SizedBox(
               width: WorldMapOverlayGeometry.communityEventPinWidth,
               height: WorldMapOverlayGeometry.communityEventPinHeight,

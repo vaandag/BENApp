@@ -62,6 +62,31 @@ void main() {
       );
     });
 
+    test('measures screen spread consistently for memories and events', () {
+      expect(
+        WorldMapClusterNavigationPolicy.screenSpread(
+          const [(0.0, 0.0), (30.0, 40.0)],
+        ),
+        50,
+      );
+      expect(
+        WorldMapClusterNavigationPolicy.screenSpread(
+          const [(12.0, 18.0), (12.0, 18.0)],
+        ),
+        0,
+      );
+      expect(
+        WorldMapClusterNavigationPolicy.screenSpread(
+          const [(12.0, 18.0), (double.nan, 4.0)],
+        ),
+        0,
+      );
+      expect(
+        WorldMapClusterNavigationPolicy.screenSpread(const []),
+        0,
+      );
+    });
+
     test('rejects invalid zoom and spread inputs', () {
       expect(
         () => WorldMapClusterNavigationPolicy.targetZoom(

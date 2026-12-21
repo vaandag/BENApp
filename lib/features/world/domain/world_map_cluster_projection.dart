@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'map_overlay_layout.dart';
 
 /// A canonical map item after its geographic coordinate has been projected
@@ -105,6 +107,29 @@ abstract final class WorldMapClusterNavigationPolicy {
       screenSpread.isFinite &&
       currentZoom < maximumZoom - .05 &&
       screenSpread >= minimumScreenSpread;
+
+  /// Returns the diagonal extent of projected points in screen pixels.
+  /// Invalid projections are ignored and fewer than two points have no spread.
+  static double screenSpread(Iterable<(double x, double y)> input) {
+    final points = input
+        .where((point) => point.$1.isFinite && point.$2.isFinite)
+        .toList(growable: false);
+    if (points.length < 2) return 0;
+
+    var minX = points.first.$1;
+    var maxX = points.first.$1;
+    var minY = points.first.$2;
+    var maxY = points.first.$2;
+    for (final point in points.skip(1)) {
+      minX = math.min(minX, point.$1).toDouble();
+      maxX = math.max(maxX, point.$1).toDouble();
+      minY = math.min(minY, point.$2).toDouble();
+      maxY = math.max(maxY, point.$2).toDouble();
+    }
+    final width = maxX - minX;
+    final height = maxY - minY;
+    return math.sqrt(width * width + height * height);
+  }
 
   static double targetZoom({
     required double currentZoom,
