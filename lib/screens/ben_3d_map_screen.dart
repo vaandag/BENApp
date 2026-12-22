@@ -16,6 +16,7 @@ import '../features/world/domain/world_location.dart';
 import '../features/world/domain/map_cluster_projection.dart';
 import '../features/world/domain/world_map_cluster_projection.dart';
 import '../features/world/domain/world_map_projection_batch.dart';
+import '../features/world/domain/world_map_projection_policy.dart';
 import '../features/world/domain/world_map_viewport_cache.dart';
 import '../features/world/domain/world_map_zoom_level_policy.dart';
 import '../features/world/presentation/widgets/world_map_mixed_cluster_badge.dart';
@@ -2590,19 +2591,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       final projected = await WorldMapProjectionBatch.project(
         ads,
         (ad) async {
-          final lat = double.tryParse('${ad['lat'] ?? ''}');
-          final lng = double.tryParse('${ad['lng'] ?? ''}');
-          if (lat == null ||
-              lng == null ||
-              !lat.isFinite ||
-              !lng.isFinite ||
-              lat < -90 ||
-              lat > 90 ||
-              lng < -180 ||
-              lng > 180) {
-            return null;
-          }
-          final point = await controller.toScreenLocation(LatLng(lat, lng));
+          final coordinate = WorldMapGeoCoordinate.tryParse(ad['lat'], ad['lng']);
+          if (coordinate == null) return null;
+          final point = await controller.toScreenLocation(
+            LatLng(coordinate.latitude, coordinate.longitude),
+          );
           return _MapAdPosition(
             data: ad,
             center: Offset(point.x.toDouble(), point.y.toDouble()),
@@ -2618,13 +2611,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
 
       final positions = projected.whereType<_MapAdPosition>()
-          .where((ad) =>
-              ad.center.dx.isFinite &&
-              ad.center.dy.isFinite &&
-              ad.center.dx >= -120 &&
-              ad.center.dx <= 2200 &&
-              ad.center.dy >= -140 &&
-              ad.center.dy <= 3200)
+          .where((ad) => WorldMapProjectedPointPolicy.isWithinViewportBuffer(ad.center.dx, ad.center.dy))
           .toList(growable: false);
       _externalOverlayProjectionRequest++;
       setState(() => _mapAdPositions = positions);
@@ -2707,21 +2694,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         items,
         (data) async {
           final id = int.tryParse('${data['id'] ?? ''}') ?? 0;
-          final latitude = double.tryParse('${data['lat'] ?? ''}');
-          final longitude = double.tryParse('${data['lng'] ?? ''}');
-          if (id <= 0 ||
-              latitude == null ||
-              longitude == null ||
-              !latitude.isFinite ||
-              !longitude.isFinite ||
-              latitude < -90 ||
-              latitude > 90 ||
-              longitude < -180 ||
-              longitude > 180) {
-            return null;
-          }
+          final coordinate = WorldMapGeoCoordinate.tryParse(data['lat'], data['lng']);
+          if (id <= 0 || coordinate == null) return null;
           final point = await controller.toScreenLocation(
-            LatLng(latitude, longitude),
+            LatLng(coordinate.latitude, coordinate.longitude),
           );
           return _FeaturedPlaceMapPosition(
             data: data,
@@ -2739,13 +2715,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
 
       final positions = projected.whereType<_FeaturedPlaceMapPosition>()
-          .where((position) =>
-              position.center.dx.isFinite &&
-              position.center.dy.isFinite &&
-              position.center.dx >= -120 &&
-              position.center.dx <= 2200 &&
-              position.center.dy >= -140 &&
-              position.center.dy <= 3200)
+          .where((position) => WorldMapProjectedPointPolicy.isWithinViewportBuffer(position.center.dx, position.center.dy))
           .toList(growable: false);
       _externalOverlayProjectionRequest++;
       setState(() => _featuredPlacePositions = positions);
@@ -3259,25 +3229,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       final projected = await WorldMapProjectionBatch.project(
         events,
         (event) async {
-          final latitude = double.tryParse('${event['latitude'] ?? ''}');
-          final longitude = double.tryParse('${event['longitude'] ?? ''}');
           final eventId = int.tryParse('${event['event_id'] ?? ''}') ?? 0;
           final clanId = int.tryParse('${event['clan_id'] ?? ''}') ?? 0;
           final isWorldEvent = event['event_source'] == 'world';
-          if (eventId <= 0 ||
-              (!isWorldEvent && clanId <= 0) ||
-              latitude == null ||
-              longitude == null ||
-              !latitude.isFinite ||
-              !longitude.isFinite ||
-              latitude < -90 ||
-              latitude > 90 ||
-              longitude < -180 ||
-              longitude > 180) {
+          final coordinate = WorldMapGeoCoordinate.tryParse(event['latitude'], event['longitude']);
+          if (eventId <= 0 || (!isWorldEvent && clanId <= 0) || coordinate == null) {
             return null;
           }
           final point = await controller.toScreenLocation(
-            LatLng(latitude, longitude),
+            LatLng(coordinate.latitude, coordinate.longitude),
           );
           return _ClanEventMapPosition(
             data: event,
@@ -3295,13 +3255,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
 
       final positions = projected.whereType<_ClanEventMapPosition>()
-          .where((position) =>
-              position.center.dx.isFinite &&
-              position.center.dy.isFinite &&
-              position.center.dx >= -80 &&
-              position.center.dx <= 2000 &&
-              position.center.dy >= -120 &&
-              position.center.dy <= 3000)
+          .where((position) => WorldMapProjectedPointPolicy.isWithinViewportBuffer(position.center.dx, position.center.dy))
           .toList(growable: false)
         ..sort((a, b) {
           final y = a.center.dy.compareTo(b.center.dy);
@@ -3376,23 +3330,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       final projectedFeaturedPlaces = await WorldMapProjectionBatch.project(
         featuredPlaceData,
         (data) async {
-          final latitude = double.tryParse('${data['lat'] ?? ''}');
-          final longitude = double.tryParse('${data['lng'] ?? ''}');
           final id = int.tryParse('${data['id'] ?? ''}') ?? 0;
-          if (id <= 0 ||
-              latitude == null ||
-              longitude == null ||
-              !latitude.isFinite ||
-              !longitude.isFinite ||
-              latitude < -90 ||
-              latitude > 90 ||
-              longitude < -180 ||
-              longitude > 180) {
-            return null;
-          }
+          final coordinate = WorldMapGeoCoordinate.tryParse(data['lat'], data['lng']);
+          if (id <= 0 || coordinate == null) return null;
           try {
             final point = await controller.toScreenLocation(
-              LatLng(latitude, longitude),
+              LatLng(coordinate.latitude, coordinate.longitude),
             );
             return _FeaturedPlaceMapPosition(
               data: data,
@@ -3407,21 +3350,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       final projectedAds = await WorldMapProjectionBatch.project(
         adData,
         (data) async {
-          final latitude = double.tryParse('${data['lat'] ?? ''}');
-          final longitude = double.tryParse('${data['lng'] ?? ''}');
-          if (latitude == null ||
-              longitude == null ||
-              !latitude.isFinite ||
-              !longitude.isFinite ||
-              latitude < -90 ||
-              latitude > 90 ||
-              longitude < -180 ||
-              longitude > 180) {
-            return null;
-          }
+          final coordinate = WorldMapGeoCoordinate.tryParse(data['lat'], data['lng']);
+          if (coordinate == null) return null;
           try {
             final point = await controller.toScreenLocation(
-              LatLng(latitude, longitude),
+              LatLng(coordinate.latitude, coordinate.longitude),
             );
             return _MapAdPosition(
               data: data,
@@ -3436,26 +3369,16 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       final projectedEvents = await WorldMapProjectionBatch.project(
         eventData,
         (data) async {
-          final latitude = double.tryParse('${data['latitude'] ?? ''}');
-          final longitude = double.tryParse('${data['longitude'] ?? ''}');
           final eventId = int.tryParse('${data['event_id'] ?? ''}') ?? 0;
           final clanId = int.tryParse('${data['clan_id'] ?? ''}') ?? 0;
           final isWorldEvent = data['event_source'] == 'world';
-          if (eventId <= 0 ||
-              (!isWorldEvent && clanId <= 0) ||
-              latitude == null ||
-              longitude == null ||
-              !latitude.isFinite ||
-              !longitude.isFinite ||
-              latitude < -90 ||
-              latitude > 90 ||
-              longitude < -180 ||
-              longitude > 180) {
+          final coordinate = WorldMapGeoCoordinate.tryParse(data['latitude'], data['longitude']);
+          if (eventId <= 0 || (!isWorldEvent && clanId <= 0) || coordinate == null) {
             return null;
           }
           try {
             final point = await controller.toScreenLocation(
-              LatLng(latitude, longitude),
+              LatLng(coordinate.latitude, coordinate.longitude),
             );
             return _ClanEventMapPosition(
               data: data,
@@ -3478,31 +3401,22 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       final featuredPlaces = projectedFeaturedPlaces
           .whereType<_FeaturedPlaceMapPosition>()
-          .where((position) =>
-              position.center.dx.isFinite &&
-              position.center.dy.isFinite &&
-              position.center.dx >= -120 &&
-              position.center.dx <= 2200 &&
-              position.center.dy >= -140 &&
-              position.center.dy <= 3200)
+          .where((position) => WorldMapProjectedPointPolicy.isWithinViewportBuffer(
+              position.center.dx,
+              position.center.dy,
+            ))
           .toList(growable: false);
       final ads = projectedAds.whereType<_MapAdPosition>()
-          .where((position) =>
-              position.center.dx.isFinite &&
-              position.center.dy.isFinite &&
-              position.center.dx >= -120 &&
-              position.center.dx <= 2200 &&
-              position.center.dy >= -140 &&
-              position.center.dy <= 3200)
+          .where((position) => WorldMapProjectedPointPolicy.isWithinViewportBuffer(
+              position.center.dx,
+              position.center.dy,
+            ))
           .toList(growable: false);
       final events = projectedEvents.whereType<_ClanEventMapPosition>()
-          .where((position) =>
-              position.center.dx.isFinite &&
-              position.center.dy.isFinite &&
-              position.center.dx >= -120 &&
-              position.center.dx <= 2200 &&
-              position.center.dy >= -140 &&
-              position.center.dy <= 3200)
+          .where((position) => WorldMapProjectedPointPolicy.isWithinViewportBuffer(
+              position.center.dx,
+              position.center.dy,
+            ))
           .toList(growable: false);
 
       setState(() {

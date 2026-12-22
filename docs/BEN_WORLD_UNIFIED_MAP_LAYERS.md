@@ -179,6 +179,18 @@ moderation, scheduling, viewport bounds and status checks.
 - Sponsored business details remain a separate, explicitly sponsored sheet.
   Sponsor data is never merged into the curated-place context.
 
+## Coordinate and projection safety
+
+- All map-layer API coordinates use the shared
+  `WorldMapGeoCoordinate.tryParse` policy. Missing, malformed, non-finite and
+  out-of-range latitude/longitude values are discarded before reaching the
+  MapLibre bridge.
+- Cached gesture projections and settled viewport results use the same
+  `WorldMapProjectedPointPolicy` screen buffer, preventing layer-specific
+  edge cut-offs as pins cross the viewport boundary during camera movement.
+- The policy is MapLibre-independent and tested for geographic bounds,
+  malformed input, finite screen positions and inclusive buffer edges.
+
 ## Presentation boundary
 
 - The mixed-content cluster badge is an isolated presentation widget. It owns
