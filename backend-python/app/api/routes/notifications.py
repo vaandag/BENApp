@@ -531,8 +531,10 @@ async def register_notification_device(
     device_id = str(payload.get("device_id", "")).strip()
     platform = str(payload.get("platform", "")).strip().lower()
     label = str(payload.get("label", "")).strip()
+    raw_push_fid = payload.get("push_fid")
     raw_push_token = payload.get("push_token")
     push_provider = str(payload.get("push_provider", "")).strip().lower()
+    push_token_type = ""
     if not _DEVICE_ID_RE.fullmatch(device_id):
         raise HTTPException(422, detail={"message": "Cihaz kimliği geçersiz.", "code": "INVALID_DEVICE_ID"})
     if platform not in {"ios", "android"}:
@@ -542,13 +544,36 @@ async def register_notification_device(
 
     encrypted_token: str | None = None
     token_hash: str | None = None
-    if raw_push_token is not None:
+    if raw_push_fid is not None and raw_push_token is not None:
+        raise HTTPException(
+            422,
+            detail={"message": "Tek bir push hedef kimliği gönderilmelidir.", "code": "AMBIGUOUS_PUSH_IDENTIFIER"},
+        )
+    if raw_push_fid is not None:
+        if not isinstance(raw_push_fid, str) or not raw_push_fid.strip():
+            raise HTTPException(422, detail={"message": "Firebase Installation ID geçersiz.", "code": "INVALID_PUSH_FID"})
+        if push_provider not in {"", "fcm"}:
+            raise HTTPException(422, detail={"message": "Firebase Installation ID yalnızca FCM ile kullanılabilir.", "code": "INVALID_PUSH_PROVIDER"})
+        push_provider = "fcm"
+        push_token_type = "fcm_fid"
+        raw_push_token = raw_push_fid
+    elif raw_push_token is not None:
         if not isinstance(raw_push_token, str):
             raise HTTPException(422, detail={"message": "Push token geçersiz.", "code": "INVALID_PUSH_TOKEN"})
         if not push_provider:
             push_provider = "apns" if platform == "ios" else "fcm"
         if push_provider not in {"fcm", "apns"} or (push_provider == "apns" and platform != "ios"):
             raise HTTPException(422, detail={"message": "Push sağlayıcısı platformla uyumlu değil.", "code": "INVALID_PUSH_PROVIDER"})
+        push_token_type = str(payload.get("push_token_type", "")).strip().lower()
+        if not push_token_type:
+            push_token_type = "fcm_token" if push_provider == "fcm" else "apns_token"
+        valid_types = {"fcm_token"} if push_provider == "fcm" else {"apns_token"}
+        if push_token_type not in valid_types:
+            raise HTTPException(422, detail={"message": "Push hedef tipi sağlayıcıyla uyumlu değil.", "code": "INVALID_PUSH_TOKEN_TYPE"})
+    elif "push_provider" in payload and push_provider not in {"", "fcm", "apns"}:
+        raise HTTPException(422, detail={"message": "Push sağlayıcısı geçersiz.", "code": "INVALID_PUSH_PROVIDER"})
+
+    if raw_push_token is not None:
         try:
             encrypted_token = encrypt_push_token(raw_push_token)
             token_hash = push_token_digest(raw_push_token)
@@ -556,14 +581,13 @@ async def register_notification_device(
             raise HTTPException(
                 503,
                 detail={
-                    "message": "Cihaz push token şifreleme anahtarı sunucuda yapılandırılmadı.",
+                    "message": "Cihaz push hedefi şifreleme anahtarı sunucuda yapılandırılmadı.",
                     "code": "PUSH_TOKEN_ENCRYPTION_UNAVAILABLE",
                 },
             ) from None
         except ValueError:
-            raise HTTPException(422, detail={"message": "Push token geçersiz.", "code": "INVALID_PUSH_TOKEN"}) from None
-    elif "push_provider" in payload and push_provider not in {"", "fcm", "apns"}:
-        raise HTTPException(422, detail={"message": "Push sağlayıcısı geçersiz.", "code": "INVALID_PUSH_PROVIDER"})
+            code = "INVALID_PUSH_FID" if push_token_type == "fcm_fid" else "INVALID_PUSH_TOKEN"
+            raise HTTPException(422, detail={"message": "Push hedef kimliği geçersiz.", "code": code}) from None
 
     existing = await db.scalar(
         select(NotificationDevice).where(NotificationDevice.device_id == device_id).limit(1)
@@ -574,6 +598,7 @@ async def register_notification_device(
         )
         if token_owner is not None and (existing is None or token_owner.id != existing.id):
             token_owner.push_provider = None
+            token_owner.push_token_type = None
             token_owner.push_token_hash = None
             token_owner.push_token_encrypted = None
 
@@ -585,6 +610,7 @@ async def register_notification_device(
                 platform=platform,
                 label=label,
                 push_provider=push_provider if encrypted_token else None,
+                push_token_type=push_token_type if encrypted_token else None,
                 push_token_hash=token_hash,
                 push_token_encrypted=encrypted_token,
             )
@@ -611,10 +637,12 @@ async def register_notification_device(
         existing.last_seen_at = datetime.now(UTC)
         if encrypted_token is not None:
             existing.push_provider = push_provider
+            existing.push_token_type = push_token_type
             existing.push_token_hash = token_hash
             existing.push_token_encrypted = encrypted_token
         elif payload.get("clear_push_token") is True:
             existing.push_provider = None
+            existing.push_token_type = None
             existing.push_token_hash = None
             existing.push_token_encrypted = None
     await db.commit()
@@ -647,6 +675,7 @@ async def unregister_notification_device(
     if row is not None:
         row.enabled = False
         row.push_provider = None
+        row.push_token_type = None
         row.push_token_hash = None
         row.push_token_encrypted = None
         await db.commit()
