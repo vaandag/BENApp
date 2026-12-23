@@ -19,7 +19,7 @@ compatibility, data migration, staging and rollback gate passes.
 - Memories, map viewport/density, fresh-location publishing, visibility and collections.
 - Profiles, follows, comments/replies/reactions, Trust blocks, privacy and reports.
 - Clans, membership requests/roles, messages, events, RSVP, missions, geofence contributions and map discovery.
-- Direct messages, notification feeds, encrypted Firebase Installation ID (FID) registration with legacy token compatibility, retrying APNs/FCM dispatch, provider-acceptance records and admin delivery history.
+- Direct messages, notification feeds, encrypted Firebase Cloud Messaging registration token (FID) registration with legacy token compatibility, retrying APNs/FCM dispatch, provider-acceptance records and admin delivery history.
 - Live room/peer lifecycle, HTTP WebRTC signaling, ICE configuration and live chat.
 - Flutter-compatible image/video/audio uploads, optional idempotency keys, owner-bound approved media, private quarantine/streaming and byte ranges. Images and sampled video pass a two-stage visual-policy plus taxonomy check; safe media is approved, uncertain/violence media remains quarantined for admin review, explicit visual-policy violations are rejected, and audio follows the legacy non-image moderation path.
 - Coin transfers, V369 live-gift/creator ledgers, wallet and fail-closed store-purchase endpoint.
@@ -130,7 +130,7 @@ A green CI result is code-quality evidence, not production migration acceptance.
 
 ## Firebase push setup
 
-The Flutter client uses the modern Firebase Installation ID (FID) registration
+The Flutter client uses the modern Firebase Cloud Messaging registration token (FID) registration
 flow through Firebase Messaging. FIDs are stored encrypted by the Python API;
 legacy FCM registration tokens and direct APNs tokens remain supported during
 migration. Raw identifiers are never returned by the admin delivery history.
