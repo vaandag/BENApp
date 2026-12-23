@@ -10,8 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/network/api_client.dart';
 import 'auth_service.dart';
 
-/// Optional remote-push integration. The BEN app remains usable when a
-/// Firebase project has not yet been configured for this build.
+/// Optional Firebase push integration using Firebase Installation IDs.
+/// The application remains usable when Firebase project files are not present.
 final class PushNotificationService {
   PushNotificationService(this._api);
 
@@ -21,12 +21,15 @@ final class PushNotificationService {
   final ValueNotifier<int?> openedNotificationId = ValueNotifier<int?>(null);
 
   FirebaseMessaging? _messaging;
-  StreamSubscription<String>? _tokenSubscription;
+  StreamSubscription<String>? _fidSubscription;
   StreamSubscription<RemoteMessage>? _openedSubscription;
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
+
+  final Set<String> _uploadsInFlight = <String>{};
   bool _initialized = false;
   bool _notificationsAllowed = false;
-  String? _lastUploadedToken;
+  String? _pendingFid;
+  String? _lastUploadedFid;
   int? _lastUploadedUserId;
 
   Future<bool> initialize() async {
@@ -37,13 +40,13 @@ final class PushNotificationService {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
+
       final messaging = FirebaseMessaging.instance;
       _messaging = messaging;
 
-      // FCM registration tokens, not Firebase Installation IDs, are valid
-      // targets for the FCM HTTP v1 send API.
-      _tokenSubscription ??= messaging.onTokenRefresh.listen(
-        _onTokenRefreshed,
+      // FIDs are delivered asynchronously. Subscribe before calling register().
+      _fidSubscription ??= messaging.onRegistered.listen(
+        _onFidRegistered,
         onError: (_) {},
       );
       _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen(
@@ -68,7 +71,7 @@ final class PushNotificationService {
       if (initialMessage != null) _onMessageOpened(initialMessage);
       return true;
     } catch (_) {
-      // Missing Firebase native configuration must never block app startup.
+      // Missing native Firebase files must never block sign-in or app startup.
       _messaging = null;
       _initialized = false;
       return false;
@@ -77,7 +80,14 @@ final class PushNotificationService {
 
   Future<void> registerForAuthenticatedUser() async {
     final messaging = _messaging;
-    if (!_initialized || messaging == null || _api.currentToken == null) return;
+    final userId = AuthService.currentUser?.id;
+    if (!_initialized ||
+        messaging == null ||
+        _api.currentToken == null ||
+        userId == null ||
+        userId <= 0) {
+      return;
+    }
 
     try {
       var settings = await messaging.getNotificationSettings();
@@ -95,8 +105,7 @@ final class PushNotificationService {
           authorization == AuthorizationStatus.provisional;
       if (!_notificationsAllowed) return;
 
-      // Apple requires the APNs token to exist before making FCM registration
-      // API requests. It can arrive after permission has been granted.
+      // Apple requires APNs registration to complete before FCM APIs are used.
       if (Platform.isIOS) {
         var apnsToken = await messaging.getAPNSToken();
         for (var attempt = 0; apnsToken == null && attempt < 20; attempt++) {
@@ -106,34 +115,46 @@ final class PushNotificationService {
         if (apnsToken == null) return;
       }
 
-      final token = await messaging.getToken();
-      if (token != null && token.isNotEmpty) {
-        await _uploadToken(token);
+      // The actual FID arrives through onRegistered, never from register().
+      await messaging.register();
+
+      final pendingFid = _pendingFid;
+      if (pendingFid != null) {
+        await _uploadFid(pendingFid);
       }
     } catch (_) {
-      // Push is optional and must not interrupt login, restore, or app resume.
+      // Push is optional; notification failures must not interrupt the session.
     }
   }
 
-  void _onTokenRefreshed(String token) {
-    final normalized = token.trim();
+  void _onFidRegistered(String fid) {
+    final normalized = fid.trim();
     if (normalized.isEmpty) return;
-    if (_notificationsAllowed) unawaited(_uploadToken(normalized));
+    _pendingFid = normalized;
+    if (_notificationsAllowed) unawaited(_uploadFid(normalized));
   }
 
-  Future<void> _uploadToken(String token) async {
+  Future<void> _uploadFid(String fid) async {
     final userId = AuthService.currentUser?.id;
     if (!_notificationsAllowed ||
         _api.currentToken == null ||
         userId == null ||
         userId <= 0 ||
-        token.trim().isEmpty ||
-        (_lastUploadedToken == token && _lastUploadedUserId == userId)) {
+        fid.trim().isEmpty ||
+        (_lastUploadedFid == fid && _lastUploadedUserId == userId)) {
       return;
     }
 
+    final uploadKey = '$userId:$fid';
+    if (!_uploadsInFlight.add(uploadKey)) return;
+
     try {
       final deviceId = await _deviceId();
+      // Do not let a delayed FID callback cross a local account transition.
+      if (AuthService.currentUser?.id != userId || _api.currentToken == null) {
+        return;
+      }
+
       await _api.post(
         'notifications/devices/register',
         body: {
@@ -141,14 +162,16 @@ final class PushNotificationService {
           'platform': Platform.isIOS ? 'ios' : 'android',
           'label': Platform.isIOS ? 'iPhone' : 'Android',
           'push_provider': 'fcm',
-          'push_token': token,
-          'push_token_type': 'fcm_token',
+          'push_fid': fid,
         },
       );
-      _lastUploadedToken = token;
+
+      _lastUploadedFid = fid;
       _lastUploadedUserId = userId;
     } catch (_) {
-      // Do not cache failed uploads; the next registration callback/resume retries.
+      // Retry on the next registration callback or authenticated app resume.
+    } finally {
+      _uploadsInFlight.remove(uploadKey);
     }
   }
 
@@ -160,9 +183,9 @@ final class PushNotificationService {
         body: {'device_id': await _deviceId()},
       );
     } catch (_) {
-      // A failed remote unregister must not prevent the local logout.
+      // A failed remote unregister must not prevent local sign-out.
     } finally {
-      _lastUploadedToken = null;
+      _lastUploadedFid = null;
       _lastUploadedUserId = null;
     }
   }
@@ -192,7 +215,7 @@ final class PushNotificationService {
   }
 
   Future<void> dispose() async {
-    await _tokenSubscription?.cancel();
+    await _fidSubscription?.cancel();
     await _openedSubscription?.cancel();
     await _foregroundSubscription?.cancel();
     openedNotificationId.dispose();
