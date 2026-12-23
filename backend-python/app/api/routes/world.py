@@ -1,0 +1,574 @@
+from datetime import UTC, datetime
+import math
+from typing import Any
+
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.routes.memories import (
+    _optional_user_id,
+    _require_user,
+    _validate_bounds,
+    validate_current_world_location,
+)
+from app.config import get_settings
+from app.database import get_db
+from app.models.identity import User
+from app.models.social import UserBlock
+from app.models.world import (
+    FeaturedPlace,
+    MapAdCampaign,
+    WorldEvent,
+    WorldEventAttendee,
+    WorldEventChatMessage,
+    WorldEventReport,
+)
+from app.services.content_filter import enforce_text_moderation
+from app.services.rate_limits import enforce_rate_limit
+
+router = APIRouter()
+
+
+def _error(status_code: int, message: str, code: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"message": message, "code": code})
+
+
+def _admins() -> set[int]:
+    return {
+        int(value.strip())
+        for value in get_settings().admin_user_ids.split(",")
+        if value.strip().isdigit() and int(value.strip()) > 0
+    }
+
+
+async def _admin(authorization: str | None, db: AsyncSession) -> User:
+    user = await _require_user(db, authorization)
+    if user.id not in _admins():
+        raise _error(403, "Yönetici yetkisi gerekli.", "ADMIN_FORBIDDEN")
+    return user
+
+
+def _parse_datetime(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _in_bounds(lat: float, lng: float, bounds: tuple[float, float, float, float]) -> bool:
+    south, west, north, east = bounds
+    lon_ok = west <= lng <= east if west <= east else (lng >= west or lng <= east)
+    return south <= lat <= north and lon_ok
+
+
+def _event_json(event: WorldEvent, organizer: User, attendees: int = 0) -> dict[str, Any]:
+    return {
+        "id": event.id,
+        "organizer_id": event.organizer_id,
+        "organizer_username": organizer.username,
+        "organizer_avatar_url": organizer.avatar_url,
+        "title": event.title,
+        "description": event.description,
+        "category": event.category,
+        "venue": event.venue,
+        "lat": event.lat,
+        "lng": event.lng,
+        "starts_at": event.starts_at.isoformat(),
+        "ends_at": event.ends_at.isoformat(),
+        "status": event.status,
+        "attendee_count": attendees,
+        "created_at": event.created_at.isoformat() if event.created_at else None,
+    }
+
+
+async def _event_with_organizer(db: AsyncSession, event_id: int):
+    return (
+        await db.execute(
+            select(WorldEvent, User)
+            .join(User, User.id == WorldEvent.organizer_id)
+            .where(WorldEvent.id == event_id)
+            .limit(1)
+        )
+    ).first()
+
+
+@router.get("/world/events", tags=["world"])
+async def list_world_events(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    viewer_id = await _optional_user_id(db, authorization)
+    bounds = _validate_bounds(request.query_params)
+    south, west, north, east = bounds
+    longitude = WorldEvent.lng.between(west, east) if west <= east else or_(WorldEvent.lng >= west, WorldEvent.lng <= east)
+    rows = (
+        await db.execute(
+            select(WorldEvent, User)
+            .join(User, User.id == WorldEvent.organizer_id)
+            .where(
+                WorldEvent.status == "approved",
+                WorldEvent.ends_at > datetime.now(UTC),
+                WorldEvent.lat.between(south, north),
+                longitude,
+            )
+            .order_by(WorldEvent.starts_at.asc())
+            .limit(120)
+        )
+    ).all()
+    if viewer_id > 0:
+        visible = []
+        for event, organizer in rows:
+            blocked = await db.scalar(
+                select(func.count()).select_from(UserBlock).where(
+                    or_(
+                        and_(UserBlock.blocker_id == viewer_id, UserBlock.blocked_id == event.organizer_id),
+                        and_(UserBlock.blocker_id == event.organizer_id, UserBlock.blocked_id == viewer_id),
+                    )
+                )
+            )
+            if not blocked:
+                visible.append((event, organizer))
+        rows = visible
+    results = []
+    for event, organizer in rows:
+        attendees = int(await db.scalar(
+            select(func.count()).select_from(WorldEventAttendee).where(
+                WorldEventAttendee.event_id == event.id,
+                WorldEventAttendee.status == "going",
+            )
+        ) or 0)
+        results.append(_event_json(event, organizer, attendees))
+    return results
+
+
+@router.post("/world/events", tags=["world"])
+async def propose_world_event(
+    request: Request,
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    user = await _require_user(db, authorization)
+    await enforce_rate_limit(db, f"world-event-propose:{user.id}", limit=8, window_seconds=86400)
+    location = validate_current_world_location(payload)
+    title = str(payload.get("title", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    category = str(payload.get("category", "community")).strip().lower()
+    venue = str(payload.get("venue", "")).strip()
+    starts_at = _parse_datetime(payload.get("starts_at"))
+    ends_at = _parse_datetime(payload.get("ends_at"))
+    if not title or len(title) > 160 or len(description) > 4000 or not category or len(category) > 48 or len(venue) > 200:
+        raise _error(422, "Etkinlik bilgileri geçersiz.", "INVALID_WORLD_EVENT")
+    now = datetime.now(UTC)
+    if starts_at is None or ends_at is None or ends_at <= starts_at or ends_at <= now:
+        raise _error(422, "Etkinlik tarihleri geçersiz.", "INVALID_WORLD_EVENT_DATES")
+    enforce_text_moderation(title, "world event title")
+    enforce_text_moderation(description, "world event description")
+    enforce_text_moderation(venue, "world event venue")
+    event = WorldEvent(
+        organizer_id=user.id,
+        title=title,
+        description=description,
+        category=category,
+        venue=venue,
+        lat=location["lat"],
+        lng=location["lng"],
+        starts_at=starts_at,
+        ends_at=ends_at,
+        status="pending",
+    )
+    db.add(event)
+    await db.commit()
+    await db.refresh(event)
+    return {"ok": True, "id": event.id, "status": "pending", "message": "Etkinlik önerin yönetici onayına gönderildi."}
+
+
+@router.get("/world/events/{event_id:int}", tags=["world"])
+async def world_event_detail(
+    event_id: int,
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    viewer_id = await _optional_user_id(db, authorization)
+    row = await _event_with_organizer(db, event_id)
+    if row is None:
+        raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    event, organizer = row
+    if event.status != "approved" and event.organizer_id != viewer_id:
+        raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    count = int(await db.scalar(
+        select(func.count()).select_from(WorldEventAttendee).where(
+            WorldEventAttendee.event_id == event.id,
+            WorldEventAttendee.status == "going",
+        )
+    ) or 0)
+    result = _event_json(event, organizer, count)
+    if viewer_id > 0:
+        attendance = await db.get(WorldEventAttendee, {"event_id": event_id, "user_id": viewer_id})
+        result["my_rsvp"] = attendance.status if attendance else None
+    return result
+
+
+@router.post("/world/events/{event_id:int}/rsvp", tags=["world"])
+async def world_event_rsvp(
+    event_id: int,
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    user = await _require_user(db, authorization)
+    event = await db.get(WorldEvent, event_id)
+    if event is None or event.status != "approved" or event.ends_at <= datetime.now(UTC):
+        raise _error(404, "Etkinlik bulunamadı veya sona erdi.", "WORLD_EVENT_NOT_FOUND")
+    status_value = str(payload.get("status", "interested")).strip().lower()
+    if status_value not in {"going", "interested", "cancel"}:
+        raise _error(422, "Katılım durumu geçersiz.", "INVALID_RSVP")
+    attendance = await db.get(WorldEventAttendee, {"event_id": event_id, "user_id": user.id})
+    if status_value == "cancel":
+        if attendance is not None:
+            await db.delete(attendance)
+    elif attendance is None:
+        db.add(WorldEventAttendee(event_id=event_id, user_id=user.id, status=status_value))
+    else:
+        attendance.status = status_value
+    await db.commit()
+    return {"ok": True, "status": None if status_value == "cancel" else status_value}
+
+
+async def _can_access_event_chat(db: AsyncSession, user_id: int, event: WorldEvent) -> bool:
+    if event.organizer_id == user_id:
+        return True
+    attendee = await db.get(WorldEventAttendee, {"event_id": event.id, "user_id": user_id})
+    return attendee is not None and attendee.status in {"going", "interested"}
+
+
+@router.get("/world/events/{event_id:int}/chat", tags=["world"])
+async def get_world_event_chat(
+    event_id: int,
+    after_id: int = 0,
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    user = await _require_user(db, authorization)
+    event = await db.get(WorldEvent, event_id)
+    if event is None or event.status != "approved" or not await _can_access_event_chat(db, user.id, event):
+        raise _error(403, "Etkinlik sohbetine erişim yetkin yok.", "WORLD_EVENT_CHAT_FORBIDDEN")
+    rows = (
+        await db.execute(
+            select(WorldEventChatMessage, User.username, User.avatar_url)
+            .join(User, User.id == WorldEventChatMessage.user_id)
+            .where(WorldEventChatMessage.event_id == event_id, WorldEventChatMessage.id > max(0, after_id))
+            .order_by(WorldEventChatMessage.id.asc())
+            .limit(100)
+        )
+    ).all()
+    return [
+        {
+            "id": row[0].id,
+            "user_id": row[0].user_id,
+            "username": row.username,
+            "avatar_url": row.avatar_url,
+            "body": row[0].body,
+            "created_at": row[0].created_at.isoformat() if row[0].created_at else None,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/world/events/{event_id:int}/chat", tags=["world"])
+async def send_world_event_chat(
+    event_id: int,
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    user = await _require_user(db, authorization)
+    await enforce_rate_limit(db, f"world-event-chat:{user.id}", limit=120, window_seconds=3600)
+    event = await db.get(WorldEvent, event_id)
+    if event is None or event.status != "approved" or not await _can_access_event_chat(db, user.id, event):
+        raise _error(403, "Etkinlik sohbetine erişim yetkin yok.", "WORLD_EVENT_CHAT_FORBIDDEN")
+    body = str(payload.get("body", "")).strip()
+    if not body or len(body) > 500:
+        raise _error(422, "Sohbet mesajı 1-500 karakter olmalı.", "INVALID_WORLD_EVENT_CHAT")
+    enforce_text_moderation(body, "world event chat")
+    message = WorldEventChatMessage(event_id=event_id, user_id=user.id, body=body)
+    db.add(message)
+    await db.commit()
+    return {"ok": True, "id": message.id}
+
+
+@router.post("/world/events/{event_id:int}/cancel", tags=["world"])
+async def cancel_world_event(
+    event_id: int,
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    user = await _require_user(db, authorization)
+    event = await db.get(WorldEvent, event_id)
+    if event is None:
+        raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    if event.organizer_id != user.id and user.id not in _admins():
+        raise _error(403, "Etkinliği iptal etme yetkin yok.", "WORLD_EVENT_FORBIDDEN")
+    event.status = "cancelled"
+    event.updated_at = datetime.now(UTC)
+    await db.commit()
+    return {"ok": True}
+
+
+@router.get("/admin/world-events", tags=["world-admin"])
+async def admin_world_event_queue(
+    status_filter: str = "pending",
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _admin(authorization, db)
+    if status_filter not in {"pending", "approved", "rejected", "cancelled"}:
+        raise _error(422, "Etkinlik durumu geçersiz.", "INVALID_WORLD_EVENT_STATUS")
+    rows = (
+        await db.execute(
+            select(WorldEvent, User)
+            .join(User, User.id == WorldEvent.organizer_id)
+            .where(WorldEvent.status == status_filter)
+            .order_by(WorldEvent.id.asc())
+            .limit(200)
+        )
+    ).all()
+    return {"items": [_event_json(event, user) for event, user in rows]}
+
+
+@router.post("/admin/world-events/{event_id:int}/status", tags=["world-admin"])
+async def moderate_world_event(
+    event_id: int,
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _admin(authorization, db)
+    status_value = str(payload.get("status", "")).strip().lower()
+    if status_value not in {"approved", "rejected", "cancelled"}:
+        raise _error(422, "Etkinlik durumu geçersiz.", "INVALID_WORLD_EVENT_STATUS")
+    event = await db.get(WorldEvent, event_id)
+    if event is None:
+        raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    if event.status != "pending":
+        raise _error(409, "Yalnızca bekleyen etkinlikler değerlendirilebilir.", "WORLD_EVENT_ALREADY_REVIEWED")
+    event.status = status_value
+    event.moderation_note = str(payload.get("note", "")).strip()[:1000]
+    event.updated_at = datetime.now(UTC)
+    await db.commit()
+    return {"ok": True, "id": event_id, "status": status_value}
+
+
+@router.post("/world/events/{event_id:int}/reports", tags=["world"])
+async def report_world_event(
+    event_id: int,
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    user = await _require_user(db, authorization)
+    event = await db.get(WorldEvent, event_id)
+    if event is None or event.status != "approved":
+        raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    reason = str(payload.get("reason", "other")).strip()
+    details = str(payload.get("details", "")).strip()
+    if reason not in {"spam", "harassment", "hate", "false_information", "unsafe", "other"} or len(details) > 2000:
+        raise _error(422, "Şikâyet bilgileri geçersiz.", "INVALID_REPORT")
+    db.add(WorldEventReport(event_id=event_id, reporter_id=user.id, reason=reason, details=details))
+    await db.commit()
+    return {"ok": True}
+
+
+@router.get("/world/featured-places", tags=["world"])
+async def featured_places(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bounds = _validate_bounds(request.query_params)
+    south, west, north, east = bounds
+    longitude = FeaturedPlace.lng.between(west, east) if west <= east else or_(FeaturedPlace.lng >= west, FeaturedPlace.lng <= east)
+    rows = (await db.scalars(
+        select(FeaturedPlace).where(
+            FeaturedPlace.status == "active",
+            FeaturedPlace.lat.between(south, north),
+            longitude,
+        ).order_by(FeaturedPlace.id.desc()).limit(150)
+    )).all()
+    return [
+        {
+            "id": row.id, "title": row.title, "description": row.description,
+            "category": row.category, "lat": row.lat, "lng": row.lng,
+            "address": row.address, "image_url": row.image_url, "target_url": row.target_url,
+        }
+        for row in rows
+    ]
+
+
+@router.get("/world/places/search", tags=["world"])
+async def search_featured_places(
+    q: str,
+    limit: int = 20,
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    query = q.strip()[:80]
+    if len(query) < 2:
+        return []
+    limit = max(1, min(50, limit))
+    rows = (await db.scalars(
+        select(FeaturedPlace).where(
+            FeaturedPlace.status == "active",
+            or_(
+                func.lower(FeaturedPlace.title).like(f"%{query.casefold()}%"),
+                func.lower(FeaturedPlace.address).like(f"%{query.casefold()}%"),
+                func.lower(FeaturedPlace.category).like(f"%{query.casefold()}%"),
+            ),
+        ).order_by(FeaturedPlace.title.asc()).limit(limit)
+    )).all()
+    return [
+        {"id": row.id, "title": row.title, "category": row.category, "lat": row.lat, "lng": row.lng,
+         "address": row.address, "image_url": row.image_url, "target_url": row.target_url}
+        for row in rows
+    ]
+
+
+@router.post("/admin/world/featured-places", tags=["world-admin"])
+async def create_featured_place(
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _admin(authorization, db)
+    title = str(payload.get("title", "")).strip()
+    category = str(payload.get("category", "place")).strip().lower()
+    try:
+        lat, lng = float(payload["lat"]), float(payload["lng"])
+    except (KeyError, TypeError, ValueError):
+        raise _error(422, "Mekân koordinatları geçersiz.", "INVALID_FEATURED_PLACE") from None
+    if not title or len(title) > 160 or not category or len(category) > 48 or not math.isfinite(lat) or not math.isfinite(lng) or abs(lat) > 90 or abs(lng) > 180:
+        raise _error(422, "Öne çıkan mekân bilgileri geçersiz.", "INVALID_FEATURED_PLACE")
+    place = FeaturedPlace(
+        title=title, description=str(payload.get("description", ""))[:2000],
+        category=category, lat=lat, lng=lng, address=str(payload.get("address", ""))[:255],
+        image_url=str(payload.get("image_url", ""))[:2048], target_url=str(payload.get("target_url", ""))[:2048],
+        status="active",
+    )
+    db.add(place)
+    await db.commit()
+    return {"ok": True, "id": place.id}
+
+
+@router.get("/map/ads", tags=["world"])
+async def map_ads(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    bounds = _validate_bounds(request.query_params)
+    south, west, north, east = bounds
+    now = datetime.now(UTC)
+    longitude = MapAdCampaign.lng.between(west, east) if west <= east else or_(MapAdCampaign.lng >= west, MapAdCampaign.lng <= east)
+    rows = (await db.scalars(
+        select(MapAdCampaign).where(
+            MapAdCampaign.status == "active",
+            MapAdCampaign.lat.between(south, north),
+            longitude,
+            or_(MapAdCampaign.starts_at.is_(None), MapAdCampaign.starts_at <= now),
+            or_(MapAdCampaign.ends_at.is_(None), MapAdCampaign.ends_at > now),
+        ).order_by(MapAdCampaign.id.desc()).limit(100)
+    )).all()
+    return [
+        {
+            "id": row.id, "business_name": row.business_name, "title": row.title,
+            "description": row.description, "category": row.category,
+            "lat": row.lat, "lng": row.lng, "radius_meters": row.radius_meters,
+            "image_url": row.image_url, "target_url": row.target_url,
+            "is_sponsored": True, "sponsored_label": "Sponsorlu",
+            "starts_at": row.starts_at.isoformat() if row.starts_at else None,
+            "ends_at": row.ends_at.isoformat() if row.ends_at else None,
+        }
+        for row in rows
+    ]
+
+
+@router.get("/admin/map-ads", tags=["world-admin"])
+async def admin_map_ads(
+    status_filter: str = "all",
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    await _admin(authorization, db)
+    query = select(MapAdCampaign)
+    if status_filter != "all":
+        query = query.where(MapAdCampaign.status == status_filter)
+    rows = (await db.scalars(query.order_by(MapAdCampaign.id.desc()).limit(200))).all()
+    return [
+        {"id": row.id, "business_name": row.business_name, "title": row.title, "lat": row.lat, "lng": row.lng,
+         "status": row.status, "starts_at": row.starts_at.isoformat() if row.starts_at else None,
+         "ends_at": row.ends_at.isoformat() if row.ends_at else None}
+        for row in rows
+    ]
+
+
+@router.post("/admin/map-ads", tags=["world-admin"])
+async def create_map_ad(
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    admin = await _admin(authorization, db)
+    business = str(payload.get("business_name", "")).strip()
+    title = str(payload.get("title", "")).strip()
+    try:
+        lat, lng = float(payload["lat"]), float(payload["lng"])
+        radius = int(payload.get("radius_meters", 500))
+    except (KeyError, TypeError, ValueError):
+        raise _error(422, "Reklam koordinatları geçersiz.", "INVALID_MAP_AD") from None
+    if not business or len(business) > 160 or not title or len(title) > 160 or not math.isfinite(lat) or not math.isfinite(lng) or abs(lat) > 90 or abs(lng) > 180 or not 50 <= radius <= 50000:
+        raise _error(422, "Harita reklamı bilgileri geçersiz.", "INVALID_MAP_AD")
+    start = _parse_datetime(payload.get("starts_at")) if payload.get("starts_at") else None
+    end = _parse_datetime(payload.get("ends_at")) if payload.get("ends_at") else None
+    if start and end and end <= start:
+        raise _error(422, "Reklam bitiş tarihi başlangıçtan sonra olmalı.", "INVALID_MAP_AD_DATES")
+    campaign = MapAdCampaign(
+        business_name=business, title=title,
+        description=str(payload.get("description", ""))[:2000],
+        category=str(payload.get("category", "business"))[:48],
+        lat=lat, lng=lng, radius_meters=radius,
+        image_url=str(payload.get("image_url", ""))[:2048],
+        target_url=str(payload.get("target_url", ""))[:2048],
+        status="draft", starts_at=start, ends_at=end, created_by=admin.id,
+    )
+    db.add(campaign)
+    await db.commit()
+    return {"ok": True, "id": campaign.id, "status": "draft"}
+
+
+@router.post("/admin/map-ads/{campaign_id:int}/status", tags=["world-admin"])
+async def set_map_ad_status(
+    campaign_id: int,
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _admin(authorization, db)
+    status_value = str(payload.get("status", "")).strip().lower()
+    if status_value not in {"draft", "active", "paused", "ended"}:
+        raise _error(422, "Reklam durumu geçersiz.", "INVALID_MAP_AD_STATUS")
+    campaign = await db.get(MapAdCampaign, campaign_id)
+    if campaign is None:
+        raise _error(404, "Reklam bulunamadı.", "MAP_AD_NOT_FOUND")
+    if status_value == "active":
+        if campaign.starts_at and campaign.starts_at > datetime.now(UTC):
+            raise _error(409, "Reklam başlangıç tarihi henüz gelmedi.", "MAP_AD_NOT_STARTED")
+        if campaign.ends_at and campaign.ends_at <= datetime.now(UTC):
+            raise _error(409, "Reklam kampanyasının süresi doldu.", "MAP_AD_EXPIRED")
+    campaign.status = status_value
+    campaign.updated_at = datetime.now(UTC)
+    await db.commit()
+    return {"ok": True, "id": campaign.id, "status": campaign.status}
