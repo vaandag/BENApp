@@ -13,6 +13,14 @@ function ben_dispatch_economy_routes(
   array $input,
   array $query
 ): void {
+  if (
+    $path === 'live/gifts/catalog' ||
+    $path === 'creator/earnings' ||
+    preg_match('#^live/[0-9]+/gift$#', $path)
+  ) {
+    ben_require_live_broadcasting_enabled();
+  }
+
   if ($path === 'coins/gift' && $method === 'POST') {
     $from = ben_require_user_id($pdo);
     ben_enforce_rate_limit($pdo, 'coin-gift-user:'.$from, 60, 3600);
