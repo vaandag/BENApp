@@ -78,7 +78,8 @@ def test_regional_room_is_idempotent_and_messages_respect_blocks(client, monkeyp
     visible = client.get("/api/regional/messages", headers=other, params={"room_id": room_id})
     assert visible.status_code == 200
     assert visible.json()[0]["body"] == "Merhaba İstanbul"
-    blocked = client.post(f"/api/users/{one["user"]["id"]}/block", headers=other)
+    target_id = one["user"]["id"]
+    blocked = client.post(f"/api/users/{target_id}/block", headers=other)
     assert blocked.status_code == 200, blocked.text
     hidden = client.get("/api/regional/messages", headers=other, params={"room_id": room_id})
     assert hidden.status_code == 200
