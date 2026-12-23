@@ -52,19 +52,22 @@ def client(tmp_path, monkeypatch):
         asyncio.run(engine.dispose())
 
 
-def _register(client: TestClient) -> str:
+def _register(client: TestClient) -> tuple[int, str]:
     response = client.post("/api/auth/register", json={
         "username": "prescreen-owner",
         "email": "prescreen-owner@example.com",
         "password": "BEN-safe-password-123",
     })
     assert response.status_code == 200, response.text
-    return response.json()["token"]
+    body = response.json()
+    return body["user"]["id"], body["token"]
 
 
 def test_upload_persists_advisory_prescreen_but_stays_pending(client, monkeypatch):
     client, factory, media_root = client
-    token = _register(client)
+    owner_id, token = _register(client)
+    settings = get_settings()
+    monkeypatch.setattr(settings, "admin_user_ids", str(owner_id))
     headers = {
         "Authorization": f"Bearer {token}",
         "X-Upload-Id": "prescreen-route-upload-001",
@@ -107,3 +110,12 @@ def test_upload_persists_advisory_prescreen_but_stays_pending(client, monkeypatc
     asyncio.run(verify_asset())
     assert (media_root / ".quarantine" / filename).is_file()
     assert not (media_root / filename).exists()
+    queue = client.get("/api/admin/media-moderation", headers=headers)
+    assert queue.status_code == 200, queue.text
+    entry = next(row for row in queue.json()["items"] if row["filename"] == filename)
+    assert entry["moderation_provider"] == "test:moderation"
+    assert entry["moderation_flagged"] is True
+    assert entry["moderation_categories"] == {"violence": True}
+    # A flagged result is recorded for the moderator but cannot change pending
+    # status or make the private quarantine path publicly downloadable.
+    assert entry["status"] == "pending"
