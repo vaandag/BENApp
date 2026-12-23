@@ -609,11 +609,16 @@ async def create_report(
 
     if owner_id is None:
         raise _error(404, "Şikâyet edilen içerik bulunamadı.", "REPORT_TARGET_NOT_FOUND")
-    # The legacy Trust contract applies this self-report restriction to
-    # World events and their chat messages. Preserve that rule exactly.
-    if target_type in {"world_event", "world_event_chat_message"} and owner_id == user.id:
-        message = "Kendi etkinliğini şikâyet edemezsin." if target_type == "world_event" else "Kendi mesajını şikâyet edemezsin."
-        raise _error(422, message, "REPORT_OWN_CONTENT")
+    if owner_id == user.id:
+        messages = {
+            "user": "Kendi hesabını şikâyet edemezsin.",
+            "memory": "Kendi anını şikâyet edemezsin.",
+            "comment": "Kendi yorumunu şikâyet edemezsin.",
+            "live": "Kendi yayınını şikâyet edemezsin.",
+            "world_event": "Kendi etkinliğini şikâyet edemezsin.",
+            "world_event_chat_message": "Kendi mesajını şikâyet edemezsin.",
+        }
+        raise _error(422, messages.get(target_type, "Kendi içeriğini şikâyet edemezsin."), "REPORT_OWN_CONTENT")
     report = ContentReport(
         reporter_id=user.id, target_type=target_type, target_id=target_id,
         reason=reason, details=details,
