@@ -73,6 +73,9 @@
     "memories": {
       "media_url": "map_php_source_filename_to_deterministic_python_stored_name_and_rewrite_protected_api_media_route"
     },
+    "lives": {
+      "place": "replace_legacy_null_with_empty_string_to_match_python_non_null_default"
+    },
     "users": {
       "avatar_url": "verify_copy_avatar_file_create_approved_media_asset_and_rewrite_url_to_private_python_media_route"
     },
