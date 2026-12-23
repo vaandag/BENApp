@@ -40,8 +40,9 @@ fixtures. GitHub Actions runs Ruff and pytest on Python 3.12 and 3.13.
 - Flutter legacy API fixture coverage, staging verification and real device testing.
 - Production secrets, object storage, backups, monitoring and operations playbook.
 
-See `API_COMPATIBILITY.md` and `BACKEND_MIGRATION_ACCEPTANCE.md` for the
-route inventory and explicit release gates.
+See `API_COMPATIBILITY.md`, `BACKEND_MIGRATION_ACCEPTANCE.md` and
+`SQLITE_POSTGRES_IMPORT_MAP.md` for route contracts, release gates and the
+explicit source-to-target data mapping contract.
 
 ## Requirements
 
