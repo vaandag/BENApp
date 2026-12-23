@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: benapp
       POSTGRES_USER: benapp
-      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-local-only-change-this}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-this}
     ports:
       - "127.0.0.1:54329:5432"
     volumes:
@@ -36,7 +36,7 @@ services:
       - .env
     environment:
       BEN_ENVIRONMENT: development
-      BEN_DATABASE_URL: postgresql+asyncpg://benapp:\${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
       BEN_REDIS_URL: redis://redis:6379/0
       BEN_MEDIA_STORAGE_ROOT: /var/lib/benapp/media
       BEN_MAX_UPLOAD_BYTES: 104857600
