@@ -19,7 +19,7 @@ from typing import Any, Mapping
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, insert, select, text
+from sqlalchemy import Integer, func, insert, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -427,12 +427,17 @@ def _sequence_advance_required(
             for column in source_info.get("columns", [])
             if int(column.get("primary_key_order", 0)) > 0
         }
-        target_primary = set(Base.metadata.tables[target_name].primary_key.columns.keys())
+        target_table = Base.metadata.tables[target_name]
+        target_auto_primary = {
+            column.name
+            for column in target_table.primary_key.columns
+            if isinstance(column.type, Integer) and column.autoincrement is not False
+        }
         mapped_primary = {
             renames.get(source_table, {}).get(name, name)
             for name in source_primary
         }
-        if mapped_primary & target_primary:
+        if mapped_primary & target_auto_primary:
             result.append(target_name)
     return sorted(set(result))
 
