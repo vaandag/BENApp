@@ -98,9 +98,10 @@ PostgreSQL/PostGIS integration workflow or production database acceptance.
 - A read-only structural preflight compares the SQLite inventory against that contract and Python ORM table metadata; it checks missing/unknown tables, target coverage, integrity, foreign keys, row counts and checksum metadata without opening either database or importing records.
 - A separate column audit now applies literal PHP migration DDL in an in-memory SQLite schema and compares each of the 46 source tables' columns to Python ORM columns, including declared renames, type conversions and policies for target-only columns.
 - This audit does not inspect production row values or physical media. A real inventory, field-level value transforms, file hash/size verification, import rehearsal and restore/rollback proof remain blockers.
-- The structural preflight deliberately reports `import_performed=false` and `rehearsal_ready=false`; column-level transforms, physical media/avatar verification, a real importer, destination restore and rollback rehearsal remain blockers.
-- Inventory the live SQLite schema, migrations, row counts, indexes and constraints.
-- Build and rehearse a lossless SQLite-to-PostgreSQL import against a restorable copy.
+- A guarded one-shot importer now re-runs the transform dry-run, requires an empty Alembic-current PostGIS staging database, copies only hash-verified media, quarantines pending/rejected files, advances sequences, validates row counts/FKs and records an idempotency marker in one database transaction. It explicitly ignores `BEN_DATABASE_URL` and blocks known production-looking targets.
+- No actual offline legacy SQLite backup or corresponding media directory copy has yet been supplied to run the importer. Restore, real row/media parity and rollback rehearsal therefore remain blockers.
+- Obtain a transactionally consistent offline SQLite backup and separate media directory copies; do not use the live production files.
+- Run the guarded importer against a restorable staging copy, then verify lossless per-table row/media parity.
 - Verify IDs, foreign keys, deterministic checksums, privacy, sessions, financial
   ledgers, location data and media hashes.
 - Prove backup restoration and rollback before changing production routing.
