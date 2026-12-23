@@ -109,8 +109,15 @@ proof that the operating system displayed the notification.
 
 ## SQLite migration preflight inventory
 
-Before designing or running an import, create a restorable copy of the live PHP
-SQLite database and run the standard-library inventory against that copy:
+Before designing or running an import, create a restorable, transactionally
+consistent SQLite backup. The live PHP database uses WAL mode, so do not copy
+only the main `ben.sqlite` file while PHP may still be writing. Use SQLite's
+online backup command from a restricted server shell:
+
+    sqlite3 /path/to/php/backend/data/ben.sqlite \
+      ".backup '/secure/copies/ben.sqlite'"
+
+Then run the standard-library inventory against that backup:
 
     python scripts/sqlite_inventory.py /secure/copies/ben.sqlite \
       --output /secure/reports/ben-sqlite-inventory.json
