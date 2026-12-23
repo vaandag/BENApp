@@ -168,7 +168,7 @@ async def update_profile(
 
     avatar_path = urlsplit(avatar_url).path
     avatar_match = re.fullmatch(
-        r"/api/media/([a-f0-9]{32}\\.(?:jpg|png|webp))",
+        r"/api/media/([a-f0-9]{32}\.(?:jpg|png|webp))",
         avatar_path,
     )
     if avatar_match is not None:
