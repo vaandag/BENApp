@@ -16,6 +16,7 @@ from app.api.routes.messaging import router as messaging_router
 from app.api.routes.notifications import router as notifications_router
 from app.api.routes.live import router as live_router
 from app.api.routes.media import router as media_router
+from app.api.routes.economy import router as economy_router
 from app.config import get_settings
 from app.database import dispose_database
 
@@ -101,3 +102,4 @@ app.include_router(messaging_router, prefix=settings.api_prefix)
 app.include_router(notifications_router, prefix=settings.api_prefix)
 app.include_router(live_router, prefix=settings.api_prefix)
 app.include_router(media_router, prefix=settings.api_prefix)
+app.include_router(economy_router, prefix=settings.api_prefix)
