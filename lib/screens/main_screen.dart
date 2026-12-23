@@ -298,6 +298,7 @@ class _MainScreenState
           MaterialPageRoute(
             builder: (_) => MessagesScreen(
               repository: widget.dependencies.connect,
+              mediaRepository: widget.dependencies.media,
               initialUserId: destination.id!,
             ),
           ),
@@ -994,6 +995,7 @@ class _MainScreenState
     final messagesPage = MessagesScreen(
       key: const PageStorageKey('ben-messages'),
       repository: widget.dependencies.connect,
+      mediaRepository: widget.dependencies.media,
       searchFocusNode: _messagesSearchFocusNode,
       showSectionHeader: false,
     );
