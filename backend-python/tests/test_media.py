@@ -138,12 +138,14 @@ def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(clien
         headers={"Authorization": f"Bearer {owner_token}"},
     )
     assert queue.status_code == 200
-    matching = next(item for item in queue.json()["items"] if item["filename"] == filename)
+    matching = next(item for item in queue.json() if item["filename"] == filename)
     admin_preview = client.get(
-        f"/api/media/{filename}",
-        headers={"Authorization": f"Bearer {owner_token}"},
+        f"/api/admin/media-moderation/{filename}/preview",
+        headers={"Authorization": f"Bearer {owner_token}", "Range": "bytes=0-7"},
     )
-    assert admin_preview.status_code == 200
+    assert admin_preview.status_code == 206
+    assert admin_preview.content == b"\x89PNG\r\n\x1a\n"
+    assert admin_preview.headers["cache-control"] == "private, no-store"
 
     media_root = Path(settings.media_storage_root)
     quarantine_file = media_root / ".quarantine" / filename
@@ -151,12 +153,19 @@ def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(clien
     assert quarantine_file.is_file()
     assert not public_file.exists()
 
+    assert matching["status"] == "review"
+    assert matching["user_id"] == owner_id
+    assert matching["mime"] == "image/png"
+    assert matching["provider"]
+    assert isinstance(matching["categories"], list)
     approve = client.post(
-        f"/api/admin/media-moderation/{matching['id']}/status",
+        f"/api/admin/media-moderation/{filename}/resolve",
         headers={"Authorization": f"Bearer {owner_token}"},
         json={"status": "approved"},
     )
     assert approve.status_code == 200
+    assert approve.json()["filename"] == filename
+    assert approve.json()["status"] == "approved"
     public_read = client.get(
         f"/api/media/{filename}",
         headers={"Authorization": f"Bearer {viewer_token}"},
@@ -185,13 +194,14 @@ def test_rejected_media_is_removed_from_quarantine_and_never_public(client: Test
         "/api/admin/media-moderation",
         headers={"Authorization": f"Bearer {owner_token}"},
     )
-    entry = next(row for row in queue.json()["items"] if row["filename"] == filename)
+    entry = next(row for row in queue.json() if row["filename"] == filename)
     rejected = client.post(
-        f"/api/admin/media-moderation/{entry['id']}/status",
+        f"/api/admin/media-moderation/{filename}/resolve",
         headers={"Authorization": f"Bearer {owner_token}"},
         json={"status": "rejected"},
     )
     assert rejected.status_code == 200
+    assert rejected.json()["filename"] == filename
 
     media_root = Path(settings.media_storage_root)
     assert not (media_root / ".quarantine" / filename).exists()
