@@ -22,18 +22,10 @@ def upgrade() -> None:
         sa.Column("type", sa.String(length=32), nullable=False),
         sa.Column("idempotency_key", sa.String(length=128), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.UniqueConstraint("from_user", "idempotency_key", name="uq_coin_transactions_sender_idempotency"),
     )
     op.create_index("ix_coin_transactions_from_user", "coin_transactions", ["from_user", "id"])
     op.create_index("ix_coin_transactions_to_user", "coin_transactions", ["to_user", "id"])
-    op.create_index(
-        "uq_coin_transactions_sender_request",
-        "coin_transactions",
-        ["from_user", "idempotency_key"],
-        unique=True,
-        postgresql_where=sa.text("idempotency_key IS NOT NULL"),
-        sqlite_where=sa.text("idempotency_key IS NOT NULL"),
-    )
-
     op.create_table(
         "coin_ledger",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
@@ -57,7 +49,7 @@ def upgrade() -> None:
         sa.Column("sender_user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
         sa.Column("live_id", sa.Integer(), sa.ForeignKey("lives.id", ondelete="CASCADE"), nullable=False),
         sa.Column("gift_key", sa.String(length=48), nullable=False),
-        sa.Column("quantity", sa.Integer(), nullable=False),
+        sa.Column("quantity", sa.Integer(), nullable=False, server_default="1"),
         sa.Column("gross_coin_amount", sa.Integer(), nullable=False),
         sa.Column("status", sa.String(length=16), nullable=False, server_default="pending"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
@@ -125,7 +117,6 @@ def downgrade() -> None:
     op.drop_table("creator_earnings_ledger")
     op.drop_index("ix_coin_ledger_user_id", table_name="coin_ledger")
     op.drop_table("coin_ledger")
-    op.drop_index("uq_coin_transactions_sender_request", table_name="coin_transactions")
     op.drop_index("ix_coin_transactions_to_user", table_name="coin_transactions")
     op.drop_index("ix_coin_transactions_from_user", table_name="coin_transactions")
     op.drop_table("coin_transactions")
