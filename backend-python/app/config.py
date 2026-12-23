@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(default=104857600, ge=1024, le=104857600)
     media_moderation_api_key: str | None = None
     media_moderation_model: str = "omni-moderation-latest"
+    media_vision_model: str = "gpt-5.4-mini"
     media_moderation_timeout_seconds: int = Field(default=20, ge=5, le=60)
     admin_user_ids: str = ""
     coin_creator_share_basis_points: int | None = None
