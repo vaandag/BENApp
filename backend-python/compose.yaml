@@ -58,6 +58,38 @@ services:
       retries: 5
     restart: unless-stopped
 
+  world-reminders:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      BEN_ENVIRONMENT: development
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:\${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
+      BEN_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["/bin/sh", "-c", "while true; do python scripts/dispatch_world_event_reminders.py || true; sleep 60; done"]
+    restart: unless-stopped
+
+  push-dispatcher:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      BEN_ENVIRONMENT: development
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:\${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
+      BEN_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["/bin/sh", "-c", "while true; do python scripts/dispatch_push_notifications.py || true; sleep 60; done"]
+    restart: unless-stopped
+
 volumes:
   benapp_pgdata:
   benapp_redisdata:
