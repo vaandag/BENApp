@@ -9,7 +9,7 @@ from sqlalchemy.orm import aliased
 
 from app.database import get_db
 from app.config import get_settings
-from app.models.connect import AdminAnnouncement, Notification, NotificationDevice
+from app.models.connect import AdminAnnouncement, Notification, NotificationDevice, NotificationPushDelivery
 from app.models.identity import User
 from app.models.memory import Memory, MemoryLike
 from app.models.social import Comment, CommentLike, Follow, UserBlock
@@ -441,6 +441,83 @@ async def delete_notification(
     )
     await db.commit()
     return {"ok": True, "deleted": bool(result.rowcount)}
+
+
+@router.get("/admin/notifications/push-deliveries", tags=["connect-admin"])
+async def admin_push_delivery_history(
+    status: str = "all",
+    limit: int = 100,
+    before_id: int | None = None,
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    admin = await _require_admin(authorization, db)
+    await enforce_rate_limit(
+        db,
+        f"admin-push-deliveries:{admin.id}",
+        limit=120,
+        window_seconds=3600,
+    )
+    if status not in {"all", "pending", "accepted", "failed", "skipped"}:
+        raise HTTPException(
+            422,
+            detail={"message": "Push teslimat durumu geçersiz.", "code": "INVALID_PUSH_STATUS"},
+        )
+    bounded = max(1, min(200, limit))
+    conditions = []
+    if status != "all":
+        conditions.append(NotificationPushDelivery.status == status)
+    if before_id is not None:
+        if before_id <= 0:
+            raise HTTPException(
+                422,
+                detail={"message": "Push teslimat imleci geçersiz.", "code": "INVALID_PUSH_CURSOR"},
+            )
+        conditions.append(NotificationPushDelivery.id < before_id)
+
+    rows = (
+        await db.execute(
+            select(
+                NotificationPushDelivery,
+                NotificationDevice.user_id.label("user_id"),
+                NotificationDevice.platform.label("platform"),
+                NotificationDevice.label.label("device_label"),
+                Notification.type.label("notification_type"),
+                Notification.target_type.label("target_type"),
+                Notification.target_id.label("target_id"),
+            )
+            .join(NotificationDevice, NotificationDevice.id == NotificationPushDelivery.device_id)
+            .join(Notification, Notification.id == NotificationPushDelivery.notification_id)
+            .where(*conditions)
+            .order_by(NotificationPushDelivery.id.desc())
+            .limit(bounded)
+        )
+    ).all()
+    items = []
+    for row in rows:
+        delivery = row[0]
+        items.append({
+            "id": delivery.id,
+            "notification_id": delivery.notification_id,
+            "user_id": row.user_id,
+            "platform": row.platform,
+            "device_label": row.device_label,
+            "provider": delivery.provider,
+            "status": delivery.status,
+            "attempts": delivery.attempts,
+            "provider_message_id": delivery.provider_message_id,
+            "last_error": delivery.last_error,
+            "notification_type": row.notification_type,
+            "target_type": row.target_type,
+            "target_id": row.target_id,
+            "last_attempt_at": delivery.last_attempt_at.isoformat() if delivery.last_attempt_at else None,
+            "provider_accepted_at": delivery.accepted_at.isoformat() if delivery.accepted_at else None,
+            "created_at": delivery.created_at.isoformat() if delivery.created_at else None,
+        })
+    return {
+        "items": items,
+        "next_cursor": items[-1]["id"] if len(items) == bounded else None,
+    }
 
 
 @router.post("/notifications/devices/register", tags=["connect"])
