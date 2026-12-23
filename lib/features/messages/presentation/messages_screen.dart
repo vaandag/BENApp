@@ -8,6 +8,7 @@ import '../../../widgets/ben_cosmic_backdrop.dart';
 import '../../../widgets/ben_brand_header.dart';
 import '../../../widgets/ben_surface.dart';
 import '../domain/connect_repository_contract.dart';
+import '../../media/domain/media_repository_contract.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../models/memory.dart';
 import '../../../services/auth_service.dart';
@@ -16,6 +17,7 @@ import '../../../widgets/ben_button.dart';
 class MessagesScreen extends StatefulWidget {
   final Memory? memoryToShare;
   final ConnectRepositoryContract repository;
+  final MediaRepositoryContract mediaRepository;
   final int? initialUserId;
   final FocusNode? searchFocusNode;
   final bool showSectionHeader;
@@ -24,6 +26,7 @@ class MessagesScreen extends StatefulWidget {
     super.key,
     this.memoryToShare,
     required this.repository,
+    required this.mediaRepository,
     this.initialUserId,
     this.searchFocusNode,
     this.showSectionHeader = true,
@@ -484,6 +487,7 @@ class _MessagesScreenState extends State<MessagesScreen>
                 itemCount: list.length,
                 itemBuilder: (_, i) => _ChatTile(
                   chat: list[i],
+                  mediaRepository: widget.mediaRepository,
                   onTap: () async {
                     _pauseInboxPolling();
                     await Navigator.push(
@@ -492,6 +496,7 @@ class _MessagesScreenState extends State<MessagesScreen>
                         builder: (_) => _ChatScreen(
                           chat: list[i],
                           repository: _repository,
+                          mediaRepository: widget.mediaRepository,
                           sharedText: widget.memoryToShare == null
                               ? null
                               : _shareText(widget.memoryToShare!),
@@ -636,10 +641,12 @@ class _RoundAction extends StatelessWidget {
 
 class _ChatTile extends StatelessWidget {
   final _Chat chat;
+  final MediaRepositoryContract mediaRepository;
   final VoidCallback onTap;
 
   const _ChatTile({
     required this.chat,
+    required this.mediaRepository,
     required this.onTap,
   });
 
@@ -657,7 +664,7 @@ class _ChatTile extends StatelessWidget {
         horizontal: 8,
         vertical: 7,
       ),
-      leading: _Avatar(chat: chat),
+      leading: _Avatar(chat: chat, mediaRepository: mediaRepository),
       title: Text(
         chat.name,
         style: const TextStyle(
@@ -727,10 +734,12 @@ class _ChatTile extends StatelessWidget {
 
 class _Avatar extends StatelessWidget {
   final _Chat chat;
+  final MediaRepositoryContract mediaRepository;
   final double size;
 
   const _Avatar({
     required this.chat,
+    required this.mediaRepository,
     this.size = 52,
   });
 
@@ -751,13 +760,24 @@ class _Avatar extends StatelessWidget {
           ],
         ),
       ),
-      child: chat.avatarUrl.startsWith('http')
-          ? Image.network(
-              chat.avatarUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _i(),
-            )
-          : _i(),
+      child: _avatarImage(),
+    );
+  }
+
+  Widget _avatarImage() {
+    if (!chat.avatarUrl.startsWith('http')) return _i();
+    try {
+      final request = mediaRepository.resolveProtectedMedia(chat.avatarUrl);
+      return Image.network(
+        request.uri.toString(),
+        headers: request.headers,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _i(),
+      );
+    } catch (_) {
+      return _i();
+    }
+  }
     );
   }
 
@@ -795,11 +815,13 @@ class _Message {
 class _ChatScreen extends StatefulWidget {
   final _Chat chat;
   final ConnectRepositoryContract repository;
+  final MediaRepositoryContract mediaRepository;
   final String? sharedText;
 
   const _ChatScreen({
     required this.chat,
     required this.repository,
+    required this.mediaRepository,
     this.sharedText,
   });
 
@@ -1307,7 +1329,7 @@ class _ChatScreenState extends State<_ChatScreen>
         elevation: 0,
         title: Row(
           children: [
-            _Avatar(chat: widget.chat, size: 38),
+            _Avatar(chat: widget.chat, mediaRepository: widget.mediaRepository, size: 38),
             const SizedBox(width: 10),
             Text(widget.chat.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           ],
