@@ -21,7 +21,6 @@ import '../widgets/ben_header_action.dart';
 import '../widgets/ben_social_icons.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'user_search_screen.dart';
-import 'live_viewer_screen.dart';
 import 'memory_fullscreen_viewer.dart';
 import 'create_memory_screen.dart';
 import 'edit_memory_screen.dart';
@@ -31,7 +30,6 @@ import 'ben_3d_map_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'notification_detail_screen.dart';
-import 'live_screen.dart';
 import 'global_search_screen.dart';
 import 'collections_screen.dart';
 
@@ -332,15 +330,10 @@ class _MainScreenState
         return;
 
       case NotificationDestinationKind.live:
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => LiveViewerScreen(
-              liveId: destination.id!,
-              connect: widget.dependencies.connect,
-              economy: widget.dependencies.economy,
-              trustRepository: widget.dependencies.trust,
-            ),
-          ),
+        await _openNotificationDetails(
+          notification,
+          unavailableMessage:
+              'Canlı yayın özelliği BEN V1 kapsamında sunulmuyor. Bildirim kaydın korundu.',
         );
         return;
 
@@ -752,14 +745,6 @@ class _MainScreenState
       )));
       return;
     }
-    if (action == MemoryAction.live) {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(
-          connect: widget.dependencies.connect,
-          economy: widget.dependencies.economy,
-          trustRepository: widget.dependencies.trust,
-        )));
-      return;
-    }
     final type = switch (action) {
       MemoryAction.text => MemoryActionType.text,
       MemoryAction.photo => MemoryActionType.photo,
@@ -767,7 +752,6 @@ class _MainScreenState
       MemoryAction.music => MemoryActionType.music,
       MemoryAction.location => MemoryActionType.location,
       MemoryAction.journal => MemoryActionType.text,
-      MemoryAction.live => MemoryActionType.text,
     };
     final memory = await Navigator.push<Memory>(context, MaterialPageRoute(builder: (_) => CreateMemoryScreen(
         initialType: type,
@@ -960,7 +944,6 @@ class _MainScreenState
       onRefresh: _refreshMemories,
       onLoadMore: _loadMoreFeed,
       onCreate: _openMemoryMenu,
-      onOpenLive: _openLiveScreen,
       onOpenMap: (memory) {
         setState(() {
           _mapFocusMemory = memory;
@@ -1121,73 +1104,6 @@ class _MainScreenState
     }
   }
 
-  void _openLiveScreen() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => LiveScreen(
-          connect: widget.dependencies.connect,
-          economy: widget.dependencies.economy,
-          trustRepository: widget.dependencies.trust,
-        ),
-      ),
-    );
-  }
-
-  Widget _liveFeedAction() {
-    return Tooltip(
-      message: 'Canlı yayınlar',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _openLiveScreen,
-          borderRadius: BorderRadius.circular(13),
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  BenTokens.cyan.withValues(alpha: .16),
-                  BenTokens.navy.withValues(alpha: .76),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: BenTokens.cyan.withValues(alpha: .24),
-              ),
-            ),
-            child: Center(
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Icon(
-                    Icons.live_tv_rounded,
-                    size: 21,
-                    color: BenTokens.cyanBright,
-                  ),
-                  Positioned(
-                    right: -3,
-                    top: -3,
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: BenTokens.danger,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _homeFeedTabButton(String label, int index) {
     final selected = _homeFeedTab == index;
     return Semantics(
@@ -1343,8 +1259,6 @@ class _MainScreenState
               ),
             ),
             const SizedBox(width: 5),
-            _liveFeedAction(),
-            const SizedBox(width: 4),
             _topAction(
               BenHeaderActionType.search,
               () => _showGlobalSearch(context),
@@ -1455,8 +1369,6 @@ class _MainScreenState
               ),
             ] else
               const Spacer(),
-            _liveFeedAction(),
-            const SizedBox(width: 4),
             _topAction(
               BenHeaderActionType.search,
               _selectedIndex == 1
