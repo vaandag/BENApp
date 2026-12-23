@@ -1,41 +1,37 @@
 # BENApp Python API
 
-This is the new Python backend being built to replace the current PHP API. It is
-currently a parallel migration service, not yet a production replacement. The
-existing Flutter client still uses the legacy /api contract and the PHP server
-remains authoritative until every required route and data migration gate is passed.
+This FastAPI service is the target backend for replacing the existing PHP API.
+It currently runs in parallel with PHP and is not yet a production replacement.
+The Flutter client and production server remain on the legacy API until every
+route and data migration gate passes.
 
 ## Compatibility contract
 
-- Public API root: /api (same root expected by the current Flutter client).
-- Health: GET /api/health, GET /api/health/live, GET /api/health/ready.
-- Existing clients continue to expect the current PHP response envelope:
-  ok, message, code, token, user, and route-specific fields.
-- Bearer sessions use opaque random tokens; only SHA-256 digests are stored.
-- Current PHP bcrypt password hashes are verified during migration; new hashes
-  are Argon2id. A successful login transparently upgrades an old bcrypt hash.
-- The existing PHP production URL must not be switched to this service until
-  the endpoint and database parity checklist is complete.
+- Public API root: /api (the same root used by the current Flutter client).
+- Health routes: GET /api/health, /api/health/live and /api/health/ready.
+- Existing clients expect the PHP response envelope: ok, message, code, token,
+  user and each route-specific payload.
+- Sessions use random opaque bearer tokens; only SHA-256 digests are persisted.
+- Existing PHP bcrypt password hashes are verified; new hashes are Argon2id.
+  A successful login upgrades a legacy bcrypt hash.
+- Production Flutter URL must not be changed until route and data parity is proven.
 
-## Implemented in this foundation
+## Implemented
 
-- FastAPI app with request IDs, CORS, a consistent error envelope and lifespan cleanup.
-- Async SQLAlchemy session factory.
-- PostgreSQL + PostGIS migration environment (Alembic).
-- Initial identity tables: users, sessions and authentication rate limits.
-- Compatible registration, login, current-user, logout and password-change routes.
-- Automated identity and health smoke tests.
+- FastAPI with request IDs, CORS, compatible error responses and lifespan cleanup.
+- Async SQLAlchemy and Alembic.
+- Initial PostgreSQL/PostGIS identity schema.
+- Registration, login, current-user, logout and authenticated password change.
+- Bcrypt verification for existing PHP users, Argon2id for new password hashes.
+- Identity and health integration tests.
 
 ## Requirements
 
-- Python 3.12+.
-- PostgreSQL 16+ with permission to install/enable PostGIS.
-- Redis is an optional next-stage dependency; do not silently fall back to a local
-  in-memory cache for production rate limits or realtime fanout.
+Python 3.12+, PostgreSQL with PostGIS, and a deployment secret manager.
+Redis is a target dependency for distributed limits, cache and realtime fanout,
+but the production Redis service is not provisioned by this repository commit.
 
 ## Windows / WSL setup
-
-From the repository root:
 
     cd backend-python
     python3.12 -m venv .venv
@@ -44,32 +40,29 @@ From the repository root:
     python -m pip install -e ".[dev]"
     python -m pytest
 
-Configure a local PostgreSQL database and copy .env.example to .env.
-For local startup:
+For a configured local PostgreSQL database, copy .env.example to .env and run:
 
     alembic upgrade head
     uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 
-The app uses the same API path pattern as Flutter, for example
-http://127.0.0.1:8001/api/auth/login. It is deliberately not configured as
-the production BEN API endpoint.
+The client-compatible login route is http://127.0.0.1:8001/api/auth/login.
+This local service is not connected to production and does not migrate the live DB.
 
-## Database migration safety
+## Data safety
 
-The old PHP backend uses SQLite/PDO and ordered legacy migrations. This Python
-service uses PostgreSQL/PostGIS. Do not point both implementations at one database.
-The production conversion needs a separately rehearsed export/import that preserves
-numeric IDs, password hashes, session digests/expiry, all foreign keys, privacy,
-notifications, media references and financial ledgers. The final switch requires
-a verified backup, row-count/checksum reconciliation, restored-media checks and
-a tested rollback.
+The PHP API uses SQLite/PDO and ordered migrations; this service uses PostgreSQL/
+PostGIS. Never point both implementations at the same database. The production
+conversion needs an export/import rehearsal that preserves IDs, foreign keys,
+password hashes, session digests/expiry, privacy, notification targets, media
+references and financial ledgers. Require backups, checksums, test restore and a
+rollback plan before cutover.
 
-## Development quality gates
+## Quality
 
     ruff check app tests
     ruff format --check app tests
     python -m pytest
     alembic check
 
-See MIGRATION_STATUS.md and API_COMPATIBILITY.md. A route is only marked migrated
-when its implementation and parity tests exist; placeholders do not count.
+API parity is tracked in API_COMPATIBILITY.md. Placeholders do not count as
+migrated routes.

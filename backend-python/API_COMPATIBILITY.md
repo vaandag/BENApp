@@ -1,8 +1,7 @@
 # BENApp API compatibility inventory
 
-This checklist tracks the current Flutter API adapters and PHP route dispatchers.
-The Flutter client uses an API root ending in /api; endpoint names and response
-contracts must be preserved during cutover.
+The Flutter client uses an API root ending in /api. Python must preserve route
+names, HTTP methods, payloads, response envelopes, authorization and error behavior.
 
 ## Identity
 - [x] POST auth/register
@@ -62,6 +61,6 @@ contracts must be preserved during cutover.
 
 ## Acceptance rule
 
-Every unchecked item blocks the production API switch. Each checked route must
-have request/response fixtures, authorization/privacy tests, migration coverage,
-and an integration test using the exact route called by Flutter.
+Every unchecked item blocks the production API switch. Each checked route must have
+request/response fixtures, authorization/privacy tests, migration coverage, and an
+integration test using the exact route called by Flutter.
