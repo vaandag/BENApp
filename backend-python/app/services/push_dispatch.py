@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, exists, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.connect import Notification, NotificationDevice, NotificationPushDelivery
@@ -61,20 +63,40 @@ async def _enqueue_recent_notifications(db: AsyncSession, *, limit: int) -> int:
             .limit(limit)
         )
     ).all()
-    for notification_id, device_id, provider in rows:
-        db.add(
-            NotificationPushDelivery(
-                notification_id=notification_id,
-                device_id=device_id,
-                provider=provider,
-                status="pending",
-                attempts=0,
-                next_attempt_at=datetime.now(UTC),
-            )
+    if not rows:
+        return 0
+
+    values = [
+        {
+            "notification_id": notification_id,
+            "device_id": device_id,
+            "provider": provider,
+            "status": "pending",
+            "attempts": 0,
+            "next_attempt_at": datetime.now(UTC),
+        }
+        for notification_id, device_id, provider in rows
+    ]
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        statement = pg_insert(NotificationPushDelivery).values(values)
+        statement = statement.on_conflict_do_nothing(
+            index_elements=["notification_id", "device_id"],
         )
-    if rows:
-        await db.flush()
-    return len(rows)
+        result = await db.execute(statement)
+        return max(0, int(result.rowcount or 0))
+    if dialect == "sqlite":
+        statement = sqlite_insert(NotificationPushDelivery).values(values)
+        statement = statement.on_conflict_do_nothing(
+            index_elements=["notification_id", "device_id"],
+        )
+        result = await db.execute(statement)
+        return max(0, int(result.rowcount or 0))
+
+    for value in values:
+        db.add(NotificationPushDelivery(**value))
+    await db.flush()
+    return len(values)
 
 
 async def dispatch_pending_push_notifications(
