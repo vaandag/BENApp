@@ -15,6 +15,7 @@ from app.models.economy import CoinLedger, CoinPurchase, CreatorEarningsLedger, 
 from app.models.progression import UserBadge, XpLedger
 from app.models.memory import Memory, MemoryLike, MemorySave
 from app.models.social import Comment, CommentLike, ContentReport, Follow, UserBlock, UserPrivacySettings
+from app.models.world import FeaturedPlace, MapAdCampaign, WorldEvent, WorldEventAttendee, WorldEventChatMessage, WorldEventReport
 
 __all__ = [
     "Base",
@@ -30,6 +31,12 @@ __all__ = [
     "CommentLike",
     "ContentReport",
     "Follow",
+    "FeaturedPlace",
+    "MapAdCampaign",
+    "WorldEvent",
+    "WorldEventAttendee",
+    "WorldEventChatMessage",
+    "WorldEventReport",
     "LiveChatMessage",
     "LivePeer",
     "LiveRoom",
