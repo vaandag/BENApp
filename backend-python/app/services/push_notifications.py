@@ -158,6 +158,24 @@ async def _fcm_access_token() -> tuple[str, str]:
     return access_token, project_id
 
 
+def _fcm_error_has_unregistered_token(payload: Any) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    error = payload.get("error")
+    if not isinstance(error, dict):
+        return False
+    if str(error.get("status", "")).upper() == "UNREGISTERED":
+        return True
+    details = error.get("details")
+    if not isinstance(details, list):
+        return False
+    return any(
+        isinstance(detail, dict)
+        and str(detail.get("errorCode", "")).upper() == "UNREGISTERED"
+        for detail in details
+    )
+
+
 async def _send_fcm(token: str, notification: Notification, data: dict[str, str]) -> str:
     access_token, project_id = await _fcm_access_token()
     body = (notification.text or "").strip()[:3500] or "Yeni bir bildirimin var."
@@ -185,18 +203,26 @@ async def _send_fcm(token: str, notification: Notification, data: dict[str, str]
                 json=payload,
             )
         if response.status_code >= 400:
-            body_text = response.text[:1000]
-            invalid = response.status_code == 404 or "UNREGISTERED" in body_text
+            try:
+                error_payload = response.json()
+            except ValueError:
+                error_payload = {}
+            invalid = _fcm_error_has_unregistered_token(error_payload)
             raise PushDeliveryError(
                 f"fcm_http_{response.status_code}",
                 invalid_token=invalid,
                 retryable=response.status_code >= 500 or response.status_code == 429,
             )
-        result = response.json()
+        try:
+            result = response.json()
+        except ValueError:
+            raise PushDeliveryError("fcm_response_invalid") from None
     except httpx.HTTPError:
         raise PushDeliveryError("fcm_transport_error") from None
     name = result.get("name") if isinstance(result, dict) else None
-    return str(name or "")
+    if not isinstance(name, str) or not name.strip():
+        raise PushDeliveryError("fcm_message_id_missing")
+    return name.strip()
 
 
 async def _send_apns(token: str, notification: Notification, data: dict[str, str]) -> str:
