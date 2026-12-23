@@ -74,7 +74,7 @@ def test_special_mappings_and_non_replay_rules_are_documented() -> None:
         "avatars",
         "Do not re-send notifications",
         "Do not copy this table into Alembic",
-        "Do not fabricate historical XP",
+        "do not fabricate historical XP events",
     )
     missing = [item for item in required_contracts if item not in import_map]
     assert not missing, f"Import map is missing special-case rules: {missing}"
