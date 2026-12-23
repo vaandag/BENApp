@@ -50,9 +50,6 @@ class WorldEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
-    title = synonym("business_name")
-    target_url = synonym("website_url")
-
     # Internal aliases keep older service code readable while the public API
     # and database use the V369 column names.
     venue = synonym("location_name")
@@ -157,3 +154,6 @@ class MapAdCampaign(Base):
     created_by: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    title = synonym("business_name")
+    target_url = synonym("website_url")
