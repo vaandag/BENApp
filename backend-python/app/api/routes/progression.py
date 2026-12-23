@@ -9,6 +9,7 @@ from app.database import get_db
 from app.models.connect import LiveChatMessage, LiveRoom
 from app.models.memory import Memory, MemoryLike
 from app.models.social import Comment, Follow
+from app.models.regions import RegionalMessage
 
 router = APIRouter()
 
@@ -47,6 +48,7 @@ async def progression_rank(
     following_count = await count(Follow, Follow.follower_id == user.id)
     live_count = await count(LiveRoom, LiveRoom.user_id == user.id)
     live_chat_count = await count(LiveChatMessage, LiveChatMessage.user_id == user.id)
+    regional_message_count = await count(RegionalMessage, RegionalMessage.user_id == user.id)
 
     # Keep the legacy SQLite progression definition: year buckets use stored
     # creation timestamps, and place buckets round latitude/longitude to 2 dp.
@@ -76,8 +78,7 @@ async def progression_rank(
         "comments": comment_count,
         "likes": like_count,
         "following": following_count,
-        # Regional rooms are being ported in the next World/Connect pass.
-        "regional_messages": 0,
+        "regional_messages": regional_message_count,
         "lives": live_count,
         "live_chat_messages": live_chat_count,
     }
@@ -87,7 +88,7 @@ async def progression_rank(
         "comments": comment_count * 15,
         "likes": like_count * 5,
         "following": following_count * 10,
-        "regional_messages": 0,
+        "regional_messages": regional_message_count * 8,
         "lives": live_count * 50,
         "live_chat_messages": live_chat_count * 3,
     }
