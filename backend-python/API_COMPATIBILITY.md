@@ -1,66 +1,81 @@
 # BENApp API compatibility inventory
 
-The Flutter client uses an API root ending in /api. Python must preserve route
-names, HTTP methods, payloads, response envelopes, authorization and error behavior.
+Updated: 2026-12-23
 
-## Identity
+The Flutter client uses an API root ending in `/api`. A checked route means the
+Python route exists and has an integration test for its current contract. It does
+not by itself prove every historical Flutter version or production-scale behavior.
+
+## Identity and account
 - [x] POST auth/register
 - [x] POST auth/login
 - [x] GET auth/me
 - [x] POST auth/logout
 - [x] POST account/password
-- [ ] POST auth/password/recovery/request
-- [ ] POST auth/password/recovery/complete
-- [ ] POST account/delete
-- [ ] POST account/deletion/request
-- [ ] POST account/deletion/confirm
+- [x] POST auth/password/recovery/request (Resend required; fails closed when absent)
+- [x] POST auth/password/recovery/complete (hashed one-time code, expiry, attempt cap, session revocation)
+- [x] POST account/delete (password-confirmed data erasure)
+- [x] POST account/deletion/request
+- [x] POST account/deletion/confirm
 
 ## Memories and map
-- [ ] GET memories
-- [ ] GET memories/map
-- [ ] GET memories/map-density
-- [ ] GET memories/{id}
-- [ ] POST memories
-- [ ] POST memories/{id}/edit
-- [ ] DELETE memories/{id}
-- [ ] POST memories/{id}/like
-- [ ] POST memories/{id}/save
-- [ ] memory collection CRUD and ordering
+- [x] GET memories
+- [x] GET memories/map
+- [x] GET memories/map-density
+- [x] GET memories/{id}
+- [x] POST memories
+- [x] POST memories/{id}/edit
+- [x] DELETE memories/{id}
+- [x] POST memories/{id}/like
+- [x] POST memories/{id}/save
+- [x] Memory collection CRUD, legacy import, membership and paging
 
-## Media and trust
-- [ ] POST uploads/avatar
-- [ ] POST uploads/media
-- [ ] GET media/{filename} with private authorization and byte-range behavior
-- [ ] user block/unblock and blocks list
-- [ ] privacy/settings
-- [ ] reports and moderation queue
-- [ ] media moderation upload quarantine, review and approve/reject
+## Media and Trust
+- [x] POST uploads/avatar
+- [x] POST uploads/media
+- [x] GET media/{filename} with private authorization and byte-range support
+- [x] User block/unblock and blocks list
+- [x] privacy/settings
+- [x] Basic report creation and media review queue
+- [x] Quarantine, signature checks, size cap, private storage and manual approve/reject
+- [ ] Automated image/video moderation, appeals/history and full operator parity
 
-## Social
-- [ ] user search/profile/profile edit
-- [ ] followers/following/follow actions
-- [ ] comments, replies, editing, deletion and reactions
-- [ ] clans, members, messages, events, missions and contributions
-- [ ] bilateral block filtering on every discovery surface
+## Social and community
+- [x] User search/profile/profile edit
+- [x] Followers/following/follow actions
+- [x] Comments, replies, editing, deletion and reactions
+- [x] Clans, membership requests, roles, messages, events, missions and contributions
+- [x] Bilateral block checks on implemented memory, messaging, regional, live and clan-map discovery surfaces
+- [ ] Full legacy response-fixture parity across every profile and social screen
 
-## Connect
-- [ ] conversation and message list/send/read/edit/delete
-- [ ] notification list/feed/unread/read/delete/device registration
-- [ ] live session create/list/join/peers/heartbeat/leave/stop
-- [ ] WebRTC signaling, acknowledgements and ICE/TURN credential delivery
-- [ ] live chat and regional messages
-- [ ] admin announcement history and delivery
+## Connect and real time
+- [x] Conversation and message list/send/read/edit/delete
+- [x] Notification list/feed/unread/read/delete/device registration
+- [x] Live session create/list/join/peers/heartbeat/leave/stop
+- [x] HTTP WebRTC signaling queue, acknowledgements and ICE/TURN configuration endpoint
+- [x] Live chat and regional messages
+- [x] Admin user search and announcement history/broadcast/targeted delivery to in-app notifications
+- [ ] Production WebSocket/pub-sub fanout
+- [ ] APNs/FCM remote push delivery and delivery receipts
+- [ ] Provisioned TURN infrastructure and cross-network two-device acceptance
 
-## Economy, progression and World
-- [ ] XP, levels, progress and badges
-- [ ] coin wallet, gifts, purchases, transaction ledger and creator earnings
-- [ ] map ads and admin lifecycle
-- [ ] featured places
-- [ ] place search and region resolution/cache
-- [ ] public World events, moderation, RSVP, chat, reminders and reports
+## Economy, progression and BEN WORLD
+- [x] Coin wallet, transfers, live gifts, idempotency and creator earnings ledger
+- [x] Purchase verification endpoint fails closed until Apple/Google receipt verification is configured
+- [x] XP/rank/level/badge summary
+- [x] Map ads and admin draft/activation lifecycle
+- [x] Featured places and admin lifecycle
+- [x] Place search, region resolution/cache and regional rooms
+- [x] World events, moderation, RSVP/capacity, chat, edit/cancel and reports
+- [x] Clan map events with private-clan membership filtering
+- [ ] Apple App Store / Google Play signed purchase verification, refunds, revocation and reconciliation
+- [ ] Scheduled delivery of event reminders
+- [ ] Ad impressions/clicks/billing, business self-service onboarding and analytics
+- [ ] PostgreSQL/PostGIS load/performance acceptance at realistic scale
 
 ## Acceptance rule
 
-Every unchecked item blocks the production API switch. Each checked route must have
-request/response fixtures, authorization/privacy tests, migration coverage, and an
-integration test using the exact route called by Flutter.
+Every unchecked item blocks the production API switch. Every checked item still
+requires production PostgreSQL migration rehearsal, Flutter fixture comparison,
+authorization/privacy testing, staging verification and rollback evidence before
+PHP retirement. No production API cutover is approved by this checklist alone.
