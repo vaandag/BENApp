@@ -213,6 +213,8 @@ def test_guarded_import_commits_fk_safe_rows_and_verified_media_to_staging(
     avatar_root = tmp_path / "source-avatars"
     media_root.mkdir()
     avatar_root.mkdir()
+    media_bytes = b"\\xff\\xd8\\xff" + b"synthetic jpeg bytes for PostgreSQL rollback rehearsal"
+    (media_root / MEDIA_FILENAME).write_bytes(media_bytes)
 
     php_connection = _source_snapshot(database)
     try:
@@ -257,7 +259,7 @@ def test_guarded_import_commits_fk_safe_rows_and_verified_media_to_staging(
         )
         assert structural["structural_preflight_passed"] is True
         assert column_audit["structural_column_audit_passed"] is True
-        assert media_report["preflight_passed"] is True
+        assert media_report["preflight_passed"] is True, media_report["errors"]
         assert value_report["preflight_passed"] is True
 
         evidence = {
