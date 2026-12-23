@@ -27,7 +27,7 @@ Updated: 2026-12-23
 | Social and Trust | Profiles/search, follow graph, comments/replies/reactions, blocks, privacy settings and basic reports |
 | Clans | Clan lifecycle, membership/roles/requests, chat, events, RSVP, missions and geofence contributions |
 | Messaging | Direct conversations, messages, read state, edit and delete |
-| Notifications | In-app feeds, unread/read/delete, device registration and admin announcement history/broadcast/targeted delivery |
+| Notifications | In-app feeds, unread/read/delete, encrypted APNs/FCM device tokens, retrying provider dispatch, provider-acceptance history and admin announcement delivery |
 | Live | Room/peer lifecycle, HTTP WebRTC signaling queue, acknowledgements, ICE configuration and live chat |
 | Media | Private upload/quarantine, signature and size checks, idempotent uploads, byte ranges and manual review |
 | Media prescreen | Optional OpenAI image and FFmpeg sampled-video prescreen; results are advisory and do not auto-approve |
@@ -66,8 +66,10 @@ PostgreSQL/PostGIS integration workflow or production database acceptance.
   appeals/history parity.
 
 ### Notifications and realtime
-- Implement and configure APNs/FCM remote push delivery, token lifecycle and
-  delivery receipts. Current notification insertion is in-app only.
+- Production APNs/FCM project credentials, Flutter token acquisition/registration,
+  real iOS/Android installation acceptance and provider bounce/operational monitoring.
+  Dispatch, encrypted token storage, retries and provider-acceptance records are in
+  code; provider acceptance does not prove on-device display.
 - Add production WebSocket/pub-sub fanout; live signaling and chat still use HTTP
   polling.
 - Provision TURN and pass two-device iOS/Android tests across separate networks.
