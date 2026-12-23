@@ -132,6 +132,15 @@ async def import_legacy_collections(
                 await db.flush()
                 created += 1
 
+            # autoflush is disabled for API sessions: db.get() cannot see
+            # pending links added earlier in this same legacy import. Load the
+            # persisted membership IDs once, then keep the in-memory set in sync
+            # so duplicate numeric/client IDs never schedule the same PK twice.
+            existing_memory_ids = set(await db.scalars(
+                select(MemoryCollectionItem.memory_id).where(
+                    MemoryCollectionItem.collection_id == row.id
+                )
+            ))
             references = item.get("memory_ids", [])
             if not isinstance(references, list) or len(references) > 500:
                 raise _error(422, "Koleksiyon anı listesi geçersiz.", "INVALID_COLLECTION")
@@ -152,10 +161,11 @@ async def import_legacy_collections(
                 )
                 if memory is None:
                     continue
-                link = await db.get(MemoryCollectionItem, {"collection_id": row.id, "memory_id": memory.id})
-                if link is None:
-                    db.add(MemoryCollectionItem(collection_id=row.id, memory_id=memory.id))
-                    memberships_added += 1
+                if memory.id in existing_memory_ids:
+                    continue
+                db.add(MemoryCollectionItem(collection_id=row.id, memory_id=memory.id))
+                existing_memory_ids.add(memory.id)
+                memberships_added += 1
         await db.commit()
     except Exception:
         await db.rollback()
