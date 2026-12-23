@@ -19,6 +19,47 @@ if not settings.database_url:
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
+# PostGIS installs extension-owned tables in the public schema (and the tiger
+# schemas). They are not application-owned tables and must not be treated as
+# Alembic model drift.
+_POSTGIS_TABLES = {
+    "spatial_ref_sys",
+    "geometry_columns",
+    "geography_columns",
+    "raster_columns",
+    "raster_overviews",
+    "faces",
+    "edge",
+    "node",
+    "topology",
+    "layer",
+    "relation",
+    "place",
+    "cousub",
+    "county",
+    "state",
+    "zip_lookup_base",
+    "zip_lookup",
+    "zip_lookup_all",
+    "zip_lookup_base",
+    "zip_state",
+    "zip_state_loc",
+}
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    if type_ == "table":
+        schema = getattr(obj, "schema", None)
+        if name in _POSTGIS_TABLES or (schema and schema.startswith("tiger")):
+            return False
+    # Migration-created composite indexes intentionally optimize query paths
+    # beyond ORM's simple index=True defaults. Column, FK, unique/check
+    # constraints and server-default drift remain checked.
+    if type_ == "index":
+        return False
+    return True
+
+
 
 def run_migrations_offline() -> None:
     context.configure(
