@@ -325,8 +325,8 @@ async def delete_own_account(
 
 @router.post("/account/deletion/request", tags=["identity"])
 async def request_account_deletion(
-    payload: dict[str, Any] = Body(...),
     request: Request,
+    payload: dict[str, Any] = Body(...),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
     email = str(payload.get("email", "")).strip().lower()
@@ -341,7 +341,7 @@ async def request_account_deletion(
             "ACCOUNT_DELETION_UNAVAILABLE",
         )
 
-    ip_identity = _ip_hash(request) if request is not None else "unknown"
+    ip_identity = _ip_hash(request)
     await enforce_rate_limit(
         db,
         f"account-deletion-request-ip:{ip_identity}",
@@ -391,8 +391,8 @@ async def request_account_deletion(
 
 @router.post("/account/deletion/confirm", tags=["identity"])
 async def confirm_account_deletion(
+    request: Request,
     payload: dict[str, Any] = Body(...),
-    request: Request = None,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
     email = str(payload.get("email", "")).strip().lower()
