@@ -135,8 +135,13 @@ def test_target_media_root_must_be_empty_staging_directory(tmp_path: Path) -> No
     assert resolved == target.resolve()
 
     target.mkdir()
-    (target / "unexpected.bin").write_bytes(b"existing")
-    with pytest.raises(ImportSafetyError, match="must be empty"):
+    (target / ".quarantine").mkdir()
+    assert _validate_target_media_root(
+        target, {"legacy_media": source_root}
+    ) == target.resolve()
+
+    (target / ".quarantine" / "unexpected.bin").write_bytes(b"existing")
+    with pytest.raises(ImportSafetyError, match="no existing files or symlinks"):
         _validate_target_media_root(target, {"legacy_media": source_root})
 
 
