@@ -20,7 +20,6 @@ from app.services.push_notifications import (
     PushDeliveryError,
     decrypt_push_token,
     send_push_notification,
-    push_token_digest,
     _fcm_error_has_unregistered_token,
 )
 from app.services import push_notifications
