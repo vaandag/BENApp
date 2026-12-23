@@ -214,7 +214,7 @@ def build_media_preflight(
         ).fetchall()
         media_map: dict[str, dict[str, Any]] = {}
         files: list[dict[str, Any]] = []
-        target_names: dict[str, str] = {}
+        target_names: dict[str, tuple[str, str]] = {}
         verified_source_locations: set[tuple[str, str]] = set()
 
         for row in media_rows:
