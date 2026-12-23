@@ -46,7 +46,7 @@ from app.models.world import (
     WorldEvent,
     WorldEventAttendee,
     WorldEventChatMessage,
-    WorldEventReport,
+    WorldEventReminder,
 )
 from app.services.passwords import hash_password, verify_password
 from app.services.rate_limits import enforce_rate_limit
@@ -262,9 +262,9 @@ async def _delete_account_data(db: AsyncSession, user: User) -> None:
     )))
     await db.execute(delete(RegionalMessage).where(RegionalMessage.user_id == user_id))
 
-    await db.execute(delete(WorldEventReport).where(or_(
-        WorldEventReport.reporter_id == user_id,
-        WorldEventReport.event_id.in_(event_ids),
+    await db.execute(delete(WorldEventReminder).where(or_(
+        WorldEventReminder.user_id == user_id,
+        WorldEventReminder.event_id.in_(event_ids),
     )))
     await db.execute(delete(WorldEventChatMessage).where(or_(
         WorldEventChatMessage.user_id == user_id,
