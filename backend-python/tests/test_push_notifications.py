@@ -22,6 +22,7 @@ from app.services.push_notifications import (
     send_push_notification,
     _fcm_error_has_unregistered_token,
 )
+from app.services import push_notifications
 
 
 @pytest.fixture
@@ -193,7 +194,7 @@ def test_push_dispatch_records_provider_receipt_and_never_stores_plaintext(
     notification_id = asyncio.run(create_notification())
     sent: list[tuple[str, int]] = []
 
-    async def fake_send(provider, push_token, notification):
+    async def fake_send(provider, push_token, notification, **_kwargs):
         sent.append((provider, notification.id))
         assert push_token == raw_push_token
         return "projects/ben-test/messages/123456"
@@ -298,7 +299,7 @@ def test_invalid_provider_token_disables_device_and_records_failure(
 
     notification_id = asyncio.run(create_notification())
 
-    async def invalid_send(_provider, _token, _notification):
+    async def invalid_send(_provider, _token, _notification, **_kwargs):
         raise PushDeliveryError("fcm_http_404", invalid_token=True, retryable=False)
 
     monkeypatch.setattr(push_dispatch, "send_push_notification", invalid_send)
@@ -397,7 +398,7 @@ def test_blocked_and_read_notifications_are_not_enqueued_for_push(push_client, m
     asyncio.run(create_notifications())
     sent: list[int] = []
 
-    async def fake_send(_provider, _token, notification):
+    async def fake_send(_provider, _token, notification, **_kwargs):
         sent.append(notification.id)
         return "unexpected-message-id"
 
@@ -683,7 +684,7 @@ def test_push_configuration_errors_defer_without_burning_attempts(push_client, m
 
     asyncio.run(create_notification())
 
-    async def configuration_rejected(_provider, _token, _notification):
+    async def configuration_rejected(_provider, _token, _notification, **_kwargs):
         raise PushConfigurationError("fcm_provider_credentials_rejected")
 
     monkeypatch.setattr(push_dispatch, "send_push_notification", configuration_rejected)
@@ -706,3 +707,189 @@ def test_push_configuration_errors_defer_without_burning_attempts(push_client, m
             assert delivery.last_error == "fcm_provider_credentials_rejected"
 
     asyncio.run(verify_deferred())
+
+
+def test_firebase_installation_id_is_encrypted_and_typed(push_client):
+    client, factory, _settings = push_client
+    user_id, token = _register(
+        client,
+        "push-fid-owner",
+        "push-fid-owner@example.com",
+    )
+    fid = "fid:opaque-installation-id-123456789"
+    response = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-push-fid-device-0001",
+            "platform": "ios",
+            "push_provider": "fcm",
+            "push_fid": fid,
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["push_enabled"] is True
+
+    async def inspect_device():
+        async with factory() as db:
+            device = await db.scalar(
+                select(NotificationDevice).where(
+                    NotificationDevice.device_id == "ben-push-fid-device-0001"
+                )
+            )
+            assert device is not None
+            assert device.user_id == user_id
+            assert device.push_provider == "fcm"
+            assert device.push_token_type == "fcm_fid"
+            assert device.push_token_hash == __import__(
+                "app.services.push_notifications", fromlist=["push_token_digest"]
+            ).push_token_digest(fid)
+            assert fid not in (device.push_token_encrypted or "")
+            assert decrypt_push_token(device.push_token_encrypted) == fid
+
+    asyncio.run(inspect_device())
+
+
+def test_fid_registration_rejects_ambiguous_or_wrong_provider_identifiers(push_client):
+    client, _factory, _settings = push_client
+    _, token = _register(
+        client,
+        "push-fid-validation",
+        "push-fid-validation@example.com",
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+    base = {"device_id": "ben-push-fid-invalid-0001", "platform": "ios"}
+
+    ambiguous = client.post(
+        "/api/notifications/devices/register",
+        headers=headers,
+        json={**base, "push_provider": "fcm", "push_fid": "fid-123", "push_token": "legacy-token"},
+    )
+    assert ambiguous.status_code == 422
+    assert ambiguous.json()["code"] == "AMBIGUOUS_PUSH_IDENTIFIER"
+
+    wrong_provider = client.post(
+        "/api/notifications/devices/register",
+        headers=headers,
+        json={**base, "push_provider": "apns", "push_fid": "fid-123"},
+    )
+    assert wrong_provider.status_code == 422
+    assert wrong_provider.json()["code"] == "INVALID_PUSH_PROVIDER"
+
+
+def test_fid_dispatch_uses_the_fcm_fid_target_type(push_client, monkeypatch):
+    client, factory, _settings = push_client
+    user_id, token = _register(
+        client,
+        "push-fid-dispatch",
+        "push-fid-dispatch@example.com",
+    )
+    fid = "fid:dispatch-installation-id"
+    registered = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-push-fid-dispatch-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_fid": fid,
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    async def create_notification():
+        async with factory() as db:
+            row = Notification(
+                user_id=user_id,
+                type="message",
+                text="FID delivery",
+                is_read=False,
+                created_at=datetime.now(UTC),
+            )
+            db.add(row)
+            await db.commit()
+            return row.id
+
+    notification_id = asyncio.run(create_notification())
+    sent: list[tuple[str, str, str]] = []
+
+    async def fake_send(provider, identifier, notification, *, token_type):
+        sent.append((provider, identifier, token_type))
+        return "projects/ben-test/messages/fid-123"
+
+    monkeypatch.setattr(push_dispatch, "send_push_notification", fake_send)
+
+    async def dispatch():
+        async with factory() as db:
+            return await push_dispatch.dispatch_pending_push_notifications(db, limit=10)
+
+    result = asyncio.run(dispatch())
+    assert result["accepted"] == 1
+    assert sent == [("fcm", fid, "fcm_fid")]
+
+    async def verify_delivery():
+        async with factory() as db:
+            delivery = await db.scalar(
+                select(NotificationPushDelivery).where(
+                    NotificationPushDelivery.notification_id == notification_id
+                )
+            )
+            assert delivery is not None
+            assert delivery.status == "accepted"
+            assert delivery.provider == "fcm"
+
+    asyncio.run(verify_delivery())
+
+
+def test_fcm_http_v1_uses_fid_field_for_installation_ids(push_client, monkeypatch):
+    _client, _factory, _settings = push_client
+    captured: dict[str, object] = {}
+
+    class FakeResponse:
+        status_code = 200
+        headers = {}
+
+        @staticmethod
+        def json():
+            return {"name": "projects/ben-test/messages/fid-target"}
+
+    class FakeAsyncClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def post(self, url, *, headers, json):
+            captured.update({"url": url, "headers": headers, "json": json})
+            return FakeResponse()
+
+    async def fake_access_token():
+        return "test-access-token", "ben-test"
+
+    monkeypatch.setattr(push_notifications, "_fcm_access_token", fake_access_token)
+    monkeypatch.setattr(push_notifications.httpx, "AsyncClient", FakeAsyncClient)
+    notification = Notification(
+        id=777,
+        user_id=7,
+        type="message",
+        text="FID test",
+        is_read=False,
+        target_type="message",
+        target_id=22,
+    )
+    result = asyncio.run(
+        send_push_notification(
+            "fcm",
+            "fid:target-opaque-id",
+            notification,
+            token_type="fcm_fid",
+        )
+    )
+    assert result == "projects/ben-test/messages/fid-target"
+    message = captured["json"]["message"]
+    assert message["fid"] == "fid:target-opaque-id"
+    assert "token" not in message
