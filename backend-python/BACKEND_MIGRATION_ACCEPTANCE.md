@@ -1,6 +1,6 @@
 # BENApp PHP → Python Migration — Acceptance Ledger
 
-Updated: 2026-12-23
+Updated: 2026-12-24
 
 This ledger is intentionally conservative. A source file, model or endpoint is not
 considered production-migrated until route/payload compatibility, authorization,
@@ -81,8 +81,11 @@ operational rollback procedure have all been proven.
 - A machine-readable import contract now enumerates all 46 PHP domain tables, the `schema_migrations` manifest-only rule, target-only Python tables and special session/media/ledger/notification handling.
 - A read-only structural preflight compares a source inventory against that contract and the Python ORM, validating complete table coverage, target presence, integrity, foreign keys, row counts and checksum metadata. It never opens or writes either database and never imports records.
 - A column-level schema audit now replays literal PHP `CREATE TABLE` / `ALTER TABLE` DDL in an in-memory SQLite schema and compares every source column with target ORM metadata, including field renames, type conversions and required target-only policies.
-- The column audit is schema-only evidence. Actual media-file byte-size/hash proof, transformed row-value validation, destination restore and rollback rehearsal remain open.
-- Column-by-column transformations, verified source media/avatar bytes and URL rewrites, an actual importer, destination restore checks and rollback rehearsal remain unimplemented acceptance gates.
+- The schema audit is complemented by a read-only value preflight, physical media signature/hash reconciliation, deterministic row transformers and a streaming transform dry-run. These checks reject ambiguous timestamps, malformed JSON, unsupported MIME/extension pairs, missing media evidence and unapproved media URLs without exporting private row values.
+- A guarded one-shot PostgreSQL importer is implemented. It requires all preflight reports, an explicitly acknowledged offline SQLite backup, an empty Alembic-current PostGIS staging database and a separate empty staging media path. It uses advisory/table locks, preserves FK ordering and comment reply links, verifies copied media, synchronizes sequences, and writes a one-time audit marker.
+- CI now executes both a rollback-only PostgreSQL rehearsal and a persistent import using synthetic SQLite generated from the PHP migrations. The persistent test covers users, sessions, memories, comment/reply relationships, media/avatar copies, rewritten URLs and the import audit record. This proves the implementation path against synthetic data, not the contents of the real BENApp database.
+- A real transactionally consistent SQLite backup and matching copied media roots have not been supplied. Real-data migration rehearsal, per-table source/target row and checksum parity, destination backup/restore, production-like load checks and an operational rollback drill remain mandatory cutover gates.
+- PostgreSQL sequence values are non-transactional. A failed database transaction can leave harmless sequence gaps; source IDs and committed table rows, not sequence continuity, define migrated data.
 - Inventory every table, column, index, foreign key, migration ID and row count before export.
 - Preserve numeric IDs, password hashes, sessions, privacy, notification targets, media names, financial records, clan memberships and location-linked content.
 - Rehearse the import against a restorable copy; compare row counts and deterministic checksums; verify media hashes, FK integrity and spatial indexes.
