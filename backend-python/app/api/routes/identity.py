@@ -1,16 +1,21 @@
 from datetime import UTC, datetime
 import hashlib
+import html
+import secrets
 import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+import httpx
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.database import get_db
 from app.models.identity import Session, User
+from app.models.recovery import PasswordRecoveryCode
 from app.services.passwords import (
     hash_password,
     needs_password_rehash,
@@ -37,6 +42,16 @@ class LoginBody(BaseModel):
 
 class ChangePasswordBody(BaseModel):
     current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+class PasswordRecoveryRequestBody(BaseModel):
+    email: str = Field(min_length=5, max_length=320)
+
+
+class PasswordRecoveryCompleteBody(BaseModel):
+    email: str = Field(min_length=5, max_length=320)
+    code: str = Field(min_length=8, max_length=8)
     new_password: str = Field(min_length=8, max_length=72)
 
 
@@ -235,3 +250,176 @@ async def change_password(
     revoked = result.rowcount or 0
     await db.commit()
     return {"ok": True, "password_changed": True, "other_sessions_revoked": revoked}
+
+
+
+async def _send_password_recovery_email(email: str, code: str, username: str) -> None:
+    settings = get_settings()
+    api_key = (settings.resend_api_key or "").strip()
+    sender = (settings.mail_from or "").strip()
+    if not api_key or not sender:
+        raise HTTPException(
+            503,
+            detail={"message": "BEN e-posta gönderim hizmeti sunucuda henüz yapılandırılmadı.", "code": "PASSWORD_RECOVERY_UNAVAILABLE"},
+        )
+
+    safe_name = html.escape(username, quote=True)
+    safe_code = html.escape(code, quote=True)
+    payload = {
+        "from": sender,
+        "to": [email],
+        "subject": "BEN hesabın için şifre yenileme kodu",
+        "text": (
+            f"Merhaba {username},\n\nBEN hesabının şifresini yenilemek için bu kodu kullan: {code}"
+            "\n\nKod 15 dakika geçerlidir. Bu isteği sen yapmadıysan e-postayı yok sayabilirsin."
+        ),
+        "html": (
+            '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">'
+            "<h2>BEN hesabı şifre yenileme</h2>"
+            f"<p>Merhaba {safe_name},</p>"
+            "<p>Şifreni yenilemek için aşağıdaki tek kullanımlık kodu BEN uygulamasına gir:</p>"
+            f'<p style="font-size:30px;font-weight:700;letter-spacing:8px">{safe_code}</p>'
+            "<p>Bu kod 15 dakika geçerlidir. Bu isteği sen yapmadıysan e-postayı yok sayabilirsin.</p>"
+            "</div>"
+        ),
+    }
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            response = await client.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "User-Agent": "BENApp-API/1.0",
+                },
+                json=payload,
+            )
+            response.raise_for_status()
+    except httpx.HTTPError:
+        raise HTTPException(
+            503,
+            detail={"message": "Şu anda doğrulama e-postası gönderilemedi. Daha sonra tekrar dene.", "code": "PASSWORD_RECOVERY_UNAVAILABLE"},
+        ) from None
+
+
+@router.post("/auth/password/recovery/request", tags=["identity"])
+async def request_password_recovery(
+    body: PasswordRecoveryRequestBody,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    email = body.email.strip().lower()
+    if not _EMAIL_RE.fullmatch(email):
+        raise HTTPException(422, detail={"message": "Geçerli bir e-posta adresi gir.", "code": "INVALID_EMAIL"})
+
+    settings = get_settings()
+    # Check configuration before account lookup so this endpoint never reveals
+    # registered addresses while the outbound mail provider is unavailable.
+    if not (settings.resend_api_key or "").strip() or not (settings.mail_from or "").strip():
+        raise HTTPException(
+            503,
+            detail={"message": "BEN e-posta gönderim hizmeti sunucuda henüz yapılandırılmadı.", "code": "PASSWORD_RECOVERY_UNAVAILABLE"},
+        )
+
+    await enforce_rate_limit(db, f"password-recovery-ip:{_ip_hash(request)}", limit=10, window_seconds=3600)
+    await enforce_rate_limit(
+        db,
+        f"password-recovery-email:{hashlib.sha256(email.encode()).hexdigest()}",
+        limit=3,
+        window_seconds=900,
+    )
+
+    user = await db.scalar(select(User).where(User.email == email).limit(1))
+    if user is None:
+        return {"accepted": True}
+
+    code = f"{secrets.randbelow(100_000_000):08d}"
+    code_hash = hash_password(code)
+    recovery = await db.get(PasswordRecoveryCode, user.id)
+    now = datetime.now(UTC)
+    if recovery is None:
+        recovery = PasswordRecoveryCode(
+            user_id=user.id,
+            code_hash=code_hash,
+            attempts=0,
+            expires_at=now.replace(microsecond=0) + __import__("datetime").timedelta(minutes=15),
+        )
+        db.add(recovery)
+    else:
+        recovery.code_hash = code_hash
+        recovery.attempts = 0
+        recovery.expires_at = now + __import__("datetime").timedelta(minutes=15)
+        recovery.created_at = now
+    await db.commit()
+
+    try:
+        await _send_password_recovery_email(email, code, user.username)
+    except HTTPException:
+        await db.execute(
+            delete(PasswordRecoveryCode).where(
+                PasswordRecoveryCode.user_id == user.id,
+                PasswordRecoveryCode.code_hash == code_hash,
+            )
+        )
+        await db.commit()
+        raise
+    return {"accepted": True}
+
+
+@router.post("/auth/password/recovery/complete", tags=["identity"])
+async def complete_password_recovery(
+    body: PasswordRecoveryCompleteBody,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    email = body.email.strip().lower()
+    code = body.code.strip()
+    if not _EMAIL_RE.fullmatch(email) or not re.fullmatch(r"\d{8}", code):
+        raise HTTPException(422, detail={"message": "Kod hatalı veya süresi dolmuş.", "code": "INVALID_PASSWORD_RECOVERY"})
+    if not password_meets_policy(body.new_password):
+        raise HTTPException(422, detail={"message": "Yeni şifre en az 8 karakter olmalı ve 72 baytı geçmemeli.", "code": "INVALID_PASSWORD"})
+
+    await enforce_rate_limit(db, f"password-recovery-complete-ip:{_ip_hash(request)}", limit=12, window_seconds=900)
+    await enforce_rate_limit(
+        db,
+        f"password-recovery-complete-email:{hashlib.sha256(email.encode()).hexdigest()}",
+        limit=8,
+        window_seconds=900,
+    )
+    user = await db.scalar(select(User).where(User.email == email).limit(1))
+    if user is None:
+        raise HTTPException(422, detail={"message": "Kod hatalı veya süresi dolmuş.", "code": "INVALID_PASSWORD_RECOVERY"})
+
+    recovery = await db.scalar(
+        select(PasswordRecoveryCode)
+        .where(PasswordRecoveryCode.user_id == user.id)
+        .with_for_update()
+        .limit(1)
+    )
+    expiry = recovery.expires_at if recovery is not None else None
+    if expiry is not None and expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=UTC)
+    if recovery is None or recovery.attempts >= 5 or expiry is None or expiry <= datetime.now(UTC):
+        raise HTTPException(422, detail={"message": "Kod hatalı veya süresi dolmuş.", "code": "INVALID_PASSWORD_RECOVERY"})
+
+    if not verify_password(code, recovery.code_hash):
+        recovery.attempts += 1
+        await db.commit()
+        raise HTTPException(422, detail={"message": "Kod hatalı veya süresi dolmuş.", "code": "INVALID_PASSWORD_RECOVERY"})
+
+    if verify_password(body.new_password, user.password_hash):
+        raise HTTPException(422, detail={"message": "Yeni şifren mevcut şifrenle aynı olamaz.", "code": "PASSWORD_UNCHANGED"})
+
+    current_hash = user.password_hash
+    result = await db.execute(
+        update(User)
+        .where(User.id == user.id, User.password_hash == current_hash)
+        .values(password_hash=hash_password(body.new_password))
+    )
+    if result.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(409, detail={"message": "Şifre aynı anda başka bir işlemde değiştirilmiş.", "code": "PASSWORD_CHANGED_CONCURRENTLY"})
+
+    await db.execute(delete(Session).where(Session.user_id == user.id))
+    await db.delete(recovery)
+    await db.commit()
+    return {"password_reset": True}
