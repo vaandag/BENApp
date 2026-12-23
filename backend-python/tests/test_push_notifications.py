@@ -803,3 +803,25 @@ def test_fcm_http_v1_uses_registration_token_target(push_client, monkeypatch):
     message = captured["json"]["message"]
     assert message["token"] == "fcm:registration-token"
     assert "fid" not in message
+
+
+
+def test_firebase_installation_id_is_rejected_as_push_target(push_client):
+    client, _factory, _settings = push_client
+    _, token = _register(
+        client,
+        "push-fid-rejected",
+        "push-fid-rejected@example.com",
+    )
+    response = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-fid-rejected-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_fid": "opaque-firebase-installation-id",
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "FCM_REGISTRATION_TOKEN_REQUIRED"
