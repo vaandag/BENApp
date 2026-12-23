@@ -93,6 +93,14 @@ def test_column_audit_requires_explicit_policies_for_new_media_fields() -> None:
     }
     assert user_target_only["updated_at"] == "copy_source_created_at"
 
+    comments = _table(report, "comments")
+    comment_target_only = {
+        item["column"]: item["policy"] for item in comments["target_only_columns"]
+    }
+    assert comment_target_only["created_at"] == (
+        "copy_source_updated_at_because_legacy_php_stores_only_updated_at"
+    )
+
 def test_column_audit_marks_value_level_constraints_that_need_live_data_scans() -> None:
     report = build_column_audit()
 
