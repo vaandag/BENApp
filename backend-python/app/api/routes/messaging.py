@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
-from sqlalchemy import and_, case, delete, exists, func, not_, or_, select
+from sqlalchemy import and_, case, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -231,7 +231,7 @@ async def mark_messages_read(
             raise _error(422, "Geçerli bir konuşma gerekli.", "INVALID_MESSAGE_QUERY")
         if await db.scalar(select(_is_blocked(user.id, other_id))):
             raise _error(403, "Bu kullanıcıyla mesajlaşma engellendi.", "USER_BLOCKED")
-        result = await db.execute(
+        await db.execute(
             Message.__table__.update()
             .where(
                 Message.receiver_id == user.id,

@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.connect import Notification, NotificationDevice
-from app.models.identity import User
 from app.models.social import UserBlock
 from app.services.rate_limits import enforce_rate_limit
 from app.api.routes.memories import _require_user
