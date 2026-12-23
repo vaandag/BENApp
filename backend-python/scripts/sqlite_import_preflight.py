@@ -94,10 +94,57 @@ def build_preflight_report(
     if unknown_sources:
         errors.append(f"Unmapped SQLite source tables were found: {unknown_sources}")
 
-    targets = sorted(set(source_to_target.values()))
+    declared_source_count = selected_contract.get("source", {}).get(
+        "expected_domain_table_count"
+    )
+    if declared_source_count != len(expected_sources):
+        errors.append(
+            "Import contract expected_domain_table_count does not match its mappings."
+        )
+
+    target_only_entries = selected_contract.get("target", {}).get(
+        "target_only_tables", []
+    )
+    if not isinstance(target_only_entries, list):
+        raise ValueError("Import contract target.target_only_tables must be an array.")
+    target_only: set[str] = set()
+    for item in target_only_entries:
+        if not isinstance(item, dict) or not isinstance(item.get("table"), str):
+            raise ValueError("Target-only import contract entries require a table name.")
+        target_only.add(item["table"])
+
+    mapped_targets = set(source_to_target.values())
+    overlap = sorted(mapped_targets & target_only)
+    if overlap:
+        errors.append(f"Target-only tables must not also have source mappings: {overlap}")
+    targets = sorted(mapped_targets | target_only)
     missing_targets = sorted(set(targets) - available_targets)
     if missing_targets:
         errors.append(f"Python ORM target tables are missing: {missing_targets}")
+
+    inventory_summary = inventory.get("summary", {})
+    declared_table_count = inventory_summary.get("table_count")
+    if declared_table_count != len(table_by_name):
+        errors.append("SQLite inventory table_count does not match its table entries.")
+    observed_row_counts = [
+        item.get("row_count")
+        for item in table_by_name.values()
+        if isinstance(item.get("row_count"), int) and item.get("row_count") >= 0
+    ]
+    declared_total_rows = inventory_summary.get("total_rows")
+    if declared_total_rows != sum(observed_row_counts):
+        errors.append("SQLite inventory total_rows does not match its table row counts.")
+    schema_checksum = inventory.get("schema_sha256")
+    if not isinstance(schema_checksum, str) or not SHA256_RE.fullmatch(schema_checksum):
+        errors.append("SQLite inventory schema_sha256 is invalid.")
+
+    for name, table in table_by_name.items():
+        row_count = table.get("row_count")
+        checksum = table.get("rows_sha256")
+        if not isinstance(row_count, int) or row_count < 0:
+            errors.append(f"Invalid row_count in inventory for {name}.")
+        if not isinstance(checksum, str) or not SHA256_RE.fullmatch(checksum):
+            errors.append(f"Invalid rows_sha256 in inventory for {name}.")
 
     integrity_ok = (
         inventory.get("summary", {}).get("integrity_ok") is True
@@ -119,10 +166,6 @@ def build_preflight_report(
             continue
         row_count = table.get("row_count")
         checksum = table.get("rows_sha256")
-        if not isinstance(row_count, int) or row_count < 0:
-            errors.append(f"Invalid row_count in inventory for {source}.")
-        if not isinstance(checksum, str) or not SHA256_RE.fullmatch(checksum):
-            errors.append(f"Invalid rows_sha256 in inventory for {source}.")
         table_audits.append(
             {
                 "source": source,
@@ -144,6 +187,8 @@ def build_preflight_report(
         "source_system_tables_observed": len(expected_system & observed),
         "target_tables_required": len(targets),
         "target_tables_verified": len(set(targets) & available_targets),
+        "target_only_tables_required": len(target_only),
+        "target_only_tables_verified": len(target_only & available_targets),
         "source_total_rows": inventory.get("summary", {}).get("total_rows"),
         "source_schema_sha256": inventory.get("schema_sha256"),
         "missing_source_tables": missing_sources,
