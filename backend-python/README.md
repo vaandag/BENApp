@@ -21,7 +21,7 @@ compatibility, data migration, staging and rollback gate passes.
 - Clans, membership requests/roles, messages, events, RSVP, missions, geofence contributions and map discovery.
 - Direct messages, notification feed and admin announcement history/delivery.
 - Live room/peer lifecycle, HTTP WebRTC signaling, ICE configuration and live chat.
-- Media quarantine, signature/size checks, private storage/streaming, byte ranges, advisory OpenAI image prescreen, FFmpeg sampled-video prescreen and mandatory manual publication approval.
+- Flutter-compatible image/video/audio uploads, optional idempotency keys, owner-bound approved media, private quarantine/streaming and byte ranges. Images and sampled video pass a two-stage visual-policy plus taxonomy check; safe media is approved, uncertain/violence media remains quarantined for admin review, explicit visual-policy violations are rejected, and audio follows the legacy non-image moderation path.
 - Coin transfers, V369 live-gift/creator ledgers, wallet and fail-closed store-purchase endpoint.
 - XP/rank/levels/badges, regional rooms/chat, World events, due in-app reminder worker, featured places and sponsored map ads.
 
@@ -34,7 +34,7 @@ fixtures. GitHub Actions runs Ruff and pytest on Python 3.12 and 3.13.
 - Redis-backed distributed throttling and realtime pub/sub; current live signaling uses HTTP polling.
 - Production TURN service and cross-network, two-device WebRTC acceptance.
 - APNs/FCM remote push delivery; admin announcements currently create in-app notifications.
-- Automated image/video moderation, appeals/history and full media lifecycle parity.
+- Moderation appeals/history and real-device acceptance of image/video/audio upload, preview, admin review and publication.
 - Apple/Google signed purchase verification, refunds/revocation and financial reconciliation.
 - Scheduled dispatch of World event reminders and full map-ad analytics/billing.
 - Flutter legacy API fixture coverage, staging verification and real device testing.
@@ -58,15 +58,34 @@ provisioned by this repository branch.
     python -m pip install -e ".[dev]"
     python -m pytest
 
-Copy `.env.example` to `.env`, optionally set `BEN_MEDIA_MODERATION_API_KEY` for advisory image/video prescreen (missing keys/tools fall back to manual review), configure a local PostgreSQL/PostGIS database,
-and then run:
+Copy .env.example to .env and change POSTGRES_PASSWORD. The two-stage image/video moderation requires BEN_MEDIA_MODERATION_API_KEY; missing keys/tools fail closed into the private review queue. The isolated test stack uses Docker Compose with PostGIS, Redis and the Python API on port 8001:
 
-    alembic upgrade head
-    uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
+    docker compose -f compose.yaml up -d --build
+    docker compose -f compose.yaml logs -f api
 
-The local login route is `http://127.0.0.1:8001/api/auth/login`.
-The development service is not connected to production and does not migrate
-the live SQLite database.
+The local login route is http://127.0.0.1:8001/api/auth/login.
+The Compose stack runs migrations against its own PostGIS database and stores
+media in its own named volume. It does not connect to, copy, or migrate the
+live PHP/SQLite database. Register a fresh test account in this isolated stack.
+
+For a physical Android device on the same LAN, build with the computer's LAN address:
+
+    flutter build apk --release --dart-define=BEN_API_URL=http://192.168.1.20:8001/api
+
+For an iPhone, use the HTTPS staging route below rather than local HTTP. To test
+the Python API beside the current PHP production API, start the Compose stack and
+add backend-python/nginx/benapp-python-staging.location.conf inside the existing
+api.bicanem.store HTTPS server block, then validate and reload Nginx. The
+snippet adds /python/api/ without changing the existing PHP /api/ location.
+
+Build the APK/IPA with:
+
+    --dart-define=BEN_API_URL=https://api.bicanem.store/python/api
+
+Check https://api.bicanem.store/python/api/health/live before device tests.
+The Python database is intentionally separate and starts empty; production
+records are not migrated by this staging stack.
+
 
 ## Scheduled World event reminders
 
