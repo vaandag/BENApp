@@ -1,69 +1,75 @@
-# BENApp Python API — foundation
+# BENApp Python API
 
-This service is the first, parallel step in the PHP-to-Python backend migration.
+This is the new Python backend being built to replace the current PHP API. It is
+currently a parallel migration service, not yet a production replacement. The
+existing Flutter client still uses the legacy /api contract and the PHP server
+remains authoritative until every required route and data migration gate is passed.
 
-**It is not yet a replacement for the production PHP API.** The current Flutter app,
-production API, SQLite database, media storage, and PHP deployment remain unchanged.
-Do not point `BEN_API_URL` at this service until endpoint parity and acceptance tests
-are complete.
+## Compatibility contract
 
-## Current scope
+- Public API root: /api (same root expected by the current Flutter client).
+- Health: GET /api/health, GET /api/health/live, GET /api/health/ready.
+- Existing clients continue to expect the current PHP response envelope:
+  ok, message, code, token, user, and route-specific fields.
+- Bearer sessions use opaque random tokens; only SHA-256 digests are stored.
+- Current PHP bcrypt password hashes are verified during migration; new hashes
+  are Argon2id. A successful login transparently upgrades an old bcrypt hash.
+- The existing PHP production URL must not be switched to this service until
+  the endpoint and database parity checklist is complete.
 
-- FastAPI application and versioned `/api/v2` namespace.
-- `GET /api/v2/health/live` for process liveness.
-- `GET /api/v2/health/ready` for database-backed readiness.
-- Environment-based configuration with no committed secrets.
-- Async SQLAlchemy engine using PostgreSQL's asyncpg driver.
-- Automated API tests and a dedicated GitHub Actions quality workflow.
+## Implemented in this foundation
 
-The readiness endpoint intentionally returns HTTP 503 until a reachable database is
-configured. This is expected for a fresh checkout.
+- FastAPI app with request IDs, CORS, a consistent error envelope and lifespan cleanup.
+- Async SQLAlchemy session factory.
+- PostgreSQL + PostGIS migration environment (Alembic).
+- Initial identity tables: users, sessions and authentication rate limits.
+- Compatible registration, login, current-user, logout and password-change routes.
+- Automated identity and health smoke tests.
 
 ## Requirements
 
-- Python 3.12 or newer.
-- PostgreSQL for local database-readiness checks. No database is created or migrated
-  automatically by this foundation.
+- Python 3.12+.
+- PostgreSQL 16+ with permission to install/enable PostGIS.
+- Redis is an optional next-stage dependency; do not silently fall back to a local
+  in-memory cache for production rate limits or realtime fanout.
 
-## Windows / PowerShell setup
+## Windows / WSL setup
 
 From the repository root:
 
-```powershell
-cd backend-python
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-python -m pytest
-uvicorn app.main:app --reload --port 8001
-```
+    cd backend-python
+    python3.12 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install --upgrade pip
+    python -m pip install -e ".[dev]"
+    python -m pytest
 
-Then open:
+Configure a local PostgreSQL database and copy .env.example to .env.
+For local startup:
 
-- `http://127.0.0.1:8001/api/v2/health/live`
-- `http://127.0.0.1:8001/api/v2/health/ready`
+    alembic upgrade head
+    uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 
-To test database readiness, copy `.env.example` to `.env`, set
-`BEN_DATABASE_URL` to a reachable PostgreSQL database, and restart the service.
-The URL must use the `postgresql+asyncpg://` scheme.
+The app uses the same API path pattern as Flutter, for example
+http://127.0.0.1:8001/api/auth/login. It is deliberately not configured as
+the production BEN API endpoint.
 
-## Migration safety rules
+## Database migration safety
 
-1. The PHP API remains the live source of truth until every route has a Python
-   equivalent and the compatibility suite passes.
-2. Do not delete PHP modules, PHP tests, SQLite data, uploaded media, or deployment
-   scripts during the migration.
-3. Do not change Flutter's production API URL as part of this foundation commit.
-4. Do not reset or auto-convert the production database. Schema mapping, backups,
-   rehearsed restore, ID preservation, and a verified rollback plan are prerequisites.
-5. Preserve endpoint paths, HTTP methods, response envelopes, authorization,
-   ownership/privacy checks, rate limits, moderation, and media access semantics.
-6. Keep secrets in environment configuration or the deployment secret manager.
-7. No production deployment is configured by this repository change.
+The old PHP backend uses SQLite/PDO and ordered legacy migrations. This Python
+service uses PostgreSQL/PostGIS. Do not point both implementations at one database.
+The production conversion needs a separately rehearsed export/import that preserves
+numeric IDs, password hashes, session digests/expiry, all foreign keys, privacy,
+notifications, media references and financial ledgers. The final switch requires
+a verified backup, row-count/checksum reconciliation, restored-media checks and
+a tested rollback.
 
-## Next migration stages
+## Development quality gates
 
-See [MIGRATION_STATUS.md](MIGRATION_STATUS.md) for domain parity gates and ordering.
-The next implementation work is to define and test the identity/session compatibility
-contract before migrating user-facing write routes.
+    ruff check app tests
+    ruff format --check app tests
+    python -m pytest
+    alembic check
+
+See MIGRATION_STATUS.md and API_COMPATIBILITY.md. A route is only marked migrated
+when its implementation and parity tests exist; placeholders do not count.
