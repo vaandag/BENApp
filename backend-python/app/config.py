@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     turn_shared_secret: str | None = None
     media_storage_root: str = "./var/media"
     max_upload_bytes: int = Field(default=26214400, ge=1024, le=104857600)
+    admin_user_ids: str = ""
 
 
 @lru_cache
