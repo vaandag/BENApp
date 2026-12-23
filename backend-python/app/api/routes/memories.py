@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.identity import Session, User
-from app.models.memory import Comment, CommentLike, Memory, MemoryLike, MemorySave
+from app.models.memory import Comment, Memory, MemoryLike, MemorySave
 from app.models.social import Follow, UserBlock
 from app.services.rate_limits import enforce_rate_limit
 from app.services.sessions import token_digest, valid_bearer_token
@@ -415,7 +415,7 @@ async def feed(
     return [_serialize(row) for row in result.all()]
 
 
-@router.get("/memories/{memory_id}", tags=["memories"])
+@router.get("/memories/{memory_id:int}", tags=["memories"])
 async def detail(
     memory_id: int,
     authorization: str | None = Header(default=None),
@@ -638,7 +638,7 @@ async def create_memory(
     return {"ok": True, "id": memory.id, "deduplicated": False}
 
 
-@router.post("/memories/{memory_id}/edit", tags=["memories"])
+@router.post("/memories/{memory_id:int}/edit", tags=["memories"])
 async def update_memory(
     memory_id: int,
     payload: dict[str, Any] = Body(...),
@@ -669,12 +669,11 @@ async def update_memory(
     memory.privacy = "private" if memory.entry_format == "journal" else privacy
     memory.tags = json.dumps(tags, ensure_ascii=False, separators=(",", ":"))
     memory.text_card_style = style
-    memory.updated_at = datetime.now(UTC) if hasattr(memory, "updated_at") else memory.created_at
     await db.commit()
     return {"ok": True, "updated": True, "id": memory_id}
 
 
-@router.delete("/memories/{memory_id}", tags=["memories"])
+@router.delete("/memories/{memory_id:int}", tags=["memories"])
 async def delete_memory(
     memory_id: int,
     authorization: str | None = Header(default=None),
@@ -691,7 +690,7 @@ async def delete_memory(
     return {"ok": True}
 
 
-@router.post("/memories/{memory_id}/{action}", tags=["memories"])
+@router.post("/memories/{memory_id:int}/{action}", tags=["memories"])
 async def toggle_reaction(
     memory_id: int,
     action: str,

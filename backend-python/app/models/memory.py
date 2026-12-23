@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -9,6 +9,7 @@ from app.models.base import Base
 class Memory(Base):
     __tablename__ = "memories"
     __table_args__ = (
+        UniqueConstraint("user_id", "client_id", name="uq_memories_user_client_id"),
         Index("ix_memories_created_id", "created_at", "id"),
         Index("ix_memories_user_created", "user_id", "created_at", "id"),
         Index("ix_memories_location", "lat", "lng"),
@@ -17,7 +18,7 @@ class Memory(Base):
             "lat",
             "lng",
             "id",
-            postgresql_where=Text("entry_format = 'post' AND lat IS NOT NULL AND lng IS NOT NULL"),
+            postgresql_where=text("entry_format = 'post' AND lat IS NOT NULL AND lng IS NOT NULL"),
         ),
     )
 
