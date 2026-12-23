@@ -25,11 +25,10 @@ def upgrade() -> None:
         "notification_devices",
         sa.Column("push_token_encrypted", sa.Text(), nullable=True),
     )
-    op.create_index(
-        "ix_notification_devices_push_token_hash",
+    op.create_unique_constraint(
+        "uq_notification_devices_push_token_hash",
         "notification_devices",
         ["push_token_hash"],
-        unique=True,
     )
     op.create_table(
         "notification_push_deliveries",
@@ -85,9 +84,10 @@ def downgrade() -> None:
         table_name="notification_push_deliveries",
     )
     op.drop_table("notification_push_deliveries")
-    op.drop_index(
-        "ix_notification_devices_push_token_hash",
-        table_name="notification_devices",
+    op.drop_constraint(
+        "uq_notification_devices_push_token_hash",
+        "notification_devices",
+        type_="unique",
     )
     op.drop_column("notification_devices", "push_token_encrypted")
     op.drop_column("notification_devices", "push_token_hash")
