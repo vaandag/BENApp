@@ -577,8 +577,7 @@ async def register_notification_device(
                 },
             ) from None
         except ValueError:
-            code = "INVALID_PUSH_FID" if push_token_type == "fcm_fid" else "INVALID_PUSH_TOKEN"
-            raise HTTPException(422, detail={"message": "Push hedef kimliği geçersiz.", "code": code}) from None
+            raise HTTPException(422, detail={"message": "Push token geçersiz.", "code": "INVALID_PUSH_TOKEN"}) from None
 
     existing = await db.scalar(
         select(NotificationDevice).where(NotificationDevice.device_id == device_id).limit(1)
