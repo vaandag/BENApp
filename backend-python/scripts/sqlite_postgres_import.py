@@ -14,6 +14,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -371,12 +372,11 @@ def _validate_target_media_root(
     """Require a fresh, clearly non-production staging media directory."""
     _reject_symlink_components(path, label="The target media root")
     target = path.expanduser().resolve()
-    markers = ("staging", "stage", "sandbox", "test", "testing", "dev", "development", "rehearsal")
-    if not any(
-        marker in part.casefold()
-        for part in target.parts
-        for marker in markers
-    ):
+    marker_pattern = re.compile(
+        r"(?:^|[-_.])(staging|stage|sandbox|test|testing|dev|development|rehearsal)(?:$|[-_.])",
+        re.IGNORECASE,
+    )
+    if not any(marker_pattern.search(part) for part in target.parts):
         raise ImportSafetyError(
             "The target media path must visibly identify a staging, test, sandbox or rehearsal directory."
         )
