@@ -135,6 +135,54 @@ void main() {
     }
   });
 
+  test('redirect responses are not treated as successful API results', () async {
+    final api = ApiClient(
+      client: MockClient((request) async => http.Response(
+        '',
+        302,
+        headers: {'location': 'https://api.example.test/new-location'},
+      )),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      await expectLater(
+        api.get('health'),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            302,
+          ),
+        ),
+      );
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('malformed JSON in a successful response is surfaced as an API error', () async {
+    final api = ApiClient(
+      client: MockClient((request) async => http.Response(
+        '<html>maintenance</html>',
+        200,
+        headers: {'content-type': 'text/html; charset=utf-8'},
+      )),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      await expectLater(
+        api.get('health'),
+        throwsA(
+          isA<ApiException>()
+              .having((error) => error.statusCode, 'statusCode', 200)
+              .having((error) => error.message, 'message', contains('geçersiz JSON')),
+        ),
+      );
+    } finally {
+      await api.close();
+    }
+  });
+
   test('retry-safe reads get a fresh request ID for each attempt', () async {
     final requestIds = <String>[];
     var attempt = 0;
