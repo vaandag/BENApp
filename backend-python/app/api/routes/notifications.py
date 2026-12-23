@@ -531,12 +531,13 @@ async def register_notification_device(
     device_id = str(payload.get("device_id", "")).strip()
     platform = str(payload.get("platform", "")).strip().lower()
     label = str(payload.get("label", "")).strip()
-    raw_push_token = payload.get("push_token")
-    if "push_fid" in payload:
+    has_push_fid = "push_fid" in payload
+    if has_push_fid and "push_token" in payload:
         raise HTTPException(
             422,
-            detail={"message": "Firebase Installation ID gönderim hedefi değildir; FCM registration token gereklidir.", "code": "FCM_REGISTRATION_TOKEN_REQUIRED"},
+            detail={"message": "Aynı cihaz kaydında yalnızca bir push hedefi gönderilebilir.", "code": "MULTIPLE_PUSH_TARGETS"},
         )
+    raw_push_target = payload.get("push_fid") if has_push_fid else payload.get("push_token")
     push_provider = str(payload.get("push_provider", "")).strip().lower()
     push_token_type = ""
     if not _DEVICE_ID_RE.fullmatch(device_id):
@@ -548,8 +549,16 @@ async def register_notification_device(
 
     encrypted_token: str | None = None
     token_hash: str | None = None
-    if raw_push_token is not None:
-        if not isinstance(raw_push_token, str):
+    if has_push_fid:
+        if not isinstance(raw_push_target, str) or not raw_push_target.strip():
+            raise HTTPException(422, detail={"message": "Firebase Installation ID geçersiz.", "code": "INVALID_PUSH_FID"})
+        if push_provider not in {"", "fcm"}:
+            raise HTTPException(422, detail={"message": "Firebase Installation ID yalnızca FCM ile kullanılabilir.", "code": "INVALID_PUSH_PROVIDER"})
+        if not (push_provider := "fcm"):
+            raise HTTPException(422, detail={"message": "Push sağlayıcısı geçersiz.", "code": "INVALID_PUSH_PROVIDER"})
+        push_token_type = "fcm_fid"
+    elif raw_push_target is not None:
+        if not isinstance(raw_push_target, str) or not raw_push_target.strip():
             raise HTTPException(422, detail={"message": "Push token geçersiz.", "code": "INVALID_PUSH_TOKEN"})
         if not push_provider:
             push_provider = "apns" if platform == "ios" else "fcm"
@@ -564,10 +573,10 @@ async def register_notification_device(
     elif "push_provider" in payload and push_provider not in {"", "fcm", "apns"}:
         raise HTTPException(422, detail={"message": "Push sağlayıcısı geçersiz.", "code": "INVALID_PUSH_PROVIDER"})
 
-    if raw_push_token is not None:
+    if raw_push_target is not None:
         try:
-            encrypted_token = encrypt_push_token(raw_push_token)
-            token_hash = push_token_digest(raw_push_token)
+            encrypted_token = encrypt_push_token(raw_push_target)
+            token_hash = push_token_digest(raw_push_target)
         except PushConfigurationError:
             raise HTTPException(
                 503,
