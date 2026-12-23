@@ -104,7 +104,7 @@ def test_approved_media_upload_matches_flutter_contract_and_is_idempotent(
     client: TestClient,
     monkeypatch,
 ) -> None:
-    _owner_id, owner_token = _register(client, "media-owner", "media-owner@example.com")
+    owner_id, owner_token = _register(client, "media-owner", "media-owner@example.com")
     _, other_token = _register(client, "media-other", "media-other@example.com")
     monkeypatch.setattr(media_routes, "prescreen_media", _safe_prescreen)
     headers = {
@@ -140,6 +140,41 @@ def test_approved_media_upload_matches_flutter_contract_and_is_idempotent(
     assert retry.json()["filename"] == filename
     assert retry.json()["deduplicated"] is True
 
+    media_url = payload["url"]
+    # Approval alone does not make a file globally readable. Until the user
+    # attaches it to a visible memory, both owner and other users receive 404.
+    for token in (owner_token, other_token):
+        unavailable = client.get(
+            f"/api/media/{filename}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert unavailable.status_code == 404
+
+    memory = client.post(
+        "/api/memories",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "title": "Public media memory",
+            "body": "A photo attached to a public memory",
+            "type": "photo",
+            "media_url": media_url,
+            "privacy": "public",
+            "post_type": "memory",
+            "lat": 41.01,
+            "lng": 28.97,
+            "location_accuracy": 12.5,
+            "location_captured_at": datetime.now(UTC).isoformat(),
+        },
+    )
+    assert memory.status_code == 200, memory.text
+
+    owner_read = client.get(
+        f"/api/media/{filename}",
+        headers={"Authorization": f"Bearer {owner_token}", "Range": "bytes=0-7"},
+    )
+    assert owner_read.status_code == 206
+    assert owner_read.content == b"\x89PNG\r\n\x1a\n"
+
     public_read = client.get(
         f"/api/media/{filename}",
         headers={"Authorization": f"Bearer {other_token}", "Range": "bytes=0-7"},
@@ -147,6 +182,17 @@ def test_approved_media_upload_matches_flutter_contract_and_is_idempotent(
     assert public_read.status_code == 206
     assert public_read.content == b"\x89PNG\r\n\x1a\n"
     assert public_read.headers["content-range"].startswith("bytes 0-7/")
+
+    blocked = client.post(
+        f"/api/users/{owner_id}/block",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+    assert blocked.status_code == 200, blocked.text
+    after_block = client.get(
+        f"/api/media/{filename}",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+    assert after_block.status_code == 404
 
 
 def test_avatar_field_is_compatible_and_review_queue_can_approve_media(
