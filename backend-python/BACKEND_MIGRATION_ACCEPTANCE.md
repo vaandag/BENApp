@@ -80,6 +80,8 @@ operational rollback procedure have all been proven.
 - A read-only SQLite inventory tool now reports schema objects, migration IDs, row counts, per-table SHA-256 checksums, SQLite integrity and foreign-key checks without exporting row values; run it against a transactionally consistent backup.
 - A machine-readable import contract now enumerates all 46 PHP domain tables, the `schema_migrations` manifest-only rule, target-only Python tables and special session/media/ledger/notification handling.
 - A read-only structural preflight compares a source inventory against that contract and the Python ORM, validating complete table coverage, target presence, integrity, foreign keys, row counts and checksum metadata. It never opens or writes either database and never imports records.
+- A column-level schema audit now replays literal PHP `CREATE TABLE` / `ALTER TABLE` DDL in an in-memory SQLite schema and compares every source column with target ORM metadata, including field renames, type conversions and required target-only policies.
+- The column audit is schema-only evidence. Actual media-file byte-size/hash proof, transformed row-value validation, destination restore and rollback rehearsal remain open.
 - Column-by-column transformations, verified source media/avatar bytes and URL rewrites, an actual importer, destination restore checks and rollback rehearsal remain unimplemented acceptance gates.
 - Inventory every table, column, index, foreign key, migration ID and row count before export.
 - Preserve numeric IDs, password hashes, sessions, privacy, notification targets, media names, financial records, clan memberships and location-linked content.
