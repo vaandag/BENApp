@@ -19,7 +19,7 @@ compatibility, data migration, staging and rollback gate passes.
 - Memories, map viewport/density, fresh-location publishing, visibility and collections.
 - Profiles, follows, comments/replies/reactions, Trust blocks, privacy and reports.
 - Clans, membership requests/roles, messages, events, RSVP, missions, geofence contributions and map discovery.
-- Direct messages, notification feeds, encrypted Firebase Cloud Messaging registration token (FID) registration with legacy token compatibility, retrying APNs/FCM dispatch, provider-acceptance records and admin delivery history.
+- Direct messages, notification feeds, encrypted Firebase Installation ID (FID) registration with FCM HTTP v1 `fid` targeting, plus legacy FCM registration-token and direct APNs-token compatibility, retrying APNs/FCM dispatch, provider-acceptance records and admin delivery history.
 - Live room/peer lifecycle, HTTP WebRTC signaling, ICE configuration and live chat.
 - Flutter-compatible image/video/audio uploads, optional idempotency keys, owner-bound approved media, private quarantine/streaming and byte ranges. Images and sampled video pass a two-stage visual-policy plus taxonomy check; safe media is approved, uncertain/violence media remains quarantined for admin review, explicit visual-policy violations are rejected, and audio follows the legacy non-image moderation path.
 - Coin transfers, V369 live-gift/creator ledgers, wallet and fail-closed store-purchase endpoint.
@@ -103,8 +103,7 @@ notifications for registered devices, sends through APNs or FCM, records each
 provider acceptance response, retries transient failures with backoff and disables invalid
 tokens. Admins can inspect attempt state and provider message IDs through
 `GET /api/admin/notifications/push-deliveries`; the endpoint never reveals raw or encrypted tokens. Configure the push secrets in `.env`; without provider credentials the
-worker leaves delivery rows pending rather than claiming a send. Mobile device
-token acquisition and real device installation/display acceptance still need Firebase/APNs project
+worker leaves delivery rows pending rather than claiming a send. Mobile FID acquisition and real device installation/display acceptance still need Firebase/APNs project
 configuration and iOS/Android testing. A provider acceptance response is not a
 proof that the operating system displayed the notification.
 
@@ -130,10 +129,11 @@ A green CI result is code-quality evidence, not production migration acceptance.
 
 ## Firebase push setup
 
-The Flutter client uses the modern Firebase Cloud Messaging registration token (FID) registration
-flow through Firebase Messaging. FIDs are stored encrypted by the Python API;
-legacy FCM registration tokens and direct APNs tokens remain supported during
-migration. Raw identifiers are never returned by the admin delivery history.
+The Flutter client uses Firebase Messaging's modern Firebase Installation ID (FID)
+registration flow (`register()` plus `onRegistered`). The Python API stores FIDs
+encrypted and sends them through the FCM HTTP v1 `message.fid` target. Legacy FCM
+registration tokens (`message.token`) and direct APNs device tokens remain supported
+during migration. Raw identifiers are never returned by the admin delivery history.
 
 For a configured app build, add the Firebase Android `google-services.json`
 and iOS `GoogleService-Info.plist` for the actual BEN Firebase project. The
