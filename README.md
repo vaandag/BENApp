@@ -11,7 +11,7 @@ BENApp; insanları, yerleri, zamanları ve anıları bir araya getiren Flutter t
 - Story ve kalıcı anı birbirinden ayrı içerik türleridir.
 - BEN World: MapLibre tabanlı 3D şehir/harita deneyimi ve konumlu anı keşfi.
 - Anı Ağacı, profil, rozetler, yorumlar, beğeniler, kaydetme ve bildirimler.
-- Mesajlaşma ve WebRTC tabanlı canlı yayın/izleyici akışı.
+- Birebir mesajlaşma, bildirimler ve bölgesel topluluk iletişimi. Canlı yayın V1 sonrasına ertelenmiştir.
 
 ## Teknoloji
 
@@ -79,6 +79,10 @@ Yayın öncesi yayıncı ve izleyiciyi farklı ağlardaki iki fiziksel cihazda t
 `.github/workflows/ios.yml` iş akışı PHP testleri, Flutter analiz/test, Android debug APK ve iOS imzasız IPA üretimini kapsar. iOS IPA, SideStore gibi yan yükleme akışlarıyla cihaz testi içindir; App Store dağıtım paketi değildir.
 
 Workflow PHP kaynaklarını üretim hosting hesabına dağıtmaz. Backend güncellemesi için hosting sağlayıcısına uygun ayrı ve güvenli bir dağıtım süreci gerekir. `BEN_API_URL` ve `BEN_MAPTILER_KEY` gibi değerler GitHub Actions secrets veya workflow girdileri üzerinden sağlanır; gizli anahtarlar kaynak koda yazılmamalıdır.
+
+## V1 ürün kapsamı
+
+Canlı yayın, canlı hediyeler ve yayıncı kazançları ilk sürüm kapsamı dışındadır. Ana ürün odağı BEN WORLD, konumlu anılar, Stories, sosyal bağlantılar, mesajlaşma ve yer keşfidir. Ayrıntı: [BEN V1 ürün kapsamı](docs/BEN_V1_PRODUCT_SCOPE.md).
 
 ## Denetim
 
