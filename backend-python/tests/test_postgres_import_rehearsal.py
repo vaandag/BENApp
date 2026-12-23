@@ -152,3 +152,42 @@ def test_postgres_import_rehearsal_inserts_then_rolls_back_all_rows(
         assert report["generated_media_asset_sequence_may_advance"] is True
     finally:
         php_connection.close()
+
+
+
+@pytest.mark.parametrize(
+    ("target_url", "message"),
+    [
+        (
+            "postgresql+asyncpg://benapp:secret@production.example:5432/benapp_migration_rehearsal",
+            "remote PostgreSQL host",
+        ),
+        (
+            "postgresql+asyncpg://benapp:secret@127.0.0.1:5432/production",
+            "database name",
+        ),
+        (
+            "postgresql://benapp:secret@127.0.0.1:5432/benapp_migration_rehearsal",
+            "postgresql+asyncpg driver",
+        ),
+    ],
+)
+def test_postgres_rehearsal_refuses_non_isolated_target_urls(
+    tmp_path: Path,
+    target_url: str,
+    message: str,
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        asyncio.run(
+            run_postgres_import_rehearsal(
+                tmp_path / "not-opened.sqlite",
+                inventory={},
+                structural_report={},
+                column_audit={},
+                value_report={},
+                media_report={},
+                as_of=AS_OF,
+                target_url=target_url,
+                acknowledge_isolated_target=True,
+            )
+        )
