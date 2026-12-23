@@ -399,3 +399,19 @@ def test_memory_url_cannot_be_rewritten_to_pending_or_rejected_media(
             contract=contract,
             media_report=media_report,
         )
+
+
+
+def test_avatar_transform_rejects_pending_media_evidence(
+    media_report: dict,
+) -> None:
+    pending_report = dict(media_report)
+    pending_report["planned_files"] = [
+        dict(item, status="pending") if item.get("kind") == "avatar" else item
+        for item in media_report["planned_files"]
+    ]
+    with pytest.raises(RowTransformError, match="not approved"):
+        transform_avatar_media_asset_row(
+            {"id": 7, "avatar_url": f"/uploads/avatars/{AVATAR_FILENAME}"},
+            media_report=pending_report,
+        )
