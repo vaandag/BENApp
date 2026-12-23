@@ -161,7 +161,6 @@ async def _fcm_access_token() -> tuple[str, str]:
 
 async def _send_fcm(token: str, notification: Notification, data: dict[str, str]) -> str:
     access_token, project_id = await _fcm_access_token()
-    settings = get_settings()
     body = (notification.text or "").strip()[:3500] or "Yeni bir bildirimin var."
     payload = {
         "message": {
