@@ -101,7 +101,10 @@ async def _require_peer(
     if peer is None:
         raise _error(403, "Canlı bağlantı kimliği doğrulanamadı.", "LIVE_PEER_FORBIDDEN")
     cutoff = datetime.now(UTC) - timedelta(seconds=90)
-    if peer.last_seen_at < cutoff:
+    last_seen_at = peer.last_seen_at
+    if last_seen_at.tzinfo is None:
+        last_seen_at = last_seen_at.replace(tzinfo=UTC)
+    if last_seen_at < cutoff:
         raise _error(403, "Canlı bağlantı süresi dolmuş.", "LIVE_PEER_EXPIRED")
     if await db.scalar(select(_blocked(user_id, live.user_id))):
         raise _error(403, "Engelleme nedeniyle bu canlı yayına erişilemiyor.", "USER_BLOCKED")

@@ -21,12 +21,12 @@ def _error(status_code: int, message: str, code: str) -> HTTPException:
 
 
 def _is_blocked(viewer_id: int, other_id: int):
-    return exists().where(
+    return select(UserBlock.blocker_id).where(
         or_(
             and_(UserBlock.blocker_id == viewer_id, UserBlock.blocked_id == other_id),
             and_(UserBlock.blocker_id == other_id, UserBlock.blocked_id == viewer_id),
         )
-    )
+    ).correlate_except(UserBlock).exists()
 
 
 def _message_json(message: Message) -> dict[str, Any]:
