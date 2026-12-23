@@ -185,6 +185,7 @@ async def upload_media(
     digest = hashlib.sha256()
     byte_size = 0
     header = b""
+    quarantine_path: Path | None = None
     try:
         with temp_path.open("xb") as target:
             while True:
@@ -251,6 +252,8 @@ async def upload_media(
         }
     except Exception:
         temp_path.unlink(missing_ok=True)
+        if quarantine_path is not None:
+            quarantine_path.unlink(missing_ok=True)
         raise
     finally:
         await file.close()
