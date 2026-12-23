@@ -1,6 +1,6 @@
 # BENApp API compatibility inventory
 
-Updated: 2026-12-23
+Updated: 2026-12-24
 
 The Flutter client uses an API root ending in `/api`. A checked route means the
 Python route exists and has an integration test for its current contract. It does
@@ -70,7 +70,7 @@ not by itself prove every historical Flutter version or production-scale behavio
 - [x] Clan map events with private-clan membership filtering
 - [ ] Apple App Store / Google Play signed purchase verification, refunds, revocation and reconciliation
 - [x] Due in-app event reminder worker (cron-invokable, idempotent delivery)
-- [ ] APNs/FCM push delivery of event reminders
+- [x] Event reminder notifications enter the shared APNs/FCM dispatcher and record provider acceptance (mock-provider integration test); [ ] real APNs/FCM credentials and iOS/Android device display acceptance
 - [ ] Ad impressions/clicks/billing, business self-service onboarding and analytics
 - [ ] PostgreSQL/PostGIS load/performance acceptance at realistic scale
 
