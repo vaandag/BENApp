@@ -197,6 +197,9 @@ function ben_dispatch_connect_live_routes(
   array $input,
   array $query
 ): void {
+  if ($path === 'live' || str_starts_with($path, 'live/')) {
+    ben_require_live_broadcasting_enabled();
+  }
 if (preg_match('#^live/(\\d+)/chat$#', $path, $m) && $method === 'GET') {
     $uid = ben_require_user_id($pdo);
     $liveId = (int)$m[1];
@@ -352,6 +355,9 @@ function ben_dispatch_connect_aux_routes(
   array $input,
   array $query
 ): void {
+  if ($path === 'live/ice-servers') {
+    ben_require_live_broadcasting_enabled();
+  }
 if ($path === 'regional/messages' && $method === 'GET') { $viewer=ben_require_user_id($pdo); $rid=(int)($query['room_id']??0); $q=$pdo->prepare('SELECT rm.*,u.username,u.avatar_url FROM regional_messages rm LEFT JOIN users u ON u.id=rm.user_id WHERE rm.room_id=? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id=? AND b.blocked_id=rm.user_id) OR (b.blocker_id=rm.user_id AND b.blocked_id=?)) ORDER BY rm.id DESC LIMIT 100');$q->execute([$rid,$viewer,$viewer]);echo json_encode(array_reverse($q->fetchAll()));exit; }
   if ($path === 'regional/messages' && $method === 'POST') {
     $rid = (int)($input['room_id'] ?? 0);
