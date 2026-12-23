@@ -278,6 +278,10 @@ async def world_event_detail(
         raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
     event, organizer = row
     if event.status != "active" and event.organizer_id != viewer_id:
+        attendee = await db.get(WorldEventAttendee, {"event_id": event_id, "user_id": viewer_id}) if viewer_id > 0 else None
+        if attendee is None:
+            raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    if viewer_id > 0 and await _blocked_pair(db, viewer_id, event.organizer_id):
         raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
     count = int(await db.scalar(
         select(func.count()).select_from(WorldEventAttendee).where(
@@ -447,20 +451,21 @@ async def get_world_event_chat(
     limit: int = Query(default=50, ge=1, le=100),
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     user = await _require_user(db, authorization)
     event = await db.get(WorldEvent, event_id)
     if event is None or event.status != "active" or not await _can_access_event_chat(db, user.id, event):
         raise _error(403, "Etkinlik sohbetine erişim yetkin yok.", "WORLD_EVENT_CHAT_FORBIDDEN")
-    rows = (
-        await db.execute(
-            select(WorldEventChatMessage, User.username, User.avatar_url)
-            .join(User, User.id == WorldEventChatMessage.user_id)
-            .where(WorldEventChatMessage.event_id == event_id)
-            .order_by(WorldEventChatMessage.id.desc())
-            .limit(limit + (1 if before_id is not None else 0))
-        )
-    ).all()
+    statement = (
+        select(WorldEventChatMessage, User.username, User.avatar_url)
+        .join(User, User.id == WorldEventChatMessage.user_id)
+        .where(WorldEventChatMessage.event_id == event_id)
+    )
+    if before_id is not None:
+        statement = statement.where(WorldEventChatMessage.id < before_id)
+    rows = (await db.execute(
+        statement.order_by(WorldEventChatMessage.id.desc()).limit(limit)
+    )).all()
     items = []
     for row in reversed(rows):
         if await _blocked_pair(db, user.id, row[0].user_id):
