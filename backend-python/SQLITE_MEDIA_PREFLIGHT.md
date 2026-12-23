@@ -19,10 +19,12 @@ This report-only tool is the physical-file companion to
 ## Example
 
 Run from the repository root, after creating an offline snapshot and read-only
-copies of the relevant PHP media directories:
+copies of the relevant PHP media directories. The script is run from the
+\`backend-python\` working directory so its imports and relative paths resolve:
 
 \`\`\`powershell
-python -m scripts.sqlite_media_preflight C:\\migration-snapshot\\ben.sqlite --acknowledge-offline-backup --approved-media-root C:\\migration-snapshot\\storage\\media --quarantine-media-root C:\\migration-snapshot\\storage\\media_quarantine --legacy-media-root C:\\migration-snapshot\\public\\uploads\\media --avatars-root C:\\migration-snapshot\\public\\uploads\\avatars --output C:\\migration-reports\\media-preflight.json
+Set-Location .\\backend-python
+python .\\scripts\\sqlite_media_preflight.py C:\\migration-snapshot\\ben.sqlite --acknowledge-offline-backup --approved-media-root C:\\migration-snapshot\\storage\\media --quarantine-media-root C:\\migration-snapshot\\storage\\media_quarantine --legacy-media-root C:\\migration-snapshot\\public\\uploads\\media --avatars-root C:\\migration-snapshot\\public\\uploads\\avatars --output C:\\migration-reports\\media-preflight.json
 \`\`\`
 
 Omit any root whose directory does not exist in that backup. Do not create an
