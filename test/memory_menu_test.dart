@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:benapp/widgets/memory_menu.dart';
 
 void main() {
-  testWidgets('share menu keeps Yazı inside An and Anı and hides Günlük', (tester) async {
+  testWidgets('share menu keeps Yazı inside An and Anı and defers live broadcasting', (tester) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -37,7 +37,7 @@ void main() {
 
     expect(find.text('An'), findsOneWidget);
     expect(find.text('Anı'), findsOneWidget);
-    expect(find.text('Canlı'), findsOneWidget);
+    expect(find.text('Canlı'), findsNothing);
     expect(find.text('Günlük'), findsNothing);
 
     await tester.tap(find.text('An'));
