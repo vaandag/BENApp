@@ -51,6 +51,26 @@ def test_column_audit_identifies_required_type_conversions() -> None:
     media = _table(build_column_audit(), "media_moderation_assets")
     media_pairs = {item["source"]: item for item in media["mapped_columns"]}
     assert media_pairs["categories"]["conversion"] == "parse_json_text_validate_shape"
+    assert media_pairs["categories"]["value_transform"] == (
+        "parse_json_string_array_and_convert_names_to_boolean_category_map"
+    )
+    assert media_pairs["status"]["value_transform"] == (
+        "map_review_to_pending_and_preserve_approved_rejected"
+    )
+
+    sessions = _table(build_column_audit(), "sessions")
+    token = next(item for item in sessions["mapped_columns"] if item["source"] == "token")
+    assert token["value_transform"] == (
+        "preserve_valid_sha256_digest_or_sha256_hash_exact_legacy_bearer_bytes"
+    )
+
+    memories = _table(build_column_audit(), "memories")
+    media_url = next(
+        item for item in memories["mapped_columns"] if item["source"] == "media_url"
+    )
+    assert media_url["value_transform"] == (
+        "rewrite_legacy_upload_media_prefix_to_protected_api_media_route"
+    )
 
 
 def test_column_audit_requires_explicit_policies_for_new_media_fields() -> None:
