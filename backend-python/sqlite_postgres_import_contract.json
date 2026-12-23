@@ -63,6 +63,21 @@
       "moderation_error": "empty_default"
     }
   },
+  "column_value_transforms": {
+    "sessions": {
+      "token": "preserve_valid_sha256_digest_or_sha256_hash_exact_legacy_bearer_bytes"
+    },
+    "memories": {
+      "media_url": "rewrite_legacy_upload_media_prefix_to_protected_api_media_route"
+    },
+    "users": {
+      "avatar_url": "verify_copy_avatar_file_and_rewrite_url_to_private_python_media_route"
+    },
+    "media_moderation_assets": {
+      "status": "map_review_to_pending_and_preserve_approved_rejected",
+      "categories": "parse_json_string_array_and_convert_names_to_boolean_category_map"
+    }
+  },
   "mappings": [
     {"source":"account_deletion_codes","target":"account_deletion_codes","strategy":"conditional_copy","rule":"retain_only_unexpired_valid_requests"},
     {"source":"admin_announcements","target":"admin_announcements","strategy":"copy_records_only","rule":"never_rebroadcast_historical_announcements"},
