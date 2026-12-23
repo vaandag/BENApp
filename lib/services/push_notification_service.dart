@@ -16,6 +16,9 @@ final class PushNotificationService {
   PushNotificationService(this._api);
 
   static const _deviceIdKey = 'ben_push_installation_device_id';
+  static const _fidValueKeyPrefix = 'ben_push_fid_value_';
+  static const _fidUploadedAtKeyPrefix = 'ben_push_fid_uploaded_at_';
+  static const _fidRefreshInterval = Duration(days: 7);
 
   final ApiClient _api;
   final ValueNotifier<int?> openedNotificationId = ValueNotifier<int?>(null);
@@ -143,6 +146,18 @@ final class PushNotificationService {
     if (!_uploadsInFlight.add(uploadKey)) return;
 
     try {
+      final preferences = await SharedPreferences.getInstance();
+      final fidValueKey = '$_fidValueKeyPrefix$userId';
+      final fidUploadedAtKey = '$_fidUploadedAtKeyPrefix$userId';
+      final lastFid = preferences.getString(fidValueKey);
+      final lastUploadedAt = preferences.getInt(fidUploadedAtKey);
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final recentlyUploaded = lastFid == fid &&
+          lastUploadedAt != null &&
+          now >= lastUploadedAt &&
+          now - lastUploadedAt < _fidRefreshInterval.inMilliseconds;
+      if (recentlyUploaded) return;
+
       final deviceId = await _deviceId();
       // Do not let a delayed FID callback cross a local account transition.
       if (_signingOut ||
@@ -162,6 +177,11 @@ final class PushNotificationService {
         },
       );
 
+      // Keep the server-side FID active by refreshing it at least weekly.
+      if (!_signingOut && AuthService.currentUser?.id == userId) {
+        await preferences.setString(fidValueKey, fid);
+        await preferences.setInt(fidUploadedAtKey, now);
+      }
     } catch (_) {
       // Retry on the next registration callback or authenticated app resume.
     } finally {
@@ -171,14 +191,27 @@ final class PushNotificationService {
 
   Future<void> unregisterForSignedOutUser() async {
     _signingOut = true;
-    if (!_initialized || _api.currentToken == null) return;
+    final userId = AuthService.currentUser?.id;
     try {
-      await _api.post(
-        'notifications/devices/unregister',
-        body: {'device_id': await _deviceId()},
-      );
+      if (_initialized && _api.currentToken != null) {
+        await _api.post(
+          'notifications/devices/unregister',
+          body: {'device_id': await _deviceId()},
+        );
+      }
     } catch (_) {
       // A failed remote unregister must not prevent local sign-out.
+    } finally {
+      // A later sign-in must re-register even when it uses the same FID.
+      if (userId != null && userId > 0) {
+        try {
+          final preferences = await SharedPreferences.getInstance();
+          await preferences.remove('$_fidValueKeyPrefix$userId');
+          await preferences.remove('$_fidUploadedAtKeyPrefix$userId');
+        } catch (_) {
+          // Local sign-out must not depend on preferences availability.
+        }
+      }
     }
   }
 
