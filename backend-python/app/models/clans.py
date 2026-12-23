@@ -128,10 +128,6 @@ class ClanMission(Base):
 
 class ClanMissionContribution(Base):
     __tablename__ = "clan_mission_contributions"
-    __table_args__ = (
-        UniqueConstraint("mission_id", "user_id", name="uq_clan_mission_contribution_member"),
-    )
-
     mission_id: Mapped[int] = mapped_column(ForeignKey("clan_missions.id", ondelete="CASCADE"), primary_key=True)
     clan_id: Mapped[int] = mapped_column(ForeignKey("clans.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
