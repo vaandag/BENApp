@@ -509,3 +509,85 @@ def test_fcm_only_marks_explicit_unregistered_tokens_as_invalid():
         "error": {"status": "NOT_FOUND", "message": "Requested entity was not found."}
     })
     assert not _fcm_error_has_unregistered_token({"message": "generic 404"})
+
+
+
+def test_pending_push_is_cancelled_when_device_changes_accounts(push_client, monkeypatch):
+    client, factory, _settings = push_client
+    first_user_id, first_token = _register(
+        client,
+        "push-account-owner",
+        "push-account-owner@example.com",
+    )
+    _second_user_id, second_token = _register(
+        client,
+        "push-account-switch",
+        "push-account-switch@example.com",
+    )
+    device_id = "ben-push-account-switch-0001"
+    registered = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {first_token}"},
+        json={
+            "device_id": device_id,
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_token": "fcm:account-switch-device-token",
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    async def queue_first_users_notification():
+        async with factory() as db:
+            db.add(Notification(
+                user_id=first_user_id,
+                type="message",
+                text="Private notification for the first account",
+                is_read=False,
+                created_at=datetime.now(UTC),
+            ))
+            await db.flush()
+            queued = await push_dispatch._enqueue_recent_notifications(db, limit=100)
+            await db.commit()
+            return queued
+
+    assert asyncio.run(queue_first_users_notification()) == 1
+
+    # The same installation signs out and registers under a different account.
+    switched = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {second_token}"},
+        json={"device_id": device_id, "platform": "android"},
+    )
+    assert switched.status_code == 200, switched.text
+
+    sent: list[int] = []
+
+    async def fake_send(_provider, _token, notification):
+        sent.append(notification.id)
+        return "unexpected-message-id"
+
+    monkeypatch.setattr(push_dispatch, "send_push_notification", fake_send)
+
+    async def dispatch():
+        async with factory() as db:
+            return await push_dispatch.dispatch_pending_push_notifications(db, limit=20)
+
+    result = asyncio.run(dispatch())
+    assert result["processed"] == 0
+    assert result["accepted"] == 0
+    assert sent == []
+
+    async def verify_cancelled():
+        async with factory() as db:
+            delivery = await db.scalar(select(NotificationPushDelivery))
+            device = await db.scalar(
+                select(NotificationDevice).where(NotificationDevice.device_id == device_id)
+            )
+            assert delivery is not None
+            assert delivery.status == "skipped"
+            assert delivery.last_error == "device_account_changed"
+            assert device is not None
+            assert device.user_id == _second_user_id
+
+    asyncio.run(verify_cancelled())
