@@ -50,13 +50,13 @@ not by itself prove every historical Flutter version or production-scale behavio
 
 ## Connect and real time
 - [x] Conversation and message list/send/read/edit/delete
-- [x] Notification list/feed/unread/read/delete, encrypted Firebase Cloud Messaging registration token (FID) and legacy APNs/FCM target registration, retrying provider dispatch and admin-only provider-acceptance history
+- [x] Notification list/feed/unread/read/delete, encrypted Firebase Installation ID (FID) registration for FCM, legacy FCM registration-token and direct APNs-token compatibility, retrying provider dispatch and admin-only provider-acceptance history
 - [x] Live session create/list/join/peers/heartbeat/leave/stop
 - [x] HTTP WebRTC signaling queue, acknowledgements and ICE/TURN configuration endpoint
 - [x] Live chat and regional messages
 - [x] Admin user search and announcement history/broadcast/targeted delivery to in-app notifications
 - [ ] Production WebSocket/pub-sub fanout
-- [ ] Firebase project/native app configuration, APNs credentials and release entitlements, production service credentials, real-device iOS/Android acceptance and provider bounce/operational monitoring. FID registration is wired; provider acceptance is recorded but OS display is not yet proven.
+- [ ] Firebase project/native app configuration, APNs credentials and release entitlements, production service credentials, real-device iOS/Android acceptance and provider bounce/operational monitoring. Firebase FID registration is wired; the backend sends FIDs via the FCM HTTP v1 `fid` target and retains `token` support for legacy clients. Provider acceptance is recorded but OS display is not yet proven.
 - [ ] Provisioned TURN infrastructure and cross-network two-device acceptance
 
 ## Economy, progression and BEN WORLD
