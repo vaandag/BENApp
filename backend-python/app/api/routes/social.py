@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.memories import _optional_user_id, _require_user, _visible_clause
 from app.database import get_db
-from app.models.connect import Notification
+from app.models.connect import LiveRoom, Notification
 from app.models.identity import User
 from app.models.memory import Memory
+from app.models.world import WorldEvent, WorldEventChatMessage
 from app.models.social import (
     Comment,
     CommentLike,
@@ -594,12 +595,25 @@ async def create_report(
     elif target_type == "comment":
         target = await db.get(Comment, target_id)
         owner_id = target.user_id if target else None
+    elif target_type == "live":
+        target = await db.get(LiveRoom, target_id)
+        owner_id = target.user_id if target else None
+    elif target_type == "world_event":
+        target = await db.get(WorldEvent, target_id)
+        owner_id = target.organizer_id if target else None
+    elif target_type == "world_event_chat_message":
+        target = await db.get(WorldEventChatMessage, target_id)
+        owner_id = target.user_id if target else None
     else:
-        raise _error(503, "Bu şikâyet hedefi Python hizmetine henüz taşınmadı.", "REPORT_TARGET_NOT_READY")
+        owner_id = None
+
     if owner_id is None:
         raise _error(404, "Şikâyet edilen içerik bulunamadı.", "REPORT_TARGET_NOT_FOUND")
-    if owner_id == user.id:
-        raise _error(422, "Kendi içeriğini şikâyet edemezsin.", "REPORT_OWN_CONTENT")
+    # The legacy Trust contract applies this self-report restriction to
+    # World events and their chat messages. Preserve that rule exactly.
+    if target_type in {"world_event", "world_event_chat_message"} and owner_id == user.id:
+        message = "Kendi etkinliğini şikâyet edemezsin." if target_type == "world_event" else "Kendi mesajını şikâyet edemezsin."
+        raise _error(422, message, "REPORT_OWN_CONTENT")
     report = ContentReport(
         reporter_id=user.id, target_type=target_type, target_id=target_id,
         reason=reason, details=details,
