@@ -22,7 +22,8 @@ from sqlalchemy.sql.sqltypes import BigInteger, Numeric
 from app.models import Base
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-CONTRACT_PATH = REPOSITORY_ROOT / "sqlite_postgres_import_contract.json"
+BACKEND_ROOT = REPOSITORY_ROOT / "backend-python"
+CONTRACT_PATH = BACKEND_ROOT / "sqlite_postgres_import_contract.json"
 PHP_MIGRATION_FILES = (
     "backend/modules/identity/migrations.php",
     "backend/modules/memories/migrations.php",
