@@ -68,3 +68,26 @@ def test_column_audit_requires_explicit_policies_for_new_media_fields() -> None:
         item["column"]: item["policy"] for item in users["target_only_columns"]
     }
     assert user_target_only["updated_at"] == "copy_source_created_at"
+
+def test_column_audit_marks_value_level_constraints_that_need_live_data_scans() -> None:
+    report = build_column_audit()
+
+    users = _table(report, "users")
+    user_columns = {item["source"]: item for item in users["mapped_columns"]}
+    assert user_columns["username"]["target_max_length"] == 64
+    assert "scan_max_string_length_64" in user_columns["username"]["value_checks"]
+    assert "scan_postgresql_int32_range" in user_columns["id"]["value_checks"]
+
+    sessions = _table(report, "sessions")
+    token = next(item for item in sessions["mapped_columns"] if item["source"] == "token")
+    assert token["value_transform"] == (
+        "preserve_valid_sha256_digest_or_sha256_hash_exact_legacy_bearer_bytes"
+    )
+    assert token["requires_source_value_scan"] is True
+
+    memories = _table(report, "memories")
+    created_at = next(
+        item for item in memories["mapped_columns"] if item["source"] == "created_at"
+    )
+    assert "parse_every_timestamp_and_reject_ambiguous_timezone" in created_at["value_checks"]
+
