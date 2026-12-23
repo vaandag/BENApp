@@ -59,7 +59,6 @@ def test_admin_announcement_authorization_broadcast_target_and_history(client):
     other_id, other_token = _register(client, "announcement-other", "announcement-other@example.com")
     admin = {"Authorization": f"Bearer {admin_token}"}
     target = {"Authorization": f"Bearer {target_token}"}
-    other = {"Authorization": f"Bearer {other_token}"}
 
     forbidden = client.get("/api/admin/notifications", headers=target)
     assert forbidden.status_code == 403
