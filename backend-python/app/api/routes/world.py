@@ -15,7 +15,7 @@ from app.api.routes.memories import (
 from app.config import get_settings
 from app.database import get_db
 from app.models.identity import User
-from app.models.social import UserBlock
+from app.models.social import ContentReport, UserBlock
 from app.models.world import (
     FeaturedPlace,
     MapAdCampaign,
@@ -82,9 +82,11 @@ def _event_json(event: WorldEvent, organizer: User, attendees: int = 0) -> dict[
         "title": event.title,
         "description": event.description,
         "category": event.category,
-        "venue": event.venue,
-        "lat": event.lat,
-        "lng": event.lng,
+        "location_name": event.location_name,
+        "latitude": event.latitude,
+        "longitude": event.longitude,
+        "capacity": event.capacity,
+        "moderation_note": event.moderation_note,
         "starts_at": event.starts_at.isoformat(),
         "ends_at": event.ends_at.isoformat(),
         "status": event.status,
@@ -119,7 +121,7 @@ async def list_world_events(
             select(WorldEvent, User)
             .join(User, User.id == WorldEvent.organizer_id)
             .where(
-                WorldEvent.status == "approved",
+                WorldEvent.status == "active",
                 WorldEvent.ends_at > datetime.now(UTC),
                 WorldEvent.lat.between(south, north),
                 longitude,
@@ -207,7 +209,7 @@ async def world_event_detail(
     if row is None:
         raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
     event, organizer = row
-    if event.status != "approved" and event.organizer_id != viewer_id:
+    if event.status != "active" and event.organizer_id != viewer_id:
         raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
     count = int(await db.scalar(
         select(func.count()).select_from(WorldEventAttendee).where(
@@ -358,7 +360,7 @@ async def moderate_world_event(
 ) -> dict[str, Any]:
     await _admin(authorization, db)
     status_value = str(payload.get("status", "")).strip().lower()
-    if status_value not in {"approved", "rejected", "cancelled"}:
+    if status_value not in {"active", "rejected", "cancelled"}:
         raise _error(422, "Etkinlik durumu geçersiz.", "INVALID_WORLD_EVENT_STATUS")
     event = await db.get(WorldEvent, event_id)
     if event is None:
@@ -366,7 +368,7 @@ async def moderate_world_event(
     if event.status != "pending":
         raise _error(409, "Yalnızca bekleyen etkinlikler değerlendirilebilir.", "WORLD_EVENT_ALREADY_REVIEWED")
     event.status = status_value
-    event.moderation_note = str(payload.get("note", "")).strip()[:1000]
+    event.moderation_note = str(payload.get("moderation_note", "")).strip()[:500]
     event.updated_at = datetime.now(UTC)
     await db.commit()
     return {"ok": True, "id": event_id, "status": status_value}
