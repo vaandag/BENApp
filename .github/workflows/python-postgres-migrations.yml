@@ -95,7 +95,7 @@ jobs:
               "messages", "notifications", "lives", "live_gifts",
               "coin_transactions", "coin_purchases", "creator_earnings_ledger",
               "world_events", "world_event_reminders", "map_ad_campaigns",
-              "featured_places", "regional_rooms", "regional_messages",
+              "world_featured_places", "regional_rooms", "regional_messages",
               "clans", "clan_members", "clan_events", "clan_missions",
               "clan_mission_contributions", "media_assets",
               "password_recovery_codes", "account_deletion_codes",
