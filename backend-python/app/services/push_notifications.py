@@ -73,7 +73,6 @@ def _pem_bytes(value: str) -> bytes:
 
 
 def _rs256_jwt(private_key_pem: str, claims: dict[str, Any]) -> str:
-    now = int(time.time())
     header = {"alg": "RS256", "typ": "JWT"}
     encoded_header = _b64url(json.dumps(header, separators=(",", ":"), sort_keys=True).encode())
     encoded_claims = _b64url(json.dumps(claims, separators=(",", ":"), sort_keys=True).encode())
