@@ -58,11 +58,11 @@
     },
     "media_assets": {
       "id": "generate_target_primary_key",
-      "upload_id": "deterministic_legacy_key_from_source_filename",
+      "upload_id": "legacy_prefix_plus_32_hex_sha256_of_exact_legacy_filename_utf8",
       "original_name": "label_as_legacy_filename_fallback",
       "byte_size": "derive_from_verified_physical_source_file",
       "approved_at": "copy_moderated_at_only_when_legacy_status_is_approved",
-      "moderation_flagged": "derive_only_when_legacy_decision_is_unambiguous_else_null",
+      "moderation_flagged": "false_for_approved_true_for_rejected_null_for_review",
       "moderation_error": "empty_default"
     }
   },
@@ -143,8 +143,8 @@
     ],
     "pending_media_source_root": "backend/storage/media_quarantine",
     "avatar_source_root": "backend/public/uploads/avatars",
-    "normal_media_proof": "physical file must exist; computed byte_size and SHA-256 must match the legacy moderation row before copy",
-    "avatar_proof": "physical file must exist; compute SHA-256 and byte_size; derive owner from the legacy avatar filename and verify it matches the owning users.avatar_url",
+    "normal_media_proof": "physical file must exist; computed byte_size and SHA-256 must match the legacy moderation row; magic-byte MIME must match the legacy mime column and filename extension before copy",
+    "avatar_proof": "physical file must exist; compute SHA-256 and byte_size; verify magic-byte MIME and filename extension are both JPEG, PNG or WebP; derive owner from the legacy avatar filename and verify it matches the owning users.avatar_url",
     "avatar_target_status": "approved only because the legacy avatar upload flow stored the file only after moderation allowed it",
     "url_rewrite": "Build a source-filename-to-target-stored_name map once; use it to rewrite every memories.media_url and users.avatar_url reference. Never rewrite only the URL prefix while retaining a PHP filename.",
     "source_retention": "Keep PHP source files unchanged until import, restore, media parity and rollback rehearsal are accepted."
