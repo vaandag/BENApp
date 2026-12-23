@@ -20,7 +20,7 @@ operational rollback procedure have all been proven.
 - Social profile/search/follow, comments/replies/reactions, block/privacy and basic report flows.
 - Clan create/list/detail, open/approval membership, roles, requests, messages, events, RSVP, attendance, missions, geofence contributions and privacy-aware map discovery.
 - Direct messages/conversations; edit/delete/read state.
-- Notifications and device registration; encrypted APNs/FCM tokens, provider dispatch queue, provider acceptance records and in-app admin announcement history/broadcast/targeted delivery.
+- Notifications and device registration; encrypted FCM FIDs with HTTP v1 `fid` targeting, legacy FCM token and direct APNs-token compatibility, provider dispatch queue, provider acceptance records and in-app admin announcement history/broadcast/targeted delivery.
 - Live room/peer lifecycle, HTTP WebRTC signal queue/acknowledgement, ICE configuration and live chat.
 - Region resolution, Nominatim place search/cache, regional rooms and regional messages.
 - Private media upload, signature checks, size cap, idempotent upload key, isolated quarantine, owner/admin preview, verified promotion on approval, byte ranges and manual review.
@@ -54,7 +54,7 @@ operational rollback procedure have all been proven.
 
 ### Connect and real time
 - Production WebSocket transport/pub-sub; signaling and chat still rely on HTTP polling.
-- Production APNs/FCM project credentials, Firebase/APNs token acquisition in Flutter, device installation acceptance and provider delivery/bounce monitoring. Provider acceptance is recorded; actual on-device display is not guaranteed.
+- Production APNs/FCM project credentials, Firebase FID acquisition in Flutter, device installation acceptance and provider delivery/bounce monitoring. Provider acceptance is recorded; actual on-device display is not guaranteed.
 - Provisioned TURN infrastructure, credentials and two-device iOS/Android acceptance across separate networks.
 - Backpressure, reconnect, offline queue and retention acceptance for live/chat services.
 
