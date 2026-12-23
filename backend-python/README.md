@@ -19,7 +19,7 @@ compatibility, data migration, staging and rollback gate passes.
 - Memories, map viewport/density, fresh-location publishing, visibility and collections.
 - Profiles, follows, comments/replies/reactions, Trust blocks, privacy and reports.
 - Clans, membership requests/roles, messages, events, RSVP, missions, geofence contributions and map discovery.
-- Direct messages, notification feeds, encrypted APNs/FCM token registration, retrying remote-push dispatch, provider-acceptance records and admin delivery history.
+- Direct messages, notification feeds, encrypted Firebase Installation ID (FID) registration with legacy token compatibility, retrying APNs/FCM dispatch, provider-acceptance records and admin delivery history.
 - Live room/peer lifecycle, HTTP WebRTC signaling, ICE configuration and live chat.
 - Flutter-compatible image/video/audio uploads, optional idempotency keys, owner-bound approved media, private quarantine/streaming and byte ranges. Images and sampled video pass a two-stage visual-policy plus taxonomy check; safe media is approved, uncertain/violence media remains quarantined for admin review, explicit visual-policy violations are rejected, and audio follows the legacy non-image moderation path.
 - Coin transfers, V369 live-gift/creator ledgers, wallet and fail-closed store-purchase endpoint.
@@ -33,10 +33,10 @@ fixtures. GitHub Actions runs Ruff and pytest on Python 3.12 and 3.13.
 - PostgreSQL/PostGIS deployment, production migration rehearsal and rollback.
 - Redis-backed distributed throttling and realtime pub/sub; current live signaling uses HTTP polling.
 - Production TURN service and cross-network, two-device WebRTC acceptance.
-- Production APNs/FCM project credentials, Firebase/APNs device-token acquisition from the Flutter app, sandbox/device delivery receipts and provider bounce monitoring.
+- Firebase project/native app configuration, APNs authentication key and release entitlements, production push credentials, sandbox/device notification acceptance and provider bounce monitoring.
 - Moderation appeals/history and real-device acceptance of image/video/audio upload, preview, admin review and publication.
 - Apple/Google signed purchase verification, refunds/revocation and financial reconciliation.
-- Production APNs/FCM credentials, Flutter push-token registration and real-device notification acceptance; full map-ad analytics/billing.
+- Firebase/APNs project configuration and real-device notification acceptance; full map-ad analytics/billing.
 - Flutter legacy API fixture coverage, staging verification and real device testing.
 - Production secrets, object storage, backups, monitoring and operations playbook.
 
@@ -126,3 +126,29 @@ and rollback before changing routing.
     alembic check
 
 A green CI result is code-quality evidence, not production migration acceptance.
+
+
+## Firebase push setup
+
+The Flutter client uses the modern Firebase Installation ID (FID) registration
+flow through Firebase Messaging. FIDs are stored encrypted by the Python API;
+legacy FCM registration tokens and direct APNs tokens remain supported during
+migration. Raw identifiers are never returned by the admin delivery history.
+
+For a configured app build, add the Firebase Android `google-services.json`
+and iOS `GoogleService-Info.plist` for the actual BEN Firebase project. The
+Android Google Services Gradle plugin is applied only when the JSON file exists.
+Add the iOS plist to the Runner target's Copy Bundle Resources (or run the
+FlutterFire configuration workflow for the selected Firebase project). In
+Xcode, enable Push Notifications and Background Modes (Remote notifications
+and Background fetch) for the Runner target, and use a provisioning profile
+with the matching APNs entitlement. Upload the APNs authentication key to the
+Firebase project.
+
+Set the Python server's push token encryption key and FCM service-account
+credentials using the deployment secret manager; keep APNs private keys and
+service-account JSON out of Git. The client does not request notification
+permission until an authenticated user session is available. Missing Firebase
+native configuration is treated as an optional integration and does not block
+app startup. Provider acceptance does not confirm that iOS/Android displayed a
+notification; validate delivery and tap routing on real devices.
