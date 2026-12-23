@@ -9,7 +9,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Story lifetime and Kalıcı Anı lifetime remain independent of content type.
 - Content types remain Fotoğraf, Video, Müzik, Konum, and Yazı.
 - The turquoise/dark BEN design system and round create action remain intact.
-- Notification taps must reach the exact memory/comment or relevant message, profile, or live destination.
+- Notification taps must reach the exact memory/comment or relevant message or profile destination. Legacy live notifications remain in history and open an explanatory detail state.
 
 ## Existing implementation in the branch
 
@@ -45,9 +45,9 @@ This is the working source of truth for implementation and verification. It sepa
 - Audit persistent bottom navigation and safe-area behavior across full-screen/detail routes.
 - Compare iOS and Android logo, typography, profile/map surfaces, and create flow on devices.
 - Verify accessibility labels, focus order, dynamic text sizing, loading/empty/error states, and offline draft resync.
-- Host live studio pauses foreground-only signaling/earnings polling while backgrounded, retains heartbeat eligibility where the OS permits, and refreshes peers/signals on resume. Physical-device lifecycle and TURN tests remain.
+- Live host studio, viewer and WebRTC lifecycle code are retained but dormant; live broadcasting is not exposed or required in BEN V1.
 - Direct-message history uses backward-compatible cursor paging: first page is the latest 50 messages; scrolling to the top fetches older `before_id` pages, preserves the visible scroll anchor, and merges incoming refreshes without discarding already loaded history. Verify a long conversation on iOS and Android.
-- Complete live broadcast end-to-end; production transport still needs TURN and an appropriate media/SFU layer. Native APNs/FCM push delivery remains a separate unfinished task.
+- Live broadcast, host studio, viewer, live chat and live gifts are deferred beyond BEN V1. Native APNs/FCM delivery for ordinary app notifications remains a separate release task.
 
 
 ### Store release gates
@@ -57,7 +57,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Public privacy/terms pages still contain authoring placeholders. Do not publish them until the operator, contact, data processors, retention/deletion, and legal text are completed and reviewed.
 - In-app password-confirmed account deletion and Trust report/block/admin queue exist. A public web deletion page now exists at `https://api.bicanem.store/account-deletion.html`; it sends a short-lived, single-use email code and calls the same account-data cleanup after confirmation. Deploy to the API public root, configure Resend, test the public HTTPS URL, and enter it in Play Console.
 - Shared Trust pre-publication text filtering is wired to memory, profile, comment, direct-message, live/regional chat, clan and clan-activity text. Its production term list is an operator-owned `BEN_MODERATION_BLOCKED_TERMS_JSON` setting; `BEN_MODERATION_REQUIRED` defaults to fail-closed. CI/local test runs explicitly bypass the production gate. Image/video moderation, timely human response, published support contact, user appeals and escalation operations are still incomplete App Store UGC gates.
-- Remote APNs/FCM push, production TURN + two-network test, Resend credentials/email acceptance, production backend deployment/backup/restore, and current iPhone/Android acceptance remain release gates.
+- Remote APNs/FCM push, Resend credentials/email acceptance, production backend deployment/backup/restore, and current iPhone/Android acceptance remain release gates. TURN/SFU and live-stream tests are deferred beyond V1.
 - Coin top-up UI exists, but the backend intentionally returns purchases_enabled=false and rejects purchase verification with HTTP 503 until Apple/Google server verification is configured. Real-money top-ups/refund/revocation are not part of the first release unless that verification work is completed and sandbox-tested.
 
 ### Module integration and ownership
