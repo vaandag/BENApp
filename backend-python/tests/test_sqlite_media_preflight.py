@@ -72,7 +72,7 @@ def test_media_preflight_verifies_files_urls_and_legacy_review_status(tmp_path: 
         ],
         memory_urls=[
             f"/uploads/media/{approved_name}",
-            f"https://legacy.example/uploads/media/{pending_name}?v=1",
+            f"https://legacy.example/uploads/media/{approved_name}?v=1",
         ],
         avatar_rows=[(7, f"/uploads/avatars/{avatar_name}")],
     )
