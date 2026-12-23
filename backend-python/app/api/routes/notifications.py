@@ -3,8 +3,9 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from sqlalchemy import and_, delete, exists, func, insert, not_, or_, select
+from sqlalchemy import and_, delete, exists, func, insert, literal, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.database import get_db
 from app.config import get_settings
@@ -88,16 +89,16 @@ async def admin_announcement_history(
     admin = await _require_admin(authorization, db)
     await enforce_rate_limit(db, f"admin-announcement-history:{admin.id}", limit=120, window_seconds=3600)
     bounded = max(1, min(100, limit))
+    target_user = aliased(User)
     rows = (await db.execute(
         select(
             AdminAnnouncement,
             User.username.label("admin_username"),
             User.avatar_url.label("admin_avatar_url"),
-            target.username.label("target_username"),
+            target_user.username.label("target_username"),
         )
         .outerjoin(User, User.id == AdminAnnouncement.admin_user_id)
-        .outerjoin(target := User.__table__.alias("announcement_target"), target.c.id == AdminAnnouncement.target_user_id)
-        .where(AdminAnnouncement.admin_user_id == admin.id)
+        .outerjoin(target_user, target_user.id == AdminAnnouncement.target_user_id)
         .order_by(AdminAnnouncement.id.desc())
         .limit(bounded)
     )).all()
@@ -156,7 +157,14 @@ async def send_admin_announcement(
     if audience == "all":
         statement = insert(Notification).from_select(
             ["user_id", "type", "text", "target_type", "target_id", "actor_user_id"],
-            select(User.id, "announcement", notification_text, "announcement", announcement.id, admin.id),
+            select(
+                User.id,
+                literal("announcement"),
+                literal(notification_text),
+                literal("announcement"),
+                literal(announcement.id),
+                literal(admin.id),
+            ),
         )
     else:
         statement = insert(Notification).values(
