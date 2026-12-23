@@ -14,6 +14,7 @@ from app.database import get_db
 from app.models.identity import Session, User
 from app.models.memory import Memory, MemoryLike, MemorySave
 from app.models.social import Comment, Follow, UserBlock
+from app.services.content_filter import enforce_text_moderation
 from app.services.rate_limits import enforce_rate_limit
 from app.services.sessions import token_digest, valid_bearer_token
 
@@ -144,7 +145,7 @@ async def _rate_limit(db: AsyncSession, request: Request, name: str, user_id: in
         )
 
 
-def _visible_clause(viewer_id: int):
+def _visible_clause(viewer_id: int, *, include_journal: bool = False):
     not_blocked = not_(
         exists(
             select(UserBlock.blocker_id).where(
@@ -166,12 +167,14 @@ def _visible_clause(viewer_id: int):
         Memory.user_id == viewer_id,
         and_(Memory.privacy == "followers", is_followed),
     )
-    return and_(
+    conditions = [
         or_(Memory.expires_at.is_(None), Memory.expires_at > func.now()),
-        Memory.entry_format == "post",
         not_blocked,
         privacy,
-    )
+    ]
+    if not include_journal:
+        conditions.append(Memory.entry_format == "post")
+    return and_(*conditions)
 
 
 def _serialize(row) -> dict[str, Any]:
@@ -423,7 +426,7 @@ async def detail(
     viewer_id = await _optional_user_id(db, authorization)
     statement = _memory_select(viewer_id).where(
         Memory.id == memory_id,
-        _visible_clause(viewer_id),
+        _visible_clause(viewer_id, include_journal=True),
     )
     row = (await db.execute(statement)).first()
     if row is None:
@@ -570,6 +573,9 @@ async def create_memory(
         raise _error(422, "Yazı kaydı türü geçersiz.", "INVALID_ENTRY_FORMAT")
 
     tags = _tag_list(payload.get("tags", []), private=privacy == "private")
+    if entry_format != "journal" and privacy != "private":
+        for text_value in (title, body, *tags):
+            enforce_text_moderation(text_value, "memory")
     if entry_format == "journal":
         if (
             media_type != "text"
@@ -662,6 +668,9 @@ async def update_memory(
     if style not in _ALLOWED_TEXT_STYLES:
         raise _error(422, "Yazı kartı teması geçersiz.", "INVALID_TEXT_CARD_STYLE")
     tags = _tag_list(payload.get("tags", []), private=privacy == "private")
+    if memory.entry_format != "journal" and privacy != "private":
+        for text_value in (title, body, *tags):
+            enforce_text_moderation(text_value, "memory")
 
     memory.title = title
     memory.body = body

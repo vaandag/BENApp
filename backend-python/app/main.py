@@ -15,6 +15,8 @@ from app.config import get_settings
 from app.database import dispose_database
 
 settings = get_settings()
+if settings.environment == "production" and not settings.moderation_required:
+    raise RuntimeError("BEN_MODERATION_REQUIRED=1 is required in production.")
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
 

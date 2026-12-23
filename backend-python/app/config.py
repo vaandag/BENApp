@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     session_lifetime_days: int = Field(default=30, ge=1, le=365)
     resend_api_key: str | None = None
     mail_from: str | None = None
+    moderation_required: bool = False
+    moderation_blocked_terms_json: str | None = None
 
 
 @lru_cache
