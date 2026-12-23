@@ -554,8 +554,7 @@ async def register_notification_device(
             raise HTTPException(422, detail={"message": "Firebase Installation ID geçersiz.", "code": "INVALID_PUSH_FID"})
         if push_provider not in {"", "fcm"}:
             raise HTTPException(422, detail={"message": "Firebase Installation ID yalnızca FCM ile kullanılabilir.", "code": "INVALID_PUSH_PROVIDER"})
-        if not (push_provider := "fcm"):
-            raise HTTPException(422, detail={"message": "Push sağlayıcısı geçersiz.", "code": "INVALID_PUSH_PROVIDER"})
+        push_provider = "fcm"
         push_token_type = "fcm_fid"
     elif raw_push_target is not None:
         if not isinstance(raw_push_target, str) or not raw_push_target.strip():
