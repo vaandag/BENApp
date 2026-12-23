@@ -620,6 +620,8 @@ async def create_memory(
         )
         if match is None:
             raise _error(422, "Medya BEN güvenli medya adresine ait değil.", "INVALID_MEDIA_URL")
+        # Store only a same-origin API path, never a caller-controlled host.
+        media_url = f"/api/media/{match.group(1)}"
         asset = await db.scalar(
             select(MediaAsset)
             .where(
