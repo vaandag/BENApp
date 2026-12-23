@@ -46,6 +46,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Compare iOS and Android logo, typography, profile/map surfaces, and create flow on devices.
 - Verify accessibility labels, focus order, dynamic text sizing, loading/empty/error states, and offline draft resync.
 - Live host studio, viewer and WebRTC lifecycle code are retained but dormant; live broadcasting is not exposed or required in BEN V1.
+- PHP live-session, live-chat, ICE, gift and creator-earnings routes are also server-disabled by default (`HTTP 410 LIVE_FEATURE_DISABLED`); only a future explicit `BEN_LIVE_BROADCASTING_ENABLED=1` opt-in can reactivate them.
 - Direct-message history uses backward-compatible cursor paging: first page is the latest 50 messages; scrolling to the top fetches older `before_id` pages, preserves the visible scroll anchor, and merges incoming refreshes without discarding already loaded history. Verify a long conversation on iOS and Android.
 - Live broadcast, host studio, viewer, live chat and live gifts are deferred beyond BEN V1. Native APNs/FCM delivery for ordinary app notifications remains a separate release task.
 
