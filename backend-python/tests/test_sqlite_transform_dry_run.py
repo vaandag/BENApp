@@ -104,6 +104,7 @@ def _snapshot(path: Path) -> sqlite3.Connection:
         (1, "device-one", "ios", "test device", 1, CREATED_AT, CREATED_AT),
     )
 
+    connection.commit()
     destination = sqlite3.connect(path)
     connection.backup(destination)
     destination.close()
