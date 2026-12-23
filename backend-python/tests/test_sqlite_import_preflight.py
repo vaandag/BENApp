@@ -52,7 +52,7 @@ def test_contract_covers_all_php_tables_and_real_python_orm_targets() -> None:
     assert "schema_migrations" not in source_tables
     assert "media_moderation_assets" in source_tables
     assert "media_assets" in target_tables
-    assert "notification_push_deliveries" in contract["target"]["target_only_tables"][0]["table"] or any(
+    assert any(
         item["table"] == "notification_push_deliveries"
         for item in contract["target"]["target_only_tables"]
     )
