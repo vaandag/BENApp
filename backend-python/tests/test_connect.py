@@ -249,9 +249,10 @@ def test_live_room_peer_signal_ack_and_chat(client: TestClient) -> None:
         headers=viewer,
     )
     assert queue.status_code == 200
-    assert len(queue.json()) == 1
-    signal_id = queue.json()[0]["id"]
-    assert queue.json()[0]["payload"]["sdp"] == "sample-offer"
+    assert queue.json()["ok"] is True
+    assert len(queue.json()["signals"]) == 1
+    signal_id = queue.json()["signals"][0]["id"]
+    assert queue.json()["signals"][0]["payload"]["sdp"] == "sample-offer"
 
     acked = client.post(
         f"/api/live/{live_id}/signals/ack",
@@ -266,7 +267,7 @@ def test_live_room_peer_signal_ack_and_chat(client: TestClient) -> None:
         params={"peer_id": viewer_peer, "ack_mode": "1"},
         headers=viewer,
     )
-    assert empty_queue.json() == []
+    assert empty_queue.json() == {"ok": True, "signals": []}
 
     sent_chat = client.post(
         f"/api/live/{live_id}/chat",
