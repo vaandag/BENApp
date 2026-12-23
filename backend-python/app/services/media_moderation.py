@@ -110,7 +110,7 @@ async def _extract_video_frames(path: Path) -> list[Path]:
 
 
 class _TemporaryFrameList(list[Path]):
-    def __init__(self, values: list[Path], owner: tempfile.TemporaryDirectory[str]):
+    def __init__(self, values: list[Path], owner: Any):
         super().__init__(values)
         self._owner = owner
 
