@@ -50,6 +50,8 @@ overwrite the SQLite database or any evidence input.
 
 - Recomputes the full deterministic inventory and compares schema metadata,
   table row counts, table fingerprints, and integrity evidence.
+- Stores the source schema fingerprint and a SHA-256 fingerprint of the exact
+  media preflight JSON. The transform dry-run refuses a changed media report.
 - Confirms that the structural import report, the 46-table column audit, and
   media report all passed and agree with the supplied source inventory.
 - Scans each source column marked by the column audit for timestamp parsing,
