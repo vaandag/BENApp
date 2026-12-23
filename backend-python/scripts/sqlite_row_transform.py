@@ -241,9 +241,12 @@ def transform_media_asset_row(
     source_row: Mapping[str, Any],
     *,
     media_report: Mapping[str, Any],
+    media_context: tuple[
+        dict[str, dict[str, Any]], dict[tuple[int, str], dict[str, Any]]
+    ] | None = None,
 ) -> dict[str, Any]:
     """Transform one verified media_moderation_assets row to MediaAsset columns."""
-    media, _ = _media_context(media_report)
+    media, _ = media_context if media_context is not None else _media_context(media_report)
     filename = source_row.get("filename")
     if not isinstance(filename, str) or not filename:
         raise RowTransformError("Legacy media row has no filename.")
@@ -296,9 +299,12 @@ def transform_avatar_media_asset_row(
     user_row: Mapping[str, Any],
     *,
     media_report: Mapping[str, Any],
+    media_context: tuple[
+        dict[str, dict[str, Any]], dict[tuple[int, str], dict[str, Any]]
+    ] | None = None,
 ) -> dict[str, Any] | None:
     """Create the approved MediaAsset row required by a verified legacy avatar."""
-    _, avatars = _media_context(media_report)
+    _, avatars = media_context if media_context is not None else _media_context(media_report)
     filename = _legacy_filename(user_row.get("avatar_url"), field="users.avatar_url")
     if filename is None:
         return None
@@ -349,6 +355,9 @@ def transform_source_row(
     *,
     contract: Mapping[str, Any],
     media_report: Mapping[str, Any],
+    media_context: tuple[
+        dict[str, dict[str, Any]], dict[tuple[int, str], dict[str, Any]]
+    ] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Return (target_table, transformed_values) for one source data row.
 
@@ -364,10 +373,13 @@ def transform_source_row(
     mapping = mappings[0]
     target_table = mapping["target"]
 
+    context = media_context if media_context is not None else _media_context(media_report)
     if source_table == "media_moderation_assets":
-        return target_table, transform_media_asset_row(source_row, media_report=media_report)
+        return target_table, transform_media_asset_row(
+            source_row, media_report=media_report, media_context=context
+        )
 
-    media, avatars = _media_context(media_report)
+    media, avatars = context
     renames = contract.get("column_renames", {}).get(source_table, {})
     target = Base.metadata.tables.get(target_table)
     if target is None:
