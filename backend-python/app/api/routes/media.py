@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from datetime import UTC, datetime
 import hashlib
 import os
 from pathlib import Path
@@ -7,7 +8,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -309,7 +310,7 @@ async def list_media_moderation(
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin(authorization, db)
+    await _require_admin(authorization, db)
     if status_filter not in {"pending", "approved", "rejected"}:
         raise _error(422, "Moderasyon durumu geçersiz.", "INVALID_MODERATION_STATUS")
     rows = (
