@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(default=26214400, ge=1024, le=104857600)
     admin_user_ids: str = ""
     coin_creator_share_basis_points: int | None = None
+    coin_products_json: str | None = None
 
 
 @lru_cache
