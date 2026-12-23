@@ -303,6 +303,8 @@ def test_guarded_import_commits_fk_safe_rows_and_verified_media_to_staging(
         after_source = hashlib.sha256(database.read_bytes()).hexdigest()
 
         assert report["database_transaction_committed"] is True
+        assert report["postgresql_sequences_are_nontransactional"] is True
+        assert report["sequence_gaps_may_remain_after_rollback"] is True
         assert report["records_imported"] is True
         assert report["records_inserted"] == 7
         assert report["media_files_copied"] == 2
