@@ -798,6 +798,8 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
         "media_files_reused_after_hash_check": reused_files,
         "foreign_keys_checked": True,
         "postgresql_sequences_advanced": True,
+        "postgresql_sequences_are_nontransactional": True,
+        "sequence_gaps_may_remain_after_rollback": True,
         "postgis_available": True,
         "database_transaction_committed": True,
         "source_database_modified": False,
