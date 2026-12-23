@@ -51,6 +51,8 @@ jobs:
 
       - name: PHP API router
         run: php backend/tests/api_router_test.php
+      - name: PHP live broadcast disabled for V1
+        run: php backend/tests/live_v1_disabled_test.php
       - name: PHP account deletion
         run: php backend/tests/account_deletion_test.php
 
