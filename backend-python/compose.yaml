@@ -66,7 +66,7 @@ services:
       - .env
     environment:
       BEN_ENVIRONMENT: development
-      BEN_DATABASE_URL: postgresql+asyncpg://benapp:\${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
       BEN_REDIS_URL: redis://redis:6379/0
     depends_on:
       api:
@@ -82,7 +82,7 @@ services:
       - .env
     environment:
       BEN_ENVIRONMENT: development
-      BEN_DATABASE_URL: postgresql+asyncpg://benapp:\${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
       BEN_REDIS_URL: redis://redis:6379/0
     depends_on:
       api:
