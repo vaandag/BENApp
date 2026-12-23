@@ -1,77 +1,122 @@
-# BENApp PHP to Python migration status
+# BENApp PHP → Python backend migration status
 
 Updated: 2026-12-23
 
 ## Target architecture
 
 - Flutter/Dart remains the iOS and Android client.
-- Python/FastAPI is the only target application backend language.
-- PostgreSQL is the transactional source of truth; PostGIS owns geographic querying
+- FastAPI/Python is the target application backend. PHP remains the active production
+  backend only during the migration and rollback window.
+- PostgreSQL is the transactional source of truth; PostGIS handles geographic queries
   and spatial indexes.
-- Redis is used for distributed rate limits, short-lived caches, pub/sub and realtime
-  coordination where those capabilities are configured.
-- MapLibre remains the 3D map renderer in Flutter. Rust is not introduced until
-  profiling identifies a CPU-bound component worth moving behind a stable API.
-- PHP is not part of the target architecture. Existing PHP code stays read-only
-  as migration evidence until cutover and rollback windows are complete.
+- Redis is the target for distributed throttling, caches and realtime pub/sub.
+- MapLibre remains the 3D map renderer in Flutter. The BEN design system and
+  `ui/ben-design-system-v1` remain outside this backend migration.
+- The public API route root remains `/api`.
 
-## Implemented and testable now
+## Implemented in `backend-python/`
 
-| Component | Status |
+| Area | Current implementation |
 |---|---|
-| FastAPI application and /api root | Implemented |
-| Request ID middleware and PHP-compatible error envelope | Implemented |
-| Liveness and database readiness checks | Implemented |
-| Async SQLAlchemy PostgreSQL connection | Implemented |
-| Alembic baseline with PostGIS extension | Implemented |
-| User table and session table | Implemented |
-| Argon2id password creation | Implemented |
-| Legacy PHP bcrypt password verification | Implemented |
-| Registration, login, current-user and logout | Implemented |
-| Password change and current-session retention | Implemented |
-| Identity and health smoke tests | Implemented; current CI run must pass |
-| Real production PostgreSQL/PostGIS database | Not provisioned by repository changes |
-| Redis production service | Not provisioned |
-| Production API routing/deployment | Not changed |
+| API foundation | FastAPI, `/api` route root, request IDs, CORS and PHP-compatible JSON error envelope |
+| Database | Async SQLAlchemy, PostgreSQL-oriented models and ordered Alembic migrations including PostGIS |
+| Identity | Register/login/logout/current user, sessions, bcrypt-to-Argon2id upgrade and password change |
+| Account | One-time password recovery and password-confirmed / email-confirmed account deletion |
+| Memories | Feed/detail/create/edit/delete, like/save, map viewport/density, privacy, expiry and fresh publish-location checks |
+| Collections | Collection CRUD, membership, legacy import and paging |
+| Social and Trust | Profiles/search, follow graph, comments/replies/reactions, blocks, privacy settings and basic reports |
+| Clans | Clan lifecycle, membership/roles/requests, chat, events, RSVP, missions and geofence contributions |
+| Messaging | Direct conversations, messages, read state, edit and delete |
+| Notifications | In-app feeds, unread/read/delete, device registration and admin announcement history/broadcast/targeted delivery |
+| Live | Room/peer lifecycle, HTTP WebRTC signaling queue, acknowledgements, ICE configuration and live chat |
+| Media | Private upload/quarantine, signature and size checks, idempotent uploads, byte ranges and manual review |
+| Media prescreen | Optional OpenAI image and FFmpeg sampled-video prescreen; results are advisory and do not auto-approve |
+| Economy | Coin transfers, live gifts, idempotency, wallet and creator gross-earnings ledger |
+| Progression | XP/rank/level/badge read model |
+| BEN WORLD | Events, moderation, RSVP/capacity/chat/reports, featured places and map-ad draft/activation lifecycle |
+| Regions | Place search, region resolution/cache, regional rooms and messages |
+| Reminders | Cron-invokable, idempotent in-app World event reminder dispatcher |
 
-## Required PHP route parity
+A route or model being present is not the same as complete production parity. The
+authoritative checklist is `BACKEND_MIGRATION_ACCEPTANCE.md`; route inventory is
+`API_COMPATIBILITY.md`.
 
-The current PHP route dispatchers expose considerably more than login and feed.
-The following domains are release blockers until their Python equivalents are
-implemented and tested against the old request/response contract.
+## Verification evidence
 
-| Domain | Representative route families | Python status |
-|---|---|---|
-| Identity | auth/register, auth/login, auth/me, auth/logout, auth/password/recovery/*, account/password, account/delete, account/deletion/* | Partial: register/login/me/logout/password change |
-| Memories | memories, memories/{id}, memories/{id}/edit, memories/{id}/like, memories/{id}/save, memories/map, memories/map-density, collections | Not started |
-| Media | uploads/avatar, uploads/media, media/{filename}, admin/media-moderation/* | Not started |
-| Social | users, users/{id}, users/profile, users/followers, users/following, follow, comments, comment likes/edit/delete, clans and clan activities | Not started |
-| Connect | messages, conversations, message read/edit/delete, notifications/feed/read/unread/devices, live sessions, peers, signaling, ICE, live chat, regional messages, admin announcements | Not started |
-| Trust | block/unblock, blocks, privacy/settings, reports, admin reports and media moderation | Not started |
-| Progression | XP, activity counters, levels and badges | Not started |
-| Economy | coins/gift, live/gifts/catalog, live/{id}/gift, coins/wallet, products/purchase verification, creator earnings | Not started |
-| World | map/ads, admin/map-ads, featured places, place search, regions/resolve, regional rooms, public events, RSVP, event chat and reports | Not started |
+- GitHub Actions quality workflow runs Ruff and pytest on Python 3.12 and 3.13.
+- GitHub Actions migration workflow applies the Alembic chain to PostgreSQL with
+  PostGIS and checks ORM/migration drift.
+- The verified checkpoint before the latest notification formatting fix was
+  `b6be919`; both workflows completed successfully there.
+- Additional notification formatting and regression-test commits are on the same
+  migration branch. Their CI run must complete successfully before this checkpoint
+  is treated as verified.
 
-The authoritative method, validation, response and authorization rules remain in
-backend/modules/*/routes.php, the domain services and the existing PHP tests.
-Do not mark a route migrated just because it returns a response.
+Local integration tests use isolated SQLite fixtures. They do not replace the
+PostgreSQL/PostGIS integration workflow or production database acceptance.
 
-## Data and security gates
+## Remaining production blockers
 
-- Inventory all SQLite tables, indexes, constraints, migration IDs and table row counts.
-- Map all columns and numeric IDs before writing the importer.
-- Preserve bcrypt hashes; verify them in Python and upgrade to Argon2id on login.
-- Preserve current session behavior and never export raw session tokens.
-- Preserve privacy, blocking, ownership, story expiry and moderation decisions.
-- Preserve media file names and access controls; verify object storage before cutover.
-- Preserve money/coin transaction idempotency and immutable ledger behavior.
-- Require backups, checksums, import rehearsal and tested restore before production.
-- Never start two writers against the same production data during cutover.
-- Keep the old API deployable for the agreed rollback window; retire it only afterward.
+### API and client parity
+- Capture and compare real legacy PHP request/response fixtures for every Flutter
+  API family and every still-supported client version.
+- Confirm all status codes, null/empty behavior, pagination, error codes, auth
+  behavior and media byte-range semantics against the old implementation.
+- Complete the remaining Trust/admin/operator workflows and full moderation
+  appeals/history parity.
 
-## Release status
+### Notifications and realtime
+- Implement and configure APNs/FCM remote push delivery, token lifecycle and
+  delivery receipts. Current notification insertion is in-app only.
+- Add production WebSocket/pub-sub fanout; live signaling and chat still use HTTP
+  polling.
+- Provision TURN and pass two-device iOS/Android tests across separate networks.
+- Validate reconnect, offline queue, backpressure and retention behavior.
 
-The Python service is not yet a replacement and is not safe to put behind
-api.bicanem.store. Flutter's production URL and the production server are unchanged.
-IPA/APK artifacts produced before route parity would still exercise the legacy PHP API
-and would not validate the requested migration.
+### Media and operations
+- Provision production object storage, virus scanning, orphan-file reconciliation
+  and physical deletion/retention controls.
+- Complete full moderation policy coverage and human-operator workflows.
+- Provision production secrets, Redis, mail delivery/monitoring, TLS, backups,
+  logging, metrics and alerting.
+
+### Economy and BEN WORLD
+- Implement Apple App Store and Google Play signed purchase verification,
+  refunds/revocation, reconciliation and sandbox acceptance. Purchases currently
+  fail closed.
+- Confirm canonical gift pricing and implement audited XP award/level/badge rules.
+- Add creator payout/settlement controls and financial audit.
+- Complete ad impressions/clicks/billing, business self-service onboarding,
+  analytics and featured-place operator data management.
+- Run geospatial and load/performance acceptance against realistic PostGIS data.
+
+### Data migration and cutover
+- Inventory the live SQLite schema, migrations, row counts, indexes and constraints.
+- Build and rehearse a lossless SQLite-to-PostgreSQL import against a restorable copy.
+- Verify IDs, foreign keys, deterministic checksums, privacy, sessions, financial
+  ledgers, location data and media hashes.
+- Prove backup restoration and rollback before changing production routing.
+- Keep the PHP service and its rollback path available until the agreed window ends.
+
+### Mobile release
+- Flutter still targets the existing PHP production API.
+- Do not treat an IPA/APK built before Python staging verification as a Python
+  backend acceptance build.
+- Build release artifacts from the verified release commit in CI, confirm artifact
+  existence, then complete installation and critical-flow acceptance on real iOS
+  and Android devices.
+
+## Environment safety
+
+- The Python migration remains on `backend/python-fastapi-foundation`.
+- PR #3 targets `ui/ben-design-system-v1` and remains a draft until all acceptance
+  gates pass.
+- `main`, the active PHP production server, the live SQLite database, production
+  media and Flutter's production API URL have not been changed by this migration.
+- No production deployment, database export/import or API cutover has been performed.
+
+## Release decision
+
+**NOT READY** for PHP retirement, production API switch, or final IPA/APK sign-off.
+The Python backend is a substantial, CI-tested migration foundation. Production
+acceptance still depends on the blockers above and the complete acceptance ledger.
