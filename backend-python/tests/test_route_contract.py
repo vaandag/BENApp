@@ -13,6 +13,8 @@ def test_python_api_exposes_the_required_legacy_route_families() -> None:
         "/api/auth/logout",
         "/api/account/password",
         "/api/memories",
+        "/api/collections",
+        "/api/collections/import",
         "/api/memories/map",
         "/api/memories/map-density",
         "/api/users",
@@ -38,6 +40,7 @@ def test_python_api_exposes_the_required_legacy_route_families() -> None:
         "/api/admin/map-ads",
         "/api/coins/wallet",
         "/api/progression",
+        "/api/rank",
     }
 
     missing = sorted(required_paths - paths)
