@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
 
 import asyncio
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -96,7 +95,7 @@ def test_collection_crud_ownership_and_memory_paging(client: TestClient) -> None
     assert next_page.status_code == 200
     assert len(next_page.json()) == 1
 
-    forbidden = client.get(f"/api/collections/{collection_id}", headers={"Authorization": f"Bearer {other_token}"})
+    forbidden = client.post(f"/api/collections/{collection_id}", headers={"Authorization": f"Bearer {other_token}"}, json={"name":"Hacked"})
     assert forbidden.status_code == 404
     update = client.post(f"/api/collections/{collection_id}", headers=headers, json={
         "name": "İstanbul 2026",
