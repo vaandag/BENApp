@@ -33,6 +33,7 @@ Keep the existing BEN dark/turquoise design system and the five-item navigation:
 
 - Do not expose a live-broadcast entry point from the home feed or the create composer.
 - A legacy live notification must remain in notification history and open an explanatory detail state; it must not launch a live viewer.
+- Live session, live chat, ICE, live-gift and creator-earnings API endpoints are server-disabled by default with HTTP 410 (`LIVE_FEATURE_DISABLED`); only an explicit future-release environment opt-in may enable them.
 - Remove creator earnings from the V1 profile surface.
 - Preserve direct messaging, ordinary notifications, regional messages and other Connect features.
 - Keep the existing live implementation and historical data dormant for possible future reuse; do not delete database tables or historical records as part of this V1 scope change.
@@ -41,4 +42,4 @@ Keep the existing BEN dark/turquoise design system and the five-item navigation:
 
 ## Acceptance
 
-V1 scope is respected when users cannot discover or start a live broadcast from the app UI, live notifications do not open a broadcast, creator-only live earnings are not shown, normal messaging and notifications still work, and the existing BEN design system / 3D MapLibre navigation remain unchanged.
+V1 scope is respected when users cannot discover or start a live broadcast from the app UI or by calling its API, live notifications do not open a broadcast, creator-only live earnings are not shown, normal messaging and notifications still work, and the existing BEN design system / 3D MapLibre navigation remain unchanged.
