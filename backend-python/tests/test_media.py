@@ -202,6 +202,71 @@ def test_approved_media_upload_matches_flutter_contract_and_is_idempotent(
     assert not public_file.exists()
 
 
+
+def test_avatar_upload_and_profile_visibility_match_existing_social_contract(
+    client: TestClient,
+    monkeypatch,
+) -> None:
+    owner_id, owner_token = _register(client, "avatar-owner", "avatar-owner@example.com")
+    _, viewer_token = _register(client, "avatar-viewer", "avatar-viewer@example.com")
+    monkeypatch.setattr(media_routes, "prescreen_media", _safe_prescreen)
+
+    upload = client.post(
+        "/api/uploads/avatar",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        files={"avatar": ("avatar.png", _png_bytes(), "image/png")},
+    )
+    assert upload.status_code == 200, upload.text
+    avatar_url = upload.json()["url"]
+    filename = upload.json()["filename"]
+    assert avatar_url == f"/api/media/{filename}"
+
+    # The owner can preview the just-uploaded approved image before the
+    # profile update links it, while other users cannot discover it yet.
+    owner_preview = client.get(
+        avatar_url,
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert owner_preview.status_code == 200
+    hidden_before_profile_update = client.get(
+        avatar_url,
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    assert hidden_before_profile_update.status_code == 404
+
+    profile = client.post(
+        "/api/users/profile",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "username": "avatar-owner",
+            "bio": "Profile image owner",
+            "avatar_url": avatar_url,
+            "bio_font": "default",
+            "bio_color": 12307199,
+        },
+    )
+    assert profile.status_code == 200, profile.text
+    assert profile.json()["user"]["avatar_url"] == avatar_url
+
+    visible_avatar = client.get(
+        avatar_url,
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    assert visible_avatar.status_code == 200
+
+    blocked = client.post(
+        f"/api/users/{owner_id}/block",
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    assert blocked.status_code == 200, blocked.text
+    hidden_after_block = client.get(
+        avatar_url,
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    assert hidden_after_block.status_code == 404
+
+
+
 def test_avatar_field_is_compatible_and_review_queue_can_approve_media(
     client: TestClient,
     monkeypatch,
