@@ -489,11 +489,21 @@ def build_value_preflight(
         errors.append("One or more contracted source-table row counts are missing or changed.")
 
     passed = not errors and not all_issues
+    media_report_sha256 = hashlib.sha256(
+        json.dumps(
+            media_report,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
     return {
         "format": FORMAT,
         "database_open_mode": "read_only_query_only_transaction",
         "source_inventory_verified": actual_inventory.get("schema_sha256") == inventory.get("schema_sha256")
         and actual_inventory.get("tables") == inventory.get("tables"),
+        "source_schema_sha256": actual_inventory.get("schema_sha256"),
+        "media_report_sha256": media_report_sha256,
         "source_table_count": len(table_audits),
         "source_total_rows": actual_inventory.get("summary", {}).get("total_rows"),
         "source_table_row_counts_verified": not source_table_mismatches,
