@@ -49,6 +49,12 @@ async def _admin(authorization: str | None, db: AsyncSession) -> User:
     return user
 
 
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
 def _parse_datetime(value: Any) -> datetime | None:
     if not isinstance(value, str):
         return None
@@ -225,7 +231,7 @@ async def world_event_rsvp(
 ) -> dict[str, Any]:
     user = await _require_user(db, authorization)
     event = await db.get(WorldEvent, event_id)
-    if event is None or event.status != "approved" or event.ends_at <= datetime.now(UTC):
+    if event is None or event.status != "approved" or _as_utc(event.ends_at) <= datetime.now(UTC):
         raise _error(404, "Etkinlik bulunamadı veya sona erdi.", "WORLD_EVENT_NOT_FOUND")
     status_value = str(payload.get("status", "interested")).strip().lower()
     if status_value not in {"going", "interested", "cancel"}:
@@ -564,9 +570,9 @@ async def set_map_ad_status(
     if campaign is None:
         raise _error(404, "Reklam bulunamadı.", "MAP_AD_NOT_FOUND")
     if status_value == "active":
-        if campaign.starts_at and campaign.starts_at > datetime.now(UTC):
+        if campaign.starts_at and _as_utc(campaign.starts_at) > datetime.now(UTC):
             raise _error(409, "Reklam başlangıç tarihi henüz gelmedi.", "MAP_AD_NOT_STARTED")
-        if campaign.ends_at and campaign.ends_at <= datetime.now(UTC):
+        if campaign.ends_at and _as_utc(campaign.ends_at) <= datetime.now(UTC):
             raise _error(409, "Reklam kampanyasının süresi doldu.", "MAP_AD_EXPIRED")
     campaign.status = status_value
     campaign.updated_at = datetime.now(UTC)
