@@ -125,7 +125,7 @@ class MediaAsset(Base):
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     moderation_provider: Mapped[str] = mapped_column(String(80), nullable=False, default="manual-review", server_default="manual-review")
     moderation_flagged: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    moderation_categories: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    moderation_categories: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
     moderation_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     moderation_error: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
 
