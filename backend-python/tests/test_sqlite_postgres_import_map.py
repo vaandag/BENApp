@@ -101,6 +101,7 @@ def test_machine_readable_contract_covers_every_php_domain_table() -> None:
         "notification_push_deliveries",
         "xp_ledger",
         "user_badges",
+        "legacy_import_runs",
     }
     assert not (target_only & mapped_targets)
     assert any(
