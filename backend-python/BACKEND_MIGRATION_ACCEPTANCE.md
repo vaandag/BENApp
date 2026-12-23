@@ -23,7 +23,8 @@ operational rollback procedure have all been proven.
 - Notifications and device registration; admin user search and in-app announcement history/broadcast/targeted delivery.
 - Live room/peer lifecycle, HTTP WebRTC signal queue/acknowledgement, ICE configuration and live chat.
 - Region resolution, Nominatim place search/cache, regional rooms and regional messages.
-- Private media upload, signature checks, size cap, idempotent upload key, private streaming, byte ranges and manual moderation queue.
+- Private media upload, signature checks, size cap, idempotent upload key, isolated quarantine, owner/admin preview, verified promotion on approval, byte ranges and manual review.
+- Optional OpenAI image prescreen and FFmpeg sampled-video prescreen; missing configuration/tooling safely falls back to manual review and never auto-approves.
 - Coin transfers, live gift transactions, creator gross-earnings ledger, wallet and fail-closed store-purchase endpoint.
 - V369 XP/rank/level/badge read model.
 - World event proposal/moderation/RSVP/capacity/chat/edit/cancel/report, reminder records, featured places and map-ad draft/activation lifecycle.
