@@ -60,7 +60,12 @@ def test_contract_covers_all_php_tables_and_real_python_orm_targets() -> None:
     target_only = {
         item["table"] for item in contract["target"]["target_only_tables"]
     }
-    assert target_only == {"notification_push_deliveries", "xp_ledger", "user_badges"}
+    assert target_only == {
+        "notification_push_deliveries",
+        "xp_ledger",
+        "user_badges",
+        "legacy_import_runs",
+    }
     assert target_only <= set(Base.metadata.tables)
 
 
@@ -75,8 +80,8 @@ def test_structural_preflight_passes_complete_healthy_inventory() -> None:
     assert report["missing_source_tables"] == []
     assert report["unknown_source_tables"] == []
     assert report["missing_target_tables"] == []
-    assert report["target_only_tables_required"] == 3
-    assert report["target_only_tables_verified"] == 3
+    assert report["target_only_tables_required"] == 4
+    assert report["target_only_tables_verified"] == 4
     assert report["integrity_ok"] is True
     assert report["foreign_keys_ok"] is True
 
@@ -112,7 +117,7 @@ def test_structural_preflight_requires_all_python_only_target_tables() -> None:
 
     assert report["structural_preflight_passed"] is False
     assert report["missing_target_tables"] == ["user_badges"]
-    assert report["target_only_tables_verified"] == 2
+    assert report["target_only_tables_verified"] == 3
 
 
 def test_structural_preflight_blocks_inconsistent_inventory_summary() -> None:
