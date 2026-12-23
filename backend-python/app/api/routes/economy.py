@@ -1,17 +1,15 @@
-from datetime import UTC, datetime
 import hashlib
 import re
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
 from app.models.connect import LiveRoom
-from app.models.economy import CoinLedger, CoinPurchase, CreatorEarningsLedger, LiveGiftCatalog
+from app.models.economy import CoinLedger, CreatorEarningsLedger, LiveGiftCatalog
 from app.models.identity import User
 from app.models.progression import UserBadge, XpLedger
 from app.services.rate_limits import enforce_rate_limit
@@ -100,7 +98,7 @@ async def upsert_live_gift(
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    admin = await _admin(authorization, db)
+    await _admin(authorization, db)
     key = str(payload.get("gift_key", "")).strip().lower()
     title = str(payload.get("title", "")).strip()
     try:
@@ -246,8 +244,7 @@ async def progression_summary(
     )).all()
     return {
         "xp": int(user.xp),
-        "level": max(1, int(user.xp) // 100 + 1),
-        "coins": int(user.coins),
+                "coins": int(user.coins),
         "badges": [{"key": row.badge_key, "awarded_at": row.awarded_at.isoformat()} for row in rows],
         "recent_xp": [
             {"amount": row.amount, "reason": row.reason, "created_at": row.created_at.isoformat()}
