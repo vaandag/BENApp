@@ -1,0 +1,147 @@
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.config import get_settings
+from app.database import get_db
+from app.main import app
+from app.models import Base
+from app.models.connect import MediaAsset
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    database_file = tmp_path / "media-test.sqlite3"
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{database_file}",
+        poolclass=NullPool,
+    )
+    factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+
+    async def create_schema() -> None:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+    asyncio.run(create_schema())
+    settings = get_settings()
+    monkeypatch.setattr(settings, "media_storage_root", str(tmp_path / "private-media"))
+    monkeypatch.setattr(settings, "admin_user_ids", "")
+
+    async def override_get_db():
+        async with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        asyncio.run(engine.dispose())
+
+
+def _register(client: TestClient, username: str, email: str) -> tuple[int, str]:
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "username": username,
+            "email": email,
+            "password": "BEN-safe-password-123",
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    return body["user"]["id"], body["token"]
+
+
+def _png_bytes() -> bytes:
+    return b"\x89PNG\r\n\x1a\n" + b"BEN-TEST-PNG-CONTENT"
+
+
+def test_upload_is_private_idempotent_and_range_downloadable(client: TestClient) -> None:
+    owner_id, owner_token = _register(client, "media-owner", "media-owner@example.com")
+    _, other_token = _register(client, "media-other", "media-other@example.com")
+    headers = {
+        "Authorization": f"Bearer {owner_token}",
+        "X-Upload-Id": "client-media-upload-001",
+    }
+    upload = client.post(
+        "/api/uploads/media",
+        headers=headers,
+        files={"file": ("photo.png", _png_bytes(), "image/png")},
+    )
+    assert upload.status_code == 200
+    payload = upload.json()
+    assert payload["status"] == "pending"
+    assert payload["moderation_required"] is True
+    filename = payload["filename"]
+
+    retry = client.post(
+        "/api/uploads/media",
+        headers=headers,
+        files={"file": ("photo.png", _png_bytes(), "image/png")},
+    )
+    assert retry.status_code == 200
+    assert retry.json()["filename"] == filename
+    assert retry.json()["deduplicated"] is True
+
+    hidden = client.get(
+        f"/api/media/{filename}",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+    assert hidden.status_code == 404
+
+    owner_read = client.get(
+        f"/api/media/{filename}",
+        headers={"Authorization": f"Bearer {owner_token}", "Range": "bytes=0-7"},
+    )
+    assert owner_read.status_code == 206
+    assert owner_read.content == b"\x89PNG\r\n\x1a\n"
+    assert owner_read.headers["content-range"].startswith("bytes 0-7/")
+
+
+def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(client: TestClient, monkeypatch) -> None:
+    owner_id, owner_token = _register(client, "media-admin-owner", "media-admin-owner@example.com")
+    _, viewer_token = _register(client, "media-viewer", "media-viewer@example.com")
+    owner_headers = {"Authorization": f"Bearer {owner_token}", "X-Upload-Id": "avatar-video-001"}
+
+    video = client.post(
+        "/api/uploads/avatar",
+        headers=owner_headers,
+        files={"file": ("clip.mp4", b"\x00\x00\x00\x18ftypisomrest", "video/mp4")},
+    )
+    assert video.status_code == 415
+    assert video.json()["code"] == "AVATAR_IMAGE_REQUIRED"
+
+    upload = client.post(
+        "/api/uploads/media",
+        headers={"Authorization": f"Bearer {owner_token}", "X-Upload-Id": "moderate-image-001"},
+        files={"file": ("image.png", _png_bytes(), "image/png")},
+    )
+    assert upload.status_code == 200
+    filename = upload.json()["filename"]
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "admin_user_ids", str(owner_id))
+    queue = client.get(
+        "/api/admin/media-moderation",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert queue.status_code == 200
+    assert any(item["filename"] == filename for item in queue.json()["items"])
+
+    approve = client.post(
+        f"/api/admin/media-moderation/{queue.json()['items'][0]['id']}/status",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={"status": "approved"},
+    )
+    assert approve.status_code == 200
+    public_read = client.get(
+        f"/api/media/{filename}",
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    assert public_read.status_code == 200
