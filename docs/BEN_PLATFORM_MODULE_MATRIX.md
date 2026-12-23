@@ -13,7 +13,7 @@ Scope: native Flutter app and PHP modular monolith. This is a module register, n
 | Collections | features/collections; CollectionRepositoryContract; ApiCollectionRepository | Memories subdomain: backend/modules/memories/collections.php | collections_test.php; schema migration test; collections_repository_test.dart | Verify cross-device visibility and legacy migration on iOS/Android; reconcile delayed offline uploads and item counts. |
 | World | features/world; WorldRepositoryContract; ApiWorldRepository; single 3D MapLibre surface | backend/modules/world plus Memories map discovery | World region/place search/map-ad PHP tests; map projection, cluster, query and region resolver Flutter tests | Real-device camera/pin lifecycle, high-density clusters, country-to-city-to-place transitions and background/resume behavior. |
 | Social | features/social; SocialRepositoryContract; ApiSocialRepository | backend/modules/social | Social search/profile privacy, clans/activities/comments PHP tests; Social repo, clan and comment Flutter tests | Device acceptance for profile editing, follow/block effects, comment/reply deep links and privacy changes. |
-| Connect | features/messages (Connect capability retained under its compatibility folder); ConnectRepositoryContract; ApiConnectRepository | backend/modules/connect | Messaging cursor authorization/compatibility PHP tests; Connect/chat/notification and live lifecycle Flutter tests | Direct conversation history now loads latest 50 and older cursor pages while preserving scroll position; legacy clients still receive full history. Host studio pauses foreground signaling/earnings polls offscreen. APNs/FCM delivery is not wired; inbox/chat remain foreground polling; verify two-network TURN and notification taps. |
+| Connect | features/messages (Connect capability retained under its compatibility folder); ConnectRepositoryContract; ApiConnectRepository | backend/modules/connect | Messaging cursor authorization/compatibility PHP tests; Connect/chat/notification and live lifecycle Flutter tests | Direct conversation history now loads latest 50 and older cursor pages while preserving scroll position; legacy clients still receive full history. Live host studio, viewer, live peer signaling, live chat and TURN/SFU are retained but dormant beyond V1. Direct messages and ordinary in-app notifications remain in V1; APNs/FCM delivery and notification taps still require acceptance. |
 | Trust | features/trust; TrustRepositoryContract; ApiTrustRepository | backend/modules/trust; shared content_filter.php | Report/block/admin, privacy and Trust action tests; trust_content_filter_test.php | Text pre-filter is wired to memory, profile, comments, direct/live/regional chat, clans and clan activities; production term list is operator-owned and fails closed if missing. Image/video moderation, staffed response targets, public contact and appeals remain. |
 | Progression | features/progression; ProgressionRepositoryContract; ApiProgressionRepository; typed ProgressionPreview | backend/modules/progression | progression_test.php; progression_preview_test.dart; api_progression_repository_test.dart | Verify XP event accounting and badge refresh after each supported action; preserve /rank compatibility. |
 | Media | features/media; MediaRepositoryContract; DeviceMediaCapture; ApiMediaRepository | backend/modules/media | Protected media access, MIME and Flutter API media tests | Production durable private object storage/CDN; test large photo/video/audio uploads, retry, range playback and permission lifecycle. |
@@ -33,11 +33,11 @@ Scope: native Flutter app and PHP modular monolith. This is a module register, n
 ## Release gates that CI cannot prove
 
 1. Native APNs/FCM push dispatch and suspended-app delivery are not implemented.
-2. TURN server reachability from separate mobile networks must be tested.
+2. TURN/SFU and cross-network live-stream acceptance are deferred beyond BEN V1.
 3. Production password recovery needs a verified sender and provider credentials.
 4. Production storage/database/backup/monitoring and deployment operations need configuration and restore drills.
 5. App Store/Google Play product IDs, receipt verification and signing need final operator setup.
-6. Camera, uploads, MapLibre, moderation, messages and live flows need iOS/Android device acceptance.
+6. Camera, uploads, MapLibre, moderation and messaging need iOS/Android device acceptance. Live-stream acceptance is deferred.
 
 ## Definition of done
 
