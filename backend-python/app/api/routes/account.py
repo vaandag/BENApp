@@ -326,7 +326,7 @@ async def delete_own_account(
 @router.post("/account/deletion/request", tags=["identity"])
 async def request_account_deletion(
     payload: dict[str, Any] = Body(...),
-    request: Request = None,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
     email = str(payload.get("email", "")).strip().lower()
