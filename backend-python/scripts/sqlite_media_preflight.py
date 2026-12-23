@@ -1,0 +1,421 @@
+#!/usr/bin/env python3
+"""Read-only SQLite/media reconciliation before a BENApp migration rehearsal.
+
+The command expects a transactionally consistent OFFLINE SQLite backup and
+separate copies of the legacy media directories. It never writes to the SQLite
+database, copies/renames media, connects to PostgreSQL, or imports records.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+FORMAT = "benapp-sqlite-media-preflight/v1"
+SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+EXTENSION_RE = re.compile(r"^[A-Za-z0-9]{1,10}$")
+AVATAR_OWNER_RE = re.compile(r"^u_(\d+)_")
+MEDIA_ROOT_NAMES = ("approved_media", "quarantine_media", "legacy_media")
+ALL_ROOT_NAMES = (*MEDIA_ROOT_NAMES, "avatars")
+
+
+def _quote_identifier(value: str) -> str:
+    """Quote a known SQLite identifier."""
+    return '"' + value.replace('"', '""') + '"'
+
+
+def _sha256_file(path: Path) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as source:
+        while chunk := source.read(1024 * 1024):
+            size += len(chunk)
+            digest.update(chunk)
+    return size, digest.hexdigest()
+
+
+def _stored_name(legacy_filename: str) -> str:
+    """Match the versioned contract's deterministic Python media filename."""
+    suffix = Path(legacy_filename).suffix.removeprefix(".")
+    if not EXTENSION_RE.fullmatch(suffix):
+        raise ValueError("Legacy media filename has no safe file extension.")
+    digest = hashlib.sha256(legacy_filename.encode("utf-8")).hexdigest()[:32]
+    return f"{digest}.{suffix.lower()}"
+
+
+def _url_filename(value: Any) -> str | None:
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise ValueError("A media URL is not text.")
+    path = unquote(urlsplit(value).path)
+    if not path:
+        raise ValueError("A non-empty media URL has no path.")
+    filename = path.rsplit("/", 1)[-1]
+    if not filename or filename in {".", ".."} or "\\" in filename:
+        raise ValueError("A media URL does not contain a safe filename.")
+    return filename
+
+
+def _table_columns(connection: sqlite3.Connection, table: str) -> set[str]:
+    return {
+        str(row["name"])
+        for row in connection.execute(
+            f"PRAGMA table_xinfo({_quote_identifier(table)})"
+        )
+    }
+
+
+def _file_index(
+    roots: dict[str, Path],
+    errors: list[dict[str, str]],
+) -> dict[str, dict[str, list[Path]]]:
+    index: dict[str, dict[str, list[Path]]] = {}
+    for label, root in roots.items():
+        if not root.is_dir():
+            errors.append(
+                {"code": "media_root_missing", "detail": f"Configured root is not a directory: {label}"}
+            )
+            index[label] = {}
+            continue
+
+        by_name: dict[str, list[Path]] = {}
+        for path in root.rglob("*"):
+            if path.is_symlink():
+                errors.append(
+                    {"code": "media_symlink_rejected", "detail": f"Symlink found under root: {label}"}
+                )
+                continue
+            if not path.is_file():
+                continue
+            try:
+                path.resolve(strict=True).relative_to(root.resolve(strict=True))
+            except (OSError, ValueError):
+                errors.append(
+                    {"code": "media_path_escape", "detail": f"File escapes configured root: {label}"}
+                )
+                continue
+            by_name.setdefault(path.name, []).append(path)
+        index[label] = by_name
+    return index
+
+
+def _find_unique_file(
+    filename: str,
+    root_labels: tuple[str, ...],
+    index: dict[str, dict[str, list[Path]]],
+    errors: list[dict[str, str]],
+    *,
+    kind: str,
+) -> tuple[str, Path] | None:
+    matches = [
+        (label, path)
+        for label in root_labels
+        for path in index.get(label, {}).get(filename, [])
+    ]
+    if len(matches) != 1:
+        code = "source_file_missing" if not matches else "source_file_ambiguous"
+        errors.append(
+            {"code": code, "detail": f"{kind} {filename!r} matched {len(matches)} physical files."}
+        )
+        return None
+    return matches[0]
+
+
+def build_media_preflight(
+    database_path: str | Path,
+    *,
+    media_roots: dict[str, str | Path],
+) -> dict[str, Any]:
+    """Check SQLite media references against read-only physical file copies."""
+    source = Path(database_path).expanduser().resolve(strict=True)
+    if not source.is_file():
+        raise ValueError("The SQLite snapshot path must refer to a file.")
+
+    unknown_roots = set(media_roots) - set(ALL_ROOT_NAMES)
+    if unknown_roots:
+        raise ValueError(f"Unknown media root labels: {sorted(unknown_roots)}")
+    if not set(media_roots) & set(MEDIA_ROOT_NAMES):
+        raise ValueError("At least one approved, quarantine or legacy media root is required.")
+
+    roots = {
+        label: Path(value).expanduser().resolve()
+        for label, value in media_roots.items()
+    }
+    connection = sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    errors: list[dict[str, str]] = []
+
+    try:
+        connection.execute("PRAGMA query_only = ON")
+        connection.execute("PRAGMA busy_timeout = 5000")
+
+        required_columns = {
+            "media_moderation_assets": {"filename", "sha256", "status"},
+            "memories": {"media_url"},
+            "users": {"id", "avatar_url"},
+        }
+        for table, required in required_columns.items():
+            actual = _table_columns(connection, table)
+            missing = sorted(required - actual)
+            if missing:
+                raise ValueError(f"SQLite snapshot is missing {table} columns: {missing}")
+
+        index = _file_index(roots, errors)
+        media_rows = connection.execute(
+            """
+            SELECT filename, sha256, status
+            FROM media_moderation_assets
+            ORDER BY filename
+            """
+        ).fetchall()
+        media_map: dict[str, dict[str, Any]] = {}
+        files: list[dict[str, Any]] = []
+        target_names: dict[str, str] = {}
+
+        for row in media_rows:
+            filename = row["filename"]
+            if not isinstance(filename, str) or not filename:
+                errors.append(
+                    {"code": "invalid_media_filename", "detail": "A media row has no filename."}
+                )
+                continue
+            if filename in media_map:
+                errors.append(
+                    {"code": "duplicate_media_filename", "detail": f"Duplicate media row: {filename!r}."}
+                )
+                continue
+            if Path(filename).name != filename or "/" in filename or "\\" in filename:
+                errors.append(
+                    {"code": "unsafe_media_filename", "detail": f"Unsafe legacy media filename: {filename!r}."}
+                )
+                continue
+
+            status = str(row["status"] or "").strip().lower()
+            if status == "review":
+                target_status = "pending"
+                expected_roots = ("quarantine_media",)
+            elif status == "pending":
+                target_status = "pending"
+                expected_roots = ("quarantine_media",)
+            elif status == "rejected":
+                target_status = "rejected"
+                expected_roots = ("quarantine_media",)
+            elif status == "approved":
+                target_status = "approved"
+                expected_roots = ("approved_media", "legacy_media")
+            else:
+                errors.append(
+                    {"code": "unsupported_media_status", "detail": f"Unsupported status for {filename!r}."}
+                )
+                continue
+
+            expected_hash = row["sha256"]
+            if not isinstance(expected_hash, str) or not SHA256_RE.fullmatch(expected_hash):
+                errors.append(
+                    {"code": "invalid_source_sha256", "detail": f"Invalid source SHA-256 for {filename!r}."}
+                )
+                continue
+
+            match = _find_unique_file(
+                filename, expected_roots, index, errors, kind="Media file"
+            )
+            if match is None:
+                continue
+            root_label, path = match
+            try:
+                byte_size, actual_hash = _sha256_file(path)
+                stored_name = _stored_name(filename)
+            except (OSError, ValueError) as error:
+                errors.append(
+                    {"code": "media_file_unreadable", "detail": f"{filename!r}: {error}"}
+                )
+                continue
+
+            if actual_hash != expected_hash:
+                errors.append(
+                    {"code": "media_sha256_mismatch", "detail": f"Physical hash differs for {filename!r}."}
+                )
+                continue
+            previous = target_names.get(stored_name)
+            if previous is not None and previous != filename:
+                errors.append(
+                    {"code": "target_filename_collision", "detail": f"{previous!r} and {filename!r} map to one target name."}
+                )
+                continue
+            target_names[stored_name] = filename
+            media_map[filename] = {
+                "stored_name": stored_name,
+                "status": target_status,
+            }
+            files.append(
+                {
+                    "kind": "media",
+                    "legacy_filename": filename,
+                    "source_root": root_label,
+                    "stored_name": stored_name,
+                    "status": target_status,
+                    "byte_size": byte_size,
+                    "sha256": actual_hash,
+                    "checksum_verified": True,
+                }
+            )
+
+        memory_rows = connection.execute(
+            "SELECT media_url FROM memories WHERE media_url IS NOT NULL AND media_url != ''"
+        ).fetchall()
+        memory_refs_resolved = 0
+        for row in memory_rows:
+            try:
+                filename = _url_filename(row["media_url"])
+            except ValueError as error:
+                errors.append({"code": "invalid_memory_media_url", "detail": str(error)})
+                continue
+            if filename not in media_map:
+                errors.append(
+                    {"code": "memory_media_unmapped", "detail": f"Memory media reference has no verified media row: {filename!r}."}
+                )
+                continue
+            memory_refs_resolved += 1
+
+        avatar_rows = connection.execute(
+            "SELECT id, avatar_url FROM users WHERE avatar_url IS NOT NULL AND avatar_url != '' ORDER BY id"
+        ).fetchall()
+        avatar_count = 0
+        for row in avatar_rows:
+            try:
+                filename = _url_filename(row["avatar_url"])
+            except ValueError as error:
+                errors.append({"code": "invalid_avatar_url", "detail": str(error)})
+                continue
+            if filename is None:
+                continue
+            owner_match = AVATAR_OWNER_RE.match(filename)
+            if owner_match is None or int(owner_match.group(1)) != int(row["id"]):
+                errors.append(
+                    {"code": "avatar_owner_mismatch", "detail": f"Avatar filename does not encode user {row['id']}."}
+                )
+                continue
+            match = _find_unique_file(
+                filename, ("avatars",), index, errors, kind="Avatar file"
+            )
+            if match is None:
+                continue
+            root_label, path = match
+            try:
+                byte_size, actual_hash = _sha256_file(path)
+                stored_name = _stored_name(filename)
+            except (OSError, ValueError) as error:
+                errors.append(
+                    {"code": "avatar_file_unreadable", "detail": f"Avatar for user {row['id']}: {error}"}
+                )
+                continue
+            previous = target_names.get(stored_name)
+            if previous is not None and previous != filename:
+                errors.append(
+                    {"code": "target_filename_collision", "detail": f"{previous!r} and avatar {filename!r} map to one target name."}
+                )
+                continue
+            target_names[stored_name] = filename
+            files.append(
+                {
+                    "kind": "avatar",
+                    "user_id": int(row["id"]),
+                    "legacy_filename": filename,
+                    "source_root": root_label,
+                    "stored_name": stored_name,
+                    "byte_size": byte_size,
+                    "sha256": actual_hash,
+                    "checksum_computed": True,
+                }
+            )
+            avatar_count += 1
+
+        return {
+            "format": FORMAT,
+            "database_input": "declared_offline_sqlite_snapshot",
+            "database_open_mode": "read_only_query_only",
+            "media_roots_scanned": sorted(roots),
+            "source_media_rows": len(media_rows),
+            "verified_media_files": sum(item["kind"] == "media" for item in files),
+            "nonempty_memory_media_references": len(memory_rows),
+            "verified_memory_media_references": memory_refs_resolved,
+            "nonempty_avatar_references": len(avatar_rows),
+            "verified_avatar_files": avatar_count,
+            "planned_files": files,
+            "errors": errors,
+            "preflight_passed": not errors
+            and len(media_map) == len(media_rows)
+            and memory_refs_resolved == len(memory_rows)
+            and avatar_count == len(avatar_rows),
+            "database_modified": False,
+            "media_copied_or_renamed": False,
+            "postgresql_connected": False,
+            "records_imported": False,
+            "rehearsal_ready": False,
+        }
+    finally:
+        connection.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Read-only reconciliation of SQLite media/avatar rows and physical "
+            "files. Use only an offline, transactionally consistent backup."
+        )
+    )
+    parser.add_argument("database", help="Path to an offline SQLite backup, never the live DB.")
+    parser.add_argument(
+        "--acknowledge-offline-backup",
+        action="store_true",
+        help="Confirm that the input is an offline, transactionally consistent backup.",
+    )
+    for label in ALL_ROOT_NAMES:
+        parser.add_argument(f"--{label.replace('_', '-')}-root", dest=f"{label}_root")
+    parser.add_argument("--output", help="Optional JSON report destination.")
+    args = parser.parse_args(argv)
+
+    if not args.acknowledge_offline_backup:
+        print("Refusing to inspect a database not explicitly identified as an offline backup.", file=sys.stderr)
+        return 2
+
+    media_roots = {
+        label: getattr(args, f"{label}_root")
+        for label in ALL_ROOT_NAMES
+        if getattr(args, f"{label}_root")
+    }
+    source = Path(args.database).expanduser().resolve()
+    target = Path(args.output).expanduser().resolve() if args.output else None
+    if target is not None:
+        if target == source or any(
+            target == root or root in target.parents
+            for root in (Path(value).expanduser().resolve() for value in media_roots.values())
+        ):
+            print("Report output must not overwrite the database or source media.", file=sys.stderr)
+            return 2
+
+    try:
+        report = build_media_preflight(source, media_roots=media_roots)
+    except (OSError, sqlite3.Error, ValueError) as error:
+        print(f"SQLite media preflight failed: {error}", file=sys.stderr)
+        return 2
+
+    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    if target is None:
+        sys.stdout.write(rendered)
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(rendered, encoding="utf-8")
+    return 0 if report["preflight_passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
