@@ -86,22 +86,20 @@ def _validate_target_url(raw_url: str, *, allow_remote: bool = False) -> URL:
         host == "bicanem.store"
         or host.endswith(".bicanem.store")
         or "prod" in host
-        or "production" in database
+        or "prod" in database
         or database == "ben"
     ):
         raise ImportSafetyError("Production-looking PostgreSQL targets are blocked.")
 
-    if host not in LOCAL_DATABASE_HOSTS:
-        if not allow_remote:
-            raise ImportSafetyError(
-                "Remote targets require --allow-remote-staging-target."
-            )
-        if not any(marker in database for marker in ("staging", "stage", "sandbox", "test", "dev")):
-            raise ImportSafetyError(
-                "A remote database name must explicitly identify staging, sandbox, test or dev."
-            )
-        if "prod" in database:
-            raise ImportSafetyError("Production database names are blocked.")
+    staging_markers = ("staging", "stage", "sandbox", "test", "dev", "rehearsal")
+    if not any(marker in database for marker in staging_markers):
+        raise ImportSafetyError(
+            "The target database name must explicitly identify staging, sandbox, test, dev or rehearsal."
+        )
+    if host not in LOCAL_DATABASE_HOSTS and not allow_remote:
+        raise ImportSafetyError(
+            "Remote targets require --allow-remote-staging-target."
+        )
 
     if parsed.drivername in {"postgres", "postgresql"}:
         parsed = parsed.set(drivername="postgresql+asyncpg")
@@ -342,6 +340,13 @@ def _source_root_arguments(args: argparse.Namespace) -> dict[str, Path]:
     return roots
 
 
+def _reject_symlink_components(path: Path, *, label: str) -> None:
+    absolute = Path(os.path.abspath(path.expanduser()))
+    for candidate in (absolute, *absolute.parents):
+        if candidate.exists() and candidate.is_symlink():
+            raise ImportSafetyError(f"{label} must not contain a symlink path component.")
+
+
 def _write_report(path: Path | None, report: Mapping[str, Any]) -> None:
     rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if path is None:
@@ -354,6 +359,7 @@ def _write_report(path: Path | None, report: Mapping[str, Any]) -> None:
 
 
 async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
+    _reject_symlink_components(args.database, label="The SQLite backup path")
     source = args.database.expanduser().resolve(strict=True)
     if not source.is_file():
         raise ImportSafetyError("The SQLite input must be a regular offline backup file.")
@@ -381,8 +387,7 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
         )
     )
     target_root_input = args.target_media_root.expanduser()
-    if target_root_input.is_symlink():
-        raise ImportSafetyError("The target media root must not be a symlink.")
+    _reject_symlink_components(target_root_input, label="The target media root")
     target_root = target_root_input.resolve()
     evidence_fingerprint = _json_sha256(inventory)
     contract_fingerprint = _json_sha256(contract)
@@ -411,6 +416,19 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
         or actual_inventory.get("sqlite") != inventory.get("sqlite")
     ):
         raise ImportSafetyError("SQLite inventory changed after the evidence reports were created.")
+
+    if args.output is not None:
+        output_path = Path(os.path.abspath(args.output.expanduser()))
+        protected_files = [source, *(path.expanduser().resolve(strict=True) for path in evidence_paths)]
+        protected_roots = [*source_roots.values(), target_root]
+        if output_path in protected_files or any(
+            output_path == root or root in output_path.parents
+            for root in protected_roots
+        ):
+            raise ImportSafetyError(
+                "The import report must not overwrite the SQLite backup, evidence or media files."
+            )
+        _reject_symlink_components(output_path, label="The import report path")
 
     raw_target_url = os.environ.get("BEN_IMPORT_TARGET_URL", "")
     target_url = _validate_target_url(
