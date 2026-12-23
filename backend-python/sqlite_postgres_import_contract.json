@@ -31,6 +31,38 @@
       }
     ]
   },
+  "column_renames": {
+    "media_moderation_assets": {
+      "filename": "stored_name",
+      "user_id": "owner_id",
+      "mime": "mime_type",
+      "provider": "moderation_provider",
+      "categories": "moderation_categories",
+      "moderated_at": "moderation_checked_at"
+    },
+    "map_ad_campaigns": {
+      "lat": "latitude",
+      "lng": "longitude"
+    },
+    "world_featured_places": {
+      "lat": "latitude",
+      "lng": "longitude"
+    }
+  },
+  "target_only_column_policies": {
+    "users": {
+      "updated_at": "copy_source_created_at"
+    },
+    "media_assets": {
+      "id": "generate_target_primary_key",
+      "upload_id": "deterministic_legacy_key_from_source_filename",
+      "original_name": "label_as_legacy_filename_fallback",
+      "byte_size": "derive_from_verified_physical_source_file",
+      "approved_at": "copy_moderated_at_only_when_legacy_status_is_approved",
+      "moderation_flagged": "derive_only_when_legacy_decision_is_unambiguous_else_null",
+      "moderation_error": "empty_default"
+    }
+  },
   "mappings": [
     {"source":"account_deletion_codes","target":"account_deletion_codes","strategy":"conditional_copy","rule":"retain_only_unexpired_valid_requests"},
     {"source":"admin_announcements","target":"admin_announcements","strategy":"copy_records_only","rule":"never_rebroadcast_historical_announcements"},
