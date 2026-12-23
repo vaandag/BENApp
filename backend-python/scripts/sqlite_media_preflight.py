@@ -41,6 +41,42 @@ def _sha256_file(path: Path) -> tuple[int, str]:
     return size, digest.hexdigest()
 
 
+
+
+def _detect_mime(path: Path) -> tuple[str, str] | None:
+    """Mirror the Python upload route's signature checks for migration files."""
+    with path.open("rb") as source:
+        header = source.read(64)
+    if header.startswith(b"\\xff\\xd8\\xff"):
+        return ("image/jpeg", ".jpg")
+    if header.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        return ("image/png", ".png")
+    if header.startswith(b"RIFF") and header[8:12] == b"WEBP":
+        return ("image/webp", ".webp")
+    if header.startswith(b"RIFF") and header[8:12] == b"WAVE":
+        return ("audio/wav", ".wav")
+    if header.startswith(b"OggS"):
+        return ("audio/ogg", ".ogg")
+    if header.startswith(b"fLaC"):
+        return ("audio/flac", ".flac")
+    if header.startswith(b"\\x1a\\x45\\xdf\\xa3"):
+        return ("video/webm", ".webm")
+    if header.startswith(b"ID3") or (
+        len(header) >= 2 and header[0] == 0xFF
+        and (header[1] & 0xE0) == 0xE0 and (header[1] & 0x06) != 0
+    ):
+        return ("audio/mpeg", ".mp3")
+    if len(header) >= 12 and header[4:8] == b"ftyp":
+        brand = header[8:12]
+        if brand in {b"M4A ", b"M4B ", b"mp4a"}:
+            return ("audio/mp4", ".m4a")
+        if brand == b"qt  ":
+            return ("video/quicktime", ".mov")
+        return ("video/mp4", ".mp4")
+    if len(header) >= 2 and header[0] == 0xFF and (header[1] & 0xF6) == 0xF0:
+        return ("audio/aac", ".aac")
+    return None
+
 def _stored_name(legacy_filename: str) -> str:
     """Match the versioned contract's deterministic Python media filename."""
     suffix = Path(legacy_filename).suffix.removeprefix(".").lower()
@@ -158,7 +194,7 @@ def build_media_preflight(
         connection.execute("PRAGMA busy_timeout = 5000")
 
         required_columns = {
-            "media_moderation_assets": {"filename", "sha256", "status"},
+            "media_moderation_assets": {"filename", "sha256", "status", "mime"},
             "memories": {"media_url"},
             "users": {"id", "avatar_url"},
         }
@@ -171,7 +207,7 @@ def build_media_preflight(
         index = _file_index(roots, errors)
         media_rows = connection.execute(
             """
-            SELECT filename, sha256, status
+            SELECT filename, sha256, status, mime
             FROM media_moderation_assets
             ORDER BY filename
             """
@@ -251,6 +287,21 @@ def build_media_preflight(
                     {"code": "unsupported_target_media_extension", "detail": f"{filename!r}: {error}"}
                 )
                 continue
+            try:
+                detected = _detect_mime(path)
+            except OSError as error:
+                errors.append({"code": "media_file_unreadable", "detail": f"{filename!r}: {error}"})
+                continue
+            source_mime = row["mime"]
+            if detected is None:
+                errors.append({"code": "media_signature_unsupported", "detail": f"Could not identify file content for {filename!r}."})
+                continue
+            if detected[1] != Path(filename).suffix.lower():
+                errors.append({"code": "media_extension_signature_mismatch", "detail": f"File extension does not match detected content for {filename!r}."})
+                continue
+            if detected[0] != source_mime:
+                errors.append({"code": "media_mime_signature_mismatch", "detail": f"Legacy MIME does not match detected content for {filename!r}."})
+                continue
             previous = target_names.get(stored_name)
             if previous is not None and previous != filename:
                 errors.append(
@@ -262,6 +313,7 @@ def build_media_preflight(
             media_map[filename] = {
                 "stored_name": stored_name,
                 "status": target_status,
+                "mime_type": detected[0],
             }
             files.append(
                 {
@@ -270,6 +322,7 @@ def build_media_preflight(
                     "source_root": root_label,
                     "stored_name": stored_name,
                     "status": target_status,
+                    "mime_type": detected[0],
                     "byte_size": byte_size,
                     "sha256": actual_hash,
                     "checksum_verified": True,
@@ -331,6 +384,17 @@ def build_media_preflight(
                     {"code": "unsupported_target_avatar_extension", "detail": f"Avatar for user {row['id']}: {error}"}
                 )
                 continue
+            try:
+                detected = _detect_mime(path)
+            except OSError as error:
+                errors.append({"code": "avatar_file_unreadable", "detail": f"Avatar for user {row['id']}: {error}"})
+                continue
+            if detected is None or detected[0] not in {"image/jpeg", "image/png", "image/webp"}:
+                errors.append({"code": "avatar_signature_unsupported", "detail": f"Avatar content type is unsupported for user {row['id']}."})
+                continue
+            if detected[1] != Path(filename).suffix.lower():
+                errors.append({"code": "avatar_extension_signature_mismatch", "detail": f"Avatar extension does not match content for user {row['id']}."})
+                continue
             previous = target_names.get(stored_name)
             if previous is not None and previous != filename:
                 errors.append(
@@ -346,6 +410,7 @@ def build_media_preflight(
                     "legacy_filename": filename,
                     "source_root": root_label,
                     "stored_name": stored_name,
+                    "mime_type": detected[0],
                     "byte_size": byte_size,
                     "sha256": actual_hash,
                     "checksum_computed": True,
