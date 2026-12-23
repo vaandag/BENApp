@@ -121,7 +121,6 @@ def upgrade() -> None:
         sa.Column("clan_id", sa.Integer(), sa.ForeignKey("clans.id", ondelete="CASCADE"), nullable=False),
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.UniqueConstraint("mission_id", "user_id", name="uq_clan_mission_contribution_member"),
     )
     op.create_index("ix_clan_mission_contributions_clan", "clan_mission_contributions", ["clan_id", "user_id"])
 
