@@ -191,3 +191,58 @@ def test_cli_requires_explicit_offline_backup_acknowledgement(tmp_path: Path) ->
     _snapshot(database, media_rows=[], memory_urls=[], avatar_rows=[])
 
     assert main([str(database), "--approved-media-root", str(tmp_path)]) == 2
+
+
+def test_media_preflight_blocks_extensions_not_served_by_python_api(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "offline-copy.sqlite"
+    approved = tmp_path / "media"
+    approved.mkdir()
+    filename = "u_7_photo.jpeg"
+    content = b"jpeg bytes"
+    (approved / filename).write_bytes(content)
+    _snapshot(
+        database,
+        media_rows=[(filename, _digest(content), "approved")],
+        memory_urls=[f"/uploads/media/{filename}"],
+        avatar_rows=[],
+    )
+
+    report = build_media_preflight(
+        database,
+        media_roots={"approved_media": approved},
+    )
+
+    assert report["preflight_passed"] is False
+    assert any(
+        item["code"] == "unsupported_target_media_extension"
+        for item in report["errors"]
+    )
+    assert report["unmatched_physical_file_count"] == 1
+
+
+def test_media_preflight_reports_physical_files_without_database_rows(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "offline-copy.sqlite"
+    approved = tmp_path / "media"
+    approved.mkdir()
+    (approved / "u_7_orphan.png").write_bytes(b"unreferenced source file")
+    _snapshot(database, media_rows=[], memory_urls=[], avatar_rows=[])
+
+    report = build_media_preflight(
+        database,
+        media_roots={"approved_media": approved},
+    )
+
+    assert report["preflight_passed"] is False
+    assert report["physical_files_scanned"] == 1
+    assert report["unmatched_physical_file_count"] == 1
+    assert report["unmatched_physical_files"] == [
+        {"source_root": "approved_media", "legacy_filename": "u_7_orphan.png"}
+    ]
+    assert any(
+        item["code"] == "unmatched_physical_file"
+        for item in report["errors"]
+    )
