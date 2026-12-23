@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -81,7 +82,7 @@ def test_special_mappings_and_non_replay_rules_are_documented() -> None:
 
 def test_machine_readable_contract_covers_every_php_domain_table() -> None:
     contract_path = REPOSITORY_ROOT / "backend-python/sqlite_postgres_import_contract.json"
-    contract = __import__("json").loads(contract_path.read_text(encoding="utf-8"))
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
     mappings = contract["mappings"]
     mapped_sources = [item["source"] for item in mappings]
     expected_sources = _php_domain_tables()
