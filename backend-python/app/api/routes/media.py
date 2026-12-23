@@ -333,43 +333,158 @@ async def serve_media(
 
 @router.get("/admin/media-moderation", tags=["media"])
 async def list_media_moderation(
-    status_filter: str = "pending",
+    status: str = "review",
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    await _require_admin(authorization, db)
+    if status not in {"review", "approved", "rejected"}:
+        raise _error(
+            422,
+            "Medya inceleme durumu geçersiz.",
+            "INVALID_MEDIA_REVIEW_STATUS",
+        )
+
+    # The legacy moderation queue uses "review"; the Python asset lifecycle
+    # stores that state as "pending". Keep the external contract unchanged.
+    database_status = "pending" if status == "review" else status
+    rows = (
+        await db.execute(
+            select(MediaAsset, User.username)
+            .outerjoin(User, User.id == MediaAsset.owner_id)
+            .where(MediaAsset.status == database_status)
+            .order_by(MediaAsset.created_at.asc(), MediaAsset.stored_name.asc())
+            .limit(100)
+        )
+    ).all()
+    result: list[dict] = []
+    for asset, username in rows:
+        categories = asset.moderation_categories or {}
+        if isinstance(categories, dict):
+            category_names = sorted(
+                str(name) for name, flagged in categories.items() if bool(flagged)
+            )
+        elif isinstance(categories, list):
+            category_names = [str(name) for name in categories]
+        else:
+            category_names = []
+        result.append(
+            {
+                "id": asset.id,
+                "filename": asset.stored_name,
+                "user_id": asset.owner_id,
+                "username": username,
+                "mime": asset.mime_type,
+                "status": "review" if asset.status == "pending" else asset.status,
+                "provider": asset.moderation_provider,
+                "categories": category_names,
+                "moderated_at": (
+                    asset.moderation_checked_at or asset.created_at
+                ).isoformat()
+                if asset.moderation_checked_at or asset.created_at
+                else None,
+                "reviewed_by": asset.reviewed_by,
+                "reviewed_at": (
+                    asset.approved_at.isoformat() if asset.approved_at else None
+                ),
+                # Additional integrity metadata is safe for the authenticated
+                # admin UI and is ignored by the legacy Flutter contract.
+                "byte_size": asset.byte_size,
+                "sha256": asset.sha256,
+                "moderation_flagged": asset.moderation_flagged,
+                "moderation_error": asset.moderation_error,
+            }
+        )
+    return result
+
+
+@router.get(
+    "/admin/media-moderation/{filename}/preview",
+    tags=["media"],
+)
+async def preview_media_moderation(
+    filename: str,
+    range_header: str | None = Header(default=None, alias="Range"),
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ):
     await _require_admin(authorization, db)
-    if status_filter not in {"pending", "approved", "rejected"}:
-        raise _error(422, "Moderasyon durumu geçersiz.", "INVALID_MODERATION_STATUS")
-    rows = (
-        await db.execute(
-            select(MediaAsset, User.username)
-            .join(User, User.id == MediaAsset.owner_id)
-            .where(MediaAsset.status == status_filter)
-            .order_by(MediaAsset.id.asc())
-            .limit(200)
-        )
-    ).all()
-    return {
-        "items": [
-            {
-                "id": row[0].id,
-                "owner_id": row[0].owner_id,
-                "username": row.username,
-                "filename": row[0].stored_name,
-                "mime_type": row[0].mime_type,
-                "byte_size": row[0].byte_size,
-                "sha256": row[0].sha256,
-                "status": row[0].status,
-                "moderation_provider": row[0].moderation_provider,
-                "moderation_flagged": row[0].moderation_flagged,
-                "moderation_categories": row[0].moderation_categories,
-                "moderation_checked_at": row[0].moderation_checked_at.isoformat() if row[0].moderation_checked_at else None,
-                "moderation_error": row[0].moderation_error,
-                "created_at": row[0].created_at.isoformat() if row[0].created_at else None,
-            }
-            for row in rows
-        ]
+    if not _FILENAME_RE.fullmatch(filename):
+        raise _error(404, "İncelenecek medya bulunamadı.", "MEDIA_REVIEW_NOT_FOUND")
+    asset = await db.scalar(
+        select(MediaAsset)
+        .where(MediaAsset.stored_name == filename, MediaAsset.status == "pending")
+        .limit(1)
+    )
+    allowed_preview_mimes = {
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "video/mp4",
+        "video/quicktime",
+        "video/webm",
     }
+    if asset is None or asset.mime_type not in allowed_preview_mimes:
+        raise _error(404, "İncelenecek medya bulunamadı.", "MEDIA_REVIEW_NOT_FOUND")
+
+    quarantine_root = _quarantine_root()
+    preview_path = quarantine_root / asset.stored_name
+    if (
+        preview_path.is_symlink()
+        or not preview_path.is_file()
+        or preview_path.resolve().parent != quarantine_root.resolve()
+    ):
+        raise _error(404, "İncelenecek medya dosyası bulunamadı.", "MEDIA_REVIEW_NOT_FOUND")
+
+    selected = _parse_range(range_header, asset.byte_size)
+    if selected is None:
+        start, end, status_code = 0, asset.byte_size - 1, 200
+    else:
+        start, end = selected
+        status_code = 206
+    length = max(0, end - start + 1)
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(length),
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": f'inline; filename="{filename}"',
+        "X-Content-Type-Options": "nosniff",
+    }
+    if status_code == 206:
+        headers["Content-Range"] = f"bytes {start}-{end}/{asset.byte_size}"
+    return StreamingResponse(
+        _file_iterator(preview_path, start, length),
+        status_code=status_code,
+        media_type=asset.mime_type,
+        headers=headers,
+    )
+
+
+@router.post(
+    "/admin/media-moderation/{filename}/resolve",
+    tags=["media"],
+)
+async def resolve_media_moderation_by_filename(
+    filename: str,
+    payload: dict,
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    await _require_admin(authorization, db)
+    if not _FILENAME_RE.fullmatch(filename):
+        raise _error(404, "Medya incelemesi bulunamadı.", "MEDIA_REVIEW_NOT_FOUND")
+    asset = await db.scalar(
+        select(MediaAsset).where(MediaAsset.stored_name == filename).limit(1)
+    )
+    if asset is None:
+        raise _error(404, "Medya incelemesi bulunamadı.", "MEDIA_REVIEW_NOT_FOUND")
+    result = await update_media_moderation(
+        media_id=asset.id,
+        payload=payload,
+        authorization=authorization,
+        db=db,
+    )
+    return {"ok": True, "filename": filename, "status": result["status"]}
 
 
 @router.post("/admin/media-moderation/{media_id:int}/status", tags=["media"])
