@@ -266,6 +266,7 @@ async def upload_media(
             if (
                 categories.get("sexual", False)
                 or categories.get("violence/graphic", False)
+                or categories.get("visual_policy", False)
             ):
                 final_status = "rejected"
             elif (
