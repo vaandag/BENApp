@@ -1,15 +1,31 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.connect import Notification, NotificationDevice, NotificationPushDelivery
+from app.models.social import UserBlock
 from app.services.push_notifications import (
     PushConfigurationError,
     PushDeliveryError,
     decrypt_push_token,
     send_push_notification,
 )
+
+
+def _blocked_actor_pair(recipient_id: int, actor_id: int):
+    return exists().where(
+        or_(
+            and_(
+                UserBlock.blocker_id == recipient_id,
+                UserBlock.blocked_id == actor_id,
+            ),
+            and_(
+                UserBlock.blocker_id == actor_id,
+                UserBlock.blocked_id == recipient_id,
+            ),
+        )
+    )
 
 
 async def _enqueue_recent_notifications(db: AsyncSession, *, limit: int) -> int:
@@ -24,10 +40,18 @@ async def _enqueue_recent_notifications(db: AsyncSession, *, limit: int) -> int:
             .join(NotificationDevice, NotificationDevice.user_id == Notification.user_id)
             .where(
                 Notification.created_at >= cutoff,
+                Notification.is_read.is_(False),
                 NotificationDevice.enabled.is_(True),
                 NotificationDevice.push_provider.in_(("fcm", "apns")),
                 NotificationDevice.push_token_hash.is_not(None),
                 NotificationDevice.push_token_encrypted.is_not(None),
+                or_(
+                    Notification.actor_user_id.is_(None),
+                    ~_blocked_actor_pair(
+                        Notification.user_id,
+                        Notification.actor_user_id,
+                    ),
+                ),
                 ~exists().where(
                     NotificationPushDelivery.notification_id == Notification.id,
                     NotificationPushDelivery.device_id == NotificationDevice.id,
@@ -92,17 +116,44 @@ async def dispatch_pending_push_notifications(
             or device is None
             or not device.enabled
             or not device.push_token_encrypted
-            or not device.push_provider
+            or device.push_provider not in {"fcm", "apns"}
+            or (device.push_provider == "apns" and device.platform != "ios")
         ):
             delivery.status = "skipped"
             delivery.last_error = "device_or_notification_unavailable"
             skipped += 1
             continue
 
+        if notification.is_read:
+            delivery.status = "skipped"
+            delivery.last_error = "notification_already_read"
+            skipped += 1
+            continue
+
+        if notification.actor_user_id is not None:
+            blocked = await db.scalar(
+                select(
+                    _blocked_actor_pair(
+                        notification.user_id,
+                        notification.actor_user_id,
+                    )
+                )
+            )
+            if blocked:
+                delivery.status = "skipped"
+                delivery.last_error = "blocked_user_pair"
+                skipped += 1
+                continue
+
+        # The device may have refreshed its token/provider after this delivery
+        # was queued. Use the currently registered provider with the current
+        # encrypted token rather than sending it to the old provider.
+        delivery.provider = device.push_provider
+
         try:
             token = decrypt_push_token(device.push_token_encrypted)
             message_id = await send_push_notification(
-                delivery.provider,
+                device.push_provider,
                 token,
                 notification,
             )
