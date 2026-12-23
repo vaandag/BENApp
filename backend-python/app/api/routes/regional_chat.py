@@ -84,7 +84,7 @@ async def send_regional_message(
         raise _error(422, "Geçerli oda ve mesaj gerekli.", "INVALID_REGIONAL_MESSAGE")
     if await db.get(RegionalRoom, room_id) is None:
         raise _error(404, "Bölgesel BEN odası bulunamadı.", "REGIONAL_ROOM_NOT_FOUND")
-    await enforce_text_moderation(db, body, context="regional chat")
+    enforce_text_moderation(body, "regional chat")
     row = RegionalMessage(room_id=room_id, user_id=user.id, body=body)
     db.add(row)
     await db.commit()
