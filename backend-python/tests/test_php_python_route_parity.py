@@ -93,3 +93,95 @@ def test_every_static_php_route_is_exposed_by_python() -> None:
         "Static PHP route branches are missing from the Python OpenAPI contract: "
         f"{missing}"
     )
+
+
+
+PREG_MATCH_ROUTE_RE = re.compile(
+    r"""preg_match\s*\(\s*(['"])(?P<pattern>.*?)\1\s*,\s*\$path""",
+    re.DOTALL,
+)
+METHOD_EQUAL_RE = re.compile(r"""\$method\s*===\s*(['"])([A-Z]+)\1""")
+METHOD_LIST_RE = re.compile(
+    r"""in_array\s*\(\s*\$method\s*,\s*\[(?P<methods>[^\]]+)\]""",
+    re.DOTALL,
+)
+METHOD_LITERAL_RE = re.compile(r"""(['"])(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\1""")
+
+
+def _regex_to_path_template(pattern: str) -> str:
+    """Translate the constrained PHP route regex subset into a path template."""
+    if len(pattern) < 3:
+        raise AssertionError(f"Unexpected PHP route regex: {pattern!r}")
+    expression = pattern[1:-1]
+    expression = expression.removeprefix("^").removesuffix("$")
+    expression = expression.replace(r"\/", "/")
+    expression = re.sub(
+        r"\((?:\?:)?[^()]*\)(?:[+*?]|\{\d+(?:,\d*)?\})?",
+        "{}",
+        expression,
+    )
+    expression = re.sub(r"/+", "/", expression)
+    if any(token in expression for token in ("^", "$", "(", ")", "[", "]", "|")):
+        raise AssertionError(
+            f"PHP dynamic route regex needs an explicit translator rule: {pattern!r}"
+        )
+    return _normalize_path(expression)
+
+
+def _php_dynamic_route_inventory() -> tuple[dict[tuple[str, str], list[str]], int]:
+    routes: dict[tuple[str, str], list[str]] = defaultdict(list)
+    pattern_count = 0
+    for relative in PHP_ROUTE_FILES:
+        content = (REPOSITORY_ROOT / relative).read_text(encoding="utf-8")
+        for match in PREG_MATCH_ROUTE_RE.finditer(content):
+            pattern_count += 1
+            tail = content[match.end() : match.end() + 500]
+            methods = [
+                method_match.group(2)
+                for method_match in METHOD_EQUAL_RE.finditer(tail)
+            ]
+            method_list = METHOD_LIST_RE.search(tail)
+            if method_list:
+                methods.extend(
+                    method_match.group(2)
+                    for method_match in METHOD_LITERAL_RE.finditer(
+                        method_list.group("methods")
+                    )
+                )
+            if not methods:
+                # Not every preg_match in a route module is a path dispatcher;
+                # some validate bearer tokens, MIME types, URLs or request fields.
+                continue
+            path = _regex_to_path_template(match.group("pattern"))
+            for method in sorted(set(methods)):
+                routes[(path, method.lower())].append(relative)
+    return dict(routes), pattern_count
+
+
+def test_every_dynamic_php_route_is_exposed_by_python() -> None:
+    """Compare PHP regex path dispatchers with FastAPI path-parameter routes."""
+    php_routes, pattern_count = _php_dynamic_route_inventory()
+    python_routes = _python_route_inventory()
+
+    assert pattern_count >= 20, (
+        "The PHP route parser found unexpectedly few preg_match expressions; "
+        "inspect the legacy router source files."
+    )
+    assert len(php_routes) >= 20, (
+        "The PHP route parser found unexpectedly few dynamic route/method pairs."
+    )
+
+    missing = [
+        {
+            "path_template": path,
+            "method": method.upper(),
+            "php_sources": sorted(sources),
+        }
+        for (path, method), sources in sorted(php_routes.items())
+        if (path, method) not in python_routes
+    ]
+
+    assert not missing, (
+        "Dynamic PHP route branches are missing from the Python OpenAPI contract: "
+        f"{missing}"
+    )
