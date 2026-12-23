@@ -63,7 +63,6 @@ async def dispatch_pending_push_notifications(
         raise ValueError("invalid_push_dispatch_limits")
 
     queued = await _enqueue_recent_notifications(db, limit=max(limit * 10, 100))
-    now = datetime.now(UTC)
     deliveries = (
         await db.scalars(
             select(NotificationPushDelivery)
