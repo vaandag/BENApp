@@ -321,6 +321,16 @@ def build_column_audit(
                 }
             )
 
+        all_mapped_columns = [
+            column
+            for table in table_reports
+            for column in table["mapped_columns"]
+        ]
+        all_target_only_columns = [
+            column
+            for table in table_reports
+            for column in table["target_only_columns"]
+        ]
         return {
             "format": "benapp-sqlite-column-audit/v1",
             "contract_format": selected_contract.get("format"),
@@ -331,6 +341,16 @@ def build_column_audit(
             "migration_ddl_operations_applied": len(executed),
             "table_count": len(table_reports),
             "source_table_count": len(observed_source_tables),
+            "mapped_column_count": len(all_mapped_columns),
+            "columns_requiring_source_value_scan": sum(
+                1 for column in all_mapped_columns
+                if column["requires_source_value_scan"]
+            ),
+            "columns_with_explicit_value_transforms": sum(
+                1 for column in all_mapped_columns
+                if column["value_transform"] != "none"
+            ),
+            "target_only_column_count": len(all_target_only_columns),
             "structural_column_audit_passed": not errors,
             "import_performed": False,
             "rehearsal_ready": False,
