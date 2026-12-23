@@ -1,8 +1,8 @@
 import asyncio
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -54,7 +54,7 @@ def _register(client: TestClient, username: str, email: str) -> tuple[int, str]:
 
 
 def test_password_confirmed_account_delete_removes_owned_media_only(client):
-    client, media_root, _, _ = client
+    client, media_root, factory, _ = client
     owner_id, owner_token = _register(client, "delete-owner", "delete-owner@example.com")
     other_id, other_token = _register(client, "delete-other", "delete-other@example.com")
     owner_headers = {"Authorization": f"Bearer {owner_token}"}
@@ -97,14 +97,14 @@ def test_password_confirmed_account_delete_removes_owned_media_only(client):
             assert await db.get(User, owner_id) is None
             assert await db.get(User, other_id) is not None
             assert await db.scalar(
-                __import__("sqlalchemy").select(MediaAsset.id).where(MediaAsset.owner_id == owner_id)
+                select(MediaAsset.id).where(MediaAsset.owner_id == owner_id)
             ) is None
 
     asyncio.run(verify_rows())
 
 
 def test_email_verified_account_deletion_is_generic_single_use_and_scoped(client, monkeypatch):
-    client, media_root, _, settings = client
+    client, _, _, settings = client
     owner_id, owner_token = _register(client, "external-delete", "external-delete@example.com")
     _, other_token = _register(client, "external-keep", "external-keep@example.com")
     monkeypatch.setattr(settings, "resend_api_key", "re_test_key")
