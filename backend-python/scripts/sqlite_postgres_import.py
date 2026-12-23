@@ -386,9 +386,15 @@ def _validate_target_media_root(
             raise ImportSafetyError(
                 f"The target media directory must be separate from source root {label}."
             )
-    if target.exists() and any(target.iterdir()):
+    if target.exists() and (
+        target.is_file()
+        or any(
+            candidate.is_symlink() or candidate.is_file()
+            for candidate in target.rglob("*")
+        )
+    ):
         raise ImportSafetyError(
-            "The target media directory must be empty before a one-time import."
+            "The target media directory must contain no existing files or symlinks before a one-time import."
         )
     return target
 
