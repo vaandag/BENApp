@@ -50,7 +50,7 @@ not by itself prove every historical Flutter version or production-scale behavio
 
 ## Connect and real time
 - [x] Conversation and message list/send/read/edit/delete
-- [x] Notification list/feed/unread/read/delete, encrypted Firebase Installation ID (FID) and legacy APNs/FCM target registration, retrying provider dispatch and admin-only provider-acceptance history
+- [x] Notification list/feed/unread/read/delete, encrypted Firebase Cloud Messaging registration token (FID) and legacy APNs/FCM target registration, retrying provider dispatch and admin-only provider-acceptance history
 - [x] Live session create/list/join/peers/heartbeat/leave/stop
 - [x] HTTP WebRTC signaling queue, acknowledgements and ICE/TURN configuration endpoint
 - [x] Live chat and regional messages
