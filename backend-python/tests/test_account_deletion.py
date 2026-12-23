@@ -96,10 +96,13 @@ def test_password_confirmed_account_delete_removes_owned_media_only(client):
     uploaded = client.post(
         "/api/uploads/media",
         headers={**owner_headers, "X-Upload-Id": "delete-account-media-0001"},
-        files={"file": ("avatar.png", b"\x89PNG\r\n\x1a\nprivate-avatar-bytes", "image/png")},
+        files={"media": ("avatar.png", b"\x89PNG\r\n\x1a\nprivate-avatar-bytes", "image/png")},
     )
-    assert uploaded.status_code == 200, uploaded.text
-    stored_name = uploaded.json()["filename"]
+    assert uploaded.status_code == 422, uploaded.text
+    assert uploaded.json()["code"] == "MEDIA_REVIEW_REQUIRED"
+    queued_files = list((media_root / ".quarantine").glob("*.png"))
+    assert len(queued_files) == 1
+    stored_name = queued_files[0].name
     owned_file = media_root / ".quarantine" / stored_name
     assert owned_file.is_file()
 
