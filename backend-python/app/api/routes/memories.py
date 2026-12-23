@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.database import get_db
 from app.models.connect import MediaAsset
-from app.models.connect import MediaAsset
 from app.models.identity import Session, User
 from app.models.memory import Memory, MemoryLike, MemorySave
 from app.models.social import Comment, Follow, UserBlock
