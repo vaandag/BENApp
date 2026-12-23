@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+from scripts.sqlite_schema_column_audit import build_column_audit
+
+
+def _table(report: dict, source_name: str) -> dict:
+    return next(
+        item for item in report["tables"] if item["source_table"] == source_name
+    )
+
+
+def test_column_audit_covers_every_php_domain_table_without_source_only_columns() -> None:
+    report = build_column_audit()
+
+    assert report["live_database_opened"] is False
+    assert report["postgresql_connection_opened"] is False
+    assert report["data_rows_read"] is False
+    assert report["import_performed"] is False
+    assert report["rehearsal_ready"] is False
+    assert report["source_table_count"] == 46
+    assert report["table_count"] == 46
+    assert report["structural_column_audit_passed"] is True, report["errors"]
+    assert all(item["source_only_columns"] == [] for item in report["tables"])
+
+
+def test_column_audit_records_explicit_legacy_field_renames() -> None:
+    media = _table(build_column_audit(), "media_moderation_assets")
+    media_pairs = {item["source"]: item["target"] for item in media["mapped_columns"]}
+    assert media_pairs["filename"] == "stored_name"
+    assert media_pairs["user_id"] == "owner_id"
+    assert media_pairs["mime"] == "mime_type"
+    assert media_pairs["provider"] == "moderation_provider"
+    assert media_pairs["categories"] == "moderation_categories"
+    assert media_pairs["moderated_at"] == "moderation_checked_at"
+
+    ads = _table(build_column_audit(), "map_ad_campaigns")
+    ad_pairs = {item["source"]: item["target"] for item in ads["mapped_columns"]}
+    assert ad_pairs["lat"] == "latitude"
+    assert ad_pairs["lng"] == "longitude"
+
+
+def test_column_audit_identifies_required_type_conversions() -> None:
+    memories = _table(build_column_audit(), "memories")
+    memory_pairs = {item["source"]: item for item in memories["mapped_columns"]}
+    assert memory_pairs["created_at"]["conversion"] == "parse_timestamp_normalize_utc"
+
+    messages = _table(build_column_audit(), "messages")
+    message_pairs = {item["source"]: item for item in messages["mapped_columns"]}
+    assert message_pairs["is_read"]["conversion"] == "integer_0_1_to_boolean_validate_domain"
+
+    media = _table(build_column_audit(), "media_moderation_assets")
+    media_pairs = {item["source"]: item for item in media["mapped_columns"]}
+    assert media_pairs["categories"]["conversion"] == "parse_json_text_validate_shape"
+
+
+def test_column_audit_requires_explicit_policies_for_new_media_fields() -> None:
+    media = _table(build_column_audit(), "media_moderation_assets")
+    target_only = {item["column"]: item["policy"] for item in media["target_only_columns"]}
+
+    assert target_only["id"] == "generate_target_primary_key"
+    assert target_only["upload_id"] == "deterministic_legacy_key_from_source_filename"
+    assert target_only["original_name"] == "label_as_legacy_filename_fallback"
+    assert target_only["byte_size"] == "derive_from_verified_physical_source_file"
+    assert target_only["approved_at"] == "copy_moderated_at_only_when_legacy_status_is_approved"
+
+    users = _table(build_column_audit(), "users")
+    user_target_only = {
+        item["column"]: item["policy"] for item in users["target_only_columns"]
+    }
+    assert user_target_only["updated_at"] == "copy_source_created_at"
