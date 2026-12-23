@@ -864,8 +864,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!mounted ||
         !_isUsableController(controller) ||
         (cameraRevision != null &&
-          cameraRevision != _cameraMoveRevision &&
-          !_cameraIsMoving) ||
+            cameraRevision != _cameraMoveRevision &&
+            !_cameraIsMoving) ||
         requestId != _densityRequestId) {
       return;
     }
@@ -3394,8 +3394,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           requestId != _externalOverlayProjectionRequest ||
-          cameraRevision != _cameraMoveRevision && !_cameraIsMoving ||
+          (cameraRevision != _cameraMoveRevision && !_cameraIsMoving) ||
           !_isUsableController(controller)) {
+        // A bounded in-gesture pass may publish; the next timer tick follows
+        // the moving camera. Once settled, only the exact camera revision wins.
         // Projection is a snapshot of one camera revision. A later gesture
         // owns the next pass; stale positions must not flash over fresh pins.
         return;
@@ -3889,7 +3891,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     try {
       final bounds = visibleBounds ?? await controller.getVisibleRegion();
       if (!_isUsableController(controller) ||
-          activeCameraRevision != _cameraMoveRevision && !_cameraIsMoving ||
+          (activeCameraRevision != _cameraMoveRevision && !_cameraIsMoving) ||
           requestId != _worldTileProjectionRequest ||
           !_showMemoryLayer) {
         return;
@@ -3928,11 +3930,11 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           !_isUsableController(controller) ||
-          activeCameraRevision != _cameraMoveRevision && !_cameraIsMoving ||
+          (activeCameraRevision != _cameraMoveRevision && !_cameraIsMoving) ||
           requestId != _worldTileProjectionRequest ||
           !_showMemoryLayer) {
-        // Never publish screen coordinates projected against an older camera.
-        // The active gesture timer will request a fresh pass after this one ends.
+        // While moving, publish this bounded pass and let the gesture timer
+        // follow the camera. A settled result must match the exact revision.
         return;
       }
 
