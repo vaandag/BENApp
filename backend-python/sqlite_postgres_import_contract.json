@@ -1,0 +1,99 @@
+{
+  "format": "benapp-sqlite-postgres-import-contract/v1",
+  "status": "structural_contract_only",
+  "source": {
+    "engine": "sqlite",
+    "expected_domain_table_count": 46,
+    "system_tables": {
+      "schema_migrations": {
+        "action": "record_manifest_only",
+        "target": null,
+        "rule": "Never copy PHP migration identifiers into Alembic version state."
+      }
+    }
+  },
+  "target": {
+    "engine": "postgresql",
+    "spatial_extension": "postgis",
+    "migration_version_table": "alembic_version",
+    "target_only_tables": [
+      {
+        "table": "notification_push_deliveries",
+        "rule": "Create empty; never enqueue historical notifications for push delivery."
+      },
+      {
+        "table": "xp_ledger",
+        "rule": "No legacy source ledger exists; preserve users.xp and do not fabricate historical XP events."
+      },
+      {
+        "table": "user_badges",
+        "rule": "No legacy source awards exist; do not fabricate historical badge awards."
+      }
+    ]
+  },
+  "mappings": [
+    {"source":"account_deletion_codes","target":"account_deletion_codes","strategy":"conditional_copy","rule":"retain_only_unexpired_valid_requests"},
+    {"source":"admin_announcements","target":"admin_announcements","strategy":"copy_records_only","rule":"never_rebroadcast_historical_announcements"},
+    {"source":"auth_rate_limits","target":"auth_rate_limits","strategy":"conditional_copy","rule":"preserve_active_buckets_and_expiry; review_expired_buckets"},
+    {"source":"clan_event_attendees","target":"clan_event_attendees","strategy":"copy_records_only","rule":"preserve_attendance_and_foreign_keys"},
+    {"source":"clan_events","target":"clan_events","strategy":"copy_records_only","rule":"preserve_event_ids_status_and_timestamps"},
+    {"source":"clan_members","target":"clan_members","strategy":"copy_records_only","rule":"preserve_roles_membership_requests_and_privacy"},
+    {"source":"clan_messages","target":"clan_messages","strategy":"copy_records_only","rule":"preserve_message_ids_and_membership_relations"},
+    {"source":"clan_mission_contributions","target":"clan_mission_contributions","strategy":"copy_records_only","rule":"preserve_contribution_totals_and_relations"},
+    {"source":"clan_missions","target":"clan_missions","strategy":"copy_records_only","rule":"preserve_mission_ids_state_and_ownership"},
+    {"source":"clans","target":"clans","strategy":"copy_records_only","rule":"preserve_numeric_ids_ownership_and_visibility"},
+    {"source":"coin_ledger","target":"coin_ledger","strategy":"copy_records_only","rule":"preserve_ledger_rows_without_recrediting_balances"},
+    {"source":"coin_purchases","target":"coin_purchases","strategy":"copy_records_only","rule":"preserve_provider_references_and_status_without_fulfillment"},
+    {"source":"coin_transactions","target":"coin_transactions","strategy":"copy_records_only","rule":"preserve_transfer_rows_without_replaying_transfers"},
+    {"source":"comment_likes","target":"comment_likes","strategy":"copy_records_only","rule":"preserve_ids_and_relations_without_replaying_reactions"},
+    {"source":"comments","target":"comments","strategy":"copy_records_only","rule":"preserve_comment_ids_ownership_and_thread_relations"},
+    {"source":"content_reports","target":"content_reports","strategy":"copy_records_only","rule":"preserve_targets_moderation_state_and_audit_fields"},
+    {"source":"creator_earnings_ledger","target":"creator_earnings_ledger","strategy":"copy_records_only","rule":"preserve_financial_records_without_settlement_or_payout"},
+    {"source":"follows","target":"follows","strategy":"copy_records_only","rule":"preserve_relationship_ids_and_direction"},
+    {"source":"live_chat_messages","target":"live_chat_messages","strategy":"copy_records_only","rule":"preserve_history_without_rebroadcast"},
+    {"source":"live_gifts","target":"live_gifts","strategy":"copy_records_only","rule":"preserve_gift_records_without_replaying_gifts_or_coin_changes"},
+    {"source":"live_peers","target":"live_peers","strategy":"conditional_copy","rule":"preserve_only_under_explicit_transient_peer_retention_policy"},
+    {"source":"live_signals","target":"live_signals","strategy":"conditional_copy","rule":"never_replay_signaling; expire_transient_rows_only_under_recorded_policy"},
+    {"source":"lives","target":"lives","strategy":"copy_records_only","rule":"preserve_live_history_and_relationships"},
+    {"source":"map_ad_campaigns","target":"map_ad_campaigns","strategy":"copy_records_only","rule":"preserve_draft_active_state_bounds_and_moderation_without_billing_events"},
+    {"source":"media_moderation_assets","target":"media_assets","strategy":"transform","rule":"transform_legacy_media_columns_and_verify_each_physical_file_hash_size_and_quarantine_state"},
+    {"source":"memories","target":"memories","strategy":"copy_records_only","rule":"preserve_ids_owners_visibility_expiry_content_location_and_timestamps"},
+    {"source":"memory_collection_items","target":"memory_collection_items","strategy":"copy_records_only","rule":"preserve_membership_order_and_foreign_keys"},
+    {"source":"memory_collections","target":"memory_collections","strategy":"copy_records_only","rule":"preserve_collection_ids_owners_and_timestamps"},
+    {"source":"memory_likes","target":"memory_likes","strategy":"copy_records_only","rule":"preserve_ids_and_relations_without_replaying_likes"},
+    {"source":"memory_saves","target":"memory_saves","strategy":"copy_records_only","rule":"preserve_ids_and_relations_without_replaying_saves"},
+    {"source":"messages","target":"messages","strategy":"copy_records_only","rule":"preserve_message_ids_sender_receiver_and_read_state"},
+    {"source":"notification_devices","target":"notification_devices","strategy":"conditional_copy","rule":"preserve_legacy_device_metadata; do_not_invent_encrypted_push_tokens"},
+    {"source":"notifications","target":"notifications","strategy":"copy_records_only","rule":"preserve_in_app_history_without_resending_or_replaying"},
+    {"source":"password_recovery_codes","target":"password_recovery_codes","strategy":"conditional_copy","rule":"retain_only_unexpired_valid_one_time_codes"},
+    {"source":"regional_messages","target":"regional_messages","strategy":"copy_records_only","rule":"preserve_room_message_ids_ownership_and_timestamps"},
+    {"source":"regional_rooms","target":"regional_rooms","strategy":"copy_records_only","rule":"preserve_region_identifiers_room_ids_and_coordinates; validate_postgis"},
+    {"source":"sessions","target":"sessions","strategy":"transform","rule":"preserve_valid_sha256_digest_or_hash_exact_legacy_bearer_bytes; never_copy_plaintext_token"},
+    {"source":"user_blocks","target":"user_blocks","strategy":"copy_records_only","rule":"preserve_block_direction_and_composite_keys"},
+    {"source":"user_privacy_settings","target":"user_privacy_settings","strategy":"copy_records_only","rule":"preserve_privacy_flags_exactly"},
+    {"source":"users","target":"users","strategy":"copy_records_only","rule":"preserve_ids_password_hash_xp_coins_profile_and_created_at; do_not_reset_passwords"},
+    {"source":"world_event_attendees","target":"world_event_attendees","strategy":"copy_records_only","rule":"preserve_rsvp_state_and_foreign_keys"},
+    {"source":"world_event_chat_messages","target":"world_event_chat_messages","strategy":"copy_records_only","rule":"preserve_chat_history_without_rebroadcast"},
+    {"source":"world_event_reminders","target":"world_event_reminders","strategy":"conditional_copy","rule":"preserve_due_and_delivered_state; suppress_dispatch_during_import"},
+    {"source":"world_events","target":"world_events","strategy":"copy_records_only","rule":"preserve_event_ids_moderation_rsvp_capacity_and_location"},
+    {"source":"world_featured_places","target":"world_featured_places","strategy":"copy_records_only","rule":"preserve_place_ids_status_and_location"},
+    {"source":"world_region_cache","target":"world_region_cache","strategy":"copy_records_only","rule":"preserve_region_ids_coordinates_and_cached_metadata; validate_postgis"}
+  ],
+  "global_invariants": [
+    "Preserve explicit numeric primary keys and advance PostgreSQL sequences after import.",
+    "Preserve PHP password hashes exactly; do not hash an existing hash.",
+    "Convert SQLite booleans, timestamps and JSON values explicitly and reject ambiguous values.",
+    "Preserve nullable values and verify target foreign keys, unique constraints and indexes.",
+    "Keep source SQLite and target PostgreSQL separate; never allow both APIs to write one database.",
+    "Record row counts and deterministic checksums before and after import.",
+    "Do not replay notifications, gifts, purchases, transfers, announcements, reminders or signaling.",
+    "Verify every copied media file by physical presence, byte size and SHA-256.",
+    "Do not run an import until a transactionally consistent restorable SQLite backup exists."
+  ],
+  "rehearsal_gates_not_proven_by_this_contract": [
+    "Column-by-column source-to-target mapping and per-column coercion rules.",
+    "Physical media and avatar file verification and URL rewrite rehearsal.",
+    "Real source inventory, PostgreSQL restore-before/after, FK checks and checksum comparison.",
+    "Sequence advancement, PostGIS checks and operational rollback rehearsal."
+  ]
+}
