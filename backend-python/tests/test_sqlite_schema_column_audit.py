@@ -73,7 +73,15 @@ def test_column_audit_identifies_required_type_conversions() -> None:
         item for item in memories["mapped_columns"] if item["source"] == "media_url"
     )
     assert media_url["value_transform"] == (
-        "rewrite_legacy_upload_media_prefix_to_protected_api_media_route"
+        "map_php_source_filename_to_deterministic_python_stored_name_and_rewrite_protected_api_media_route"
+    )
+
+    lives = _table(build_column_audit(), "lives")
+    place = next(item for item in lives["mapped_columns"] if item["source"] == "place")
+    assert place["source_nullable"] is True
+    assert place["target_nullable"] is False
+    assert place["value_transform"] == (
+        "replace_legacy_null_with_empty_string_to_match_python_non_null_default"
     )
 
 
