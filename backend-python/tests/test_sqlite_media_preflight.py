@@ -10,7 +10,7 @@ from scripts.sqlite_media_preflight import build_media_preflight, main
 def _snapshot(
     path: Path,
     *,
-    media_rows: list[tuple[str, str, str]],
+    media_rows: list[tuple[str, str, str, str]],
     memory_urls: list[str],
     avatar_rows: list[tuple[int, str]],
 ) -> None:
@@ -20,14 +20,15 @@ def _snapshot(
             CREATE TABLE media_moderation_assets (
                 filename TEXT NOT NULL,
                 sha256 TEXT NOT NULL,
-                status TEXT NOT NULL
+                status TEXT NOT NULL,
+                mime TEXT NOT NULL
             );
             CREATE TABLE memories (media_url TEXT);
             CREATE TABLE users (id INTEGER PRIMARY KEY, avatar_url TEXT);
             """
         )
         connection.executemany(
-            "INSERT INTO media_moderation_assets(filename, sha256, status) VALUES (?, ?, ?)",
+            "INSERT INTO media_moderation_assets(filename, sha256, status, mime) VALUES (?, ?, ?, ?)",
             media_rows,
         )
         connection.executemany(
@@ -56,9 +57,9 @@ def test_media_preflight_verifies_files_urls_and_legacy_review_status(tmp_path: 
     approved_name = "u_7_media-a.jpg"
     pending_name = "u_8_media-b.mp4"
     avatar_name = "u_7_avatar-c.png"
-    approved_bytes = b"approved image bytes"
-    pending_bytes = b"pending video bytes"
-    avatar_bytes = b"avatar image bytes"
+    approved_bytes = b"\xff\xd8\xff" + b"approved image bytes"
+    pending_bytes = b"\x00\x00\x00\x18ftypisom" + b"pending video bytes"
+    avatar_bytes = b"\x89PNG\r\n\x1a\n" + b"avatar image bytes"
     (approved / approved_name).write_bytes(approved_bytes)
     (quarantine / pending_name).write_bytes(pending_bytes)
     (avatars / avatar_name).write_bytes(avatar_bytes)
@@ -66,8 +67,8 @@ def test_media_preflight_verifies_files_urls_and_legacy_review_status(tmp_path: 
     _snapshot(
         database,
         media_rows=[
-            (approved_name, _digest(approved_bytes), "approved"),
-            (pending_name, _digest(pending_bytes), "review"),
+            (approved_name, _digest(approved_bytes), "approved", "image/jpeg"),
+            (pending_name, _digest(pending_bytes), "review", "video/mp4"),
         ],
         memory_urls=[
             f"/uploads/media/{approved_name}",
@@ -102,6 +103,8 @@ def test_media_preflight_verifies_files_urls_and_legacy_review_status(tmp_path: 
     assert planned[pending_name]["source_root"] == "quarantine_media"
     assert planned[avatar_name]["kind"] == "avatar"
     assert planned[avatar_name]["user_id"] == 7
+    assert planned[approved_name]["mime_type"] == "image/jpeg"
+    assert planned[avatar_name]["mime_type"] == "image/png"
     assert all(item["checksum_verified"] for item in report["planned_files"] if item["kind"] == "media")
 
 
@@ -118,8 +121,8 @@ def test_media_preflight_blocks_missing_file_hash_mismatch_and_unmapped_url(
     _snapshot(
         database,
         media_rows=[
-            (filename, "a" * 64, "approved"),
-            (existing_name, "b" * 64, "approved"),
+            (filename, "a" * 64, "approved", "image/jpeg"),
+            (existing_name, "b" * 64, "approved", "image/jpeg"),
         ],
         memory_urls=[
             f"/uploads/media/{filename}",
@@ -200,11 +203,11 @@ def test_media_preflight_blocks_extensions_not_served_by_python_api(
     approved = tmp_path / "media"
     approved.mkdir()
     filename = "u_7_photo.jpeg"
-    content = b"jpeg bytes"
+    content = b"\xff\xd8\xff" + b"jpeg bytes"
     (approved / filename).write_bytes(content)
     _snapshot(
         database,
-        media_rows=[(filename, _digest(content), "approved")],
+        media_rows=[(filename, _digest(content), "approved", "image/jpeg")],
         memory_urls=[f"/uploads/media/{filename}"],
         avatar_rows=[],
     )
