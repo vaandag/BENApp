@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from datetime import UTC, datetime
 
 import pytest
@@ -360,3 +359,35 @@ def test_category_transform_refuses_non_array_json(media_report: dict) -> None:
     }
     with pytest.raises(RowTransformError, match="array of non-empty strings"):
         transform_media_asset_row(row, media_report=media_report)
+
+
+
+def test_memory_url_cannot_be_rewritten_to_pending_or_rejected_media(
+    contract: dict, media_report: dict
+) -> None:
+    pending_media = {
+        "id": 102,
+        "user_id": 8,
+        "title": "pending media",
+        "body": "",
+        "lat": None,
+        "lng": None,
+        "location_accuracy": None,
+        "location_captured_at": None,
+        "media_type": "video",
+        "privacy": "public",
+        "post_type": "memory",
+        "expires_at": None,
+        "media_url": f"/uploads/media/{PENDING_FILENAME}",
+        "tags": "[]",
+        "text_card_style": "paper",
+        "entry_format": "post",
+        "created_at": "2026-12-24T10:00:00+00:00",
+    }
+    with pytest.raises(RowTransformError, match="not approved"):
+        transform_source_row(
+            "memories",
+            pending_media,
+            contract=contract,
+            media_report=media_report,
+        )
