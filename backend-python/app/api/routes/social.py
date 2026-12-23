@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from sqlalchemy import and_, delete, exists, func, not_, or_, select
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.memories import _optional_user_id, _require_user, _visible_clause
 from app.database import get_db
-from app.models.connect import LiveRoom, Notification
+from app.models.connect import LiveRoom, MediaAsset, Notification
 from app.models.identity import User
 from app.models.memory import Memory
 from app.models.world import WorldEvent, WorldEventChatMessage
@@ -164,6 +165,31 @@ async def update_profile(
         raise _error(422, "Geçerli kullanıcı adı gerekli.", "INVALID_USERNAME")
     if len(bio) > 500 or len(avatar_url) > 2048:
         raise _error(422, "Profil bilgileri çok uzun.", "INVALID_PROFILE")
+
+    avatar_path = urlsplit(avatar_url).path
+    avatar_match = re.fullmatch(
+        r"/api/media/([a-f0-9]{32}\\.(?:jpg|png|webp))",
+        avatar_path,
+    )
+    if avatar_match is not None:
+        avatar_filename = avatar_match.group(1)
+        approved_avatar = await db.scalar(
+            select(MediaAsset.id)
+            .where(
+                MediaAsset.owner_id == user.id,
+                MediaAsset.stored_name == avatar_filename,
+                MediaAsset.status == "approved",
+                MediaAsset.mime_type.in_(("image/jpeg", "image/png", "image/webp")),
+            )
+            .limit(1)
+        )
+        if approved_avatar is None:
+            raise _error(
+                422,
+                "Profil fotoğrafı hesabına ait onaylı bir medya dosyası olmalı.",
+                "AVATAR_NOT_APPROVED",
+            )
+        avatar_url = f"/api/media/{avatar_filename}"
     if not isinstance(bio_color, int) or bio_color < 0 or bio_color > 0xFFFFFFFF:
         raise _error(422, "Profil renk değeri geçersiz.", "INVALID_PROFILE_COLOR")
     enforce_text_moderation(username, "profile username")
