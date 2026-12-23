@@ -83,9 +83,24 @@ def _target_value(value: Any, column_type: Any, *, field: str) -> Any:
             return bool(value)
         raise RowTransformError(f"{field} is not an unambiguous SQLite boolean.")
     if isinstance(column_type, (BigInteger, Integer)):
-        if isinstance(value, bool) or not isinstance(value, int):
+        if isinstance(value, bool):
             raise RowTransformError(f"{field} is not an integer.")
-        return value
+        if isinstance(value, int):
+            number = value
+        elif isinstance(value, float) and math.isfinite(value) and value.is_integer():
+            number = int(value)
+        elif isinstance(value, Decimal) and value.is_finite() and value == value.to_integral_value():
+            number = int(value)
+        else:
+            raise RowTransformError(f"{field} is not an integer.")
+        minimum, maximum = (
+            (-(2**63), 2**63 - 1)
+            if isinstance(column_type, BigInteger)
+            else (-(2**31), 2**31 - 1)
+        )
+        if not minimum <= number <= maximum:
+            raise RowTransformError(f"{field} is outside the target integer range.")
+        return number
     if isinstance(column_type, Float):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise RowTransformError(f"{field} is not numeric.")
@@ -110,7 +125,13 @@ def _target_value(value: Any, column_type: Any, *, field: str) -> Any:
         return value
     if isinstance(column_type, (String, Text)):
         if not isinstance(value, str):
-            raise RowTransformError(f"{field} must be text.")
+            if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+                raise RowTransformError(f"{field} must be text.")
+            if isinstance(value, float) and not math.isfinite(value):
+                raise RowTransformError(f"{field} cannot be stringified without loss.")
+            if isinstance(value, Decimal) and not value.is_finite():
+                raise RowTransformError(f"{field} cannot be stringified without loss.")
+            value = str(value)
         maximum = getattr(column_type, "length", None)
         if maximum and len(value) > maximum:
             raise RowTransformError(f"{field} exceeds target length {maximum}.")
