@@ -596,6 +596,7 @@ class _HomeScreenState extends State<HomeScreen>
                   MaterialPageRoute(
                     builder: (_) => MessagesScreen(
                       repository: widget.connectRepository,
+                      mediaRepository: widget.mediaRepository,
                       memoryToShare: memory,
                     ),
                   ),
