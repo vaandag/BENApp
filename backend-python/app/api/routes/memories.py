@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 import hashlib
 import json
 import math
@@ -11,7 +12,9 @@ from sqlalchemy import and_, exists, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.database import get_db
+from app.models.connect import MediaAsset
 from app.models.connect import MediaAsset
 from app.models.identity import Session, User
 from app.models.memory import Memory, MemoryLike, MemorySave
@@ -177,6 +180,55 @@ def _visible_clause(viewer_id: int, *, include_journal: bool = False):
     if not include_journal:
         conditions.append(Memory.entry_format == "post")
     return and_(*conditions)
+
+
+async def _cleanup_unreferenced_media(db: AsyncSession, media_url: str) -> None:
+    """Delete a media object only after its last memory reference is gone."""
+    parsed = urlsplit(media_url.strip())
+    match = re.search(
+        r"/api/media/([a-f0-9]{32}\.(?:jpg|png|webp|mp4|mov|webm|mp3|m4a|aac|wav|ogg|flac))$",
+        parsed.path,
+    )
+    if match is None:
+        return
+    filename = match.group(1)
+    media_path = f"/api/media/{filename}"
+    still_referenced = await db.scalar(
+        select(Memory.id)
+        .where(
+            or_(
+                Memory.media_url == media_path,
+                func.substr(Memory.media_url, -len(media_path)) == media_path,
+            )
+        )
+        .limit(1)
+    )
+    if still_referenced is not None:
+        return
+
+    asset = await db.scalar(
+        select(MediaAsset).where(MediaAsset.stored_name == filename).limit(1)
+    )
+    if asset is None:
+        return
+
+    root = Path(get_settings().media_storage_root).expanduser().resolve()
+    for directory in (root, root / ".quarantine"):
+        candidate = directory / filename
+        if candidate.is_symlink():
+            return
+        try:
+            resolved = candidate.resolve(strict=False)
+            if resolved.parent != directory.resolve(strict=False):
+                return
+            if resolved.exists():
+                resolved.unlink()
+        except OSError:
+            # Keep the metadata if the file could not be safely removed.
+            return
+
+    await db.delete(asset)
+    await db.commit()
 
 
 def _serialize(row) -> dict[str, Any]:
@@ -731,8 +783,11 @@ async def delete_memory(
     )
     if memory is None:
         raise _error(404, "Anı bulunamadı veya silme yetkin yok.", "MEMORY_NOT_FOUND")
+    media_url = memory.media_url
     await db.delete(memory)
     await db.commit()
+    if media_url:
+        await _cleanup_unreferenced_media(db, media_url)
     return {"ok": True}
 
 
