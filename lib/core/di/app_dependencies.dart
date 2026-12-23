@@ -27,6 +27,7 @@ import '../../features/media/domain/media_repository_contract.dart';
 import '../../services/auth_service.dart';
 import '../../services/memory_repository.dart';
 import '../../services/memory_storage_service.dart';
+import '../../services/push_notification_service.dart';
 
 /// Application composition root.
 ///
@@ -49,6 +50,7 @@ final class AppDependencies {
     required this.mediaCapture,
     required this.media,
     required this.localMemoryRepository,
+    required this.pushNotifications,
   });
 
   factory AppDependencies.create() {
@@ -56,6 +58,7 @@ final class AppDependencies {
     final tokenStore = AuthTokenStore();
     final api = ApiClient(tokenStore: tokenStore);
     final auth = AuthService(api, tokenStore: tokenStore);
+    final pushNotifications = PushNotificationService(api);
     final rawMemories = PhpMemoryRepository(api);
     final memories = EventPublishingMemoryRepository(
       delegate: rawMemories,
@@ -91,6 +94,7 @@ final class AppDependencies {
       localMemoryRepository: MemoryRepository(
         storageService: MemoryStorageService(),
       ),
+      pushNotifications: pushNotifications,
     );
   }
 
@@ -109,4 +113,5 @@ final class AppDependencies {
   final MediaCaptureContract mediaCapture;
   final MediaRepositoryContract media;
   final MemoryRepository localMemoryRepository;
+  final PushNotificationService pushNotifications;
 }
