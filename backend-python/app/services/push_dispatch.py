@@ -79,7 +79,7 @@ async def dispatch_pending_push_notifications(
         )
     ).all()
 
-    sent = 0
+    accepted = 0
     failed = 0
     skipped = 0
     deferred = 0
@@ -133,18 +133,18 @@ async def dispatch_pending_push_notifications(
             continue
 
         delivery.attempts += 1
-        delivery.status = "sent"
+        delivery.status = "accepted"
         delivery.provider_message_id = message_id[:255]
         delivery.last_error = ""
         delivery.last_attempt_at = datetime.now(UTC)
-        delivery.delivered_at = delivery.last_attempt_at
-        sent += 1
+        delivery.accepted_at = delivery.last_attempt_at
+        accepted += 1
 
     await db.commit()
     return {
         "queued": queued,
         "processed": len(deliveries),
-        "sent": sent,
+        "accepted": accepted,
         "failed": failed,
         "skipped": skipped,
         "deferred": deferred,
