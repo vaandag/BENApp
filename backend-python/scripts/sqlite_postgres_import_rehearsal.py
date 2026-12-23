@@ -16,7 +16,6 @@ import sqlite3
 import sys
 from pathlib import Path
 from typing import Any, Mapping
-from urllib.parse import urlsplit
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -25,17 +24,32 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.models import Base
-from scripts.sqlite_inventory import build_inventory
-from scripts.sqlite_row_transform import (
-    RowTransformError,
-    transform_avatar_media_asset_row,
-    transform_source_row,
-)
-from scripts.sqlite_transform_dry_run import (
-    _conditional_skip_reason,
-    _target_dependency_order,
-    build_transform_dry_run,
-)
+try:
+    from scripts.sqlite_inventory import build_inventory
+    from scripts.sqlite_row_transform import (
+        RowTransformError,
+        transform_avatar_media_asset_row,
+        transform_source_row,
+    )
+    from scripts.sqlite_transform_dry_run import (
+        _conditional_skip_reason,
+        _parse_as_of,
+        _target_dependency_order,
+        build_transform_dry_run,
+    )
+except ModuleNotFoundError:
+    from sqlite_inventory import build_inventory
+    from sqlite_row_transform import (
+        RowTransformError,
+        transform_avatar_media_asset_row,
+        transform_source_row,
+    )
+    from sqlite_transform_dry_run import (
+        _conditional_skip_reason,
+        _parse_as_of,
+        _target_dependency_order,
+        build_transform_dry_run,
+    )
 
 EXPECTED_REHEARSAL_DATABASE = "benapp_migration_rehearsal"
 CONTRACT_PATH = Path(__file__).resolve().parents[1] / "sqlite_postgres_import_contract.json"
@@ -421,11 +435,6 @@ def _sequence_advance_required(
         if mapped_primary & target_primary:
             result.append(target_name)
     return sorted(set(result))
-
-
-def _parse_as_of(value: str):
-    from scripts.sqlite_transform_dry_run import _parse_as_of as parse
-    return parse(value)
 
 
 def main(argv: list[str] | None = None) -> int:
