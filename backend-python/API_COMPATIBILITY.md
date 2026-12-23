@@ -37,8 +37,9 @@ not by itself prove every historical Flutter version or production-scale behavio
 - [x] User block/unblock and blocks list
 - [x] privacy/settings
 - [x] Basic report creation and media review queue
-- [x] Quarantine, signature checks, size cap, private storage and manual approve/reject
-- [ ] Automated image/video moderation, appeals/history and full operator parity
+- [x] Private quarantine, signature checks, size cap, owner/admin preview and verified approve/reject promotion
+- [x] Optional OpenAI image prescreen and FFmpeg sampled-video prescreen; missing provider/tools fail closed to manual review
+- [ ] Full policy-specific moderation classifier, appeals/history and complete operator parity; prescreen flags still require human decisions
 
 ## Social and community
 - [x] User search/profile/profile edit
