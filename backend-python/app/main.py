@@ -15,6 +15,7 @@ from app.api.routes.clans import router as clans_router
 from app.api.routes.memories import router as memories_router
 from app.api.routes.collections import router as collections_router
 from app.api.routes.social import router as social_router
+from app.api.routes.trust import router as trust_router
 from app.api.routes.messaging import router as messaging_router
 from app.api.routes.notifications import router as notifications_router
 from app.api.routes.live import router as live_router
@@ -108,6 +109,7 @@ app.include_router(clans_router, prefix=settings.api_prefix)
 app.include_router(memories_router, prefix=settings.api_prefix)
 app.include_router(collections_router, prefix=settings.api_prefix)
 app.include_router(social_router, prefix=settings.api_prefix)
+app.include_router(trust_router, prefix=settings.api_prefix)
 app.include_router(messaging_router, prefix=settings.api_prefix)
 app.include_router(notifications_router, prefix=settings.api_prefix)
 app.include_router(live_router, prefix=settings.api_prefix)
