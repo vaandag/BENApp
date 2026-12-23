@@ -189,7 +189,7 @@ class BENSecondaryBottomNav extends StatelessWidget {
       child: Semantics(
         button: true,
         label: 'Yeni anı oluştur',
-        hint: 'Anı, Story veya canlı yayın oluşturma seçeneklerini açar.',
+        hint: 'Anı veya Story oluşturma seçeneklerini açar.',
         onTap: activate,
         child: ExcludeSemantics(
           child: Material(
