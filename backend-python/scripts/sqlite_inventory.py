@@ -336,15 +336,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    source = Path(args.database).expanduser().resolve()
+    target = Path(args.output).expanduser() if args.output else None
+    if target is not None:
+        resolved_target = target.resolve()
+        same_file = resolved_target == source
+        if not same_file and resolved_target.exists():
+            same_file = resolved_target.samefile(source)
+        if same_file:
+            print("Inventory output must not overwrite the source database.", file=sys.stderr)
+            return 2
+
     try:
-        report = build_inventory(args.database)
+        report = build_inventory(source)
     except (OSError, sqlite3.Error, TypeError, ValueError) as error:
         print(f"SQLite inventory failed: {error}", file=sys.stderr)
         return 2
 
     rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
-    if args.output:
-        target = Path(args.output).expanduser()
+    if target is not None:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(rendered, encoding="utf-8")
     else:
