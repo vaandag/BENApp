@@ -154,22 +154,40 @@ def test_blocked_users_cannot_message_each_other(client: TestClient) -> None:
     assert rejected.json()["code"] == "USER_BLOCKED"
 
 
-def test_notification_devices_register_and_unregister(client: TestClient) -> None:
-    _, token = _register(client, "device-owner", "device-owner@example.com")
-    headers = {"Authorization": f"Bearer {token}"}
+def test_notification_devices_register_transfer_and_unregister(client: TestClient) -> None:
+    _, first_token = _register(client, "device-owner", "device-owner@example.com")
+    _, second_token = _register(client, "device-new-owner", "device-new-owner@example.com")
+    first_headers = {"Authorization": f"Bearer {first_token}"}
+    second_headers = {"Authorization": f"Bearer {second_token}"}
     device_id = "ben-device-0001"
 
     registered = client.post(
         "/api/notifications/devices/register",
-        headers=headers,
+        headers=first_headers,
         json={"device_id": device_id, "platform": "ios", "label": "iPhone"},
     )
     assert registered.status_code == 200
     assert registered.json()["registered"] is True
 
+    transferred = client.post(
+        "/api/notifications/devices/register",
+        headers=second_headers,
+        json={"device_id": device_id, "platform": "android", "label": "Android phone"},
+    )
+    assert transferred.status_code == 200
+    assert transferred.json()["registered"] is True
+
+    old_owner_remove = client.post(
+        "/api/notifications/devices/unregister",
+        headers=first_headers,
+        json={"device_id": device_id},
+    )
+    assert old_owner_remove.status_code == 200
+    assert old_owner_remove.json()["unregistered"] is False
+
     removed = client.post(
         "/api/notifications/devices/unregister",
-        headers=headers,
+        headers=second_headers,
         json={"device_id": device_id},
     )
     assert removed.status_code == 200
