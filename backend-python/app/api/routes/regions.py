@@ -1,3 +1,4 @@
+import hashlib
 import math
 import re
 import unicodedata
@@ -42,7 +43,6 @@ def _coordinates(lat: Any, lng: Any) -> tuple[float, float]:
 
 def _ip_identity(request: Request) -> str:
     address = request.client.host if request.client else "unknown"
-    import hashlib
     return hashlib.sha256(address.encode("utf-8")).hexdigest()
 
 
