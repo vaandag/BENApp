@@ -106,6 +106,37 @@ async def _event_with_organizer(db: AsyncSession, event_id: int):
     ).first()
 
 
+async def _schedule_event_reminders(db: AsyncSession, event: WorldEvent) -> None:
+    starts_at = _as_utc(event.starts_at)
+    now = datetime.now(UTC)
+    user_ids = list(await db.scalars(
+        select(WorldEventAttendee.user_id).where(
+            WorldEventAttendee.event_id == event.id,
+            WorldEventAttendee.status == "going",
+        )
+    ))
+    for user_id in user_ids:
+        for reminder_type, delta in (("24h", timedelta(hours=24)), ("1h", timedelta(hours=1))):
+            due_at = starts_at - delta
+            if due_at <= now:
+                continue
+            reminder = await db.scalar(select(WorldEventReminder).where(
+                WorldEventReminder.event_id == event.id,
+                WorldEventReminder.user_id == user_id,
+                WorldEventReminder.reminder_type == reminder_type,
+            ).limit(1))
+            if reminder is None:
+                db.add(WorldEventReminder(
+                    event_id=event.id,
+                    user_id=user_id,
+                    reminder_type=reminder_type,
+                    due_at=due_at,
+                ))
+            else:
+                reminder.due_at = due_at
+                reminder.delivered_at = None
+
+
 @router.get("/world/events", tags=["world"])
 async def list_world_events(
     request: Request,
@@ -408,20 +439,37 @@ async def moderate_world_event(
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    await _admin(authorization, db)
+    admin = await _admin(authorization, db)
     status_value = str(payload.get("status", "")).strip().lower()
-    if status_value not in {"active", "rejected", "cancelled"}:
-        raise _error(422, "Etkinlik durumu geçersiz.", "INVALID_WORLD_EVENT_STATUS")
-    event = await db.get(WorldEvent, event_id)
+    moderation_note = str(payload.get("moderation_note", "")).strip()
+    if status_value not in {"active", "rejected", "cancelled"} or len(moderation_note) > 500:
+        raise _error(422, "Etkinlik moderasyon kararı geçersiz.", "INVALID_WORLD_EVENT_STATUS")
+    event = await db.scalar(
+        select(WorldEvent).where(WorldEvent.id == event_id).with_for_update().limit(1)
+    )
     if event is None:
         raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
     if event.status != "pending":
         raise _error(409, "Yalnızca bekleyen etkinlikler değerlendirilebilir.", "WORLD_EVENT_ALREADY_REVIEWED")
+    if status_value == "active" and _as_utc(event.starts_at) <= datetime.now(UTC):
+        raise _error(409, "Başlamış etkinlik yayına alınamaz.", "WORLD_EVENT_ALREADY_STARTED")
     event.status = status_value
-    event.moderation_note = str(payload.get("moderation_note", "")).strip()[:500]
-    event.reviewed_by = (await _require_user(db, authorization)).id
+    event.moderation_note = moderation_note
+    event.reviewed_by = admin.id
     event.reviewed_at = datetime.now(UTC)
     event.updated_at = datetime.now(UTC)
+    if status_value == "active":
+        await _schedule_event_reminders(db, event)
+        db.add(Notification(
+            user_id=event.organizer_id,
+            type="world_event_status",
+            text=f"Etkinlik önerin onaylandı ve BEN WORLD haritasında yayına alındı: {event.title}",
+            target_type="world_event",
+            target_id=event.id,
+            actor_user_id=admin.id,
+        ))
+    else:
+        await db.execute(delete(WorldEventReminder).where(WorldEventReminder.event_id == event.id))
     await db.commit()
     return {"ok": True, "id": event_id, "status": status_value}
 
