@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -93,7 +94,7 @@ def test_upload_persists_advisory_prescreen_but_stays_pending(client, monkeypatc
     async def verify_asset():
         async with factory() as db:
             asset = await db.scalar(
-                __import__("sqlalchemy").select(MediaAsset).where(MediaAsset.stored_name == filename)
+                select(MediaAsset).where(MediaAsset.stored_name == filename)
             )
             assert asset is not None
             assert asset.status == "pending"
