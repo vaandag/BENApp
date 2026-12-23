@@ -531,7 +531,6 @@ async def register_notification_device(
     device_id = str(payload.get("device_id", "")).strip()
     platform = str(payload.get("platform", "")).strip().lower()
     label = str(payload.get("label", "")).strip()
-    raw_push_fid = payload.get("push_fid")
     raw_push_token = payload.get("push_token")
     push_provider = str(payload.get("push_provider", "")).strip().lower()
     push_token_type = ""
@@ -544,20 +543,7 @@ async def register_notification_device(
 
     encrypted_token: str | None = None
     token_hash: str | None = None
-    if raw_push_fid is not None and raw_push_token is not None:
-        raise HTTPException(
-            422,
-            detail={"message": "Tek bir push hedef kimliği gönderilmelidir.", "code": "AMBIGUOUS_PUSH_IDENTIFIER"},
-        )
-    if raw_push_fid is not None:
-        if not isinstance(raw_push_fid, str) or not raw_push_fid.strip():
-            raise HTTPException(422, detail={"message": "Firebase Installation ID geçersiz.", "code": "INVALID_PUSH_FID"})
-        if push_provider not in {"", "fcm"}:
-            raise HTTPException(422, detail={"message": "Firebase Installation ID yalnızca FCM ile kullanılabilir.", "code": "INVALID_PUSH_PROVIDER"})
-        push_provider = "fcm"
-        push_token_type = "fcm_fid"
-        raw_push_token = raw_push_fid
-    elif raw_push_token is not None:
+    if raw_push_token is not None:
         if not isinstance(raw_push_token, str):
             raise HTTPException(422, detail={"message": "Push token geçersiz.", "code": "INVALID_PUSH_TOKEN"})
         if not push_provider:
