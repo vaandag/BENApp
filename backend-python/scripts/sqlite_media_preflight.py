@@ -47,9 +47,9 @@ def _detect_mime(path: Path) -> tuple[str, str] | None:
     """Mirror the Python upload route's signature checks for migration files."""
     with path.open("rb") as source:
         header = source.read(64)
-    if header.startswith(b"\\xff\\xd8\\xff"):
+    if header.startswith(b"\xff\xd8\xff"):
         return ("image/jpeg", ".jpg")
-    if header.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
         return ("image/png", ".png")
     if header.startswith(b"RIFF") and header[8:12] == b"WEBP":
         return ("image/webp", ".webp")
@@ -59,7 +59,7 @@ def _detect_mime(path: Path) -> tuple[str, str] | None:
         return ("audio/ogg", ".ogg")
     if header.startswith(b"fLaC"):
         return ("audio/flac", ".flac")
-    if header.startswith(b"\\x1a\\x45\\xdf\\xa3"):
+    if header.startswith(b"\x1a\x45\xdf\xa3"):
         return ("video/webm", ".webm")
     if header.startswith(b"ID3") or (
         len(header) >= 2 and header[0] == 0xFF
