@@ -91,7 +91,7 @@ def test_column_audit_requires_explicit_policies_for_new_media_fields() -> None:
     target_only = {item["column"]: item["policy"] for item in media["target_only_columns"]}
 
     assert target_only["id"] == "generate_target_primary_key"
-    assert target_only["upload_id"] == "deterministic_legacy_key_from_source_filename"
+    assert target_only["upload_id"] == "legacy_prefix_plus_32_hex_sha256_of_exact_legacy_filename_utf8"
     assert target_only["original_name"] == "label_as_legacy_filename_fallback"
     assert target_only["byte_size"] == "derive_from_verified_physical_source_file"
     assert target_only["approved_at"] == "copy_moderated_at_only_when_legacy_status_is_approved"
