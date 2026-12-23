@@ -195,6 +195,7 @@ def test_rejected_media_is_removed_from_quarantine_and_never_public(client: Test
         headers={"Authorization": f"Bearer {owner_token}"},
     )
     entry = next(row for row in queue.json() if row["filename"] == filename)
+    assert entry["status"] == "review"
     rejected = client.post(
         f"/api/admin/media-moderation/{filename}/resolve",
         headers={"Authorization": f"Bearer {owner_token}"},
