@@ -362,6 +362,8 @@ def _validate_media_rows(
             continue
         if filename not in media_plans:
             _record_issue(issues, "memory_media_unmapped")
+        elif media_plans[filename].get("status") != "approved":
+            _record_issue(issues, "memory_media_not_approved")
         else:
             counts["memory_media_references"] += 1
 
