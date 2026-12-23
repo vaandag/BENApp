@@ -347,7 +347,7 @@ async def request_password_recovery(
     else:
         recovery.code_hash = code_hash
         recovery.attempts = 0
-        recovery.expires_at = now + __import__("datetime").timedelta(minutes=15)
+        recovery.expires_at = now + timedelta(minutes=15)
         recovery.created_at = now
     await db.commit()
 
