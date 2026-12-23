@@ -5,8 +5,8 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
-    String,
     Text,
     UniqueConstraint,
     func,
@@ -34,28 +34,29 @@ class WorldEvent(Base):
             name="ck_world_events_status",
         ),
         CheckConstraint("ends_at > starts_at", name="ck_world_events_dates"),
+        Index("ix_world_events_organizer_id", "organizer_id", "created_at"),
+        Index("ix_world_events_status_start", "status", "starts_at", "ends_at"),
+        Index("ix_world_events_location", "latitude", "longitude", "ends_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    organizer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    title: Mapped[str] = mapped_column(String(90), nullable=False)
+    organizer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
-    category: Mapped[str] = mapped_column(String(32), nullable=False)
-    location_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False)
+    location_name: Mapped[str] = mapped_column(Text, nullable=False)
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     capacity: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", server_default="pending")
-    moderation_note: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending", server_default="pending")
+    moderation_note: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
-    # Internal aliases retained for older service functions; they do not create
-    # extra database columns and public JSON uses the V369 names.
     venue = synonym("location_name")
     lat = synonym("latitude")
     lng = synonym("longitude")
@@ -65,22 +66,27 @@ class WorldEventAttendee(Base):
     __tablename__ = "world_event_attendees"
     __table_args__ = (
         CheckConstraint("status IN ('going','interested')", name="ck_world_event_attendees_status"),
+        Index("ix_world_event_attendees_user_status", "user_id", "status"),
     )
 
     event_id: Mapped[int] = mapped_column(ForeignKey("world_events.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="interested", server_default="interested")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="interested", server_default="interested")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class WorldEventChatMessage(Base):
     __tablename__ = "world_event_chat_messages"
+    __table_args__ = (
+        Index("ix_world_event_chat_messages_event_id", "event_id", "id"),
+        Index("ix_world_event_chat_messages_user_id", "user_id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    event_id: Mapped[int] = mapped_column(ForeignKey("world_events.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    body: Mapped[str] = mapped_column(String(2000), nullable=False)
+    event_id: Mapped[int] = mapped_column(ForeignKey("world_events.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
@@ -89,12 +95,14 @@ class WorldEventReminder(Base):
     __table_args__ = (
         UniqueConstraint("event_id", "user_id", "reminder_type", name="uq_world_event_reminder"),
         CheckConstraint("reminder_type IN ('24h','1h')", name="ck_world_event_reminder_type"),
+        Index("ix_world_event_reminders_due", "delivered_at", "due_at", "id"),
+        Index("ix_world_event_reminders_user", "user_id", "event_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    event_id: Mapped[int] = mapped_column(ForeignKey("world_events.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    reminder_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    event_id: Mapped[int] = mapped_column(ForeignKey("world_events.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    reminder_type: Mapped[str] = mapped_column(Text, nullable=False)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -111,22 +119,24 @@ class FeaturedPlace(Base):
         CheckConstraint("latitude BETWEEN -90 AND 90", name="ck_world_featured_places_latitude"),
         CheckConstraint("longitude BETWEEN -180 AND 180", name="ck_world_featured_places_longitude"),
         CheckConstraint("ends_at > starts_at", name="ck_world_featured_places_dates"),
+        Index("ix_world_featured_places_status_dates", "status", "starts_at", "ends_at"),
+        Index("ix_world_featured_places_location", "latitude", "longitude"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    title: Mapped[str] = mapped_column(String(160), nullable=False)
-    kind: Mapped[str] = mapped_column(String(32), nullable=False)
-    category: Mapped[str] = mapped_column(String(80), nullable=False)
-    address: Mapped[str] = mapped_column(String(300), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False)
+    address: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
     image_url: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
-    action_label: Mapped[str] = mapped_column(String(48), nullable=False, default="", server_default="")
+    action_label: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     action_url: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft", server_default="draft")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="draft", server_default="draft")
     created_by: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -143,12 +153,14 @@ class MapAdCampaign(Base):
         CheckConstraint("latitude BETWEEN -90 AND 90", name="ck_map_ad_campaigns_latitude"),
         CheckConstraint("longitude BETWEEN -180 AND 180", name="ck_map_ad_campaigns_longitude"),
         CheckConstraint("ends_at > starts_at", name="ck_map_ad_campaigns_dates"),
+        Index("ix_map_ad_campaigns_status_dates", "status", "starts_at", "ends_at"),
+        Index("ix_map_ad_campaigns_location", "latitude", "longitude"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    business_name: Mapped[str] = mapped_column(String(160), nullable=False)
-    category: Mapped[str] = mapped_column(String(80), nullable=False)
-    address: Mapped[str] = mapped_column(String(300), nullable=False)
+    business_name: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False)
+    address: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
@@ -156,7 +168,7 @@ class MapAdCampaign(Base):
     website_url: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft", server_default="draft")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="draft", server_default="draft")
     created_by: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
