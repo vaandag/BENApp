@@ -23,6 +23,7 @@ try:
     from scripts.sqlite_inventory import build_inventory
     from scripts.sqlite_row_transform import (
         RowTransformError,
+        _media_context,
         transform_avatar_media_asset_row,
         transform_source_row,
     )
@@ -31,6 +32,7 @@ except ModuleNotFoundError:
     from sqlite_inventory import build_inventory
     from sqlite_row_transform import (
         RowTransformError,
+        _media_context,
         transform_avatar_media_asset_row,
         transform_source_row,
     )
@@ -276,6 +278,8 @@ def build_transform_dry_run(
         key=lambda item: (order_position.get(item["source"], len(order)), item["source"]),
     )
 
+    media_context = _media_context(media_report) if not errors else None
+
     before = source.stat()
     actual_inventory = build_inventory(source)
     if actual_inventory.get("schema_sha256") != inventory.get("schema_sha256"):
@@ -354,6 +358,7 @@ def build_transform_dry_run(
                                 row,
                                 contract=selected_contract,
                                 media_report=media_report,
+                                media_context=media_context,
                             )
                             if transformed_target != target_table:
                                 raise RowTransformError("Transformed target table differs from contract.")
@@ -366,7 +371,7 @@ def build_transform_dry_run(
                             avatar_row = None
                             if source_table == "users":
                                 avatar_row = transform_avatar_media_asset_row(
-                                    row, media_report=media_report
+                                    row, media_report=media_report, media_context=media_context
                                 )
                                 if avatar_row is not None:
                                     missing_avatar = _validate_required_target_values(
