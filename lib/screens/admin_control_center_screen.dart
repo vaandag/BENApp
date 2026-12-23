@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/media/domain/media_repository_contract.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_map_featured_places_repository_contract.dart';
 import '../features/world/domain/world_map_events_repository_contract.dart';
@@ -21,6 +22,7 @@ class AdminControlCenterScreen extends StatefulWidget {
     super.key,
     required this.trustRepository,
     required this.connectRepository,
+    required this.mediaRepository,
     this.placeSearchRepository,
     this.featuredPlacesRepository,
     this.worldEventsRepository,
@@ -28,6 +30,7 @@ class AdminControlCenterScreen extends StatefulWidget {
 
   final TrustRepositoryContract trustRepository;
   final ConnectRepositoryContract connectRepository;
+  final MediaRepositoryContract mediaRepository;
   final WorldPlaceSearchRepositoryContract? placeSearchRepository;
   final WorldMapFeaturedPlacesRepositoryContract? featuredPlacesRepository;
   final WorldMapEventsRepositoryContract? worldEventsRepository;
@@ -240,7 +243,10 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
         index: _selectedIndex,
         children: [
           _overviewPage(),
-          AdminUsersScreen(repository: widget.trustRepository),
+          AdminUsersScreen(
+            repository: widget.trustRepository,
+            mediaRepository: widget.mediaRepository,
+          ),
           AdminMapAdsScreen(
             repository: widget.connectRepository,
             placeSearchRepository: widget.placeSearchRepository,
