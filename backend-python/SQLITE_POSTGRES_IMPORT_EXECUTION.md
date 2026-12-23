@@ -49,7 +49,7 @@ python -m scripts.sqlite_postgres_import /path/to/offline.sqlite \\
   --quarantine-media-root /path/to/quarantine-media \\
   --legacy-media-root /path/to/legacy-media \\
   --avatars-root /path/to/avatars \\
-  --target-media-root /path/to/new-python-media \\
+  --target-media-root /path/to/benapp-staging-media \\
   --as-of 2026-12-24T12:00:00+00:00 \\
   --output /path/to/import-report.json
 \`\`\`
