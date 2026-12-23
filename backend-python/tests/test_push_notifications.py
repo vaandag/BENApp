@@ -235,6 +235,34 @@ def test_push_dispatch_records_provider_receipt_and_never_stores_plaintext(
 
     asyncio.run(verify_delivery())
 
+    _settings.admin_user_ids = str(user_id)
+    history = client.get(
+        "/api/admin/notifications/push-deliveries",
+        params={"status": "accepted"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert history.status_code == 200, history.text
+    assert len(history.json()["items"]) == 1
+    item = history.json()["items"][0]
+    assert item["notification_id"] == notification_id
+    assert item["provider"] == "fcm"
+    assert item["status"] == "accepted"
+    assert item["provider_message_id"] == "projects/ben-test/messages/123456"
+    assert "push_token" not in item
+    assert "push_token_hash" not in item
+    assert "push_token_encrypted" not in item
+
+    _other_id, other_token = _register(
+        client,
+        "push-delivery-non-admin",
+        "push-delivery-non-admin@example.com",
+    )
+    forbidden = client.get(
+        "/api/admin/notifications/push-deliveries",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+    assert forbidden.status_code == 403
+
 
 def test_invalid_provider_token_disables_device_and_records_failure(
     push_client,
