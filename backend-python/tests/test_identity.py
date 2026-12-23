@@ -56,6 +56,7 @@ def test_register_login_me_and_logout(client: TestClient) -> None:
     profile = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert profile.status_code == 200
     assert profile.json()["user"]["username"] == "ben-user"
+    assert profile.json()["user"]["created_at"]
 
     logout = client.post("/api/auth/logout", headers={"Authorization": f"Bearer {token}"})
     assert logout.status_code == 200
