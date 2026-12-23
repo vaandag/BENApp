@@ -4,6 +4,7 @@ import json
 import math
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from sqlalchemy import and_, exists, func, not_, or_, select
@@ -11,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.models.connect import MediaAsset
 from app.models.identity import Session, User
 from app.models.memory import Memory, MemoryLike, MemorySave
 from app.models.social import Comment, Follow, UserBlock
@@ -605,9 +607,43 @@ async def create_memory(
 
     media_url = str(payload.get("media_url", "")).strip()
     if media_url:
-        # The media upload/approval service must be ported before media memories
-        # can be enabled here; fail closed rather than accept unmoderated media.
-        raise _error(503, "Python medya doğrulama hizmeti henüz etkin değil.", "MEDIA_SERVICE_NOT_READY")
+        parsed_media_url = urlsplit(media_url)
+        if (
+            parsed_media_url.scheme not in {"", "http", "https"}
+            or parsed_media_url.query
+            or parsed_media_url.fragment
+        ):
+            raise _error(422, "Medya adresi geçersiz.", "INVALID_MEDIA_URL")
+        match = re.fullmatch(
+            r"/api/media/([a-f0-9]{32}\.(?:jpg|png|webp|mp4|mov|webm|mp3|m4a|aac|wav|ogg|flac))",
+            parsed_media_url.path,
+        )
+        if match is None:
+            raise _error(422, "Medya BEN güvenli medya adresine ait değil.", "INVALID_MEDIA_URL")
+        asset = await db.scalar(
+            select(MediaAsset)
+            .where(
+                MediaAsset.owner_id == user.id,
+                MediaAsset.stored_name == match.group(1),
+                MediaAsset.status == "approved",
+            )
+            .limit(1)
+        )
+        if asset is None:
+            raise _error(
+                422,
+                "Bu medya hesabına ait değil veya moderasyon onayı bulunmuyor.",
+                "MEDIA_NOT_APPROVED",
+            )
+        expected_mime = {
+            "photo": "image/",
+            "video": "video/",
+            "music": "audio/",
+        }.get(media_type)
+        if expected_mime is None or not asset.mime_type.startswith(expected_mime):
+            raise _error(422, "Anı türü yüklenen medya ile eşleşmiyor.", "MEDIA_TYPE_MISMATCH")
+    elif media_type in {"photo", "video", "music"}:
+        raise _error(422, "Bu anı türü için onaylı medya yüklemesi gerekli.", "MEDIA_REQUIRED")
 
     memory = Memory(
         user_id=user.id,
@@ -622,7 +658,7 @@ async def create_memory(
         privacy=privacy,
         post_type=post_type,
         expires_at=expires_at,
-        media_url="",
+        media_url=media_url,
         tags=json.dumps(tags, ensure_ascii=False, separators=(",", ":")),
         text_card_style=text_style,
         entry_format=entry_format,
