@@ -1,5 +1,4 @@
 import Flutter
-import FirebaseMessaging
 import UIKit
 
 @main
