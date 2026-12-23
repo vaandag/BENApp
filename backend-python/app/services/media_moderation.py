@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+import math
 import shutil
 import tempfile
 from dataclasses import dataclass
@@ -69,10 +70,12 @@ async def _extract_video_frames(path: Path) -> list[Path]:
         duration = float(metadata["format"]["duration"])
     except (UnicodeError, ValueError, TypeError, KeyError):
         raise RuntimeError("video_metadata_invalid") from None
-    if not 0.1 <= duration <= 600:
+    if not 0.1 <= duration <= 60:
         raise RuntimeError("video_duration_out_of_range")
 
-    frame_count = min(8, max(2, int(duration // 15) + 1))
+    # Match the legacy PHP moderation pipeline: inspect one frame per second
+    # across the complete accepted clip rather than sparsely sampling long video.
+    frame_count = max(1, math.ceil(duration))
     temporary = tempfile.TemporaryDirectory(
         prefix="ben-moderation-frames-",
         dir=path.parent,
@@ -81,7 +84,7 @@ async def _extract_video_frames(path: Path) -> list[Path]:
     try:
         frame_root = Path(temporary.name)
         for index in range(frame_count):
-            timestamp = duration * (index + 1) / (frame_count + 1)
+            timestamp = min(index + 0.5, duration - 0.05)
             frame_path = frame_root / f"frame-{index:02d}.jpg"
             code, _, _ = await _run_process(
                 ffmpeg,
