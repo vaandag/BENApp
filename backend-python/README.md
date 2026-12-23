@@ -130,10 +130,13 @@ A green CI result is code-quality evidence, not production migration acceptance.
 ## Firebase push setup
 
 The Flutter client uses Firebase Messaging's modern Firebase Installation ID (FID)
-registration flow (`register()` plus `onRegistered`). The Python API stores FIDs
-encrypted and sends them through the FCM HTTP v1 `message.fid` target. Legacy FCM
-registration tokens (`message.token`) and direct APNs device tokens remain supported
-during migration. Raw identifiers are never returned by the admin delivery history.
+registration flow (`register()` plus `onRegistered`). The required Android manifest
+and iOS `Info.plist` FID opt-in flags are included in this repository. FIDs are sent
+to the Python API, encrypted at rest and dispatched through the FCM HTTP v1
+`message.fid` target. The client refreshes the server registration at least weekly
+and after sign-out/sign-in transitions. Legacy FCM registration tokens
+(`message.token`) and direct APNs device tokens remain supported during migration.
+Raw identifiers are never returned by the admin delivery history.
 
 For a configured app build, add the Firebase Android `google-services.json`
 and iOS `GoogleService-Info.plist` for the actual BEN Firebase project. The
