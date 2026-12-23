@@ -112,11 +112,3 @@ class CoinPurchase(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
-
-class LiveGiftCatalog(Base):
-    __tablename__ = "live_gift_catalog"
-
-    gift_key: Mapped[str] = mapped_column(String(48), primary_key=True)
-    title: Mapped[str] = mapped_column(String(80), nullable=False)
-    coin_cost: Mapped[int] = mapped_column(Integer, nullable=False)
-    enabled: Mapped[bool] = mapped_column(nullable=False, default=True, server_default="true")
