@@ -415,3 +415,66 @@ def test_avatar_transform_rejects_pending_media_evidence(
             {"id": 7, "avatar_url": f"/uploads/avatars/{AVATAR_FILENAME}"},
             media_report=pending_report,
         )
+
+
+
+def test_oversized_legacy_media_names_are_rejected_without_truncation(
+    media_report: dict,
+) -> None:
+    filename = "u_7_" + "x" * 260 + ".jpg"
+    media_hash = hashlib.sha256(b"oversized filename media").hexdigest()
+    extended_report = dict(media_report)
+    extended_report["planned_files"] = list(media_report["planned_files"]) + [
+        {
+            "kind": "media",
+            "legacy_filename": filename,
+            "stored_name": _target_name(filename),
+            "status": "approved",
+            "byte_size": len(b"oversized filename media"),
+            "sha256": media_hash,
+            "mime_type": "image/jpeg",
+            "checksum_verified": True,
+        }
+    ]
+    source_row = {
+        "filename": filename,
+        "user_id": 7,
+        "sha256": media_hash,
+        "mime": "image/jpeg",
+        "status": "approved",
+        "provider": "legacy-reviewer",
+        "categories": "[]",
+        "moderated_at": "2026-12-23T10:00:00+00:00",
+        "created_at": "2026-12-22T10:00:00+00:00",
+        "reviewed_by": None,
+        "reviewed_at": None,
+    }
+
+    with pytest.raises(RowTransformError, match="exceeds target length 255"):
+        transform_media_asset_row(source_row, media_report=extended_report)
+
+
+def test_oversized_legacy_avatar_names_are_rejected_without_truncation(
+    media_report: dict,
+) -> None:
+    filename = "u_7_" + "x" * 260 + ".png"
+    extended_report = dict(media_report)
+    extended_report["planned_files"] = list(media_report["planned_files"]) + [
+        {
+            "kind": "avatar",
+            "user_id": 7,
+            "legacy_filename": filename,
+            "stored_name": _target_name(filename),
+            "status": "approved",
+            "byte_size": 18,
+            "sha256": hashlib.sha256(b"avatar media bytes").hexdigest(),
+            "mime_type": "image/png",
+            "checksum_computed": True,
+        }
+    ]
+
+    with pytest.raises(RowTransformError, match="exceeds target length 255"):
+        transform_avatar_media_asset_row(
+            {"id": 7, "avatar_url": f"/uploads/avatars/{filename}"},
+            media_report=extended_report,
+        )
