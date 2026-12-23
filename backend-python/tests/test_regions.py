@@ -39,7 +39,6 @@ def client(tmp_path):
 
 
 def test_region_resolve_is_cached_and_returns_client_contract(client, monkeypatch):
-    client, _ = client
     calls = []
 
     async def fake_reverse(lat, lng):
