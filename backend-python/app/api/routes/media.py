@@ -7,7 +7,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -161,39 +161,26 @@ async def upload_media(
     image_only: bool = False,
 ):
     user = await _require_user(db, authorization)
-    await enforce_rate_limit(db, f"media-upload-user:{user.id}", limit=40, window_seconds=3600)
+    await enforce_rate_limit(db, f"media-upload-user:{user.id}", limit=20, window_seconds=3600)
+
     client_id = (upload_id or "").strip()
     if client_id and (
         len(client_id) > 128
         or not re.fullmatch(r"[A-Za-z0-9._:-]+", client_id)
     ):
         raise _error(422, "Medya yükleme anahtarı geçersiz.", "INVALID_UPLOAD_ID")
-    # Keep compatibility with PHP clients that omit X-Upload-Id.
     if not client_id:
         client_id = f"generated-{uuid.uuid4().hex}"
 
-    existing = await db.scalar(
-        select(MediaAsset).where(MediaAsset.owner_id == user.id, MediaAsset.upload_id == client_id).limit(1)
-    )
-    if existing is not None:
-        return {
-            "ok": True,
-            "filename": existing.stored_name,
-            "url": f"/api/media/{existing.stored_name}",
-            "media_url": f"/api/media/{existing.stored_name}",
-            "mime_type": existing.mime_type,
-            "byte_size": existing.byte_size,
-            "status": existing.status,
-            "deduplicated": True,
-        }
-
-    max_size = get_settings().max_upload_bytes
+    settings = get_settings()
     quarantine = _quarantine_root()
     temp_path = quarantine / f".upload-{uuid.uuid4().hex}.tmp"
     digest = hashlib.sha256()
     byte_size = 0
     header = b""
     quarantine_path: Path | None = None
+    stored_path: Path | None = None
+    committed = False
     try:
         with temp_path.open("xb") as target:
             while True:
@@ -201,23 +188,104 @@ async def upload_media(
                 if not chunk:
                     break
                 byte_size += len(chunk)
-                if byte_size > max_size:
-                    raise _error(413, "Dosya boyutu yükleme sınırını aşıyor.", "UPLOAD_TOO_LARGE")
+                if byte_size > settings.max_upload_bytes:
+                    raise _error(413, "Medya dosyası en fazla 100 MB olabilir.", "UPLOAD_TOO_LARGE")
                 if len(header) < 64:
                     header += chunk[: 64 - len(header)]
                 digest.update(chunk)
                 target.write(chunk)
+
         detected = _detect_mime(header)
         if detected is None:
             raise _error(415, "Desteklenmeyen veya imzası doğrulanamayan dosya türü.", "UNSUPPORTED_MEDIA_TYPE")
         mime_type, extension = detected
-        if image_only and not mime_type.startswith("image/"):
-            raise _error(415, "Profil fotoğrafı yalnızca görsel olabilir.", "AVATAR_IMAGE_REQUIRED")
+        if image_only:
+            if mime_type not in {"image/jpeg", "image/png", "image/webp"}:
+                raise _error(415, "Profil fotoğrafı yalnızca JPEG, PNG veya WebP olabilir.", "AVATAR_IMAGE_REQUIRED")
+            if byte_size > 8 * 1024 * 1024:
+                raise _error(413, "Profil fotoğrafı en fazla 8 MB olabilir.", "AVATAR_TOO_LARGE")
+        else:
+            if mime_type.startswith("image/") and byte_size > 15 * 1024 * 1024:
+                raise _error(413, "Fotoğraf dosyası en fazla 15 MB olabilir.", "IMAGE_TOO_LARGE")
+            if mime_type.startswith("audio/") and byte_size > 25 * 1024 * 1024:
+                raise _error(413, "Ses dosyası en fazla 25 MB olabilir.", "AUDIO_TOO_LARGE")
+
+        existing = await db.scalar(
+            select(MediaAsset)
+            .where(MediaAsset.owner_id == user.id, MediaAsset.upload_id == client_id)
+            .limit(1)
+        )
+        file_hash = digest.hexdigest()
+        if existing is not None:
+            if existing.sha256 != file_hash or existing.mime_type != mime_type:
+                raise _error(409, "Bu yükleme anahtarı farklı bir dosya için kullanılmış.", "UPLOAD_ID_CONFLICT")
+            if existing.status == "approved":
+                return {
+                    "ok": True,
+                    "filename": existing.stored_name,
+                    "url": f"/api/media/{existing.stored_name}",
+                    "media_url": f"/api/media/{existing.stored_name}",
+                    "mime_type": existing.mime_type,
+                    "byte_size": existing.byte_size,
+                    "status": "approved",
+                    "deduplicated": True,
+                }
+            if existing.status == "pending":
+                return JSONResponse(
+                    status_code=422,
+                    content={
+                        "ok": False,
+                        "message": "Medya yönetici incelemesinde bekliyor.",
+                        "code": "MEDIA_REVIEW_REQUIRED",
+                    },
+                )
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "ok": False,
+                    "message": "Bu medya BEN topluluk kurallarına uygun bulunmadı.",
+                    "code": "MEDIA_CONTENT_REJECTED",
+                },
+            )
+
         stored_name = uuid.uuid4().hex + extension
         quarantine_path = quarantine / stored_name
         os.replace(temp_path, quarantine_path)
         original_name = Path(file.filename or "upload").name[:255]
-        prescreen = await prescreen_media(quarantine_path, mime_type)
+
+        if mime_type.startswith("audio/"):
+            # The legacy PHP service does not run image/video moderation on audio.
+            prescreen = None
+            final_status = "approved"
+        else:
+            prescreen = await prescreen_media(quarantine_path, mime_type)
+            categories = prescreen.categories
+            if (
+                categories.get("sexual", False)
+                or categories.get("violence/graphic", False)
+            ):
+                final_status = "rejected"
+            elif (
+                prescreen.error_code
+                or prescreen.flagged is None
+                or prescreen.categories.get("violence", False)
+                or prescreen.flagged
+            ):
+                final_status = "pending"
+            else:
+                final_status = "approved"
+
+        if final_status == "approved":
+            stored_path = _storage_root() / stored_name
+            if stored_path.exists():
+                raise _error(409, "Aynı medya adı depoda zaten bulunuyor.", "MEDIA_DESTINATION_CONFLICT")
+            os.replace(quarantine_path, stored_path)
+            quarantine_path = None
+        elif final_status == "rejected":
+            quarantine_path.unlink(missing_ok=True)
+            quarantine_path = None
+
+        now = datetime.now(UTC)
         asset = MediaAsset(
             owner_id=user.id,
             upload_id=client_id,
@@ -225,36 +293,47 @@ async def upload_media(
             original_name=original_name,
             mime_type=mime_type,
             byte_size=byte_size,
-            sha256=digest.hexdigest(),
-            status="pending",
-            moderation_provider=prescreen.provider,
-            moderation_flagged=prescreen.flagged,
-            moderation_categories=prescreen.categories,
-            moderation_checked_at=prescreen.checked_at,
-            moderation_error=prescreen.error_code,
+            sha256=file_hash,
+            status=final_status,
+            approved_at=now if final_status == "approved" else None,
+            moderation_provider=prescreen.provider if prescreen else "not-required",
+            moderation_flagged=prescreen.flagged if prescreen else None,
+            moderation_categories=prescreen.categories if prescreen else {},
+            moderation_checked_at=prescreen.checked_at if prescreen else now,
+            moderation_error=prescreen.error_code if prescreen else "",
         )
         db.add(asset)
         try:
             await db.commit()
             await db.refresh(asset)
+            committed = True
         except IntegrityError:
             await db.rollback()
-            quarantine_path.unlink(missing_ok=True)
-            duplicate = await db.scalar(
-                select(MediaAsset).where(MediaAsset.owner_id == user.id, MediaAsset.upload_id == client_id).limit(1)
+            if stored_path is not None and stored_path.is_file():
+                stored_path.unlink(missing_ok=True)
+            if quarantine_path is not None:
+                quarantine_path.unlink(missing_ok=True)
+            raise _error(409, "Yükleme çakışması oluştu. Tekrar dene.", "UPLOAD_CONFLICT") from None
+
+        if final_status == "pending":
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "ok": False,
+                    "message": "Medya otomatik olarak net doğrulanamadı. Yayınlanmadan yönetici incelemesine alındı.",
+                    "code": "MEDIA_REVIEW_REQUIRED",
+                },
             )
-            if duplicate is not None:
-                return {
-                    "ok": True,
-                    "filename": duplicate.stored_name,
-                    "url": f"/api/media/{duplicate.stored_name}",
-                    "media_url": f"/api/media/{duplicate.stored_name}",
-                    "mime_type": duplicate.mime_type,
-                    "byte_size": duplicate.byte_size,
-                    "status": duplicate.status,
-                    "deduplicated": True,
-                }
-            raise _error(409, "Yükleme çakışması oluştu.", "UPLOAD_CONFLICT") from None
+        if final_status == "rejected":
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "ok": False,
+                    "message": "Bu fotoğraf veya video BEN topluluk kurallarına uygun görünmüyor.",
+                    "code": "MEDIA_CONTENT_REJECTED",
+                },
+            )
+
         return {
             "ok": True,
             "filename": stored_name,
@@ -262,14 +341,18 @@ async def upload_media(
             "media_url": f"/api/media/{stored_name}",
             "mime_type": mime_type,
             "byte_size": byte_size,
-            "status": "pending",
-            "moderation_required": True,
+            "status": "approved",
+            "moderation_required": mime_type.startswith(("image/", "video/")),
             "deduplicated": False,
         }
     except Exception:
-        temp_path.unlink(missing_ok=True)
-        if quarantine_path is not None:
-            quarantine_path.unlink(missing_ok=True)
+        if not committed:
+            if temp_path.exists():
+                temp_path.unlink(missing_ok=True)
+            if quarantine_path is not None and quarantine_path.exists():
+                quarantine_path.unlink(missing_ok=True)
+            if stored_path is not None and stored_path.exists():
+                stored_path.unlink(missing_ok=True)
         raise
     finally:
         await file.close()
