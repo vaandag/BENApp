@@ -144,6 +144,7 @@ async def upload_media(
     authorization: str | None = Header(default=None),
     upload_id: str | None = Header(default=None, alias="X-Upload-Id"),
     db: AsyncSession = Depends(get_db),
+    image_only: bool = False,
 ):
     user = await _require_user(db, authorization)
     await enforce_rate_limit(db, f"media-upload-user:{user.id}", limit=40, window_seconds=3600)
@@ -188,6 +189,8 @@ async def upload_media(
         if detected is None:
             raise _error(415, "Desteklenmeyen veya imzası doğrulanamayan dosya türü.", "UNSUPPORTED_MEDIA_TYPE")
         mime_type, extension = detected
+        if image_only and not mime_type.startswith("image/"):
+            raise _error(415, "Profil fotoğrafı yalnızca görsel olabilir.", "AVATAR_IMAGE_REQUIRED")
         stored_name = uuid.uuid4().hex + extension
         final_path = root / stored_name
         os.replace(temp_path, final_path)
@@ -254,9 +257,8 @@ async def upload_avatar(
         authorization=authorization,
         upload_id=upload_id,
         db=db,
+        image_only=True,
     )
-    if not result["mime_type"].startswith("image/"):
-        raise _error(415, "Profil fotoğrafı yalnızca görsel olabilir.", "AVATAR_IMAGE_REQUIRED")
     return result
 
 
