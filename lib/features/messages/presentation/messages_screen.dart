@@ -253,6 +253,7 @@ class _MessagesScreenState extends State<MessagesScreen>
         builder: (_) => _ChatScreen(
           chat: chat!,
           repository: _repository,
+          mediaRepository: widget.mediaRepository,
         ),
       ),
     );
@@ -777,8 +778,6 @@ class _Avatar extends StatelessWidget {
     } catch (_) {
       return _i();
     }
-  }
-    );
   }
 
   Widget _i() {
