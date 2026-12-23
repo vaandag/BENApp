@@ -22,10 +22,10 @@ async def main() -> None:
         async with factory() as db:
             result = await dispatch_pending_push_notifications(db, limit=100)
             logger.info(
-                "Push dispatch: queued=%s processed=%s sent=%s failed=%s skipped=%s deferred=%s",
+                "Push dispatch: queued=%s processed=%s accepted=%s failed=%s skipped=%s deferred=%s",
                 result["queued"],
                 result["processed"],
-                result["sent"],
+                result["accepted"],
                 result["failed"],
                 result["skipped"],
                 result["deferred"],
