@@ -66,7 +66,7 @@ operational rollback procedure have all been proven.
 - Store purchase fulfillment remains disabled; no real-money purchase is accepted by Python.
 
 ### BEN WORLD
-- Scheduled execution and delivery of event reminders; reminder rows alone are not delivery.
+- APNs/FCM remote delivery and delivery receipts for event reminders; due in-app reminder worker is present and can be scheduled via cron.
 - Full map-ad impressions/clicks/billing, campaign analytics, self-service business onboarding and moderation.
 - Featured-place edit/delete and operator data-management parity.
 - Geospatial query/load/performance tests using PostgreSQL/PostGIS at realistic scale.
