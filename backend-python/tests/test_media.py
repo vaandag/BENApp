@@ -194,6 +194,13 @@ def test_approved_media_upload_matches_flutter_contract_and_is_idempotent(
     )
     assert after_block.status_code == 404
 
+    deleted = client.delete(
+        f"/api/memories/{memory.json()['id']}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert deleted.status_code == 200, deleted.text
+    assert not public_file.exists()
+
 
 def test_avatar_field_is_compatible_and_review_queue_can_approve_media(
     client: TestClient,
