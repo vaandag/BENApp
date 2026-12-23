@@ -95,9 +95,16 @@ def _require_https_url(value: str, label: str, max_length: int = 500) -> None:
         raise _error(422, f"{label} adresi HTTPS olmalı.", "INVALID_WORLD_URL")
 
 
-def _event_json(event: WorldEvent, organizer: User, attendees: int = 0) -> dict[str, Any]:
+def _event_json(
+    event: WorldEvent,
+    organizer: User,
+    going_count: int = 0,
+    interested_count: int = 0,
+    viewer_status: str | None = None,
+) -> dict[str, Any]:
     return {
         "id": event.id,
+        "event_id": event.id,
         "organizer_id": event.organizer_id,
         "organizer_username": organizer.username,
         "organizer_avatar_url": organizer.avatar_url,
@@ -109,12 +116,32 @@ def _event_json(event: WorldEvent, organizer: User, attendees: int = 0) -> dict[
         "longitude": event.longitude,
         "capacity": event.capacity,
         "moderation_note": event.moderation_note,
-        "starts_at": event.starts_at.isoformat(),
-        "ends_at": event.ends_at.isoformat(),
+        "starts_at": _as_utc(event.starts_at).isoformat(),
+        "ends_at": _as_utc(event.ends_at).isoformat(),
         "status": event.status,
-        "attendee_count": attendees,
-        "created_at": event.created_at.isoformat() if event.created_at else None,
+        "going_count": going_count,
+        "interested_count": interested_count,
+        "attendee_count": going_count,
+        "viewer_status": viewer_status,
+        "my_rsvp": viewer_status,
+        "created_at": _as_utc(event.created_at).isoformat() if event.created_at else None,
     }
+
+
+async def _event_counts(db: AsyncSession, event_id: int) -> tuple[int, int]:
+    going = int(await db.scalar(
+        select(func.count()).select_from(WorldEventAttendee).where(
+            WorldEventAttendee.event_id == event_id,
+            WorldEventAttendee.status == "going",
+        )
+    ) or 0)
+    interested = int(await db.scalar(
+        select(func.count()).select_from(WorldEventAttendee).where(
+            WorldEventAttendee.event_id == event_id,
+            WorldEventAttendee.status == "interested",
+        )
+    ) or 0)
+    return going, interested
 
 
 async def _event_with_organizer(db: AsyncSession, event_id: int):
@@ -199,13 +226,8 @@ async def list_world_events(
         rows = visible
     results = []
     for event, organizer in rows:
-        attendees = int(await db.scalar(
-            select(func.count()).select_from(WorldEventAttendee).where(
-                WorldEventAttendee.event_id == event.id,
-                WorldEventAttendee.status == "going",
-            )
-        ) or 0)
-        results.append(_event_json(event, organizer, attendees))
+        going_count, interested_count = await _event_counts(db, event.id)
+        results.append(_event_json(event, organizer, going_count, interested_count))
     return {"ok": True, "items": results}
 
 
@@ -283,16 +305,12 @@ async def world_event_detail(
             raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
     if viewer_id > 0 and await _blocked_pair(db, viewer_id, event.organizer_id):
         raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
-    count = int(await db.scalar(
-        select(func.count()).select_from(WorldEventAttendee).where(
-            WorldEventAttendee.event_id == event.id,
-            WorldEventAttendee.status == "going",
-        )
-    ) or 0)
-    result = _event_json(event, organizer, count)
-    if viewer_id > 0:
-        attendance = await db.get(WorldEventAttendee, {"event_id": event_id, "user_id": viewer_id})
-        result["my_rsvp"] = attendance.status if attendance else None
+    attendance = await db.get(WorldEventAttendee, {"event_id": event_id, "user_id": viewer_id}) if viewer_id > 0 else None
+    going_count, interested_count = await _event_counts(db, event.id)
+    result = _event_json(
+        event, organizer, going_count, interested_count,
+        attendance.status if attendance else None,
+    )
     return {"ok": True, "event": result}
 
 
@@ -569,7 +587,11 @@ async def admin_world_event_queue(
             .limit(200)
         )
     ).all()
-    return {"ok": True, "items": [_event_json(event, user) for event, user in rows]}
+    items = []
+    for event, organizer in rows:
+        going_count, interested_count = await _event_counts(db, event.id)
+        items.append(_event_json(event, organizer, going_count, interested_count))
+    return {"ok": True, "items": items}
 
 
 @router.post("/admin/world-events/{event_id:int}/status", tags=["world-admin"])
