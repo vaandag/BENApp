@@ -68,6 +68,20 @@ The local login route is `http://127.0.0.1:8001/api/auth/login`.
 The development service is not connected to production and does not migrate
 the live SQLite database.
 
+## Scheduled World event reminders
+
+The in-app reminder dispatcher is a separate cron-invokable process. Configure the
+same production database URL and run it once per minute after the database is
+migrated:
+
+    cd backend-python
+    .venv/bin/python scripts/dispatch_world_event_reminders.py
+
+The worker claims due rows with `FOR UPDATE SKIP LOCKED`, creates the in-app
+notification and marks the reminder delivered in the same transaction. It does
+not send APNs/FCM push notifications; remote delivery needs its own configured
+provider integration and device acceptance tests.
+
 ## Data safety
 
 Never point PHP and Python at the same writable database. Before cutover, inventory
