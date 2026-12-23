@@ -43,6 +43,10 @@ def test_python_api_exposes_the_required_legacy_route_families() -> None:
         "/api/coins/wallet",
         "/api/progression",
         "/api/rank",
+        "/api/regions/resolve",
+        "/api/regional/rooms",
+        "/api/places/search",
+        "/api/regional/messages",
     }
 
     missing = sorted(required_paths - paths)
