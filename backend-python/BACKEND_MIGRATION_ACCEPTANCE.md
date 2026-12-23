@@ -20,7 +20,7 @@ operational rollback procedure have all been proven.
 - Social profile/search/follow, comments/replies/reactions, block/privacy and basic report flows.
 - Clan create/list/detail, open/approval membership, roles, requests, messages, events, RSVP, attendance, missions, geofence contributions and privacy-aware map discovery.
 - Direct messages/conversations; edit/delete/read state.
-- Notifications and device registration; encrypted APNs/FCM tokens, provider dispatch queue, delivery receipts and in-app admin announcement history/broadcast/targeted delivery.
+- Notifications and device registration; encrypted APNs/FCM tokens, provider dispatch queue, provider acceptance records and in-app admin announcement history/broadcast/targeted delivery.
 - Live room/peer lifecycle, HTTP WebRTC signal queue/acknowledgement, ICE configuration and live chat.
 - Region resolution, Nominatim place search/cache, regional rooms and regional messages.
 - Private media upload, signature checks, size cap, idempotent upload key, isolated quarantine, owner/admin preview, verified promotion on approval, byte ranges and manual review.
@@ -54,7 +54,7 @@ operational rollback procedure have all been proven.
 
 ### Connect and real time
 - Production WebSocket transport/pub-sub; signaling and chat still rely on HTTP polling.
-- Production APNs/FCM project credentials, Firebase/APNs token acquisition in Flutter, device installation acceptance and provider delivery/bounce monitoring.
+- Production APNs/FCM project credentials, Firebase/APNs token acquisition in Flutter, device installation acceptance and provider delivery/bounce monitoring. Provider acceptance is recorded; actual on-device display is not guaranteed.
 - Provisioned TURN infrastructure, credentials and two-device iOS/Android acceptance across separate networks.
 - Backpressure, reconnect, offline queue and retention acceptance for live/chat services.
 
@@ -66,7 +66,7 @@ operational rollback procedure have all been proven.
 - Store purchase fulfillment remains disabled; no real-money purchase is accepted by Python.
 
 ### BEN WORLD
-- Production APNs/FCM credentials, registered production device tokens and real push delivery receipts for World event reminders; Compose now runs the in-app reminder and remote push workers once per minute.
+- Production APNs/FCM credentials, registered production device tokens and provider acceptance records for World event reminders; Compose now runs the in-app reminder and remote push workers once per minute.
 - Full map-ad impressions/clicks/billing, campaign analytics, self-service business onboarding and moderation.
 - Featured-place edit/delete and operator data-management parity.
 - Geospatial query/load/performance tests using PostgreSQL/PostGIS at realistic scale.
