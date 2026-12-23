@@ -172,6 +172,11 @@ async def run_postgres_import_rehearsal(
         raise ValueError(
             f"Refusing target URL; database name must be {EXPECTED_REHEARSAL_DATABASE!r}."
         )
+    allowed_hosts = {"127.0.0.1", "localhost", "::1", "postgres"}
+    if parsed_url.host not in allowed_hosts:
+        raise ValueError(
+            "Refusing remote PostgreSQL host; rollback rehearsal is restricted to local or CI containers."
+        )
 
     source = Path(database_path).expanduser().resolve(strict=True)
     selected_contract = contract or json.loads(
