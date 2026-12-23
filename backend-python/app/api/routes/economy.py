@@ -154,6 +154,17 @@ async def send_live_gift(
     sender = await db.scalar(select(User).where(User.id == user.id).with_for_update())
     if creator is None or sender is None:
         raise _error(404, "Kullanıcı bulunamadı.", "USER_NOT_FOUND")
+    # Recheck after obtaining the sender row lock. Concurrent retries may both
+    # pass the first lookup; the second transaction must observe the first write.
+    prior = await db.scalar(
+        select(CoinLedger).where(
+            CoinLedger.user_id == user.id,
+            CoinLedger.idempotency_key == idempotency_key,
+        ).limit(1)
+    )
+    if prior is not None:
+        await db.rollback()
+        return {"ok": True, "deduplicated": True, "balance": prior.balance_after}
     if sender.coins < gift.coin_cost:
         raise _error(409, "Yetersiz jeton bakiyesi.", "INSUFFICIENT_COINS")
 
