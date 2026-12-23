@@ -360,6 +360,11 @@ async def list_media_moderation(
                 "byte_size": row[0].byte_size,
                 "sha256": row[0].sha256,
                 "status": row[0].status,
+                "moderation_provider": row[0].moderation_provider,
+                "moderation_flagged": row[0].moderation_flagged,
+                "moderation_categories": row[0].moderation_categories,
+                "moderation_checked_at": row[0].moderation_checked_at.isoformat() if row[0].moderation_checked_at else None,
+                "moderation_error": row[0].moderation_error,
                 "created_at": row[0].created_at.isoformat() if row[0].created_at else None,
             }
             for row in rows
