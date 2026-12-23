@@ -12,6 +12,8 @@ def test_python_api_exposes_the_required_legacy_route_families() -> None:
         "/api/auth/me",
         "/api/auth/logout",
         "/api/account/password",
+        "/api/auth/password/recovery/request",
+        "/api/auth/password/recovery/complete",
         "/api/memories",
         "/api/collections",
         "/api/collections/import",
