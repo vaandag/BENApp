@@ -37,7 +37,7 @@ void main() {
 
     expect(find.text('An'), findsOneWidget);
     expect(find.text('Anı'), findsOneWidget);
-    expect(find.text('Canlı'), findsOneWidget);
+    expect(find.text('Canlı'), findsNothing);
     expect(find.text('Günlük'), findsNothing);
 
     await tester.tap(find.text('An'));
