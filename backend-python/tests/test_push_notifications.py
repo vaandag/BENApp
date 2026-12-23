@@ -205,7 +205,7 @@ def test_push_dispatch_records_provider_receipt_and_never_stores_plaintext(
     assert result == {
         "queued": 1,
         "processed": 1,
-        "sent": 1,
+        "accepted": 1,
         "failed": 0,
         "skipped": 0,
         "deferred": 0,
@@ -221,8 +221,9 @@ def test_push_dispatch_records_provider_receipt_and_never_stores_plaintext(
             )
             assert delivery is not None
             assert delivery.provider == "fcm"
-            assert delivery.status == "sent"
+            assert delivery.status == "accepted"
             assert delivery.provider_message_id == "projects/ben-test/messages/123456"
+            assert delivery.accepted_at is not None
             assert delivery.attempts == 1
             device = await db.scalar(
                 select(NotificationDevice).where(
@@ -278,7 +279,7 @@ def test_invalid_provider_token_disables_device_and_records_failure(
 
     result = asyncio.run(dispatch())
     assert result["failed"] == 1
-    assert result["sent"] == 0
+    assert result["accepted"] == 0
 
     async def verify_disabled():
         async with factory() as db:
