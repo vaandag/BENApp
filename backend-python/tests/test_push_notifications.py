@@ -13,6 +13,7 @@ from app.database import get_db
 from app.main import app
 from app.models import Base
 from app.models.connect import Notification, NotificationDevice, NotificationPushDelivery
+from app.models.social import UserBlock
 from app.services import push_dispatch
 from app.services.push_notifications import (
     PushConfigurationError,
@@ -344,3 +345,144 @@ def test_push_transport_fails_closed_when_provider_credentials_are_missing(
     )
     with pytest.raises(PushConfigurationError, match="fcm_service_account_not_configured"):
         asyncio.run(send_push_notification("fcm", "fcm:test-token", notification))
+
+
+
+def test_blocked_and_read_notifications_are_not_enqueued_for_push(push_client, monkeypatch):
+    client, factory, _settings = push_client
+    recipient_id, recipient_token = _register(
+        client,
+        "push-privacy-recipient",
+        "push-privacy-recipient@example.com",
+    )
+    actor_id, _actor_token = _register(
+        client,
+        "push-privacy-actor",
+        "push-privacy-actor@example.com",
+    )
+    registered = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {recipient_token}"},
+        json={
+            "device_id": "ben-push-privacy-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_token": "fcm:privacy-device-token",
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    async def create_notifications():
+        async with factory() as db:
+            db.add(Notification(
+                user_id=recipient_id,
+                actor_user_id=actor_id,
+                type="message",
+                text="Blocked actor notification",
+                is_read=False,
+                created_at=datetime.now(UTC),
+            ))
+            db.add(Notification(
+                user_id=recipient_id,
+                actor_user_id=None,
+                type="announcement",
+                text="Already read announcement",
+                is_read=True,
+                created_at=datetime.now(UTC),
+            ))
+            db.add(UserBlock(blocker_id=recipient_id, blocked_id=actor_id))
+            await db.commit()
+
+    asyncio.run(create_notifications())
+    sent: list[int] = []
+
+    async def fake_send(_provider, _token, notification):
+        sent.append(notification.id)
+        return "unexpected-message-id"
+
+    monkeypatch.setattr(push_dispatch, "send_push_notification", fake_send)
+
+    async def dispatch():
+        async with factory() as db:
+            return await push_dispatch.dispatch_pending_push_notifications(db, limit=20)
+
+    result = asyncio.run(dispatch())
+    assert result["queued"] == 0
+    assert result["processed"] == 0
+    assert sent == []
+
+
+def test_push_dispatch_rechecks_block_relationship_after_queueing(push_client, monkeypatch):
+    client, factory, _settings = push_client
+    recipient_id, recipient_token = _register(
+        client,
+        "push-late-block-recipient",
+        "push-late-block-recipient@example.com",
+    )
+    actor_id, _actor_token = _register(
+        client,
+        "push-late-block-actor",
+        "push-late-block-actor@example.com",
+    )
+    registered = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {recipient_token}"},
+        json={
+            "device_id": "ben-push-late-block-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_token": "fcm:late-block-device-token",
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    async def queue_notification():
+        async with factory() as db:
+            db.add(Notification(
+                user_id=recipient_id,
+                actor_user_id=actor_id,
+                type="message",
+                text="Notification queued before block",
+                is_read=False,
+                created_at=datetime.now(UTC),
+            ))
+            await db.flush()
+            queued = await push_dispatch._enqueue_recent_notifications(db, limit=100)
+            await db.commit()
+            return queued
+
+    assert asyncio.run(queue_notification()) == 1
+
+    async def block_actor():
+        async with factory() as db:
+            db.add(UserBlock(blocker_id=recipient_id, blocked_id=actor_id))
+            await db.commit()
+
+    asyncio.run(block_actor())
+    sent: list[int] = []
+
+    async def fake_send(_provider, _token, notification):
+        sent.append(notification.id)
+        return "unexpected-message-id"
+
+    monkeypatch.setattr(push_dispatch, "send_push_notification", fake_send)
+
+    async def dispatch():
+        async with factory() as db:
+            return await push_dispatch.dispatch_pending_push_notifications(db, limit=20)
+
+    result = asyncio.run(dispatch())
+    assert result["queued"] == 0
+    assert result["processed"] == 1
+    assert result["skipped"] == 1
+    assert result["accepted"] == 0
+    assert sent == []
+
+    async def verify_skipped():
+        async with factory() as db:
+            delivery = await db.scalar(select(NotificationPushDelivery))
+            assert delivery is not None
+            assert delivery.status == "skipped"
+            assert delivery.last_error == "blocked_user_pair"
+
+    asyncio.run(verify_skipped())
