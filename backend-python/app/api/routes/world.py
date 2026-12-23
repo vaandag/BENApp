@@ -111,7 +111,7 @@ async def list_world_events(
     request: Request,
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     viewer_id = await _optional_user_id(db, authorization)
     bounds = _validate_bounds(request.query_params)
     south, west, north, east = bounds
@@ -153,49 +153,64 @@ async def list_world_events(
             )
         ) or 0)
         results.append(_event_json(event, organizer, attendees))
-    return results
+    return {"ok": True, "items": results}
 
 
-@router.post("/world/events", tags=["world"])
+@router.post("/world/events", status_code=201, tags=["world"])
 async def propose_world_event(
-    request: Request,
     payload: dict[str, Any] = Body(...),
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     user = await _require_user(db, authorization)
-    await enforce_rate_limit(db, f"world-event-propose:{user.id}", limit=8, window_seconds=86400)
-    location = validate_current_world_location(payload)
+    await enforce_rate_limit(db, f"world-event-create:{user.id}", limit=5, window_seconds=3600)
     title = str(payload.get("title", "")).strip()
     description = str(payload.get("description", "")).strip()
-    category = str(payload.get("category", "community")).strip().lower()
-    venue = str(payload.get("venue", "")).strip()
+    category = str(payload.get("category", "other")).strip().lower()
+    location_name = str(payload.get("location_name", "")).strip()
+    try:
+        latitude, longitude = float(payload.get("latitude")), float(payload.get("longitude"))
+        capacity = int(payload["capacity"]) if payload.get("capacity") not in (None, "") else None
+    except (TypeError, ValueError):
+        raise _error(422, "Etkinlik koordinatları veya katılımcı sınırı geçersiz.", "INVALID_WORLD_EVENT") from None
     starts_at = _parse_datetime(payload.get("starts_at"))
     ends_at = _parse_datetime(payload.get("ends_at"))
-    if not title or len(title) > 160 or len(description) > 4000 or not category or len(category) > 48 or len(venue) > 200:
-        raise _error(422, "Etkinlik bilgileri geçersiz.", "INVALID_WORLD_EVENT")
     now = datetime.now(UTC)
-    if starts_at is None or ends_at is None or ends_at <= starts_at or ends_at <= now:
-        raise _error(422, "Etkinlik tarihleri geçersiz.", "INVALID_WORLD_EVENT_DATES")
-    enforce_text_moderation(title, "world event title")
-    enforce_text_moderation(description, "world event description")
-    enforce_text_moderation(venue, "world event venue")
+    if (
+        len(title) < 3 or len(title) > 90 or len(description) > 2000
+        or category not in {"concert", "festival", "meetup", "exhibition", "sports", "walking", "workshop", "community", "other"}
+        or len(location_name) < 2 or len(location_name) > 160
+        or not math.isfinite(latitude) or not -90 <= latitude <= 90
+        or not math.isfinite(longitude) or not -180 <= longitude <= 180
+        or starts_at is None or ends_at is None
+        or starts_at <= now or starts_at > now + timedelta(days=365)
+        or ends_at <= starts_at or ends_at > starts_at + timedelta(days=7)
+        or (capacity is not None and not 2 <= capacity <= 100000)
+    ):
+        raise _error(422, "Etkinlik bilgileri geçersiz.", "INVALID_WORLD_EVENT")
+    for value, context in (
+        (title, "world event title"),
+        (description, "world event description"),
+        (location_name, "world event location"),
+    ):
+        enforce_text_moderation(value, context)
     event = WorldEvent(
         organizer_id=user.id,
         title=title,
         description=description,
         category=category,
-        venue=venue,
-        lat=location["lat"],
-        lng=location["lng"],
+        location_name=location_name,
+        latitude=latitude,
+        longitude=longitude,
         starts_at=starts_at,
         ends_at=ends_at,
+        capacity=capacity,
         status="pending",
     )
     db.add(event)
     await db.commit()
     await db.refresh(event)
-    return {"ok": True, "id": event.id, "status": "pending", "message": "Etkinlik önerin yönetici onayına gönderildi."}
+    return {"ok": True, "id": event.id, "status": "pending", "message": "Etkinlik önerin incelemeye alındı."}
 
 
 @router.get("/world/events/{event_id:int}", tags=["world"])
@@ -221,7 +236,7 @@ async def world_event_detail(
     if viewer_id > 0:
         attendance = await db.get(WorldEventAttendee, {"event_id": event_id, "user_id": viewer_id})
         result["my_rsvp"] = attendance.status if attendance else None
-    return result
+    return {"ok": True, "event": result}
 
 
 @router.post("/world/events/{event_id:int}/rsvp", tags=["world"])
@@ -369,11 +384,14 @@ async def moderate_world_event(
         raise _error(409, "Yalnızca bekleyen etkinlikler değerlendirilebilir.", "WORLD_EVENT_ALREADY_REVIEWED")
     event.status = status_value
     event.moderation_note = str(payload.get("moderation_note", "")).strip()[:500]
+    event.reviewed_by = (await _require_user(db, authorization)).id
+    event.reviewed_at = datetime.now(UTC)
     event.updated_at = datetime.now(UTC)
     await db.commit()
     return {"ok": True, "id": event_id, "status": status_value}
 
 
+@router.post("/world/events/{event_id:int}/report", tags=["world"])
 @router.post("/world/events/{event_id:int}/reports", tags=["world"])
 async def report_world_event(
     event_id: int,
@@ -383,13 +401,13 @@ async def report_world_event(
 ) -> dict[str, Any]:
     user = await _require_user(db, authorization)
     event = await db.get(WorldEvent, event_id)
-    if event is None or event.status != "approved":
+    if event is None or event.status != "active":
         raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
     reason = str(payload.get("reason", "other")).strip()
     details = str(payload.get("details", "")).strip()
     if reason not in {"spam", "harassment", "hate", "false_information", "unsafe", "other"} or len(details) > 2000:
         raise _error(422, "Şikâyet bilgileri geçersiz.", "INVALID_REPORT")
-    db.add(WorldEventReport(event_id=event_id, reporter_id=user.id, reason=reason, details=details))
+    db.add(ContentReport(reporter_id=user.id, target_type="world_event", target_id=event_id, reason=reason, details=details))
     await db.commit()
     return {"ok": True}
 
