@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import hashlib
 import html
 import secrets
@@ -341,7 +341,7 @@ async def request_password_recovery(
             user_id=user.id,
             code_hash=code_hash,
             attempts=0,
-            expires_at=now.replace(microsecond=0) + __import__("datetime").timedelta(minutes=15),
+            expires_at=now.replace(microsecond=0) + timedelta(minutes=15),
         )
         db.add(recovery)
     else:
