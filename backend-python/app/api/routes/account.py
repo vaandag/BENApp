@@ -124,22 +124,28 @@ async def _send_account_deletion_email(email: str, code: str, username: str) -> 
 
 def _local_media_paths(user_avatar_url: str, stored_names: list[str]) -> list[Path]:
     root = Path(get_settings().media_storage_root).expanduser().resolve()
+    quarantine = root / ".quarantine"
     candidates = set(stored_names)
     avatar_name = Path(user_avatar_url.split("?", 1)[0]).name
     if _STORED_NAME_RE.fullmatch(avatar_name):
         candidates.add(avatar_name)
 
+    allowed_roots = [root]
+    if quarantine.is_dir() and not quarantine.is_symlink():
+        allowed_roots.append(quarantine.resolve())
+
     paths: list[Path] = []
     for name in candidates:
         if not _STORED_NAME_RE.fullmatch(name):
             continue
-        path = (root / name).resolve()
-        try:
-            path.relative_to(root)
-        except ValueError:
-            continue
-        if path.parent == root and not path.is_symlink():
-            paths.append(path)
+        for allowed_root in allowed_roots:
+            path = (allowed_root / name).resolve()
+            try:
+                path.relative_to(allowed_root)
+            except ValueError:
+                continue
+            if path.parent == allowed_root and not path.is_symlink():
+                paths.append(path)
     return paths
 
 
