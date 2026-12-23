@@ -863,7 +863,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     );
     if (!mounted ||
         !_isUsableController(controller) ||
-        (cameraRevision != null && cameraRevision != _cameraMoveRevision) ||
+        (cameraRevision != null &&
+          cameraRevision != _cameraMoveRevision &&
+          !_cameraIsMoving) ||
         requestId != _densityRequestId) {
       return;
     }
@@ -3392,7 +3394,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           requestId != _externalOverlayProjectionRequest ||
-          cameraRevision != _cameraMoveRevision ||
+          cameraRevision != _cameraMoveRevision && !_cameraIsMoving ||
           !_isUsableController(controller)) {
         // Projection is a snapshot of one camera revision. A later gesture
         // owns the next pass; stale positions must not flash over fresh pins.
@@ -3790,6 +3792,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       // same memory pins continuously when the user is not moving the map.
       _worldTileTimer?.cancel();
       _worldTileTimer = null;
+      // Place the already-cached memories on the settled camera immediately.
+      // The debounced viewport refresh can fetch additional records afterwards.
+      unawaited(_refreshWorldTilePositions());
     }
     _scheduleExternalOverlayProjection(idle: true);
     if (!_styleReady || !mounted) return;
@@ -3884,7 +3889,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     try {
       final bounds = visibleBounds ?? await controller.getVisibleRegion();
       if (!_isUsableController(controller) ||
-          activeCameraRevision != _cameraMoveRevision ||
+          activeCameraRevision != _cameraMoveRevision && !_cameraIsMoving ||
           requestId != _worldTileProjectionRequest ||
           !_showMemoryLayer) {
         return;
@@ -3923,7 +3928,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
       if (!mounted ||
           !_isUsableController(controller) ||
-          activeCameraRevision != _cameraMoveRevision ||
+          activeCameraRevision != _cameraMoveRevision && !_cameraIsMoving ||
           requestId != _worldTileProjectionRequest ||
           !_showMemoryLayer) {
         // Never publish screen coordinates projected against an older camera.
