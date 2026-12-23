@@ -27,7 +27,7 @@ jobs:
       postgres:
         image: postgis/postgis:16-3.5
         env:
-          POSTGRES_DB: benapp
+          POSTGRES_DB: benapp_migration_rehearsal
           POSTGRES_USER: benapp
           POSTGRES_PASSWORD: benapp_ci_only
         ports:
@@ -42,7 +42,8 @@ jobs:
         working-directory: backend-python
     env:
       BEN_ENVIRONMENT: test
-      BEN_DATABASE_URL: postgresql+asyncpg://benapp:benapp_ci_only@127.0.0.1:5432/benapp
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:benapp_ci_only@127.0.0.1:5432/benapp_migration_rehearsal
+      BEN_MIGRATION_REHEARSAL_TARGET_URL: postgresql+asyncpg://benapp:benapp_ci_only@127.0.0.1:5432/benapp_migration_rehearsal
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -131,3 +132,7 @@ jobs:
 
       - name: Check ORM/migration drift
         run: alembic check
+
+
+      - name: Run rollback-only SQLite to PostgreSQL import rehearsal
+        run: python -m pytest -q tests/test_postgres_import_rehearsal.py
