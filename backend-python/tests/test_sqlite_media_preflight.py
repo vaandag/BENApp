@@ -146,7 +146,9 @@ def test_media_preflight_rejects_avatar_filename_owned_by_another_user(
 ) -> None:
     database = tmp_path / "offline-copy.sqlite"
     avatars = tmp_path / "avatars"
+    media = tmp_path / "media"
     avatars.mkdir()
+    media.mkdir()
     filename = "u_99_avatar.jpg"
     (avatars / filename).write_bytes(b"avatar")
     _snapshot(
@@ -156,7 +158,7 @@ def test_media_preflight_rejects_avatar_filename_owned_by_another_user(
         avatar_rows=[(7, f"/uploads/avatars/{filename}")],
     )
 
-    report = build_media_preflight(database, media_roots={"avatars": avatars})
+    report = build_media_preflight(database, media_roots={"approved_media": media, "avatars": avatars})
 
     assert report["preflight_passed"] is False
     assert any(item["code"] == "avatar_owner_mismatch" for item in report["errors"])
