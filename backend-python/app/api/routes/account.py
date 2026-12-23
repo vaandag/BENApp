@@ -20,6 +20,7 @@ from app.models.connect import (
     AdminAnnouncement,
     LiveChatMessage,
     LivePeer,
+    LiveGift,
     LiveRoom,
     LiveSignal,
     MediaAsset,
@@ -27,7 +28,7 @@ from app.models.connect import (
     Notification,
     NotificationDevice,
 )
-from app.models.economy import CoinLedger, CoinPurchase, CreatorEarningsLedger
+from app.models.economy import CoinLedger, CoinPurchase, CoinTransaction, CreatorEarningsLedger
 from app.models.identity import Session, User
 from app.models.memory import Memory, MemoryLike, MemorySave
 from app.models.progression import UserBadge, XpLedger
@@ -197,6 +198,11 @@ async def _delete_account_data(db: AsyncSession, user: User) -> None:
         ),
     )))
 
+    await db.execute(delete(LiveGift).where(or_(
+        LiveGift.sender_id == user_id,
+        LiveGift.receiver_id == user_id,
+        LiveGift.live_id.in_(live_ids),
+    )))
     await db.execute(delete(CreatorEarningsLedger).where(or_(
         CreatorEarningsLedger.creator_user_id == user_id,
         CreatorEarningsLedger.sender_user_id == user_id,
@@ -284,6 +290,10 @@ async def _delete_account_data(db: AsyncSession, user: User) -> None:
     )
 
     await db.execute(delete(CoinPurchase).where(CoinPurchase.user_id == user_id))
+    await db.execute(delete(CoinTransaction).where(or_(
+        CoinTransaction.from_user == user_id,
+        CoinTransaction.to_user == user_id,
+    )))
     await db.execute(delete(CoinLedger).where(CoinLedger.user_id == user_id))
     await db.execute(delete(XpLedger).where(XpLedger.user_id == user_id))
     await db.execute(delete(UserBadge).where(UserBadge.user_id == user_id))
