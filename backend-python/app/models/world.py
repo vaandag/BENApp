@@ -11,7 +11,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, synonym
 
 from app.models.base import Base
 
@@ -49,6 +49,15 @@ class WorldEvent(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    title = synonym("business_name")
+    target_url = synonym("website_url")
+
+    # Internal aliases keep older service code readable while the public API
+    # and database use the V369 column names.
+    venue = synonym("location_name")
+    lat = synonym("latitude")
+    lng = synonym("longitude")
 
 
 class WorldEventAttendee(Base):
@@ -120,6 +129,8 @@ class FeaturedPlace(Base):
     created_by: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    target_url = synonym("action_url")
 
 
 class MapAdCampaign(Base):
