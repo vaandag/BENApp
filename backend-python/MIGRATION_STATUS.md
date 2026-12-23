@@ -96,6 +96,8 @@ PostgreSQL/PostGIS integration workflow or production database acceptance.
 - A read-only SQLite inventory CLI now reports source schema metadata, PHP migration IDs, row counts, per-table checksums, SQLite integrity and foreign-key checks against a consistent backup; it does not export records or import into PostgreSQL.
 - A machine-readable SQLite-to-PostgreSQL import contract now enumerates all 46 PHP domain tables, records `schema_migrations` as manifest-only, and defines the media/session transforms, no-side-effect financial/notification rules and Python-only target tables.
 - A read-only structural preflight compares the SQLite inventory against that contract and Python ORM table metadata; it checks missing/unknown tables, target coverage, integrity, foreign keys, row counts and checksum metadata without opening either database or importing records.
+- A separate column audit now applies literal PHP migration DDL in an in-memory SQLite schema and compares each of the 46 source tables' columns to Python ORM columns, including declared renames, type conversions and policies for target-only columns.
+- This audit does not inspect production row values or physical media. A real inventory, field-level value transforms, file hash/size verification, import rehearsal and restore/rollback proof remain blockers.
 - The structural preflight deliberately reports `import_performed=false` and `rehearsal_ready=false`; column-level transforms, physical media/avatar verification, a real importer, destination restore and rollback rehearsal remain blockers.
 - Inventory the live SQLite schema, migrations, row counts, indexes and constraints.
 - Build and rehearse a lossless SQLite-to-PostgreSQL import against a restorable copy.
