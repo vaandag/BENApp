@@ -34,14 +34,16 @@ def _create_database(path: Path, *, reverse_insert: bool = False) -> None:
         BEGIN
             SELECT RAISE(ABORT, 'email updates are disabled in this fixture');
         END;
-        INSERT INTO schema_migrations(version) VALUES ('001_core');
-        INSERT INTO schema_migrations(version) VALUES ('002_social');
+        INSERT INTO schema_migrations(version, applied_at)
+        VALUES ('001_core', '2026-01-01 00:00:00');
+        INSERT INTO schema_migrations(version, applied_at)
+        VALUES ('002_social', '2026-01-01 00:00:00');
         """
     )
 
     users = [
-        (10, "first@example.invalid", "secret-hash-one"),
-        (20, "second@example.invalid", "secret-hash-two"),
+        (10, "first@example.invalid", "secret-hash-one", "2026-01-01 00:00:00"),
+        (20, "second@example.invalid", "secret-hash-two", "2026-01-01 00:00:00"),
     ]
     memories = [
         (101, 10, "private memory one", 12.5),
@@ -55,7 +57,7 @@ def _create_database(path: Path, *, reverse_insert: bool = False) -> None:
         unkeyed.reverse()
 
     connection.executemany(
-        "INSERT INTO users(id, email, password_hash) VALUES (?, ?, ?)",
+        "INSERT INTO users(id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
         users,
     )
     connection.executemany(
