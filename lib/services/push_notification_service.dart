@@ -20,13 +20,13 @@ final class PushNotificationService {
   final ValueNotifier<int?> openedNotificationId = ValueNotifier<int?>(null);
 
   FirebaseMessaging? _messaging;
-  StreamSubscription<String>? _fidSubscription;
+  StreamSubscription<String>? _tokenSubscription;
   StreamSubscription<RemoteMessage>? _openedSubscription;
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
   bool _initialized = false;
   bool _notificationsAllowed = false;
-  String? _pendingFid;
-  String? _lastUploadedFid;
+  String? _pendingToken;
+  String? _lastUploadedToken;
 
   Future<bool> initialize() async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return false;
@@ -39,10 +39,10 @@ final class PushNotificationService {
       final messaging = FirebaseMessaging.instance;
       _messaging = messaging;
 
-      // Subscribe before register(): a successful registration is delivered
-      // asynchronously through onRegistered rather than returned by register().
-      _fidSubscription ??= messaging.onRegistered.listen(
-        _onFidRegistered,
+      // FCM registration tokens, not Firebase Installation IDs, are valid
+      // targets for the FCM HTTP v1 send API.
+      _tokenSubscription ??= messaging.onTokenRefresh.listen(
+        _onTokenRefreshed,
         onError: (_) {},
       );
       _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen(
@@ -105,29 +105,28 @@ final class PushNotificationService {
         if (apnsToken == null) return;
       }
 
-      // onRegistered emits the FID; never use the deprecated getToken API.
-      await messaging.register();
-      final pendingFid = _pendingFid;
-      if (pendingFid != null) {
-        await _uploadFid(pendingFid);
+      final token = await messaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        _pendingToken = token;
+        await _uploadToken(token);
       }
     } catch (_) {
       // Push is optional and must not interrupt login, restore, or app resume.
     }
   }
 
-  void _onFidRegistered(String fid) {
-    final normalized = fid.trim();
+  void _onTokenRefreshed(String token) {
+    final normalized = token.trim();
     if (normalized.isEmpty) return;
-    _pendingFid = normalized;
-    if (_notificationsAllowed) unawaited(_uploadFid(normalized));
+    _pendingToken = normalized;
+    if (_notificationsAllowed) unawaited(_uploadToken(normalized));
   }
 
-  Future<void> _uploadFid(String fid) async {
+  Future<void> _uploadToken(String token) async {
     if (!_notificationsAllowed ||
         _api.currentToken == null ||
-        fid.trim().isEmpty ||
-        _lastUploadedFid == fid) {
+        token.trim().isEmpty ||
+        _lastUploadedToken == token) {
       return;
     }
 
@@ -140,13 +139,11 @@ final class PushNotificationService {
           'platform': Platform.isIOS ? 'ios' : 'android',
           'label': Platform.isIOS ? 'iPhone' : 'Android',
           'push_provider': 'fcm',
-          'push_fid': fid,
+          'push_token': token,
+          'push_token_type': 'fcm_token',
         },
       );
-      // Deduplicate repeated startup/manual callbacks only for this process.
-      // The FID is uploaded again on the next app start so the server can
-      // refresh its last-seen state even if its previous record was removed.
-      _lastUploadedFid = fid;
+      _lastUploadedToken = token;
     } catch (_) {
       // Do not cache failed uploads; the next registration callback/resume retries.
     }
@@ -189,7 +186,7 @@ final class PushNotificationService {
   }
 
   Future<void> dispose() async {
-    await _fidSubscription?.cancel();
+    await _tokenSubscription?.cancel();
     await _openedSubscription?.cancel();
     await _foregroundSubscription?.cancel();
     openedNotificationId.dispose();
