@@ -139,12 +139,15 @@ def _local_media_paths(user_avatar_url: str, stored_names: list[str]) -> list[Pa
         if not _STORED_NAME_RE.fullmatch(name):
             continue
         for allowed_root in allowed_roots:
-            path = (allowed_root / name).resolve()
+            candidate = allowed_root / name
+            if candidate.is_symlink():
+                continue
+            path = candidate.resolve()
             try:
                 path.relative_to(allowed_root)
             except ValueError:
                 continue
-            if path.parent == allowed_root and not path.is_symlink():
+            if path.parent == allowed_root:
                 paths.append(path)
     return paths
 
