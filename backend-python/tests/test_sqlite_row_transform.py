@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from pathlib import PurePosixPath
 from datetime import UTC, datetime
 
 import pytest
@@ -23,6 +24,12 @@ PENDING_HASH = hashlib.sha256(b"pending content").hexdigest()
 AVATAR_HASH = hashlib.sha256(b"avatar content").hexdigest()
 
 
+def _target_name(filename: str) -> str:
+    digest = hashlib.sha256(filename.encode("utf-8")).hexdigest()[:32]
+    extension = PurePosixPath(filename).suffix.lower()
+    return f"{digest}{extension}"
+
+
 @pytest.fixture
 def contract() -> dict:
     return load_contract()
@@ -37,9 +44,9 @@ def media_report() -> dict:
             {
                 "kind": "media",
                 "legacy_filename": APPROVED_FILENAME,
-                "stored_name": "a" * 32 + ".jpg",
+                "stored_name": _target_name(APPROVED_FILENAME),
                 "status": "approved",
-                "byte_size": 17,
+                "byte_size": 16,
                 "sha256": APPROVED_HASH,
                 "mime_type": "image/jpeg",
                 "checksum_verified": True,
@@ -47,7 +54,7 @@ def media_report() -> dict:
             {
                 "kind": "media",
                 "legacy_filename": PENDING_FILENAME,
-                "stored_name": "b" * 32 + ".mp4",
+                "stored_name": _target_name(PENDING_FILENAME),
                 "status": "pending",
                 "byte_size": 15,
                 "sha256": PENDING_HASH,
@@ -58,7 +65,7 @@ def media_report() -> dict:
                 "kind": "avatar",
                 "user_id": 7,
                 "legacy_filename": AVATAR_FILENAME,
-                "stored_name": "c" * 32 + ".png",
+                "stored_name": _target_name(AVATAR_FILENAME),
                 "byte_size": 14,
                 "sha256": AVATAR_HASH,
                 "mime_type": "image/png",
@@ -126,7 +133,7 @@ def test_user_and_memory_media_urls_are_rewritten_only_from_verified_context(
     )
     assert user["id"] == 7
     assert user["password_hash"] == "legacy-hash-preserved"
-    assert user["avatar_url"] == "/api/media/" + "c" * 32 + ".png"
+    assert user["avatar_url"] == "/api/media/" + _target_name(AVATAR_FILENAME)
     assert user["updated_at"] == datetime(2026, 12, 24, 7, 0, tzinfo=UTC)
 
     _, memory = transform_source_row(
@@ -154,7 +161,7 @@ def test_user_and_memory_media_urls_are_rewritten_only_from_verified_context(
         media_report=media_report,
     )
     assert memory["id"] == 101
-    assert memory["media_url"] == "/api/media/" + "a" * 32 + ".jpg"
+    assert memory["media_url"] == "/api/media/" + _target_name(APPROVED_FILENAME)
 
 
 def test_comments_and_live_place_legacy_column_policies(
@@ -217,9 +224,9 @@ def test_legacy_media_row_is_transformed_without_fabricating_its_id(
     assert "id" not in row
     assert row["owner_id"] == 7
     assert row["upload_id"] == deterministic_upload_id(APPROVED_FILENAME)
-    assert row["stored_name"] == "a" * 32 + ".jpg"
+    assert row["stored_name"] == _target_name(APPROVED_FILENAME)
     assert row["original_name"] == APPROVED_FILENAME
-    assert row["byte_size"] == 17
+    assert row["byte_size"] == 16
     assert row["status"] == "approved"
     assert row["approved_at"] == datetime(2026, 12, 23, 7, 0, tzinfo=UTC)
     assert row["moderation_checked_at"] == datetime(2026, 12, 23, 7, 0, tzinfo=UTC)
