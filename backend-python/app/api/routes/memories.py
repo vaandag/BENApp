@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
-from sqlalchemy import and_, delete, exists, func, not_, or_, select
+from sqlalchemy import and_, exists, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -408,7 +408,6 @@ async def feed(
             ),
         )
 
-    count = await db.scalar(select(func.count()).select_from(Memory).where(where)) or 0
     result = await db.execute(
         _memory_select(viewer_id).where(where).order_by(Memory.id.desc()).limit(limit)
     )
