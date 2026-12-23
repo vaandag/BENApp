@@ -69,8 +69,15 @@ def test_direct_message_conversation_read_and_notification(client: TestClient) -
     conversation_list = client.get("/api/messages/conversations", headers=receiver)
     assert conversation_list.status_code == 200
     assert len(conversation_list.json()) == 1
-    assert conversation_list.json()[0]["user_id"] == sender_id
-    assert conversation_list.json()[0]["unread_count"] == 1
+    conversation = conversation_list.json()[0]
+    assert conversation["id"] == sender_id
+    assert conversation["user_id"] == sender_id
+    assert conversation["username"] == "message-sender"
+    assert conversation["preview"] == "Hello from BEN"
+    assert conversation["sender_id"] == sender_id
+    assert conversation["is_read"] is False
+    assert conversation["created_at"]
+    assert conversation["unread_count"] == 1
 
     inbox = client.get(
         "/api/messages",
