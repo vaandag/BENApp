@@ -154,7 +154,7 @@ def _file_iterator(path: Path, start: int, length: int) -> Iterator[bytes]:
 @router.post("/uploads/media", tags=["media"])
 async def upload_media(
     request: Request,
-    file: UploadFile = File(...),
+    file: UploadFile = File(..., alias="media"),
     authorization: str | None = Header(default=None),
     upload_id: str | None = Header(default=None, alias="X-Upload-Id"),
     db: AsyncSession = Depends(get_db),
@@ -163,8 +163,14 @@ async def upload_media(
     user = await _require_user(db, authorization)
     await enforce_rate_limit(db, f"media-upload-user:{user.id}", limit=40, window_seconds=3600)
     client_id = (upload_id or "").strip()
-    if not client_id or len(client_id) > 128 or not re.fullmatch(r"[A-Za-z0-9._:-]+", client_id):
-        raise _error(422, "X-Upload-Id başlığı gerekli.", "UPLOAD_ID_REQUIRED")
+    if client_id and (
+        len(client_id) > 128
+        or not re.fullmatch(r"[A-Za-z0-9._:-]+", client_id)
+    ):
+        raise _error(422, "Medya yükleme anahtarı geçersiz.", "INVALID_UPLOAD_ID")
+    # Keep compatibility with PHP clients that omit X-Upload-Id.
+    if not client_id:
+        client_id = f"generated-{uuid.uuid4().hex}"
 
     existing = await db.scalar(
         select(MediaAsset).where(MediaAsset.owner_id == user.id, MediaAsset.upload_id == client_id).limit(1)
@@ -173,7 +179,8 @@ async def upload_media(
         return {
             "ok": True,
             "filename": existing.stored_name,
-            "media_url": f"media/{existing.stored_name}",
+            "url": f"/api/media/{existing.stored_name}",
+            "media_url": f"/api/media/{existing.stored_name}",
             "mime_type": existing.mime_type,
             "byte_size": existing.byte_size,
             "status": existing.status,
@@ -240,7 +247,8 @@ async def upload_media(
                 return {
                     "ok": True,
                     "filename": duplicate.stored_name,
-                    "media_url": f"media/{duplicate.stored_name}",
+                    "url": f"/api/media/{duplicate.stored_name}",
+                    "media_url": f"/api/media/{duplicate.stored_name}",
                     "mime_type": duplicate.mime_type,
                     "byte_size": duplicate.byte_size,
                     "status": duplicate.status,
@@ -250,7 +258,8 @@ async def upload_media(
         return {
             "ok": True,
             "filename": stored_name,
-            "media_url": f"media/{stored_name}",
+            "url": f"/api/media/{stored_name}",
+            "media_url": f"/api/media/{stored_name}",
             "mime_type": mime_type,
             "byte_size": byte_size,
             "status": "pending",
@@ -269,7 +278,7 @@ async def upload_media(
 @router.post("/uploads/avatar", tags=["media"])
 async def upload_avatar(
     request: Request,
-    file: UploadFile = File(...),
+    file: UploadFile = File(..., alias="avatar"),
     authorization: str | None = Header(default=None),
     upload_id: str | None = Header(default=None, alias="X-Upload-Id"),
     db: AsyncSession = Depends(get_db),
