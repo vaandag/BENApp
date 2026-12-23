@@ -3,13 +3,16 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from sqlalchemy import and_, delete, exists, func, not_, or_, select
+from sqlalchemy import and_, delete, exists, func, insert, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.connect import Notification, NotificationDevice
+from app.config import get_settings
+from app.models.connect import AdminAnnouncement, Notification, NotificationDevice
+from app.models.identity import User
 from app.models.social import UserBlock
 from app.services.rate_limits import enforce_rate_limit
+from app.services.content_filter import enforce_text_moderation
 from app.api.routes.memories import _require_user
 
 router = APIRouter()
@@ -38,6 +41,141 @@ def _notification_json(row: Notification) -> dict[str, Any]:
         "target_comment_id": row.target_comment_id,
     }
 
+
+
+
+def _admin_ids() -> set[int]:
+    return {
+        int(item.strip())
+        for item in get_settings().admin_user_ids.split(",")
+        if item.strip().isdigit() and int(item.strip()) > 0
+    }
+
+
+async def _require_admin(authorization: str | None, db: AsyncSession) -> User:
+    user = await _require_user(db, authorization)
+    if user.id not in _admin_ids():
+        raise HTTPException(403, detail={"message": "Yönetici yetkisi gerekli.", "code": "ADMIN_REQUIRED"})
+    return user
+
+
+@router.get("/admin/users", tags=["connect-admin"])
+async def admin_search_users(
+    q: str = "",
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    admin = await _require_admin(authorization, db)
+    await enforce_rate_limit(db, f"admin-user-search:{admin.id}", limit=120, window_seconds=3600)
+    query = q.strip()
+    if len(query) < 2 or len(query) > 40:
+        return []
+    rows = (await db.execute(
+        select(User.id, User.username, User.avatar_url)
+        .where(User.username.ilike(f"%{query}%"))
+        .order_by(User.username.asc(), User.id.asc())
+        .limit(30)
+    )).all()
+    return [{"id": row.id, "username": row.username, "avatar_url": row.avatar_url} for row in rows]
+
+
+@router.get("/admin/notifications", tags=["connect-admin"])
+async def admin_announcement_history(
+    limit: int = 50,
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    admin = await _require_admin(authorization, db)
+    await enforce_rate_limit(db, f"admin-announcement-history:{admin.id}", limit=120, window_seconds=3600)
+    bounded = max(1, min(100, limit))
+    rows = (await db.execute(
+        select(
+            AdminAnnouncement,
+            User.username.label("admin_username"),
+            User.avatar_url.label("admin_avatar_url"),
+            target.username.label("target_username"),
+        )
+        .outerjoin(User, User.id == AdminAnnouncement.admin_user_id)
+        .outerjoin(target := User.__table__.alias("announcement_target"), target.c.id == AdminAnnouncement.target_user_id)
+        .where(AdminAnnouncement.admin_user_id == admin.id)
+        .order_by(AdminAnnouncement.id.desc())
+        .limit(bounded)
+    )).all()
+    return [{
+        "id": row[0].id,
+        "audience": row[0].audience,
+        "target_user_id": row[0].target_user_id,
+        "title": row[0].title,
+        "body": row[0].body,
+        "recipient_count": row[0].recipient_count,
+        "created_at": row[0].created_at.isoformat() if row[0].created_at else None,
+        "admin_username": row.admin_username,
+        "admin_avatar_url": row.admin_avatar_url,
+        "target_username": row.target_username,
+    } for row in rows]
+
+
+@router.post("/admin/notifications", tags=["connect-admin"])
+async def send_admin_announcement(
+    payload: dict[str, Any],
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    admin = await _require_admin(authorization, db)
+    await enforce_rate_limit(db, f"admin-announcements:{admin.id}", limit=20, window_seconds=3600)
+    audience = str(payload.get("audience", "")).strip().lower()
+    title = str(payload.get("title", "")).strip()
+    body = str(payload.get("body", "")).strip()
+    target_id = payload.get("user_id")
+    try:
+        target_user_id = int(target_id) if target_id not in (None, "") else None
+    except (TypeError, ValueError):
+        target_user_id = None
+    if audience not in {"all", "user"}:
+        raise HTTPException(422, detail={"message": "Geçersiz bildirim hedefi.", "code": "INVALID_ANNOUNCEMENT"})
+    if not title or len(title.encode("utf-8")) > 200 or not body or len(body.encode("utf-8")) > 3000:
+        raise HTTPException(422, detail={"message": "Başlık ve mesaj zorunlu. Başlık en fazla 200, mesaj 3000 bayt olabilir.", "code": "INVALID_ANNOUNCEMENT"})
+    if audience == "user":
+        if target_user_id is None or target_user_id <= 0 or await db.get(User, target_user_id) is None:
+            raise HTTPException(404, detail={"message": "Seçilen kullanıcı bulunamadı.", "code": "USER_NOT_FOUND"})
+    else:
+        target_user_id = None
+    enforce_text_moderation(title, "admin announcement title")
+    enforce_text_moderation(body, "admin announcement body")
+    announcement = AdminAnnouncement(
+        admin_user_id=admin.id,
+        audience=audience,
+        target_user_id=target_user_id,
+        title=title,
+        body=body,
+        recipient_count=0,
+    )
+    db.add(announcement)
+    await db.flush()
+    notification_text = f"{title}\\n{body}"
+    if audience == "all":
+        statement = insert(Notification).from_select(
+            ["user_id", "type", "text", "target_type", "target_id", "actor_user_id"],
+            select(User.id, "announcement", notification_text, "announcement", announcement.id, admin.id),
+        )
+    else:
+        statement = insert(Notification).values(
+            user_id=target_user_id,
+            type="announcement",
+            text=notification_text,
+            target_type="announcement",
+            target_id=announcement.id,
+            actor_user_id=admin.id,
+        )
+    result = await db.execute(statement)
+    recipient_count = int(result.rowcount or 0)
+    announcement.recipient_count = recipient_count
+    await db.commit()
+    return {
+        "sent": True,
+        "announcement_id": announcement.id,
+        "recipient_count": recipient_count,
+    }
 
 @router.get("/notifications/unread-count", tags=["connect"])
 async def unread_count(
