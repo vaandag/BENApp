@@ -29,9 +29,6 @@ final class PushNotificationService {
   bool _initialized = false;
   bool _notificationsAllowed = false;
   bool _signingOut = false;
-  String? _pendingFid;
-  String? _lastUploadedFid;
-  int? _lastUploadedUserId;
 
   Future<bool> initialize() async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return false;
@@ -117,13 +114,9 @@ final class PushNotificationService {
         if (apnsToken == null) return;
       }
 
-      // The actual FID arrives through onRegistered, never from register().
+      // The FID is delivered asynchronously by onRegistered. Each callback
+      // refreshes the server-side last-seen timestamp, even for an existing FID.
       await messaging.register();
-
-      final pendingFid = _pendingFid;
-      if (pendingFid != null) {
-        await _uploadFid(pendingFid);
-      }
     } catch (_) {
       // Push is optional; notification failures must not interrupt the session.
     }
@@ -132,7 +125,6 @@ final class PushNotificationService {
   void _onFidRegistered(String fid) {
     final normalized = fid.trim();
     if (normalized.isEmpty) return;
-    _pendingFid = normalized;
     if (_notificationsAllowed) unawaited(_uploadFid(normalized));
   }
 
@@ -143,8 +135,7 @@ final class PushNotificationService {
         _api.currentToken == null ||
         userId == null ||
         userId <= 0 ||
-        fid.trim().isEmpty ||
-        (_lastUploadedFid == fid && _lastUploadedUserId == userId)) {
+        fid.trim().isEmpty) {
       return;
     }
 
@@ -154,7 +145,9 @@ final class PushNotificationService {
     try {
       final deviceId = await _deviceId();
       // Do not let a delayed FID callback cross a local account transition.
-      if (AuthService.currentUser?.id != userId || _api.currentToken == null) {
+      if (_signingOut ||
+          AuthService.currentUser?.id != userId ||
+          _api.currentToken == null) {
         return;
       }
 
@@ -169,8 +162,6 @@ final class PushNotificationService {
         },
       );
 
-      _lastUploadedFid = fid;
-      _lastUploadedUserId = userId;
     } catch (_) {
       // Retry on the next registration callback or authenticated app resume.
     } finally {
@@ -188,9 +179,6 @@ final class PushNotificationService {
       );
     } catch (_) {
       // A failed remote unregister must not prevent local sign-out.
-    } finally {
-      _lastUploadedFid = null;
-      _lastUploadedUserId = null;
     }
   }
 
