@@ -6,10 +6,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.api.routes import media as media_routes
 from app.api.routes.memories import validate_current_world_location
 from app.database import get_db
 from app.main import app
 from app.models import Base
+from app.services.media_moderation import MediaPrescreenResult
 
 
 @pytest.fixture
@@ -168,3 +170,83 @@ def test_map_bounds_allow_antimeridian_crossing_and_reject_invalid_ranges(client
         headers=headers,
     )
     assert invalid.status_code == 422
+
+
+
+def test_memory_accepts_only_approved_media_owned_by_the_publishing_user(
+    client: TestClient,
+    monkeypatch,
+) -> None:
+    owner_id, owner_token = _register(client, "media-memory-owner", "media-memory-owner@example.com")
+    _viewer_id, viewer_token = _register(client, "media-memory-viewer", "media-memory-viewer@example.com")
+
+    async def safe_prescreen(path, mime_type):
+        assert path.is_file()
+        assert mime_type == "image/png"
+        return MediaPrescreenResult(
+            provider="test:moderation",
+            flagged=False,
+            categories={},
+            checked_at=datetime.now(UTC),
+            error_code="",
+        )
+
+    monkeypatch.setattr(media_routes, "prescreen_media", safe_prescreen)
+    upload = client.post(
+        "/api/uploads/media",
+        headers={
+            "Authorization": f"Bearer {owner_token}",
+            "X-Upload-Id": "memory-photo-upload-001",
+        },
+        files={"media": ("memory.png", b"\x89PNG\r\n\x1a\nBEN-MEMORY", "image/png")},
+    )
+    assert upload.status_code == 200, upload.text
+    media_url = upload.json()["url"]
+
+    memory_payload = {
+        "title": "Approved map photo",
+        "body": "A current place memory",
+        "type": "photo",
+        "media_url": media_url,
+        "privacy": "public",
+        "post_type": "memory",
+        **_location_payload(),
+    }
+    created = client.post(
+        "/api/memories",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json=memory_payload,
+    )
+    assert created.status_code == 200, created.text
+    stored = client.get(
+        f"/api/memories/{created.json()['id']}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert stored.status_code == 200, stored.text
+    assert stored.json()["media_url"] == media_url
+
+    other_user = client.post(
+        "/api/memories",
+        headers={"Authorization": f"Bearer {viewer_token}"},
+        json={**memory_payload, **_location_payload()},
+    )
+    assert other_user.status_code == 422
+    assert other_user.json()["code"] == "MEDIA_NOT_APPROVED"
+
+
+def test_non_text_memory_requires_a_compatible_approved_media_asset(client: TestClient) -> None:
+    _user_id, token = _register(client, "media-required-user", "media-required@example.com")
+    response = client.post(
+        "/api/memories",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "title": "Missing photo",
+            "body": "",
+            "type": "photo",
+            "privacy": "public",
+            "post_type": "memory",
+            **_location_payload(),
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "MEDIA_REQUIRED"
