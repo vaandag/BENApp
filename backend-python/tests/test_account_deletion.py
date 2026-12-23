@@ -100,7 +100,7 @@ def test_password_confirmed_account_delete_removes_owned_media_only(client):
     )
     assert uploaded.status_code == 200, uploaded.text
     stored_name = uploaded.json()["filename"]
-    owned_file = media_root / stored_name
+    owned_file = media_root / ".quarantine" / stored_name
     assert owned_file.is_file()
 
     wrong_password = client.post(
