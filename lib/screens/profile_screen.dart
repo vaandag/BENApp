@@ -36,7 +36,6 @@ import 'memory_detail_screen.dart';
 import 'admin_control_center_screen.dart';
 import 'trust_safety_screen.dart';
 import 'coin_wallet_screen.dart';
-import 'creator_earnings_screen.dart';
 
 const _night = BenTokens.night;
 const _panel = BenTokens.panel;
@@ -1583,21 +1582,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => CoinWalletScreen(
-                                      economyRepository: widget.economyRepository,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _EconomyEntryCard(
-                                icon: Icons.auto_graph_rounded,
-                                title: 'Yayıncı kazançları',
-                                subtitle: 'Hediye kayıtların',
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => CreatorEarningsScreen(
                                       economyRepository: widget.economyRepository,
                                     ),
                                   ),
@@ -3204,8 +3188,6 @@ IconData _progressionBadgeIcon(String id) => switch (id) {
       'first_comment' => Icons.forum_rounded,
       'comment_25' => Icons.record_voice_over_rounded,
       'local_voice' => Icons.campaign_rounded,
-      'first_live' => Icons.sensors_rounded,
-      'live_5' => Icons.videocam_rounded,
       'explorer_10' => Icons.travel_explore_rounded,
       'time_keeper' => Icons.history_rounded,
       'world_mapper' => Icons.public_rounded,
@@ -3738,8 +3720,10 @@ class _BadgesTabState extends State<_BadgesTab> {
     final nextXp = _rank?.nextXp ?? 0;
     final progress = _rank?.progress ?? 0.0;
     final counts = _rank?.counts ?? const <String, int>{};
-    final badges = _rank?.badges ?? const <ProgressionBadgePreview>[];
-    final earnedBadges = _rank?.earnedBadges ?? 0;
+    final badges = (_rank?.badges ?? const <ProgressionBadgePreview>[])
+        .where((badge) => badge.id != 'first_live' && badge.id != 'live_5')
+        .toList(growable: false);
+    final earnedBadges = badges.where((badge) => badge.earned).length;
     final xpBreakdown = _rank?.xpBreakdown ?? const <String, int>{};
 
     return Material(
@@ -3860,8 +3844,6 @@ class _BadgesTabState extends State<_BadgesTab> {
               _RankCount(label: 'Beğeni', value: _number(counts['likes'])),
               _RankCount(label: 'Takip', value: _number(counts['following'])),
               _RankCount(label: 'Mesaj', value: _number(counts['regional_messages'])),
-              _RankCount(label: 'Canlı', value: _number(counts['lives'])),
-              _RankCount(label: 'Canlı yorum', value: _number(counts['live_chat_messages'])),
             ],
           ),
           if (xpBreakdown.isNotEmpty) ...[
@@ -3878,8 +3860,6 @@ class _BadgesTabState extends State<_BadgesTab> {
                 _RankCount(label: 'Beğeni XP', value: _number(xpBreakdown['likes'])),
                 _RankCount(label: 'Takip XP', value: _number(xpBreakdown['following'])),
                 _RankCount(label: 'Mesaj XP', value: _number(xpBreakdown['regional_messages'])),
-                _RankCount(label: 'Canlı XP', value: _number(xpBreakdown['lives'])),
-                _RankCount(label: 'Sohbet XP', value: _number(xpBreakdown['live_chat_messages'])),
               ],
             ),
           ],
@@ -3900,7 +3880,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                 border: Border.all(color: _line),
               ),
               child: const Text(
-                'İlk rozetini kazanmak için anı paylaş, yorum yap, keşfe katıl veya canlı yayına başla.',
+                'İlk rozetini kazanmak için anı paylaş, yorum yap veya BEN World'ü keşfet.',
                 style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
               ),
             ),
