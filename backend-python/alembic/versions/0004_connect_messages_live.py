@@ -75,19 +75,11 @@ def upgrade() -> None:
         sa.Column("quantity", sa.Integer(), nullable=False, server_default="1"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.CheckConstraint("quantity BETWEEN 1 AND 99", name="ck_live_gifts_quantity"),
+        sa.UniqueConstraint("sender_id", "idempotency_key", name="uq_live_gifts_sender_idempotency"),
     )
     op.create_index("ix_live_gifts_live_id", "live_gifts", ["live_id", "id"])
     op.create_index("ix_live_gifts_sender_id", "live_gifts", ["sender_id"])
     op.create_index("ix_live_gifts_receiver_id", "live_gifts", ["receiver_id"])
-    op.create_index(
-        "uq_live_gifts_sender_request",
-        "live_gifts",
-        ["sender_id", "idempotency_key"],
-        unique=True,
-        postgresql_where=sa.text("idempotency_key IS NOT NULL"),
-        sqlite_where=sa.text("idempotency_key IS NOT NULL"),
-    )
-
     op.create_table(
         "live_chat_messages",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
@@ -100,7 +92,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("uq_live_gifts_sender_request", table_name="live_gifts")
     op.drop_index("ix_live_gifts_receiver_id", table_name="live_gifts")
     op.drop_index("ix_live_gifts_sender_id", table_name="live_gifts")
     op.drop_index("ix_live_gifts_live_id", table_name="live_gifts")
