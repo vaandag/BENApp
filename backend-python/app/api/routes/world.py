@@ -248,7 +248,7 @@ async def world_event_rsvp(
 ) -> dict[str, Any]:
     user = await _require_user(db, authorization)
     event = await db.get(WorldEvent, event_id)
-    if event is None or event.status != "approved" or _as_utc(event.ends_at) <= datetime.now(UTC):
+    if event is None or event.status != "active" or _as_utc(event.ends_at) <= datetime.now(UTC):
         raise _error(404, "Etkinlik bulunamadı veya sona erdi.", "WORLD_EVENT_NOT_FOUND")
     status_value = str(payload.get("status", "interested")).strip().lower()
     if status_value not in {"going", "interested", "cancel"}:
@@ -268,6 +268,8 @@ async def world_event_rsvp(
 async def _can_access_event_chat(db: AsyncSession, user_id: int, event: WorldEvent) -> bool:
     if event.organizer_id == user_id:
         return True
+    if await _blocked_pair(db, user_id, event.organizer_id):
+        return False
     attendee = await db.get(WorldEventAttendee, {"event_id": event.id, "user_id": user_id})
     return attendee is not None and attendee.status in {"going", "interested"}
 
@@ -275,34 +277,47 @@ async def _can_access_event_chat(db: AsyncSession, user_id: int, event: WorldEve
 @router.get("/world/events/{event_id:int}/chat", tags=["world"])
 async def get_world_event_chat(
     event_id: int,
-    after_id: int = 0,
+    before_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=50, ge=1, le=100),
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     user = await _require_user(db, authorization)
     event = await db.get(WorldEvent, event_id)
-    if event is None or event.status != "approved" or not await _can_access_event_chat(db, user.id, event):
+    if event is None or event.status != "active" or not await _can_access_event_chat(db, user.id, event):
         raise _error(403, "Etkinlik sohbetine erişim yetkin yok.", "WORLD_EVENT_CHAT_FORBIDDEN")
     rows = (
         await db.execute(
             select(WorldEventChatMessage, User.username, User.avatar_url)
             .join(User, User.id == WorldEventChatMessage.user_id)
-            .where(WorldEventChatMessage.event_id == event_id, WorldEventChatMessage.id > max(0, after_id))
-            .order_by(WorldEventChatMessage.id.asc())
-            .limit(100)
+            .where(WorldEventChatMessage.event_id == event_id)
+            .order_by(WorldEventChatMessage.id.desc())
+            .limit(limit + (1 if before_id is not None else 0))
         )
     ).all()
-    return [
-        {
+    items = []
+    for row in reversed(rows):
+        if await _blocked_pair(db, user.id, row[0].user_id):
+            continue
+        items.append({
             "id": row[0].id,
+            "event_id": row[0].event_id,
             "user_id": row[0].user_id,
             "username": row.username,
             "avatar_url": row.avatar_url,
             "body": row[0].body,
-            "created_at": row[0].created_at.isoformat() if row[0].created_at else None,
-        }
-        for row in rows
-    ]
+            "created_at": _as_utc(row[0].created_at).isoformat() if row[0].created_at else None,
+        })
+    next_cursor = min((item["id"] for item in items), default=0)
+    await db.execute(update(Notification).where(
+        Notification.user_id == user.id,
+        Notification.type == "world_event_chat",
+        Notification.target_type == "world_event",
+        Notification.target_id == event_id,
+        Notification.is_read.is_(False),
+    ).values(is_read=True))
+    await db.commit()
+    return {"ok": True, "items": items, "next_cursor": next_cursor}
 
 
 @router.post("/world/events/{event_id:int}/chat", tags=["world"])
@@ -315,14 +330,34 @@ async def send_world_event_chat(
     user = await _require_user(db, authorization)
     await enforce_rate_limit(db, f"world-event-chat:{user.id}", limit=120, window_seconds=3600)
     event = await db.get(WorldEvent, event_id)
-    if event is None or event.status != "approved" or not await _can_access_event_chat(db, user.id, event):
+    if event is None or event.status != "active" or not await _can_access_event_chat(db, user.id, event):
         raise _error(403, "Etkinlik sohbetine erişim yetkin yok.", "WORLD_EVENT_CHAT_FORBIDDEN")
     body = str(payload.get("body", "")).strip()
-    if not body or len(body) > 500:
-        raise _error(422, "Sohbet mesajı 1-500 karakter olmalı.", "INVALID_WORLD_EVENT_CHAT")
+    if not body or len(body) > 2000:
+        raise _error(422, "Etkinlik mesajı 1-2000 karakter arasında olmalı.", "INVALID_WORLD_EVENT_CHAT")
     enforce_text_moderation(body, "world event chat")
     message = WorldEventChatMessage(event_id=event_id, user_id=user.id, body=body)
     db.add(message)
+    await db.flush()
+    recipients = set(await db.scalars(
+        select(WorldEventAttendee.user_id).where(
+            WorldEventAttendee.event_id == event_id,
+            WorldEventAttendee.status.in_({"going", "interested"}),
+        )
+    ))
+    recipients.add(event.organizer_id)
+    recipients.discard(user.id)
+    for recipient_id in recipients:
+        if await _blocked_pair(db, recipient_id, user.id):
+            continue
+        db.add(Notification(
+            user_id=recipient_id,
+            type="world_event_chat",
+            text=f"{user.username}: {body[:120]}",
+            target_type="world_event",
+            target_id=event_id,
+            actor_user_id=user.id,
+        ))
     await db.commit()
     return {"ok": True, "id": message.id}
 
@@ -347,12 +382,12 @@ async def cancel_world_event(
 
 @router.get("/admin/world-events", tags=["world-admin"])
 async def admin_world_event_queue(
-    status_filter: str = "pending",
+    status_filter: str = Query(default="pending", alias="status"),
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     await _admin(authorization, db)
-    if status_filter not in {"pending", "approved", "rejected", "cancelled"}:
+    if status_filter not in {"pending", "active", "rejected", "cancelled"}:
         raise _error(422, "Etkinlik durumu geçersiz.", "INVALID_WORLD_EVENT_STATUS")
     rows = (
         await db.execute(
@@ -363,7 +398,7 @@ async def admin_world_event_queue(
             .limit(200)
         )
     ).all()
-    return {"items": [_event_json(event, user) for event, user in rows]}
+    return {"ok": True, "items": [_event_json(event, user) for event, user in rows]}
 
 
 @router.post("/admin/world-events/{event_id:int}/status", tags=["world-admin"])
