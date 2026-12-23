@@ -249,3 +249,62 @@ def test_media_preflight_reports_physical_files_without_database_rows(
         item["code"] == "unmatched_physical_file"
         for item in report["errors"]
     )
+
+
+
+def test_media_preflight_blocks_legacy_mime_that_disagrees_with_file_signature(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "offline-copy.sqlite"
+    approved = tmp_path / "media"
+    approved.mkdir()
+    filename = "u_7_signature.jpg"
+    content = b"\xff\xd8\xff" + b"valid jpeg signature"
+    (approved / filename).write_bytes(content)
+    _snapshot(
+        database,
+        media_rows=[(filename, _digest(content), "approved", "image/png")],
+        memory_urls=[f"/uploads/media/{filename}"],
+        avatar_rows=[],
+    )
+
+    report = build_media_preflight(
+        database,
+        media_roots={"approved_media": approved},
+    )
+
+    assert report["preflight_passed"] is False
+    assert any(
+        item["code"] == "media_mime_signature_mismatch"
+        for item in report["errors"]
+    )
+
+
+def test_media_preflight_blocks_avatar_extension_that_disagrees_with_signature(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "offline-copy.sqlite"
+    approved = tmp_path / "media"
+    avatars = tmp_path / "avatars"
+    approved.mkdir()
+    avatars.mkdir()
+    filename = "u_7_avatar.png"
+    content = b"\xff\xd8\xff" + b"jpeg renamed as png"
+    (avatars / filename).write_bytes(content)
+    _snapshot(
+        database,
+        media_rows=[],
+        memory_urls=[],
+        avatar_rows=[(7, f"/uploads/avatars/{filename}")],
+    )
+
+    report = build_media_preflight(
+        database,
+        media_roots={"approved_media": approved, "avatars": avatars},
+    )
+
+    assert report["preflight_passed"] is False
+    assert any(
+        item["code"] == "avatar_extension_signature_mismatch"
+        for item in report["errors"]
+    )
