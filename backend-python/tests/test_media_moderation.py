@@ -4,8 +4,8 @@ import tempfile
 
 import pytest
 
-from app.services import media_moderation as moderation
 from app.config import get_settings
+from app.services import media_moderation as moderation
 
 
 def test_prescreen_fails_closed_when_provider_is_not_configured(tmp_path, monkeypatch):
@@ -20,32 +20,63 @@ def test_prescreen_fails_closed_when_provider_is_not_configured(tmp_path, monkey
     assert result.error_code == "provider_not_configured"
 
 
-def test_image_prescreen_records_flags_but_never_auto_approves(tmp_path, monkeypatch):
+def test_taxonomy_review_is_recorded_but_never_auto_approved(tmp_path, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "media_moderation_api_key", "test-key")
     monkeypatch.setattr(settings, "media_moderation_model", "omni-moderation-latest")
+    monkeypatch.setattr(settings, "media_vision_model", "gpt-5.4-mini")
     image = tmp_path / "image.png"
     image.write_bytes(b"\x89PNG\r\n\x1a\nminimal-image")
 
-    async def flagged_image(_data, _mime, *, api_key, model):
+    async def allow_visual_policy(images, *, api_key, model):
+        assert len(images) == 1
+        assert api_key == "test-key"
+        assert model == "gpt-5.4-mini"
+        return "ALLOW"
+
+    async def flag_taxonomy(images, *, api_key, model):
+        assert len(images) == 1
         assert api_key == "test-key"
         assert model == "omni-moderation-latest"
-        return True, {"violence": True, "sexual": False}
+        return "REVIEW", {"violence": True}
 
-    monkeypatch.setattr(moderation, "_moderate_image_bytes", flagged_image)
+    monkeypatch.setattr(moderation, "_visual_policy_check", allow_visual_policy)
+    monkeypatch.setattr(moderation, "_moderate_image_batch", flag_taxonomy)
     result = asyncio.run(moderation.prescreen_media(image, "image/png"))
-    assert result.provider == "openai:omni-moderation-latest"
+    assert result.provider == "openai-moderation:omni-moderation-latest"
     assert result.flagged is True
-    assert result.categories == {"violence": True, "sexual": False}
+    assert result.categories == {"violence": True}
     assert result.checked_at is not None
-    # Prescreen results are metadata only. The upload route keeps the asset
-    # pending until a moderator explicitly approves it.
+
+
+def test_visual_policy_block_stops_before_taxonomy_check(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "media_moderation_api_key", "test-key")
+    monkeypatch.setattr(settings, "media_moderation_model", "omni-moderation-latest")
+    monkeypatch.setattr(settings, "media_vision_model", "gpt-5.4-mini")
+    image = tmp_path / "image.png"
+    image.write_bytes(b"\x89PNG\r\n\x1a\nminimal-image")
+
+    async def block_visual_policy(images, *, api_key, model):
+        assert len(images) == 1
+        return "BLOCK"
+
+    async def taxonomy_must_not_run(*_args, **_kwargs):
+        raise AssertionError("Taxonomy must not run after a visual BLOCK.")
+
+    monkeypatch.setattr(moderation, "_visual_policy_check", block_visual_policy)
+    monkeypatch.setattr(moderation, "_moderate_image_batch", taxonomy_must_not_run)
+    result = asyncio.run(moderation.prescreen_media(image, "image/png"))
+    assert result.flagged is True
+    assert result.categories == {"visual_policy": True}
+    assert result.provider == "openai-vision:gpt-5.4-mini"
 
 
 def test_video_prescreen_samples_frames_and_aggregates_flags(tmp_path, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "media_moderation_api_key", "test-key")
     monkeypatch.setattr(settings, "media_moderation_model", "omni-moderation-latest")
+    monkeypatch.setattr(settings, "media_vision_model", "gpt-5.4-mini")
     video = tmp_path / "sample.mp4"
     video.write_bytes(b"test-video-placeholder")
     temporary = tempfile.TemporaryDirectory(dir=tmp_path)
@@ -54,23 +85,33 @@ def test_video_prescreen_samples_frames_and_aggregates_flags(tmp_path, monkeypat
     frame1.write_bytes(b"frame-one")
     frame2.write_bytes(b"frame-two")
     frames = moderation._TemporaryFrameList([frame1, frame2], temporary)
+    visual_calls = 0
+    taxonomy_calls = 0
 
     async def extract(_path):
         return frames
 
-    calls = 0
-    async def inspect(_data, _mime, *, api_key, model):
-        nonlocal calls
-        calls += 1
-        return calls == 2, {"violence": calls == 2}
+    async def allow_visual_policy(images, *, api_key, model):
+        nonlocal visual_calls
+        visual_calls += 1
+        assert len(images) == 2
+        assert model == "gpt-5.4-mini"
+        return "ALLOW"
+
+    async def flag_taxonomy(images, *, api_key, model):
+        nonlocal taxonomy_calls
+        taxonomy_calls += 1
+        assert len(images) == 2
+        return "REVIEW", {"violence": True}
 
     monkeypatch.setattr(moderation, "_extract_video_frames", extract)
-    monkeypatch.setattr(moderation, "_moderate_image_bytes", inspect)
+    monkeypatch.setattr(moderation, "_visual_policy_check", allow_visual_policy)
+    monkeypatch.setattr(moderation, "_moderate_image_batch", flag_taxonomy)
     result = asyncio.run(moderation.prescreen_media(video, "video/mp4"))
-    assert calls == 2
+    assert visual_calls == 1
+    assert taxonomy_calls == 1
     assert result.flagged is True
     assert result.categories == {"violence": True}
-    assert result.provider == "openai:omni-moderation-latest"
     assert result.checked_at is not None
 
 
@@ -88,7 +129,6 @@ def test_video_prescreen_falls_back_to_manual_review_when_ffmpeg_unavailable(tmp
     assert result.provider == "manual-review"
     assert result.flagged is None
     assert result.error_code == "provider_or_video_processing_unavailable"
-
 
 
 def test_video_frame_sampler_rejects_clips_longer_than_legacy_limit(tmp_path, monkeypatch):
