@@ -307,13 +307,13 @@ async def send_push_notification(
         "target_comment_id": str(notification.target_comment_id or ""),
     }
     if provider == "fcm":
-        if token_type != "fcm_token":
+        if token_type not in {"fcm_fid", "fcm_token"}:
             raise PushConfigurationError("fcm_target_type_not_supported")
         return await _send_fcm(
             token,
             notification,
             data,
-            target_type="token",
+            target_type="fid" if token_type == "fcm_fid" else "token",
         )
     if provider == "apns":
         if token_type not in {"", "apns_token"}:
