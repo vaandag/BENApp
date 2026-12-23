@@ -206,6 +206,19 @@ async def _cleanup_unreferenced_media(db: AsyncSession, media_url: str) -> None:
     if still_referenced is not None:
         return
 
+    avatar_reference = await db.scalar(
+        select(User.id)
+        .where(
+            or_(
+                User.avatar_url == media_path,
+                func.substr(User.avatar_url, -len(media_path)) == media_path,
+            )
+        )
+        .limit(1)
+    )
+    if avatar_reference is not None:
+        return
+
     asset = await db.scalar(
         select(MediaAsset).where(MediaAsset.stored_name == filename).limit(1)
     )
