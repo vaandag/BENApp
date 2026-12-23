@@ -255,12 +255,13 @@ async def get_user(
     user = await db.get(User, target_id)
     if user is None:
         raise _error(404, "Kullanıcı bulunamadı.", "USER_NOT_FOUND")
-    if viewer_id > 0 and not bool(await db.scalar(select(exists().where(
+    is_blocked = bool(await db.scalar(select(exists().where(
         or_(
             and_(UserBlock.blocker_id == viewer_id, UserBlock.blocked_id == target_id),
             and_(UserBlock.blocker_id == target_id, UserBlock.blocked_id == viewer_id),
         )
-    )))) is False:
+    )))) if viewer_id > 0 else False
+    if is_blocked:
         raise _error(404, "Kullanıcı bulunamadı.", "USER_NOT_FOUND")
     followers, following = await _relationship_counts(db, target_id)
     follows = False
