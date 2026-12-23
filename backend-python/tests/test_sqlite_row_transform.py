@@ -66,6 +66,7 @@ def media_report() -> dict:
                 "user_id": 7,
                 "legacy_filename": AVATAR_FILENAME,
                 "stored_name": _target_name(AVATAR_FILENAME),
+                "status": "approved",
                 "byte_size": 14,
                 "sha256": AVATAR_HASH,
                 "mime_type": "image/png",
@@ -204,8 +205,8 @@ def test_comments_and_live_place_legacy_column_policies(
 def test_legacy_media_row_is_transformed_without_fabricating_its_id(
     contract: dict, media_report: dict
 ) -> None:
-    target, row = transform_media_asset_row(
-        {
+    row = transform_media_asset_row(
+           {
             "filename": APPROVED_FILENAME,
             "user_id": 7,
             "sha256": APPROVED_HASH,
@@ -220,7 +221,7 @@ def test_legacy_media_row_is_transformed_without_fabricating_its_id(
         },
         media_report=media_report,
     )
-    assert target == "media_assets"
+    assert row["status"] == "approved"
     assert "id" not in row
     assert row["owner_id"] == 7
     assert row["upload_id"] == deterministic_upload_id(APPROVED_FILENAME)
