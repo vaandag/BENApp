@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.identity import Session, User
-from app.models.memory import Comment, Memory, MemoryLike, MemorySave
-from app.models.social import Follow, UserBlock
+from app.models.memory import Memory, MemoryLike, MemorySave
+from app.models.social import Comment, Follow, UserBlock
 from app.services.rate_limits import enforce_rate_limit
 from app.services.sessions import token_digest, valid_bearer_token
 
