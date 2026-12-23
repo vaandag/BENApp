@@ -27,7 +27,7 @@ Updated: 2026-12-23
 | Social and Trust | Profiles/search, follow graph, comments/replies/reactions, blocks, privacy settings and basic reports |
 | Clans | Clan lifecycle, membership/roles/requests, chat, events, RSVP, missions and geofence contributions |
 | Messaging | Direct conversations, messages, read state, edit and delete |
-| Notifications | In-app feeds, unread/read/delete, encrypted APNs/FCM device tokens, retrying provider dispatch, provider-acceptance history and admin announcement delivery |
+| Notifications | In-app feeds, unread/read/delete, encrypted Firebase Installation IDs with legacy token compatibility, retrying APNs/FCM dispatch, provider-acceptance history and admin announcement delivery |
 | Live | Room/peer lifecycle, HTTP WebRTC signaling queue, acknowledgements, ICE configuration and live chat |
 | Media | Private upload/quarantine, signature and size checks, idempotent uploads, byte ranges and manual review |
 | Media prescreen | Optional OpenAI image and FFmpeg sampled-video prescreen; results are advisory and do not auto-approve |
@@ -46,11 +46,11 @@ authoritative checklist is `BACKEND_MIGRATION_ACCEPTANCE.md`; route inventory is
 - GitHub Actions quality workflow runs Ruff and pytest on Python 3.12 and 3.13.
 - GitHub Actions migration workflow applies the Alembic chain to PostgreSQL with
   PostGIS and checks ORM/migration drift.
-- The verified checkpoint before the latest notification formatting fix was
-  `b6be919`; both workflows completed successfully there.
-- Additional notification formatting and regression-test commits are on the same
-  migration branch. Their CI run must complete successfully before this checkpoint
-  is treated as verified.
+- The latest verified revision is recorded by the current GitHub Actions run on
+  the PR head. CI executes Python 3.12/3.13, Ruff/pytest, Flutter analysis/tests,
+  Docker/Compose validation and the PostgreSQL/PostGIS Alembic/migration-drift check.
+- Firebase project credentials and real-device push acceptance remain external
+  configuration/device gates, not CI claims.
 
 Local integration tests use isolated SQLite fixtures. They do not replace the
 PostgreSQL/PostGIS integration workflow or production database acceptance.
@@ -66,10 +66,10 @@ PostgreSQL/PostGIS integration workflow or production database acceptance.
   appeals/history parity.
 
 ### Notifications and realtime
-- Production APNs/FCM project credentials, Flutter token acquisition/registration,
-  real iOS/Android installation acceptance and provider bounce/operational monitoring.
-  Dispatch, encrypted token storage, retries and provider-acceptance records are in
-  code; provider acceptance does not prove on-device display.
+- Firebase project/native app files, APNs authentication key and release entitlements,
+  production FCM/APNs service configuration, and real iOS/Android notification acceptance.
+  Flutter FID registration, encrypted target storage, retries and provider-acceptance
+  records are implemented; provider acceptance does not prove on-device display.
 - Add production WebSocket/pub-sub fanout; live signaling and chat still use HTTP
   polling.
 - Provision TURN and pass two-device iOS/Android tests across separate networks.
