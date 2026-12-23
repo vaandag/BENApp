@@ -33,7 +33,7 @@ fixtures. GitHub Actions runs Ruff and pytest on Python 3.12 and 3.13.
 - PostgreSQL/PostGIS deployment, production migration rehearsal and rollback.
 - Redis-backed distributed throttling and realtime pub/sub; current live signaling uses HTTP polling.
 - Production TURN service and cross-network, two-device WebRTC acceptance.
-- APNs/FCM remote push delivery; admin announcements currently create in-app notifications.
+- Production APNs/FCM project credentials, Firebase/APNs device-token acquisition from the Flutter app, sandbox/device delivery receipts and provider bounce monitoring.
 - Moderation appeals/history and real-device acceptance of image/video/audio upload, preview, admin review and publication.
 - Apple/Google signed purchase verification, refunds/revocation and financial reconciliation.
 - Scheduled dispatch of World event reminders and full map-ad analytics/billing.
@@ -97,9 +97,14 @@ migrated:
     .venv/bin/python scripts/dispatch_world_event_reminders.py
 
 The worker claims due rows with `FOR UPDATE SKIP LOCKED`, creates the in-app
-notification and marks the reminder delivered in the same transaction. It does
-not send APNs/FCM push notifications; remote delivery needs its own configured
-provider integration and device acceptance tests.
+notification and marks the reminder delivered in the same transaction. Docker
+Compose now runs it once per minute. A separate push dispatcher queues recent
+notifications for registered devices, sends through APNs or FCM, records each
+provider receipt, retries transient failures with backoff and disables invalid
+tokens. Configure the push secrets in `.env`; without provider credentials the
+worker leaves delivery rows pending rather than claiming a send. Mobile device
+token acquisition and real provider delivery still need Firebase/APNs project
+configuration and iOS/Android acceptance.
 
 ## Data safety
 
