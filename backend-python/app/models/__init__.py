@@ -1,4 +1,5 @@
 from app.models.base import Base
+from app.models.account_deletion import AccountDeletionCode
 from app.models.connect import (
     AdminAnnouncement,
     LiveChatMessage,
@@ -22,6 +23,7 @@ from app.models.world import FeaturedPlace, MapAdCampaign, WorldEvent, WorldEven
 
 __all__ = [
     "Base",
+    "AccountDeletionCode",
     "AdminAnnouncement",
     "AuthRateLimit",
     "CoinLedger",
