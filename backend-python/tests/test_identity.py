@@ -145,3 +145,53 @@ def test_registration_rejects_password_shorter_than_policy(client: TestClient) -
     )
     assert response.status_code == 422
     assert response.json()["code"] == "VALIDATION_ERROR"
+
+LEGACY_AUTH_USER_FIELDS = {
+    "id",
+    "username",
+    "email",
+    "xp",
+    "coins",
+    "bio",
+    "avatar_url",
+    "bio_font",
+    "bio_color",
+}
+
+
+def test_auth_user_payloads_match_legacy_php_field_contract(client: TestClient) -> None:
+    registration = client.post(
+        "/api/auth/register",
+        json={
+            "username": "contract-user",
+            "email": "Contract.User@example.com",
+            "password": "BEN-safe-password-123",
+        },
+    )
+    assert registration.status_code == 200
+    registered = registration.json()
+    assert set(registered["user"]) == LEGACY_AUTH_USER_FIELDS
+    assert isinstance(registered["token"], str) and registered["token"]
+
+    token = registered["token"]
+    profile = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert profile.status_code == 200
+    profile_user = profile.json()["user"]
+    assert set(profile_user) == LEGACY_AUTH_USER_FIELDS | {"created_at"}
+    assert isinstance(profile_user["created_at"], str) and profile_user["created_at"]
+
+    login = client.post(
+        "/api/auth/login",
+        json={
+            "email": "contract.user@example.com",
+            "password": "BEN-safe-password-123",
+        },
+    )
+    assert login.status_code == 200
+    logged_in = login.json()
+    assert set(logged_in["user"]) == LEGACY_AUTH_USER_FIELDS
+    assert isinstance(logged_in["token"], str) and logged_in["token"]
+
