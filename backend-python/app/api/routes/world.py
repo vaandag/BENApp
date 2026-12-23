@@ -532,29 +532,42 @@ async def report_world_event(
     return {"ok": True}
 
 
+@router.get("/map/featured-places", tags=["world"])
 @router.get("/world/featured-places", tags=["world"])
 async def featured_places(
     request: Request,
+    limit: int = Query(default=60, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     bounds = _validate_bounds(request.query_params)
     south, west, north, east = bounds
+    now = datetime.now(UTC)
     longitude = FeaturedPlace.lng.between(west, east) if west <= east else or_(FeaturedPlace.lng >= west, FeaturedPlace.lng <= east)
     rows = (await db.scalars(
         select(FeaturedPlace).where(
             FeaturedPlace.status == "active",
+            FeaturedPlace.starts_at <= now,
+            FeaturedPlace.ends_at > now,
             FeaturedPlace.lat.between(south, north),
             longitude,
-        ).order_by(FeaturedPlace.id.desc()).limit(150)
+        ).order_by(FeaturedPlace.id.desc()).limit(limit)
     )).all()
-    return [
-        {
-            "id": row.id, "title": row.title, "description": row.description,
-            "category": row.category, "lat": row.lat, "lng": row.lng,
-            "address": row.address, "image_url": row.image_url, "target_url": row.target_url,
-        }
-        for row in rows
-    ]
+    items = [{
+        "id": row.id,
+        "title": row.title,
+        "kind": row.kind,
+        "category": row.category,
+        "address": row.address,
+        "description": row.description,
+        "lat": row.lat,
+        "lng": row.lng,
+        "image_url": row.image_url,
+        "action_label": row.action_label,
+        "action_url": row.action_url,
+        "ends_at": _as_utc(row.ends_at).isoformat(),
+        "is_featured_place": True,
+    } for row in rows]
+    return {"ok": True, "items": items}
 
 
 @router.get("/world/places/search", tags=["world"])
@@ -584,37 +597,96 @@ async def search_featured_places(
     ]
 
 
+@router.get("/admin/map/featured-places", tags=["world-admin"])
+async def admin_featured_places(
+    limit: int = Query(default=100, ge=1, le=200),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _admin(authorization, db)
+    rows = (await db.scalars(
+        select(FeaturedPlace).order_by(FeaturedPlace.id.desc()).limit(limit)
+    )).all()
+    return {"ok": True, "items": [{
+        "id": row.id, "title": row.title, "kind": row.kind, "category": row.category,
+        "address": row.address, "description": row.description, "lat": row.lat, "lng": row.lng,
+        "image_url": row.image_url, "action_label": row.action_label, "action_url": row.action_url,
+        "starts_at": _as_utc(row.starts_at).isoformat(), "ends_at": _as_utc(row.ends_at).isoformat(),
+        "status": row.status,
+    } for row in rows]}
+
+
+@router.post("/admin/map/featured-places", tags=["world-admin"])
 @router.post("/admin/world/featured-places", tags=["world-admin"])
 async def create_featured_place(
     payload: dict[str, Any] = Body(...),
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    await _admin(authorization, db)
+    admin = await _admin(authorization, db)
     title = str(payload.get("title", "")).strip()
-    category = str(payload.get("category", "place")).strip().lower()
+    kind = str(payload.get("kind", "featured_place")).strip()
+    category = str(payload.get("category", "")).strip()
+    address = str(payload.get("address", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    image_url = str(payload.get("image_url", "")).strip()
+    action_label = str(payload.get("action_label", "")).strip()
+    action_url = str(payload.get("action_url", "")).strip()
     try:
         lat, lng = float(payload["lat"]), float(payload["lng"])
     except (KeyError, TypeError, ValueError):
         raise _error(422, "Mekân koordinatları geçersiz.", "INVALID_FEATURED_PLACE") from None
-    if not title or len(title) > 160 or not category or len(category) > 48 or not math.isfinite(lat) or not math.isfinite(lng) or abs(lat) > 90 or abs(lng) > 180:
-        raise _error(422, "Öne çıkan mekân bilgileri geçersiz.", "INVALID_FEATURED_PLACE")
+    starts_at = _parse_datetime(payload.get("starts_at")) if payload.get("starts_at") else datetime.now(UTC)
+    ends_at = _parse_datetime(payload.get("ends_at"))
+    if (
+        not title or len(title) > 120 or kind not in {"featured_place", "public_point", "event_zone", "editorial"}
+        or not category or len(category) > 60 or not address or len(address) > 300
+        or len(description) > 700 or len(action_label) > 48
+        or not math.isfinite(lat) or not -90 <= lat <= 90
+        or not math.isfinite(lng) or not -180 <= lng <= 180
+        or starts_at is None or ends_at is None or ends_at <= starts_at
+    ):
+        raise _error(422, "Öne çıkarılmış mekân bilgileri geçersiz.", "INVALID_FEATURED_PLACE")
+    _require_https_url(image_url, "Görsel")
+    _require_https_url(action_url, "Aksiyon bağlantısı")
+    enforce_text_moderation(title, "featured place title")
+    enforce_text_moderation(description, "featured place description")
     place = FeaturedPlace(
-        title=title, description=str(payload.get("description", ""))[:2000],
-        category=category, lat=lat, lng=lng, address=str(payload.get("address", ""))[:255],
-        image_url=str(payload.get("image_url", ""))[:2048], target_url=str(payload.get("target_url", ""))[:2048],
-        status="active",
+        title=title, kind=kind, category=category, address=address, description=description,
+        lat=lat, lng=lng, image_url=image_url, action_label=action_label, action_url=action_url,
+        starts_at=starts_at, ends_at=ends_at, status="draft", created_by=admin.id,
     )
     db.add(place)
     await db.commit()
-    return {"ok": True, "id": place.id}
+    return {"ok": True, "id": place.id, "status": "draft"}
+
+
+@router.post("/admin/map/featured-places/{place_id:int}/status", tags=["world-admin"])
+async def set_featured_place_status(
+    place_id: int,
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _admin(authorization, db)
+    status_value = str(payload.get("status", "")).strip().lower()
+    if status_value not in {"draft", "active", "paused", "ended"}:
+        raise _error(422, "Öne çıkarılmış mekân durumu geçersiz.", "INVALID_FEATURED_PLACE_STATUS")
+    place = await db.get(FeaturedPlace, place_id)
+    if place is None:
+        raise _error(404, "Öne çıkarılmış mekân bulunamadı.", "FEATURED_PLACE_NOT_FOUND")
+    place.status = status_value
+    place.updated_at = datetime.now(UTC)
+    await db.commit()
+    return {"ok": True, "updated": True}
 
 
 @router.get("/map/ads", tags=["world"])
 async def map_ads(
     request: Request,
+    limit: int = Query(default=60, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     bounds = _validate_bounds(request.query_params)
     south, west, north, east = bounds
     now = datetime.now(UTC)
@@ -624,41 +696,48 @@ async def map_ads(
             MapAdCampaign.status == "active",
             MapAdCampaign.lat.between(south, north),
             longitude,
-            or_(MapAdCampaign.starts_at.is_(None), MapAdCampaign.starts_at <= now),
-            or_(MapAdCampaign.ends_at.is_(None), MapAdCampaign.ends_at > now),
-        ).order_by(MapAdCampaign.id.desc()).limit(100)
+            MapAdCampaign.starts_at <= now,
+            MapAdCampaign.ends_at > now,
+        ).order_by(MapAdCampaign.id.desc()).limit(limit)
     )).all()
-    return [
-        {
-            "id": row.id, "business_name": row.business_name, "title": row.title,
-            "description": row.description, "category": row.category,
-            "lat": row.lat, "lng": row.lng, "radius_meters": row.radius_meters,
-            "image_url": row.image_url, "target_url": row.target_url,
-            "is_sponsored": True, "sponsored_label": "Sponsorlu",
-            "starts_at": row.starts_at.isoformat() if row.starts_at else None,
-            "ends_at": row.ends_at.isoformat() if row.ends_at else None,
-        }
-        for row in rows
-    ]
+    return {"ok": True, "items": [{
+        "id": row.id,
+        "business_name": row.business_name,
+        "category": row.category,
+        "address": row.address,
+        "description": row.description,
+        "lat": row.lat,
+        "lng": row.lng,
+        "image_url": row.image_url,
+        "website_url": row.website_url,
+        "is_sponsored": True,
+        "sponsored_label": "Sponsorlu",
+        "starts_at": _as_utc(row.starts_at).isoformat(),
+        "ends_at": _as_utc(row.ends_at).isoformat(),
+    } for row in rows]}
 
 
 @router.get("/admin/map-ads", tags=["world-admin"])
 async def admin_map_ads(
-    status_filter: str = "all",
+    limit: int = Query(default=100, ge=1, le=200),
+    status: str = Query(default="all"),
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     await _admin(authorization, db)
-    query = select(MapAdCampaign)
-    if status_filter != "all":
-        query = query.where(MapAdCampaign.status == status_filter)
-    rows = (await db.scalars(query.order_by(MapAdCampaign.id.desc()).limit(200))).all()
-    return [
-        {"id": row.id, "business_name": row.business_name, "title": row.title, "lat": row.lat, "lng": row.lng,
-         "status": row.status, "starts_at": row.starts_at.isoformat() if row.starts_at else None,
-         "ends_at": row.ends_at.isoformat() if row.ends_at else None}
-        for row in rows
-    ]
+    if status != "all" and status not in {"draft", "active", "paused", "ended"}:
+        raise _error(422, "Reklam durumu geçersiz.", "INVALID_MAP_AD_STATUS")
+    statement = select(MapAdCampaign)
+    if status != "all":
+        statement = statement.where(MapAdCampaign.status == status)
+    rows = (await db.scalars(statement.order_by(MapAdCampaign.id.desc()).limit(limit))).all()
+    return {"ok": True, "items": [{
+        "id": row.id, "business_name": row.business_name, "category": row.category,
+        "address": row.address, "description": row.description, "lat": row.lat, "lng": row.lng,
+        "image_url": row.image_url, "website_url": row.website_url,
+        "starts_at": _as_utc(row.starts_at).isoformat(), "ends_at": _as_utc(row.ends_at).isoformat(),
+        "status": row.status,
+    } for row in rows]}
 
 
 @router.post("/admin/map-ads", tags=["world-admin"])
@@ -669,26 +748,35 @@ async def create_map_ad(
 ) -> dict[str, Any]:
     admin = await _admin(authorization, db)
     business = str(payload.get("business_name", "")).strip()
-    title = str(payload.get("title", "")).strip()
+    category = str(payload.get("category", "")).strip()
+    address = str(payload.get("address", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    image_url = str(payload.get("image_url", "")).strip()
+    website_url = str(payload.get("website_url", "")).strip()
     try:
         lat, lng = float(payload["lat"]), float(payload["lng"])
-        radius = int(payload.get("radius_meters", 500))
     except (KeyError, TypeError, ValueError):
         raise _error(422, "Reklam koordinatları geçersiz.", "INVALID_MAP_AD") from None
-    if not business or len(business) > 160 or not title or len(title) > 160 or not math.isfinite(lat) or not math.isfinite(lng) or abs(lat) > 90 or abs(lng) > 180 or not 50 <= radius <= 50000:
+    starts_at = _parse_datetime(payload.get("starts_at"))
+    ends_at = _parse_datetime(payload.get("ends_at"))
+    if (
+        not business or len(business) > 120
+        or not category or len(category) > 60
+        or not address or len(address) > 300
+        or not description or len(description) > 500
+        or not math.isfinite(lat) or not -90 <= lat <= 90
+        or not math.isfinite(lng) or not -180 <= lng <= 180
+        or starts_at is None or ends_at is None or ends_at <= starts_at
+    ):
         raise _error(422, "Harita reklamı bilgileri geçersiz.", "INVALID_MAP_AD")
-    start = _parse_datetime(payload.get("starts_at")) if payload.get("starts_at") else None
-    end = _parse_datetime(payload.get("ends_at")) if payload.get("ends_at") else None
-    if start and end and end <= start:
-        raise _error(422, "Reklam bitiş tarihi başlangıçtan sonra olmalı.", "INVALID_MAP_AD_DATES")
+    _require_https_url(image_url, "Görsel")
+    _require_https_url(website_url, "Web sitesi")
+    enforce_text_moderation(business, "map ad business")
+    enforce_text_moderation(description, "map ad description")
     campaign = MapAdCampaign(
-        business_name=business, title=title,
-        description=str(payload.get("description", ""))[:2000],
-        category=str(payload.get("category", "business"))[:48],
-        lat=lat, lng=lng, radius_meters=radius,
-        image_url=str(payload.get("image_url", ""))[:2048],
-        target_url=str(payload.get("target_url", ""))[:2048],
-        status="draft", starts_at=start, ends_at=end, created_by=admin.id,
+        business_name=business, category=category, address=address, description=description,
+        lat=lat, lng=lng, image_url=image_url, website_url=website_url,
+        starts_at=starts_at, ends_at=ends_at, status="draft", created_by=admin.id,
     )
     db.add(campaign)
     await db.commit()
@@ -708,13 +796,8 @@ async def set_map_ad_status(
         raise _error(422, "Reklam durumu geçersiz.", "INVALID_MAP_AD_STATUS")
     campaign = await db.get(MapAdCampaign, campaign_id)
     if campaign is None:
-        raise _error(404, "Reklam bulunamadı.", "MAP_AD_NOT_FOUND")
-    if status_value == "active":
-        if campaign.starts_at and _as_utc(campaign.starts_at) > datetime.now(UTC):
-            raise _error(409, "Reklam başlangıç tarihi henüz gelmedi.", "MAP_AD_NOT_STARTED")
-        if campaign.ends_at and _as_utc(campaign.ends_at) <= datetime.now(UTC):
-            raise _error(409, "Reklam kampanyasının süresi doldu.", "MAP_AD_EXPIRED")
+        raise _error(404, "Reklam kampanyası bulunamadı.", "MAP_AD_NOT_FOUND")
     campaign.status = status_value
     campaign.updated_at = datetime.now(UTC)
     await db.commit()
-    return {"ok": True, "id": campaign.id, "status": campaign.status}
+    return {"ok": True, "updated": True}
