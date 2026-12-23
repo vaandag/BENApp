@@ -23,7 +23,7 @@ compatibility, data migration, staging and rollback gate passes.
 - Live room/peer lifecycle, HTTP WebRTC signaling, ICE configuration and live chat.
 - Media quarantine, signature/size checks, private storage/streaming, byte ranges, advisory OpenAI image prescreen, FFmpeg sampled-video prescreen and mandatory manual publication approval.
 - Coin transfers, V369 live-gift/creator ledgers, wallet and fail-closed store-purchase endpoint.
-- XP/rank/levels/badges, regional rooms/chat, World events, featured places and sponsored map ads.
+- XP/rank/levels/badges, regional rooms/chat, World events, due in-app reminder worker, featured places and sponsored map ads.
 
 The current integration-test suite exercises these modules using isolated SQLite
 fixtures. GitHub Actions runs Ruff and pytest on Python 3.12 and 3.13.
