@@ -64,7 +64,7 @@ def _png_bytes() -> bytes:
     return b"\x89PNG\r\n\x1a\n" + b"BEN-TEST-PNG-CONTENT"
 
 
-def _safe_prescreen(path, mime_type):
+async def _safe_prescreen(path, mime_type):
     assert path.is_file()
     assert mime_type == "image/png"
     return MediaPrescreenResult(
@@ -76,7 +76,7 @@ def _safe_prescreen(path, mime_type):
     )
 
 
-def _review_prescreen(path, mime_type):
+async def _review_prescreen(path, mime_type):
     assert path.is_file()
     assert mime_type == "image/png"
     return MediaPrescreenResult(
@@ -88,7 +88,7 @@ def _review_prescreen(path, mime_type):
     )
 
 
-def _reject_prescreen(path, mime_type):
+async def _reject_prescreen(path, mime_type):
     assert path.is_file()
     assert mime_type == "image/png"
     return MediaPrescreenResult(
