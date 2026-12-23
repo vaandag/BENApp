@@ -220,6 +220,7 @@ async def upload_media(
             if existing.sha256 != file_hash or existing.mime_type != mime_type:
                 raise _error(409, "Bu yükleme anahtarı farklı bir dosya için kullanılmış.", "UPLOAD_ID_CONFLICT")
             if existing.status == "approved":
+                temp_path.unlink(missing_ok=True)
                 return {
                     "ok": True,
                     "filename": existing.stored_name,
@@ -231,6 +232,7 @@ async def upload_media(
                     "deduplicated": True,
                 }
             if existing.status == "pending":
+                temp_path.unlink(missing_ok=True)
                 return JSONResponse(
                     status_code=422,
                     content={
@@ -239,6 +241,7 @@ async def upload_media(
                         "code": "MEDIA_REVIEW_REQUIRED",
                     },
                 )
+            temp_path.unlink(missing_ok=True)
             return JSONResponse(
                 status_code=422,
                 content={
