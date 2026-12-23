@@ -1,0 +1,153 @@
+import asyncio
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.api.routes import account as account_routes
+from app.config import get_settings
+from app.database import get_db
+from app.main import app
+from app.models import Base
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{tmp_path / 'account-deletion.sqlite3'}",
+        poolclass=NullPool,
+    )
+    factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+
+    async def create_schema():
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+    asyncio.run(create_schema())
+    settings = get_settings()
+    media_root = tmp_path / "private-media"
+    monkeypatch.setattr(settings, "media_storage_root", str(media_root))
+
+    async def override_get_db():
+        async with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client, media_root, factory, settings
+    finally:
+        app.dependency_overrides.clear()
+        asyncio.run(engine.dispose())
+
+
+def _register(client: TestClient, username: str, email: str) -> tuple[int, str]:
+    response = client.post("/api/auth/register", json={
+        "username": username,
+        "email": email,
+        "password": "BEN-safe-password-123",
+    })
+    assert response.status_code == 200, response.text
+    return response.json()["user"]["id"], response.json()["token"]
+
+
+def test_password_confirmed_account_delete_removes_owned_media_only(client):
+    client, media_root, _, _ = client
+    owner_id, owner_token = _register(client, "delete-owner", "delete-owner@example.com")
+    other_id, other_token = _register(client, "delete-other", "delete-other@example.com")
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    other_headers = {"Authorization": f"Bearer {other_token}"}
+
+    uploaded = client.post(
+        "/api/uploads/media",
+        headers={**owner_headers, "X-Upload-Id": "delete-account-media-0001"},
+        files={"file": ("avatar.png", b"\x89PNG\r\n\x1a\nprivate-avatar-bytes", "image/png")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    stored_name = uploaded.json()["filename"]
+    owned_file = media_root / stored_name
+    assert owned_file.is_file()
+
+    wrong_password = client.post(
+        "/api/account/delete",
+        headers=owner_headers,
+        json={"password": "not-the-password"},
+    )
+    assert wrong_password.status_code == 403
+    assert wrong_password.json()["code"] == "PASSWORD_CONFIRMATION_FAILED"
+    assert client.get("/api/auth/me", headers=owner_headers).status_code == 200
+
+    deleted = client.post(
+        "/api/account/delete",
+        headers=owner_headers,
+        json={"password": "BEN-safe-password-123"},
+    )
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json() == {"ok": True, "deleted": True}
+    assert client.get("/api/auth/me", headers=owner_headers).status_code == 401
+    assert not owned_file.exists()
+    assert client.get("/api/auth/me", headers=other_headers).status_code == 200
+
+    async def verify_rows():
+        from app.models.identity import User
+        from app.models.connect import MediaAsset
+        async with factory() as db:
+            assert await db.get(User, owner_id) is None
+            assert await db.get(User, other_id) is not None
+            assert await db.scalar(
+                __import__("sqlalchemy").select(MediaAsset.id).where(MediaAsset.owner_id == owner_id)
+            ) is None
+
+    asyncio.run(verify_rows())
+
+
+def test_email_verified_account_deletion_is_generic_single_use_and_scoped(client, monkeypatch):
+    client, media_root, _, settings = client
+    owner_id, owner_token = _register(client, "external-delete", "external-delete@example.com")
+    _, other_token = _register(client, "external-keep", "external-keep@example.com")
+    monkeypatch.setattr(settings, "resend_api_key", "re_test_key")
+    monkeypatch.setattr(settings, "mail_from", "BEN <no-reply@example.com>")
+
+    sent = {}
+
+    async def capture_email(email: str, code: str, username: str):
+        sent[email] = (code, username)
+
+    monkeypatch.setattr(account_routes, "_send_account_deletion_email", capture_email)
+
+    unknown = client.post("/api/account/deletion/request", json={"email": "unknown@example.com"})
+    assert unknown.status_code == 200, unknown.text
+    assert unknown.json() == {"ok": True, "accepted": True}
+    assert "unknown@example.com" not in sent
+
+    requested = client.post("/api/account/deletion/request", json={"email": " EXTERNAL-DELETE@example.com "})
+    assert requested.status_code == 200, requested.text
+    assert requested.json() == {"ok": True, "accepted": True}
+    code, username = sent["external-delete@example.com"]
+    assert len(code) == 8 and code.isdigit()
+    assert username == "external-delete"
+
+    invalid = client.post("/api/account/deletion/confirm", json={
+        "email": "external-delete@example.com",
+        "code": "00000000" if code != "00000000" else "11111111",
+    })
+    assert invalid.status_code == 422
+    assert invalid.json()["code"] == "INVALID_ACCOUNT_DELETION_CODE"
+
+    confirmed = client.post("/api/account/deletion/confirm", json={
+        "email": "external-delete@example.com",
+        "code": code,
+    })
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json() == {"ok": True, "deleted": True}
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {owner_token}"}).status_code == 401
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {other_token}"}).status_code == 200
+
+    reused = client.post("/api/account/deletion/confirm", json={
+        "email": "external-delete@example.com",
+        "code": code,
+    })
+    assert reused.status_code == 422
+    assert reused.json()["code"] == "INVALID_ACCOUNT_DELETION_CODE"
