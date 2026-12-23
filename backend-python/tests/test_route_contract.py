@@ -93,8 +93,66 @@ def test_python_api_exposes_the_required_legacy_route_families() -> None:
     assert not any(path.startswith("/api/v2") for path in paths)
 
 
+def test_python_api_preserves_legacy_http_methods() -> None:
+    operations = app.openapi()["paths"]
+    required_operations = {
+        "/api/health": {"get"},
+        "/api/auth/me": {"get"},
+        "/api/uploads/avatar": {"post"},
+        "/api/uploads/media": {"post"},
+        "/api/users": {"get"},
+        "/api/users/followers": {"get"},
+        "/api/users/following": {"get"},
+        "/api/users/profile": {"post"},
+        "/api/users/{target_id}": {"get"},
+        "/api/memories": {"get", "post"},
+        "/api/memories/{memory_id}": {"get", "delete"},
+        "/api/memories/{memory_id}/comments": {"get"},
+        "/api/memories/{memory_id}/edit": {"post"},
+        "/api/memories/{memory_id}/{action}": {"post"},
+        "/api/comments": {"post"},
+        "/api/comments/{comment_id}/like": {"post"},
+        "/api/comments/{comment_id}/edit": {"post"},
+        "/api/comments/{comment_id}": {"delete"},
+        "/api/follow": {"post"},
+        "/api/messages/conversations": {"get"},
+        "/api/messages": {"get", "post"},
+        "/api/messages/read": {"post"},
+        "/api/messages/{message_id}/edit": {"post"},
+        "/api/messages/{message_id}": {"delete"},
+        "/api/notifications": {"get"},
+        "/api/notifications/read": {"post"},
+        "/api/rank": {"get"},
+        "/api/live": {"get", "post"},
+        "/api/live/{live_id}/join": {"post"},
+        "/api/live/{live_id}/peers": {"get"},
+        "/api/live/{live_id}/signals": {"get"},
+        "/api/live/{live_id}/signal": {"post"},
+        "/api/live/{live_id}/heartbeat": {"post"},
+        "/api/live/{live_id}/leave": {"post"},
+        "/api/live/{live_id}/stop": {"post"},
+        "/api/coins/gift": {"post"},
+        "/api/regions/resolve": {"get"},
+        "/api/regional/rooms": {"get"},
+        "/api/regional/messages": {"get", "post"},
+    }
+
+    missing_operations = {
+        path: sorted(methods - set(operations.get(path, {})))
+        for path, methods in required_operations.items()
+        if methods - set(operations.get(path, {}))
+    }
+    assert not missing_operations, (
+        f"Missing legacy HTTP operations: {missing_operations}"
+    )
+
+
 def test_health_endpoint_keeps_the_legacy_api_root() -> None:
     with TestClient(app) as client:
-        response = client.get("/api/health/live")
-    assert response.status_code == 200
-    assert response.json()["ok"] is True
+        legacy_response = client.get("/api/health")
+        liveness_response = client.get("/api/health/live")
+    assert legacy_response.status_code == 200
+    assert legacy_response.json()["ok"] is True
+    assert legacy_response.json()["service"] == "BEN API"
+    assert liveness_response.status_code == 200
+    assert liveness_response.json()["ok"] is True
