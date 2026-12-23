@@ -300,10 +300,12 @@ def test_invalid_provider_token_disables_device_and_records_failure(
     asyncio.run(verify_disabled())
 
 
-def test_push_transport_fails_closed_when_provider_credentials_are_missing(push_client):
+def test_push_transport_fails_closed_when_provider_credentials_are_missing(
+    push_client,
+    monkeypatch,
+):
     _client, _factory, settings = push_client
-    monkeypatch_key = settings
-    monkeypatch_key.fcm_service_account_json = None
+    monkeypatch.setattr(settings, "fcm_service_account_json", None)
     notification = Notification(
         id=99,
         user_id=1,
