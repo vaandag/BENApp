@@ -391,7 +391,8 @@ async def update_media_moderation(
                 byte_size += len(chunk)
         if byte_size != asset.byte_size or digest.hexdigest() != asset.sha256:
             raise _error(409, "Medya dosyası doğrulaması başarısız.", "MEDIA_INTEGRITY_MISMATCH")
-        detected = _detect_mime(quarantine_path.open("rb").read(64))
+        with quarantine_path.open("rb") as source:
+            detected = _detect_mime(source.read(64))
         if detected is None or detected[0] != asset.mime_type:
             raise _error(409, "Medya dosyasının türü yükleme kaydıyla eşleşmiyor.", "MEDIA_TYPE_MISMATCH")
         if public_path.exists():
@@ -417,5 +418,10 @@ async def update_media_moderation(
         asset.reviewed_by = admin.id
         asset.approved_at = None
         await db.commit()
-        quarantine_path.unlink(missing_ok=True)
+        try:
+            quarantine_path.unlink(missing_ok=True)
+        except OSError:
+            # The rejected asset remains hidden even if a temporary disk error
+            # prevents physical cleanup; an operator can reconcile the orphan.
+            pass
     return {"ok": True, "id": asset.id, "status": asset.status}
