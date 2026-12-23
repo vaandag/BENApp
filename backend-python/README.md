@@ -1,35 +1,53 @@
 # BENApp Python API
 
 This FastAPI service is the target backend for replacing the existing PHP API.
-It currently runs in parallel with PHP and is not yet a production replacement.
-The Flutter client and production server remain on the legacy API until every
-route and data migration gate passes.
+It is maintained on a separate migration branch and is not yet a production
+replacement. Flutter and the live production server remain on PHP until every
+compatibility, data migration, staging and rollback gate passes.
 
 ## Compatibility contract
 
-- Public API root: /api (the same root used by the current Flutter client).
-- Health routes: GET /api/health, /api/health/live and /api/health/ready.
-- Existing clients expect the PHP response envelope: ok, message, code, token,
-  user and each route-specific payload.
-- Sessions use random opaque bearer tokens; only SHA-256 digests are persisted.
-- Existing PHP bcrypt password hashes are verified; new hashes are Argon2id.
-  A successful login upgrades a legacy bcrypt hash.
-- Production Flutter URL must not be changed until route and data parity is proven.
+- Public API root: `/api`, matching the current Flutter API root.
+- Request IDs and PHP-compatible `ok/message/code` error envelopes.
+- Opaque bearer tokens; only SHA-256 token digests are persisted.
+- Existing PHP bcrypt hashes are verified and upgraded to Argon2id after login.
+- Production Flutter API configuration must not change before staging parity is proven.
 
-## Implemented
+## Implemented modules
 
-- FastAPI with request IDs, CORS, compatible error responses and lifespan cleanup.
-- Async SQLAlchemy and Alembic.
-- Initial PostgreSQL/PostGIS identity schema.
-- Registration, login, current-user, logout and authenticated password change.
-- Bcrypt verification for existing PHP users, Argon2id for new password hashes.
-- Identity and health integration tests.
+- Identity, sessions, password change/recovery, and verified account deletion.
+- Memories, map viewport/density, fresh-location publishing, visibility and collections.
+- Profiles, follows, comments/replies/reactions, Trust blocks, privacy and reports.
+- Clans, membership requests/roles, messages, events, RSVP, missions, geofence contributions and map discovery.
+- Direct messages, notification feed and admin announcement history/delivery.
+- Live room/peer lifecycle, HTTP WebRTC signaling, ICE configuration and live chat.
+- Media quarantine, signature/size checks, private storage/streaming, byte ranges and manual review.
+- Coin transfers, V369 live-gift/creator ledgers, wallet and fail-closed store-purchase endpoint.
+- XP/rank/levels/badges, regional rooms/chat, World events, featured places and sponsored map ads.
+
+The current integration-test suite exercises these modules using isolated SQLite
+fixtures. GitHub Actions runs Ruff and pytest on Python 3.12 and 3.13.
+
+## Known release blockers
+
+- PostgreSQL/PostGIS deployment, production migration rehearsal and rollback.
+- Redis-backed distributed throttling and realtime pub/sub; current live signaling uses HTTP polling.
+- Production TURN service and cross-network, two-device WebRTC acceptance.
+- APNs/FCM remote push delivery; admin announcements currently create in-app notifications.
+- Automated image/video moderation, appeals/history and full media lifecycle parity.
+- Apple/Google signed purchase verification, refunds/revocation and financial reconciliation.
+- Scheduled dispatch of World event reminders and full map-ad analytics/billing.
+- Flutter legacy API fixture coverage, staging verification and real device testing.
+- Production secrets, object storage, backups, monitoring and operations playbook.
+
+See `API_COMPATIBILITY.md` and `BACKEND_MIGRATION_ACCEPTANCE.md` for the
+route inventory and explicit release gates.
 
 ## Requirements
 
 Python 3.12+, PostgreSQL with PostGIS, and a deployment secret manager.
-Redis is a target dependency for distributed limits, cache and realtime fanout,
-but the production Redis service is not provisioned by this repository commit.
+Redis is included as a target dependency but a production Redis service is not
+provisioned by this repository branch.
 
 ## Windows / WSL setup
 
@@ -40,22 +58,25 @@ but the production Redis service is not provisioned by this repository commit.
     python -m pip install -e ".[dev]"
     python -m pytest
 
-For a configured local PostgreSQL database, copy .env.example to .env and run:
+Copy `.env.example` to `.env`, configure a local PostgreSQL/PostGIS database,
+and then run:
 
     alembic upgrade head
     uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 
-The client-compatible login route is http://127.0.0.1:8001/api/auth/login.
-This local service is not connected to production and does not migrate the live DB.
+The local login route is `http://127.0.0.1:8001/api/auth/login`.
+The development service is not connected to production and does not migrate
+the live SQLite database.
 
 ## Data safety
 
-The PHP API uses SQLite/PDO and ordered migrations; this service uses PostgreSQL/
-PostGIS. Never point both implementations at the same database. The production
-conversion needs an export/import rehearsal that preserves IDs, foreign keys,
-password hashes, session digests/expiry, privacy, notification targets, media
-references and financial ledgers. Require backups, checksums, test restore and a
-rollback plan before cutover.
+Never point PHP and Python at the same writable database. Before cutover, inventory
+every production table, column, index, foreign key and migration ID. Rehearse a
+lossless export/import against a restorable copy; preserve IDs, password hashes,
+session digests/expiry, privacy, notifications, media references, locations,
+coin transactions, live gifts, creator ledgers and clan activity. Compare row
+counts and checksums, validate media hashes and foreign keys, and test restore
+and rollback before changing routing.
 
 ## Quality
 
@@ -64,5 +85,4 @@ rollback plan before cutover.
     python -m pytest
     alembic check
 
-API parity is tracked in API_COMPATIBILITY.md. Placeholders do not count as
-migrated routes.
+A green CI result is code-quality evidence, not production migration acceptance.
