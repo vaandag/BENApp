@@ -309,7 +309,7 @@ def _validate_media_rows(
             avatar_plans[key] = item
 
     media_rows = connection.execute(
-        "SELECT filename, sha256, status FROM media_moderation_assets ORDER BY filename"
+        "SELECT filename, sha256, status, mime FROM media_moderation_assets ORDER BY filename"
     ).fetchall()
     counts["media_rows"] = len(media_rows)
     seen_media: set[str] = set()
@@ -329,6 +329,8 @@ def _validate_media_rows(
         source_hash = row["sha256"]
         if not isinstance(source_hash, str) or plan.get("sha256") != source_hash or plan.get("checksum_verified") is not True:
             _record_issue(issues, "media_plan_hash_does_not_match_source")
+        if plan.get("mime_type") != row["mime"]:
+            _record_issue(issues, "media_plan_mime_does_not_match_source")
         status = str(row["status"] or "").strip().lower()
         expected_status = {"review": "pending", "pending": "pending", "approved": "approved", "rejected": "rejected"}.get(status)
         if expected_status is None or plan.get("status") != expected_status:
