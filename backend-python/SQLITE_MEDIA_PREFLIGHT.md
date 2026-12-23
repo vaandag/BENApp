@@ -42,7 +42,8 @@ non-empty avatar URLs.
   statuses retain their meaning.
 - The stable target name follows the import contract:
   first 32 lowercase hex characters of SHA-256 of the exact legacy filename,
-  followed by its verified extension.
+  followed by its verified extension. The extension must also be accepted by
+  the current Python media route.
 - Every non-empty \`memories.media_url\` points to a media filename with a
   verified source row and physical file.
 - Every non-empty avatar URL has an owner-matching \`u_<user-id>_...\` filename
@@ -50,6 +51,9 @@ non-empty avatar URLs.
   for the later target media record.
 - Missing, duplicate, ambiguous, unsafe, unreadable, or hash-mismatched files
   are explicit reconciliation errors.
+- Every scanned physical file must match a verified database row. Orphan files,
+  files in the wrong status directory, and unsupported target extensions block
+  the preflight rather than being silently ignored.
 
 The report intentionally includes legacy filenames and target mappings so a
 migration reviewer can reconcile them. Treat the report as sensitive
