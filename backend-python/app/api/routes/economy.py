@@ -276,7 +276,8 @@ async def send_live_gift(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     sender = await _require_user(db, authorization)
-    await enforce_rate_limit(db, f"live-gift-user:{sender.id}", limit=90, window_seconds=3600)
+    sender_id = sender.id
+    await enforce_rate_limit(db, f"live-gift-user:{sender_id}", limit=90, window_seconds=3600)
     gift_key = str(payload.get("gift_key", "")).strip()
     gift = _GIFT_BY_KEY.get(gift_key)
     quantity_raw = payload.get("quantity", 1)
@@ -293,12 +294,12 @@ async def send_live_gift(
     try:
         if key is not None:
             prior = await db.scalar(select(CoinTransaction).where(
-                CoinTransaction.from_user == sender.id,
+                CoinTransaction.from_user == sender_id,
                 CoinTransaction.idempotency_key == key,
             ).limit(1))
             if prior is not None:
                 prior_gift = await db.scalar(select(LiveGift).where(
-                    LiveGift.sender_id == sender.id,
+                    LiveGift.sender_id == sender_id,
                     LiveGift.idempotency_key == key,
                 ).limit(1))
                 earning = await db.scalar(select(CreatorEarningsLedger).where(
@@ -316,7 +317,7 @@ async def send_live_gift(
                 ):
                     raise _error(409, "İşlem anahtarı farklı bir canlı hediyesi için kullanılmış.", "IDEMPOTENCY_CONFLICT")
                 await db.rollback()
-                current_balance = int(await db.scalar(select(User.coins).where(User.id == sender.id)) or 0)
+                current_balance = int(await db.scalar(select(User.coins).where(User.id == sender_id)) or 0)
                 return {
                     "gift": gift["name"], "gift_key": gift_key, "quantity": quantity,
                     "unit_amount": gift["coin_price"], "amount": amount,
@@ -328,34 +329,34 @@ async def send_live_gift(
         ).limit(1))
         if room is None:
             raise _error(404, "Canlı yayın sona ermiş.", "LIVE_NOT_FOUND")
-        if room.user_id == sender.id:
+        if room.user_id == sender_id:
             raise _error(422, "Kendi yayınına hediye gönderemezsin.", "LIVE_GIFT_SELF")
-        if await _blocked_pair(db, sender.id, room.user_id):
+        if await _blocked_pair(db, sender_id, room.user_id):
             raise _error(403, "Engelleme nedeniyle hediye gönderilemez.", "USER_BLOCKED")
         now = datetime.now(UTC)
         peer = await db.scalar(select(LivePeer.peer_id).where(
             LivePeer.live_id == live_id,
-            LivePeer.user_id == sender.id,
+            LivePeer.user_id == sender_id,
             LivePeer.last_seen_at >= now - timedelta(seconds=90),
         ).limit(1))
         if peer is None:
             raise _error(403, "Hediye göndermek için canlı yayına katılmış olmalısın.", "LIVE_MEMBERSHIP_REQUIRED")
 
         creator = await db.scalar(select(User).where(User.id == room.user_id).with_for_update().limit(1))
-        sender_locked = await db.scalar(select(User).where(User.id == sender.id).with_for_update().limit(1))
+        sender_locked = await db.scalar(select(User).where(User.id == sender_id).with_for_update().limit(1))
         if creator is None or sender_locked is None:
             raise _error(404, "Kullanıcı bulunamadı.", "USER_NOT_FOUND")
 
         if key is not None:
             prior = await db.scalar(select(CoinTransaction).where(
-                CoinTransaction.from_user == sender.id,
+                CoinTransaction.from_user == sender_id,
                 CoinTransaction.idempotency_key == key,
             ).limit(1))
             if prior is not None:
                 if prior.type != "live_gift" or prior.amount != amount or prior.to_user != creator.id:
                     raise _error(409, "İşlem anahtarı farklı bir işlem için kullanılmış.", "IDEMPOTENCY_CONFLICT")
                 await db.rollback()
-                current_balance = int(await db.scalar(select(User.coins).where(User.id == sender.id)) or 0)
+                current_balance = int(await db.scalar(select(User.coins).where(User.id == sender_id)) or 0)
                 return {
                     "gift": gift["name"], "gift_key": gift_key, "quantity": quantity,
                     "unit_amount": gift["coin_price"], "amount": amount,
@@ -366,7 +367,7 @@ async def send_live_gift(
             raise _error(422, "Yetersiz coin bakiyesi.", "INSUFFICIENT_COINS")
         sender_locked.coins -= amount
         transaction = CoinTransaction(
-            from_user=sender.id,
+            from_user=sender_id,
             to_user=creator.id,
             amount=amount,
             type="live_gift",
@@ -374,7 +375,7 @@ async def send_live_gift(
         )
         gift_row = LiveGift(
             live_id=live_id,
-            sender_id=sender.id,
+            sender_id=sender_id,
             receiver_id=creator.id,
             gift_key=gift_key,
             amount=amount,
@@ -386,7 +387,7 @@ async def send_live_gift(
         db.add(CreatorEarningsLedger(
             live_gift_id=gift_row.id,
             creator_user_id=creator.id,
-            sender_user_id=sender.id,
+            sender_user_id=sender_id,
             live_id=live_id,
             gift_key=gift_key,
             quantity=quantity,
@@ -399,7 +400,7 @@ async def send_live_gift(
             text=f"@{sender.username} canlı yayınında {gift['name']}" + (f" x{quantity}" if quantity > 1 else "") + " gönderdi.",
             target_type="live",
             target_id=live_id,
-            actor_user_id=sender.id,
+            actor_user_id=sender_id,
         ))
         await db.commit()
         return {
@@ -414,13 +415,13 @@ async def send_live_gift(
         await db.rollback()
         if key is not None:
             prior = await db.scalar(select(CoinTransaction).where(
-                CoinTransaction.from_user == sender.id,
+                CoinTransaction.from_user == sender_id,
                 CoinTransaction.idempotency_key == key,
             ).limit(1))
             if prior is not None and prior.type == "live_gift" and prior.amount == amount and prior.to_user is not None:
                 return {"gift": gift["name"], "gift_key": gift_key, "quantity": quantity,
                         "unit_amount": gift["coin_price"], "amount": amount,
-                        "sender_balance": int(await db.scalar(select(User.coins).where(User.id == sender.id)) or 0),
+                        "sender_balance": int(await db.scalar(select(User.coins).where(User.id == sender_id)) or 0),
                         "deduplicated": True}
         raise _error(409, "Canlı hediye işlemi tekrarı veya çakışması algılandı.", "IDEMPOTENCY_CONFLICT") from None
 
