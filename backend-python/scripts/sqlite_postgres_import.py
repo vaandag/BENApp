@@ -1,0 +1,633 @@
+#!/usr/bin/env python3
+"""Guarded, one-shot SQLite-to-PostgreSQL importer for BENApp rehearsal.
+
+The command only accepts an explicitly acknowledged offline SQLite backup,
+verified value/media evidence, an empty Alembic-current staging database, and
+an explicit BEN_IMPORT_TARGET_URL. It never reads BEN_DATABASE_URL. Database
+writes are one transaction; newly copied media files are removed on rollback.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Mapping
+from urllib.parse import urlsplit
+
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import BigInteger, Integer, func, select, text
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
+
+from app.models import Base
+from scripts.sqlite_import_preflight import build_preflight_report
+from scripts.sqlite_inventory import build_inventory
+from scripts.sqlite_row_transform import (
+    RowTransformError,
+    transform_avatar_media_asset_row,
+    transform_source_row,
+)
+from scripts.sqlite_schema_column_audit import build_column_audit
+from scripts.sqlite_transform_dry_run import (
+    _conditional_skip_reason,
+    build_transform_dry_run,
+)
+from scripts.sqlite_value_preflight import build_value_preflight
+
+
+IMPORT_FORMAT = "benapp-sqlite-postgres-import/v1"
+CONTRACT_PATH = Path(__file__).resolve().parents[1] / "sqlite_postgres_import_contract.json"
+ROOT_ARGUMENTS = {
+    "approved_media": "approved_media_root",
+    "quarantine_media": "quarantine_media_root",
+    "legacy_media": "legacy_media_root",
+    "avatars": "avatars_root",
+}
+LOCAL_DATABASE_HOSTS = {
+    "localhost",
+    "127.0.0.1",
+    "::1",
+    "postgres",
+    "db",
+    "host.docker.internal",
+}
+
+
+class ImportSafetyError(RuntimeError):
+    """The requested import does not meet a safety or integrity gate."""
+
+
+def _json_sha256(value: Mapping[str, Any]) -> str:
+    rendered = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(rendered).hexdigest()
+
+
+def _validate_target_url(raw_url: str, *, allow_remote: bool = False) -> URL:
+    if not raw_url.strip():
+        raise ImportSafetyError("BEN_IMPORT_TARGET_URL is empty.")
+    try:
+        parsed = make_url(raw_url)
+    except Exception as error:
+        raise ImportSafetyError("The staging target URL is invalid.") from error
+
+    host = (parsed.host or "").lower().rstrip(".")
+    database = (parsed.database or "").lower()
+    if not host or not database:
+        raise ImportSafetyError("The staging target URL must include a host and database name.")
+    if (
+        host == "bicanem.store"
+        or host.endswith(".bicanem.store")
+        or "prod" in host
+        or "production" in database
+        or database == "ben"
+    ):
+        raise ImportSafetyError("Production-looking PostgreSQL targets are blocked.")
+
+    if host not in LOCAL_DATABASE_HOSTS:
+        if not allow_remote:
+            raise ImportSafetyError(
+                "Remote targets require --allow-remote-staging-target."
+            )
+        if not any(marker in database for marker in ("staging", "stage", "sandbox", "test", "dev")):
+            raise ImportSafetyError(
+                "A remote database name must explicitly identify staging, sandbox, test or dev."
+            )
+        if "prod" in database:
+            raise ImportSafetyError("Production database names are blocked.")
+
+    if parsed.drivername in {"postgres", "postgresql"}:
+        parsed = parsed.set(drivername="postgresql+asyncpg")
+    if parsed.drivername != "postgresql+asyncpg":
+        raise ImportSafetyError("The importer requires a PostgreSQL asyncpg target URL.")
+    return parsed
+
+
+def _safe_source_file(root: Path, filename: str) -> Path:
+    if Path(filename).name != filename or "/" in filename or "\\" in filename:
+        raise ImportSafetyError("A preflight media filename is not a safe basename.")
+    if root.is_symlink():
+        raise ImportSafetyError("A configured source media root must not be a symlink.")
+    base = root.resolve(strict=True)
+    source = root / filename
+    if source.is_symlink():
+        raise ImportSafetyError("A source media file must not be a symlink.")
+    resolved = source.resolve(strict=True)
+    try:
+        resolved.relative_to(base)
+    except ValueError as error:
+        raise ImportSafetyError("A source media file escapes its configured root.") from error
+    if not resolved.is_file():
+        raise ImportSafetyError("A verified source media path is not a regular file.")
+    return resolved
+
+
+def _media_destination(root: Path, item: Mapping[str, Any]) -> Path:
+    stored_name = item.get("stored_name")
+    if not isinstance(stored_name, str) or Path(stored_name).name != stored_name:
+        raise ImportSafetyError("A media plan has an unsafe target filename.")
+    if item.get("kind") not in {"media", "avatar"}:
+        raise ImportSafetyError("A media plan has an unknown file kind.")
+    if item.get("kind") == "avatar" or item.get("status") == "approved":
+        return root / stored_name
+    if item.get("status") in {"pending", "rejected"}:
+        return root / ".quarantine" / stored_name
+    raise ImportSafetyError("A media plan has an unsupported moderation status.")
+
+
+def _hash_file(path: Path) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            size += len(chunk)
+            digest.update(chunk)
+    return size, digest.hexdigest()
+
+
+def _copy_one_media(
+    source: Path,
+    destination: Path,
+    *,
+    expected_size: int,
+    expected_sha256: str,
+) -> bool:
+    """Copy through a same-directory temporary file; return True if newly created."""
+    if destination.is_symlink():
+        raise ImportSafetyError("A target media destination must not be a symlink.")
+    if destination.exists():
+        size, digest = _hash_file(destination)
+        if size == expected_size and digest == expected_sha256:
+            return False
+        raise ImportSafetyError("An existing target media file differs from verified source evidence.")
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.parent.is_symlink():
+        raise ImportSafetyError("A target media directory must not be a symlink.")
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=".ben-import-", suffix=".tmp", dir=destination.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        digest = hashlib.sha256()
+        copied_size = 0
+        with os.fdopen(fd, "wb") as output, source.open("rb") as input_file:
+            while chunk := input_file.read(1024 * 1024):
+                output.write(chunk)
+                digest.update(chunk)
+                copied_size += len(chunk)
+            output.flush()
+            os.fsync(output.fileno())
+        if copied_size != expected_size or digest.hexdigest() != expected_sha256:
+            raise ImportSafetyError("A source media file changed after preflight.")
+        try:
+            os.link(temporary, destination)
+        except FileExistsError:
+            size, existing_hash = _hash_file(destination)
+            if size != expected_size or existing_hash != expected_sha256:
+                raise ImportSafetyError("A concurrent target media file has different content.")
+            return False
+        return True
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _copy_verified_media(
+    media_report: Mapping[str, Any],
+    source_roots: Mapping[str, Path],
+    target_root: Path,
+) -> tuple[list[Path], int]:
+    if media_report.get("preflight_passed") is not True:
+        raise ImportSafetyError("A passing physical media preflight report is required.")
+    scanned = set(media_report.get("media_roots_scanned", []))
+    if scanned != set(source_roots):
+        raise ImportSafetyError("Configured media roots differ from the preflight evidence.")
+    if target_root.is_symlink():
+        raise ImportSafetyError("The target media root must not be a symlink.")
+    target_root.mkdir(parents=True, exist_ok=True)
+    target = target_root.resolve(strict=True)
+    for source_root in source_roots.values():
+        source = source_root.resolve(strict=True)
+        if source == target or source in target.parents or target in source.parents:
+            raise ImportSafetyError("Target media storage must be separate from all source roots.")
+
+    created: list[Path] = []
+    reused = 0
+    try:
+        for item in media_report.get("planned_files", []):
+            root_label = item.get("source_root")
+            if root_label not in source_roots:
+                raise ImportSafetyError("A media plan references an unconfigured source root.")
+            source = _safe_source_file(source_roots[root_label], item.get("legacy_filename", ""))
+            destination = _media_destination(target, item)
+            made = _copy_one_media(
+                source,
+                destination,
+                expected_size=item.get("byte_size"),
+                expected_sha256=item.get("sha256", ""),
+            )
+            if made:
+                created.append(destination)
+            else:
+                reused += 1
+        return created, reused
+    except Exception:
+        for path in reversed(created):
+            path.unlink(missing_ok=True)
+        raise
+
+
+def _current_alembic_heads() -> set[str]:
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config.set_main_option(
+        "script_location", str(Path(__file__).resolve().parents[1] / "alembic")
+    )
+    return set(ScriptDirectory.from_config(config).get_heads())
+
+
+async def _assert_target_ready(
+    connection: AsyncConnection,
+    *,
+    expected_heads: set[str],
+    import_fingerprint: str,
+) -> None:
+    try:
+        versions = set(
+            (await connection.execute(text("SELECT version_num FROM alembic_version")))
+            .scalars()
+            .all()
+        )
+    except Exception as error:
+        raise ImportSafetyError("The target is not an Alembic-initialized database.") from error
+    if versions != expected_heads:
+        raise ImportSafetyError("The target Alembic revision is not at the current migration head.")
+
+    try:
+        await connection.execute(text("SELECT PostGIS_Full_Version()"))
+    except Exception as error:
+        raise ImportSafetyError("PostGIS is not available on the target database.") from error
+
+    run_table = Base.metadata.tables["legacy_import_runs"]
+    existing_runs = await connection.scalar(select(func.count()).select_from(run_table))
+    if existing_runs:
+        prior = await connection.scalar(
+            select(run_table.c.source_inventory_sha256).where(
+                run_table.c.source_inventory_sha256 == import_fingerprint
+            )
+        )
+        if prior:
+            raise ImportSafetyError("This exact SQLite inventory has already been imported.")
+        raise ImportSafetyError("The target already contains a legacy import audit record.")
+
+    for table in Base.metadata.sorted_tables:
+        if table.name == "legacy_import_runs":
+            continue
+        try:
+            count = await connection.scalar(select(func.count()).select_from(table))
+        except Exception as error:
+            raise ImportSafetyError(
+                f"Target table is missing or unreadable: {table.name}."
+            ) from error
+        if count:
+            raise ImportSafetyError(
+                f"Target table {table.name} is not empty; import requires a fresh staging database."
+            )
+
+
+def _source_root_arguments(args: argparse.Namespace) -> dict[str, Path]:
+    roots = {
+        label: Path(getattr(args, argument)).expanduser().resolve()
+        for label, argument in ROOT_ARGUMENTS.items()
+        if getattr(args, argument)
+    }
+    if set(roots) != set(args.media_roots_scanned):
+        raise ImportSafetyError("The provided source roots do not match the media preflight report.")
+    for label, path in roots.items():
+        if not path.is_dir():
+            raise ImportSafetyError(f"The configured source root is not a directory: {label}.")
+    return roots
+
+
+def _write_report(path: Path | None, report: Mapping[str, Any]) -> None:
+    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    if path is None:
+        sys.stdout.write(rendered)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(rendered, encoding="utf-8")
+    os.replace(temporary, path)
+
+
+async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
+    source = args.database.expanduser().resolve(strict=True)
+    if not source.is_file():
+        raise ImportSafetyError("The SQLite input must be a regular offline backup file.")
+    evidence_paths = [
+        args.inventory,
+        args.structural_report,
+        args.column_audit,
+        args.value_report,
+        args.media_report,
+    ]
+    evidence = [
+        json.loads(path.expanduser().resolve(strict=True).read_text(encoding="utf-8"))
+        for path in evidence_paths
+    ]
+    inventory, structural, column_audit, value_report, media_report = evidence
+    contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+    if media_report.get("format") != "benapp-sqlite-media-preflight/v1":
+        raise ImportSafetyError("Unsupported media preflight evidence format.")
+    source_roots = _source_root_arguments(
+        argparse.Namespace(
+            **{
+                **vars(args),
+                "media_roots_scanned": media_report.get("media_roots_scanned", []),
+            }
+        )
+    )
+    target_root = args.target_media_root.expanduser().resolve()
+    evidence_fingerprint = _json_sha256(inventory)
+    contract_fingerprint = _json_sha256(contract)
+
+    dry_run = build_transform_dry_run(
+        source,
+        inventory=inventory,
+        structural_report=structural,
+        column_audit=column_audit,
+        value_report=value_report,
+        media_report=media_report,
+        as_of=args.as_of,
+        contract=contract,
+        batch_size=args.batch_size,
+    )
+    if dry_run.get("dry_run_passed") is not True:
+        raise ImportSafetyError(
+            "Transformation dry-run did not pass; inspect the sanitized preflight reports."
+        )
+
+    actual_inventory = build_inventory(source)
+    if (
+        actual_inventory.get("tables") != inventory.get("tables")
+        or actual_inventory.get("summary") != inventory.get("summary")
+        or actual_inventory.get("schema_sha256") != inventory.get("schema_sha256")
+        or actual_inventory.get("sqlite") != inventory.get("sqlite")
+    ):
+        raise ImportSafetyError("SQLite inventory changed after the evidence reports were created.")
+
+    raw_target_url = os.environ.get("BEN_IMPORT_TARGET_URL", "")
+    target_url = _validate_target_url(
+        raw_target_url, allow_remote=args.allow_remote_staging_target
+    )
+    expected_heads = _current_alembic_heads()
+    engine = create_async_engine(target_url, pool_pre_ping=True)
+    copied_files: list[Path] = []
+    reused_files = 0
+    imported_rows = 0
+    try:
+        async with engine.connect() as connection:
+            await _assert_target_ready(
+                connection,
+                expected_heads=expected_heads,
+                import_fingerprint=evidence_fingerprint,
+            )
+
+        copied_files, reused_files = _copy_verified_media(
+            media_report, source_roots, target_root
+        )
+        before = source.stat()
+        sqlite_connection = sqlite3.connect(
+            f"{source.as_uri()}?mode=ro", uri=True
+        )
+        sqlite_connection.row_factory = sqlite3.Row
+        try:
+            sqlite_connection.execute("PRAGMA query_only = ON")
+            sqlite_connection.execute("PRAGMA busy_timeout = 5000")
+            sqlite_connection.execute("BEGIN")
+
+            async with engine.begin() as connection:
+                await _assert_target_ready(
+                    connection,
+                    expected_heads=expected_heads,
+                    import_fingerprint=evidence_fingerprint,
+                )
+                buffers: dict[tuple[str, tuple[str, ...]], list[dict[str, Any]]] = {}
+                target_counts: dict[str, int] = {}
+                timestamp = datetime.fromisoformat(
+                    args.as_of.strip().replace("Z", "+00:00")
+                ).astimezone(UTC)
+                ordered_sources = dry_run.get("dependency_order", [])
+                mapping_by_source = {
+                    item["source"]: item for item in contract["mappings"]
+                }
+
+                for source_table in ordered_sources:
+                    mapping = mapping_by_source[source_table]
+                    target_table = Base.metadata.tables[mapping["target"]]
+                    cursor = sqlite_connection.execute(
+                        'SELECT * FROM "' + source_table.replace('"', '""') + '"'
+                    )
+                    while batch := cursor.fetchmany(args.batch_size):
+                        for source_record in batch:
+                            row = dict(source_record)
+                            if _conditional_skip_reason(
+                                source_table, row, as_of=timestamp
+                            ) is not None:
+                                continue
+                            try:
+                                target_name, transformed = transform_source_row(
+                                    source_table,
+                                    row,
+                                    contract=contract,
+                                    media_report=media_report,
+                                )
+                                if target_name != target_table.name:
+                                    raise RowTransformError(
+                                        "Transformed target table differs from the contract."
+                                    )
+                                rows_to_insert = [transformed]
+                                if source_table == "users":
+                                    avatar = transform_avatar_media_asset_row(
+                                        row, media_report=media_report
+                                    )
+                                    if avatar is not None:
+                                        rows_to_insert.append(avatar)
+                                for values in rows_to_insert:
+                                    signature = tuple(sorted(values))
+                                    key = (target_table.name, signature)
+                                    buffer = buffers.setdefault(key, [])
+                                    buffer.append(values)
+                                    target_counts[target_table.name] = (
+                                        target_counts.get(target_table.name, 0) + 1
+                                    )
+                                    imported_rows += 1
+                                    if len(buffer) >= args.batch_size:
+                                        await connection.execute(
+                                            target_table.insert(), buffer
+                                        )
+                                        buffers[key] = []
+                            except RowTransformError as error:
+                                raise ImportSafetyError(
+                                    f"Source rows changed or transform failed in {source_table}."
+                                ) from error
+
+                for (table_name, _signature), buffer in buffers.items():
+                    if buffer:
+                        await connection.execute(
+                            Base.metadata.tables[table_name].insert(), buffer
+                        )
+
+                if source.stat().st_size != before.st_size or source.stat().st_mtime_ns != before.st_mtime_ns:
+                    raise ImportSafetyError("The SQLite backup changed while rows were being imported.")
+
+                expected_counts = dry_run.get("target_row_counts", {})
+                for table_name, expected_count in expected_counts.items():
+                    actual_count = await connection.scalar(
+                        select(func.count()).select_from(Base.metadata.tables[table_name])
+                    )
+                    if actual_count != expected_count:
+                        raise ImportSafetyError(
+                            f"Imported row count does not match the dry-run plan for {table_name}."
+                        )
+                await connection.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+
+                for table in Base.metadata.sorted_tables:
+                    primary_keys = list(table.primary_key.columns)
+                    if len(primary_keys) != 1:
+                        continue
+                    primary_key = primary_keys[0]
+                    if not isinstance(primary_key.type, (Integer, BigInteger)):
+                        continue
+                    if primary_key.autoincrement is False:
+                        continue
+                    sequence_name = await connection.scalar(
+                        text(
+                            "SELECT pg_get_serial_sequence(:table_name, :column_name)"
+                        ),
+                        {
+                            "table_name": f"public.{table.name}",
+                            "column_name": primary_key.name,
+                        },
+                    )
+                    if not sequence_name:
+                        continue
+                    maximum = await connection.scalar(
+                        select(func.max(primary_key)).select_from(table)
+                    )
+                    if maximum is not None:
+                        await connection.execute(
+                            text(
+                                "SELECT setval(CAST(:sequence_name AS regclass), :maximum, true)"
+                            ),
+                            {"sequence_name": sequence_name, "maximum": maximum},
+                        )
+
+                await connection.execute(
+                    Base.metadata.tables["legacy_import_runs"].insert(),
+                    {
+                        "source_inventory_sha256": evidence_fingerprint,
+                        "source_schema_sha256": inventory["schema_sha256"],
+                        "contract_sha256": contract_fingerprint,
+                        "source_total_rows": inventory["summary"]["total_rows"],
+                        "inserted_rows": imported_rows,
+                        "skipped_rows": dry_run["rows_skipped_by_policy"],
+                    },
+                )
+        finally:
+            sqlite_connection.close()
+
+        if source.stat().st_size != before.st_size or source.stat().st_mtime_ns != before.st_mtime_ns:
+            raise ImportSafetyError("The SQLite backup changed during import finalization.")
+    except Exception:
+        for path in reversed(copied_files):
+            path.unlink(missing_ok=True)
+        raise
+    finally:
+        await engine.dispose()
+
+    return {
+        "format": IMPORT_FORMAT,
+        "source_inventory_sha256": evidence_fingerprint,
+        "source_schema_sha256": inventory["schema_sha256"],
+        "contract_sha256": contract_fingerprint,
+        "source_rows_seen": dry_run["source_rows_seen"],
+        "records_imported": True,
+        "records_inserted": imported_rows,
+        "rows_skipped_by_policy": dry_run["rows_skipped_by_policy"],
+        "media_files_copied": len(copied_files),
+        "media_files_reused_after_hash_check": reused_files,
+        "foreign_keys_checked": True,
+        "postgresql_sequences_advanced": True,
+        "postgis_available": True,
+        "database_transaction_committed": True,
+        "source_database_modified": False,
+        "production_database_touched": False,
+        "flutter_or_ui_changed": False,
+        "rehearsal_ready": False,
+        "note": "Import completed only to the explicitly supplied empty staging target; restore, parity and API acceptance remain separate gates.",
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Run a guarded one-time BENApp SQLite to PostgreSQL staging import."
+    )
+    parser.add_argument("database", type=Path, help="Transactionally consistent offline SQLite backup.")
+    parser.add_argument("--acknowledge-offline-backup", action="store_true")
+    parser.add_argument("--acknowledge-empty-staging-target", action="store_true")
+    parser.add_argument("--acknowledge-media-copy", action="store_true")
+    parser.add_argument("--inventory", type=Path, required=True)
+    parser.add_argument("--structural-report", type=Path, required=True)
+    parser.add_argument("--column-audit", type=Path, required=True)
+    parser.add_argument("--value-report", type=Path, required=True)
+    parser.add_argument("--media-report", type=Path, required=True)
+    parser.add_argument("--approved-media-root", type=Path)
+    parser.add_argument("--quarantine-media-root", type=Path)
+    parser.add_argument("--legacy-media-root", type=Path)
+    parser.add_argument("--avatars-root", type=Path)
+    parser.add_argument("--target-media-root", type=Path, required=True)
+    parser.add_argument("--as-of", required=True, help="Timezone-aware ISO-8601 cutoff.")
+    parser.add_argument("--batch-size", type=int, default=500)
+    parser.add_argument("--allow-remote-staging-target", action="store_true")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args(argv)
+
+    if not (
+        args.acknowledge_offline_backup
+        and args.acknowledge_empty_staging_target
+        and args.acknowledge_media_copy
+    ):
+        print(
+            "Refusing import without explicit offline-backup, empty-staging and media-copy acknowledgements.",
+            file=sys.stderr,
+        )
+        return 2
+    if args.batch_size < 1 or args.batch_size > 10000:
+        print("batch-size must be between 1 and 10000.", file=sys.stderr)
+        return 2
+    if not os.environ.get("BEN_IMPORT_TARGET_URL"):
+        print("Set BEN_IMPORT_TARGET_URL to a dedicated staging database; BEN_DATABASE_URL is ignored.", file=sys.stderr)
+        return 2
+
+    try:
+        report = asyncio.run(_run_import(args))
+        _write_report(args.output, report)
+    except (ImportSafetyError, OSError, sqlite3.Error, ValueError, json.JSONDecodeError) as error:
+        print(f"BENApp offline import refused or rolled back: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
