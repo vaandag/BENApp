@@ -27,7 +27,7 @@ Updated: 2026-12-23
 | Social and Trust | Profiles/search, follow graph, comments/replies/reactions, blocks, privacy settings and basic reports |
 | Clans | Clan lifecycle, membership/roles/requests, chat, events, RSVP, missions and geofence contributions |
 | Messaging | Direct conversations, messages, read state, edit and delete |
-| Notifications | In-app feeds, unread/read/delete, encrypted Firebase Cloud Messaging registration tokens with legacy token compatibility, retrying APNs/FCM dispatch, provider-acceptance history and admin announcement delivery |
+| Notifications | In-app feeds, unread/read/delete, encrypted Firebase Installation IDs (FIDs), FCM HTTP v1 `fid` targeting, legacy FCM registration-token and direct APNs-token compatibility, retrying APNs/FCM dispatch, provider-acceptance history and admin announcement delivery |
 | Live | Room/peer lifecycle, HTTP WebRTC signaling queue, acknowledgements, ICE configuration and live chat |
 | Media | Private upload/quarantine, signature and size checks, idempotent uploads, byte ranges and manual review |
 | Media prescreen | Optional OpenAI image and FFmpeg sampled-video prescreen; results are advisory and do not auto-approve |
