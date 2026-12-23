@@ -37,6 +37,9 @@ class Notification(Base):
 
 class NotificationDevice(Base):
     __tablename__ = "notification_devices"
+    __table_args__ = (
+        UniqueConstraint("push_token_hash", name="uq_notification_devices_push_token_hash"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -44,7 +47,7 @@ class NotificationDevice(Base):
     platform: Mapped[str] = mapped_column(String(16), nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     push_provider: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    push_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    push_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     push_token_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
