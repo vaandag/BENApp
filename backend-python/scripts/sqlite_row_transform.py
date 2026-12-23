@@ -203,6 +203,8 @@ def _rewrite_media_url(
         plan = avatar.get((owner_id, filename))
     if plan is None:
         raise RowTransformError(f"{field} references a file without verified physical evidence.")
+    if plan.get("status") != "approved":
+        raise RowTransformError(f"{field} references media that is not approved for normal delivery.")
     stored_name = plan.get("stored_name")
     if not isinstance(stored_name, str) or not re.fullmatch(
         r"[a-f0-9]{32}\.(jpg|png|webp|mp4|mov|webm|mp3|m4a|aac|wav|ogg|flac)",
