@@ -57,6 +57,11 @@ def test_contract_covers_all_php_tables_and_real_python_orm_targets() -> None:
         for item in contract["target"]["target_only_tables"]
     )
     assert target_tables <= set(Base.metadata.tables)
+    target_only = {
+        item["table"] for item in contract["target"]["target_only_tables"]
+    }
+    assert target_only == {"notification_push_deliveries", "xp_ledger", "user_badges"}
+    assert target_only <= set(Base.metadata.tables)
 
 
 def test_structural_preflight_passes_complete_healthy_inventory() -> None:
@@ -70,6 +75,8 @@ def test_structural_preflight_passes_complete_healthy_inventory() -> None:
     assert report["missing_source_tables"] == []
     assert report["unknown_source_tables"] == []
     assert report["missing_target_tables"] == []
+    assert report["target_only_tables_required"] == 3
+    assert report["target_only_tables_verified"] == 3
     assert report["integrity_ok"] is True
     assert report["foreign_keys_ok"] is True
 
@@ -97,6 +104,27 @@ def test_structural_preflight_blocks_missing_target_orm_table() -> None:
 
     assert report["structural_preflight_passed"] is False
     assert "account_deletion_codes" in report["missing_target_tables"]
+
+
+def test_structural_preflight_requires_all_python_only_target_tables() -> None:
+    available = set(Base.metadata.tables) - {"user_badges"}
+    report = build_preflight_report(_inventory(), target_tables=available)
+
+    assert report["structural_preflight_passed"] is False
+    assert report["missing_target_tables"] == ["user_badges"]
+    assert report["target_only_tables_verified"] == 2
+
+
+def test_structural_preflight_blocks_inconsistent_inventory_summary() -> None:
+    inventory = _inventory()
+    inventory["summary"]["total_rows"] = 999
+    inventory["schema_sha256"] = "invalid"
+
+    report = build_preflight_report(inventory)
+
+    assert report["structural_preflight_passed"] is False
+    assert any("total_rows" in error for error in report["errors"])
+    assert any("schema_sha256" in error for error in report["errors"])
 
 
 def test_structural_preflight_blocks_integrity_and_checksum_problems() -> None:
