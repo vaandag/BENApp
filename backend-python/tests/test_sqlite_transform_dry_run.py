@@ -112,11 +112,10 @@ def _snapshot(path: Path) -> sqlite3.Connection:
 
 def _evidence(
     database: Path,
-    php_connection: sqlite3.Connection,
 ) -> tuple[dict, dict, dict, dict, dict]:
     inventory = build_inventory(database)
     structural = build_preflight_report(inventory)
-    column_audit = build_column_audit(php_schema=php_connection)
+    column_audit = build_column_audit()
     media_report = {
         "format": "benapp-sqlite-media-preflight/v1",
         "preflight_passed": True,
@@ -145,9 +144,7 @@ def test_transform_dry_run_streams_rows_and_applies_conditional_copy_policies(
     database = tmp_path / "offline.sqlite"
     php_connection = _snapshot(database)
     try:
-        inventory, structural, column_audit, value, media = _evidence(
-            database, php_connection
-        )
+        inventory, structural, column_audit, value, media = _evidence(database)
         assert value["preflight_passed"] is True
 
         before = database.read_bytes()
@@ -200,9 +197,7 @@ def test_transform_dry_run_rejects_naive_cutoff_and_naive_conditional_expiry(
     database = tmp_path / "offline.sqlite"
     php_connection = _snapshot(database)
     try:
-        inventory, structural, column_audit, value, media = _evidence(
-            database, php_connection
-        )
+        inventory, structural, column_audit, value, media = _evidence(database)
         try:
             build_transform_dry_run(
                 database,
@@ -225,7 +220,7 @@ def test_transform_dry_run_rejects_naive_cutoff_and_naive_conditional_expiry(
             )
         changed_inventory = build_inventory(database)
         changed_structural = build_preflight_report(changed_inventory)
-        changed_audit = build_column_audit(php_schema=php_connection)
+        changed_audit = build_column_audit()
         changed_media = media
         changed_value = build_value_preflight(
             database,
