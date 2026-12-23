@@ -3880,7 +3880,7 @@ class _BadgesTabState extends State<_BadgesTab> {
                 border: Border.all(color: _line),
               ),
               child: const Text(
-                'İlk rozetini kazanmak için anı paylaş, yorum yap veya BEN World'ü keşfet.',
+                "İlk rozetini kazanmak için anı paylaş, yorum yap veya BEN World'ü keşfet.",
                 style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
               ),
             ),
