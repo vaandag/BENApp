@@ -78,7 +78,8 @@ def test_column_audit_identifies_required_type_conversions() -> None:
 
 
 def test_column_audit_requires_explicit_policies_for_new_media_fields() -> None:
-    media = _table(build_column_audit(), "media_moderation_assets")
+    report = build_column_audit()
+    media = _table(report, "media_moderation_assets")
     target_only = {item["column"]: item["policy"] for item in media["target_only_columns"]}
 
     assert target_only["id"] == "generate_target_primary_key"
@@ -87,7 +88,7 @@ def test_column_audit_requires_explicit_policies_for_new_media_fields() -> None:
     assert target_only["byte_size"] == "derive_from_verified_physical_source_file"
     assert target_only["approved_at"] == "copy_moderated_at_only_when_legacy_status_is_approved"
 
-    users = _table(build_column_audit(), "users")
+    users = _table(report, "users")
     user_target_only = {
         item["column"]: item["policy"] for item in users["target_only_columns"]
     }
