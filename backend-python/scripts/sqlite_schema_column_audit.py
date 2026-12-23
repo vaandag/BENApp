@@ -209,11 +209,9 @@ def build_column_audit(
 
             target_table = Base.metadata.tables[target_name]
             table_renames = renames.get(source_name, {})
-            table_policies = target_only_policies.get(target_name, {})
             source_columns = source.execute(
                 f'PRAGMA table_info("{source_name.replace(chr(34), chr(34) * 2)}")'
             ).fetchall()
-            source_by_name = {str(column["name"]): column for column in source_columns}
 
             mapped_pairs: list[dict[str, Any]] = []
             mapped_target_names: set[str] = set()
