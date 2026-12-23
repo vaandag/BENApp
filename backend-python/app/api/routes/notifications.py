@@ -153,7 +153,7 @@ async def send_admin_announcement(
     )
     db.add(announcement)
     await db.flush()
-    notification_text = f"{title}\\n{body}"
+    notification_text = f"{title}\n{body}"
     if audience == "all":
         statement = insert(Notification).from_select(
             ["user_id", "type", "text", "target_type", "target_id", "actor_user_id"],
