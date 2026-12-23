@@ -150,6 +150,18 @@ import_performed=false and rehearsal_ready=false by design: column-level
 mapping, physical media/avatar verification, destination restore and rollback
 are still separate acceptance gates.
 
+Run the independent column-level schema audit as well:
+
+    python scripts/sqlite_schema_column_audit.py \
+      --output /secure/reports/ben-sqlite-column-audit.json
+
+This audit evaluates the literal PHP CREATE TABLE and ALTER TABLE statements
+in a temporary in-memory SQLite schema, then compares every source column with
+the Python ORM target columns. It records explicit field renames, SQLite-to-
+PostgreSQL type conversions, source-only and target-only fields, and required
+fallback policies. It never opens the live SQLite database or connects to
+PostgreSQL. The media table's derived upload ID, original-name fallback, physical
+byte size, moderation state and avatar URL rewrite still require real-file proof.
 The inventory and preflight are source-baseline tools only. A structurally valid
 report is not proof of a target PostgreSQL import, ID preservation, media-file
 integrity, rollback or production cutover. Those must be verified by a separate
