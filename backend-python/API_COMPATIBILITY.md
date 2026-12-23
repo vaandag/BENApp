@@ -50,13 +50,13 @@ not by itself prove every historical Flutter version or production-scale behavio
 
 ## Connect and real time
 - [x] Conversation and message list/send/read/edit/delete
-- [x] Notification list/feed/unread/read/delete/device registration
+- [x] Notification list/feed/unread/read/delete, device registration with encrypted APNs/FCM tokens, retrying provider dispatch and admin-only provider-acceptance history
 - [x] Live session create/list/join/peers/heartbeat/leave/stop
 - [x] HTTP WebRTC signaling queue, acknowledgements and ICE/TURN configuration endpoint
 - [x] Live chat and regional messages
 - [x] Admin user search and announcement history/broadcast/targeted delivery to in-app notifications
 - [ ] Production WebSocket/pub-sub fanout
-- [ ] APNs/FCM remote push delivery and delivery receipts
+- [ ] Production APNs/FCM credentials, Flutter token acquisition/registration, real-device iOS/Android acceptance and provider bounce/operational monitoring. Provider acceptance is recorded; OS display is not yet proven.
 - [ ] Provisioned TURN infrastructure and cross-network two-device acceptance
 
 ## Economy, progression and BEN WORLD
