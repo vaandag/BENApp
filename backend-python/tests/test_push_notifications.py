@@ -805,22 +805,116 @@ def test_fcm_http_v1_uses_registration_token_target(push_client, monkeypatch):
 
 
 
-def test_firebase_installation_id_is_rejected_as_push_target(push_client):
+def test_firebase_installation_id_is_encrypted_and_typed(push_client):
+    client, factory, _settings = push_client
+    user_id, token = _register(
+        client,
+        "push-fid-owner",
+        "push-fid-owner@example.com",
+    )
+    fid = "opaque-firebase-installation-id-123456"
+    response = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-fid-device-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_fid": fid,
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["push_enabled"] is True
+
+    async def inspect_device():
+        async with factory() as db:
+            device = await db.scalar(
+                select(NotificationDevice).where(
+                    NotificationDevice.device_id == "ben-fid-device-0001"
+                )
+            )
+            assert device is not None
+            assert device.user_id == user_id
+            assert device.push_provider == "fcm"
+            assert device.push_token_type == "fcm_fid"
+            assert device.push_token_hash == push_notifications.push_token_digest(fid)
+            assert fid not in (device.push_token_encrypted or "")
+            assert decrypt_push_token(device.push_token_encrypted) == fid
+
+    asyncio.run(inspect_device())
+
+
+def test_fcm_http_v1_uses_fid_target(push_client, monkeypatch):
+    _client, _factory, _settings = push_client
+    captured: dict[str, object] = {}
+
+    class FakeResponse:
+        status_code = 200
+        headers = {}
+
+        @staticmethod
+        def json():
+            return {"name": "projects/ben-test/messages/fid-target"}
+
+    class FakeAsyncClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def post(self, url, *, headers, json):
+            captured.update({"url": url, "headers": headers, "json": json})
+            return FakeResponse()
+
+    async def fake_access_token():
+        return "test-access-token", "ben-test"
+
+    monkeypatch.setattr(push_notifications, "_fcm_access_token", fake_access_token)
+    monkeypatch.setattr(push_notifications.httpx, "AsyncClient", FakeAsyncClient)
+    notification = Notification(
+        id=778,
+        user_id=7,
+        type="message",
+        text="FCM FID test",
+        is_read=False,
+        target_type="message",
+        target_id=23,
+    )
+    result = asyncio.run(
+        send_push_notification(
+            "fcm",
+            "opaque-firebase-installation-id",
+            notification,
+            token_type="fcm_fid",
+        )
+    )
+    assert result == "projects/ben-test/messages/fid-target"
+    message = captured["json"]["message"]
+    assert message["fid"] == "opaque-firebase-installation-id"
+    assert "token" not in message
+
+
+def test_push_registration_rejects_multiple_targets(push_client):
     client, _factory, _settings = push_client
     _, token = _register(
         client,
-        "push-fid-rejected",
-        "push-fid-rejected@example.com",
+        "push-multiple-targets",
+        "push-multiple-targets@example.com",
     )
     response = client.post(
         "/api/notifications/devices/register",
         headers={"Authorization": f"Bearer {token}"},
         json={
-            "device_id": "ben-fid-rejected-0001",
+            "device_id": "ben-multiple-targets-0001",
             "platform": "android",
             "push_provider": "fcm",
-            "push_fid": "opaque-firebase-installation-id",
+            "push_fid": "opaque-fid",
+            "push_token": "legacy-token",
         },
     )
     assert response.status_code == 422
-    assert response.json()["code"] == "FCM_REGISTRATION_TOKEN_REQUIRED"
+    assert response.json()["code"] == "MULTIPLE_PUSH_TARGETS"
