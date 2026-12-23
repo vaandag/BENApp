@@ -47,6 +47,7 @@ class NotificationDevice(Base):
     platform: Mapped[str] = mapped_column(String(16), nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     push_provider: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    push_token_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
     push_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     push_token_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
