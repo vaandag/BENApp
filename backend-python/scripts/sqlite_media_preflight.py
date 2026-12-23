@@ -303,12 +303,12 @@ def build_media_preflight(
                 errors.append({"code": "media_mime_signature_mismatch", "detail": f"Legacy MIME does not match detected content for {filename!r}."})
                 continue
             previous = target_names.get(stored_name)
-            if previous is not None and previous != filename:
+            if previous is not None:
                 errors.append(
-                    {"code": "target_filename_collision", "detail": f"{previous!r} and {filename!r} map to one target name."}
+                    {"code": "target_filename_collision", "detail": f"Multiple source files map to target {stored_name!r}."}
                 )
                 continue
-            target_names[stored_name] = filename
+            target_names[stored_name] = (root_label, filename)
             verified_source_locations.add((root_label, filename))
             media_map[filename] = {
                 "stored_name": stored_name,
@@ -401,12 +401,12 @@ def build_media_preflight(
                 errors.append({"code": "avatar_extension_signature_mismatch", "detail": f"Avatar extension does not match content for user {row['id']}."})
                 continue
             previous = target_names.get(stored_name)
-            if previous is not None and previous != filename:
+            if previous is not None:
                 errors.append(
-                    {"code": "target_filename_collision", "detail": f"{previous!r} and avatar {filename!r} map to one target name."}
+                    {"code": "target_filename_collision", "detail": f"Multiple source files map to target {stored_name!r}."}
                 )
                 continue
-            target_names[stored_name] = filename
+            target_names[stored_name] = (root_label, filename)
             verified_source_locations.add((root_label, filename))
             files.append(
                 {
