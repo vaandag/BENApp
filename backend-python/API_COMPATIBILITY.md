@@ -70,7 +70,8 @@ not by itself prove every historical Flutter version or production-scale behavio
 - [x] World events, moderation, RSVP/capacity, chat, edit/cancel and reports
 - [x] Clan map events with private-clan membership filtering
 - [ ] Apple App Store / Google Play signed purchase verification, refunds, revocation and reconciliation
-- [ ] Scheduled delivery of event reminders
+- [x] Due in-app event reminder worker (cron-invokable, idempotent delivery)
+- [ ] APNs/FCM push delivery of event reminders
 - [ ] Ad impressions/clicks/billing, business self-service onboarding and analytics
 - [ ] PostgreSQL/PostGIS load/performance acceptance at realistic scale
 
