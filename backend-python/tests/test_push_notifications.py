@@ -20,6 +20,7 @@ from app.services.push_notifications import (
     PushDeliveryError,
     decrypt_push_token,
     send_push_notification,
+    _fcm_error_has_unregistered_token,
 )
 
 
@@ -486,3 +487,25 @@ def test_push_dispatch_rechecks_block_relationship_after_queueing(push_client, m
             assert delivery.last_error == "blocked_user_pair"
 
     asyncio.run(verify_skipped())
+
+
+
+def test_fcm_only_marks_explicit_unregistered_tokens_as_invalid():
+    assert _fcm_error_has_unregistered_token({
+        "error": {
+            "status": "NOT_FOUND",
+            "details": [
+                {
+                    "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError",
+                    "errorCode": "UNREGISTERED",
+                }
+            ],
+        }
+    })
+    assert _fcm_error_has_unregistered_token({
+        "error": {"status": "UNREGISTERED", "message": "Token is no longer valid."}
+    })
+    assert not _fcm_error_has_unregistered_token({
+        "error": {"status": "NOT_FOUND", "message": "Requested entity was not found."}
+    })
+    assert not _fcm_error_has_unregistered_token({"message": "generic 404"})
