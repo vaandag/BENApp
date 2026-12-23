@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     media_vision_model: str = "gpt-5.4-mini"
     media_moderation_timeout_seconds: int = Field(default=20, ge=5, le=60)
     admin_user_ids: str = ""
+    push_token_encryption_key: str | None = None
+    fcm_service_account_json: str | None = None
+    apns_key_id: str | None = None
+    apns_team_id: str | None = None
+    apns_bundle_id: str | None = None
+    apns_private_key: str | None = None
+    apns_use_sandbox: bool = False
     coin_creator_share_basis_points: int | None = None
     coin_products_json: str | None = None
 
