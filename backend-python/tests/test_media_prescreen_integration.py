@@ -89,7 +89,7 @@ def test_upload_persists_advisory_prescreen_but_stays_pending(client, monkeypatc
     response = client.post(
         "/api/uploads/media",
         headers=headers,
-        files={"file": ("test.png", _png_bytes(), "image/png")},
+        files={"media": ("test.png", _png_bytes(), "image/png")},
     )
     assert response.status_code == 200, response.text
     filename = response.json()["filename"]
