@@ -1,0 +1,315 @@
+import asyncio
+from datetime import UTC, datetime
+
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.config import get_settings
+from app.database import get_db
+from app.main import app
+from app.models import Base
+from app.models.connect import Notification, NotificationDevice, NotificationPushDelivery
+from app.services import push_dispatch
+from app.services.push_notifications import (
+    PushConfigurationError,
+    PushDeliveryError,
+    decrypt_push_token,
+    send_push_notification,
+)
+
+
+@pytest.fixture
+def push_client(tmp_path, monkeypatch):
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{tmp_path / 'push-notifications.sqlite3'}",
+        poolclass=NullPool,
+    )
+    factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+
+    async def create_schema() -> None:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+    asyncio.run(create_schema())
+    settings = get_settings()
+    monkeypatch.setattr(settings, "push_token_encryption_key", Fernet.generate_key().decode())
+    monkeypatch.setattr(settings, "admin_user_ids", "")
+
+    async def override_get_db():
+        async with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            yield client, factory, settings
+    finally:
+        app.dependency_overrides.clear()
+        asyncio.run(engine.dispose())
+
+
+def _register(client: TestClient, username: str, email: str) -> tuple[int, str]:
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "username": username,
+            "email": email,
+            "password": "BEN-safe-password-123",
+        },
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    return payload["user"]["id"], payload["token"]
+
+
+def test_push_device_registration_encrypts_token_and_unregistration_clears_it(push_client):
+    client, factory, settings = push_client
+    user_id, token = _register(client, "push-device-owner", "push-device-owner@example.com")
+    raw_push_token = "fcm:device-token-very-secret-123"
+    response = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-push-device-0001",
+            "platform": "android",
+            "label": "Android phone",
+            "push_provider": "fcm",
+            "push_token": raw_push_token,
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["push_enabled"] is True
+
+    async def inspect_device():
+        async with factory() as db:
+            device = await db.scalar(
+                select(NotificationDevice).where(
+                    NotificationDevice.device_id == "ben-push-device-0001"
+                )
+            )
+            assert device is not None
+            assert device.user_id == user_id
+            assert device.push_provider == "fcm"
+            assert device.push_token_hash
+            assert device.push_token_hash != raw_push_token
+            assert raw_push_token not in (device.push_token_encrypted or "")
+            assert decrypt_push_token(device.push_token_encrypted) == raw_push_token
+
+    asyncio.run(inspect_device())
+
+    removed = client.post(
+        "/api/notifications/devices/unregister",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"device_id": "ben-push-device-0001"},
+    )
+    assert removed.status_code == 200
+    assert removed.json()["unregistered"] is True
+
+    async def verify_cleared():
+        async with factory() as db:
+            device = await db.scalar(
+                select(NotificationDevice).where(
+                    NotificationDevice.device_id == "ben-push-device-0001"
+                )
+            )
+            assert device is not None
+            assert device.enabled is False
+            assert device.push_provider is None
+            assert device.push_token_hash is None
+            assert device.push_token_encrypted is None
+
+    asyncio.run(verify_cleared())
+
+
+def test_push_registration_fails_closed_without_encryption_key(push_client, monkeypatch):
+    client, factory, settings = push_client
+    _, token = _register(client, "push-no-key", "push-no-key@example.com")
+    monkeypatch.setattr(settings, "push_token_encryption_key", None)
+    response = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-push-device-0002",
+            "platform": "ios",
+            "push_provider": "apns",
+            "push_token": "a" * 64,
+        },
+    )
+    assert response.status_code == 503
+    assert response.json()["code"] == "PUSH_TOKEN_ENCRYPTION_UNAVAILABLE"
+
+    async def no_device_created():
+        async with factory() as db:
+            device = await db.scalar(
+                select(NotificationDevice).where(
+                    NotificationDevice.device_id == "ben-push-device-0002"
+                )
+            )
+            assert device is None
+
+    asyncio.run(no_device_created())
+
+
+def test_push_dispatch_records_provider_receipt_and_never_stores_plaintext(
+    push_client,
+    monkeypatch,
+):
+    client, factory, _settings = push_client
+    user_id, token = _register(client, "push-delivery-owner", "push-delivery-owner@example.com")
+    raw_push_token = "fcm:delivery-device-token"
+    registered = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-push-delivery-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_token": raw_push_token,
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    async def create_notification():
+        async with factory() as db:
+            notification = Notification(
+                user_id=user_id,
+                type="message",
+                text="Yeni bir BEN mesajın var.",
+                is_read=False,
+                target_type="user",
+                target_id=user_id,
+                created_at=datetime.now(UTC),
+            )
+            db.add(notification)
+            await db.commit()
+            return notification.id
+
+    notification_id = asyncio.run(create_notification())
+    sent: list[tuple[str, int]] = []
+
+    async def fake_send(provider, push_token, notification):
+        sent.append((provider, notification.id))
+        assert push_token == raw_push_token
+        return "projects/ben-test/messages/123456"
+
+    monkeypatch.setattr(push_dispatch, "send_push_notification", fake_send)
+    async def dispatch():
+        async with factory() as db:
+            return await push_dispatch.dispatch_pending_push_notifications(db, limit=20)
+
+    result = asyncio.run(dispatch())
+    assert result == {
+        "queued": 1,
+        "processed": 1,
+        "sent": 1,
+        "failed": 0,
+        "skipped": 0,
+        "deferred": 0,
+    }
+    assert sent == [("fcm", notification_id)]
+
+    async def verify_delivery():
+        async with factory() as db:
+            delivery = await db.scalar(
+                select(NotificationPushDelivery).where(
+                    NotificationPushDelivery.notification_id == notification_id
+                )
+            )
+            assert delivery is not None
+            assert delivery.provider == "fcm"
+            assert delivery.status == "sent"
+            assert delivery.provider_message_id == "projects/ben-test/messages/123456"
+            assert delivery.attempts == 1
+            device = await db.scalar(
+                select(NotificationDevice).where(
+                    NotificationDevice.device_id == "ben-push-delivery-0001"
+                )
+            )
+            assert device is not None
+            assert raw_push_token not in (device.push_token_encrypted or "")
+
+    asyncio.run(verify_delivery())
+
+
+def test_invalid_provider_token_disables_device_and_records_failure(
+    push_client,
+    monkeypatch,
+):
+    client, factory, _settings = push_client
+    user_id, token = _register(client, "push-invalid-owner", "push-invalid-owner@example.com")
+    response = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-push-invalid-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_token": "fcm:invalid-device-token",
+        },
+    )
+    assert response.status_code == 200, response.text
+
+    async def create_notification():
+        async with factory() as db:
+            row = Notification(
+                user_id=user_id,
+                type="announcement",
+                text="BEN duyurusu",
+                created_at=datetime.now(UTC),
+            )
+            db.add(row)
+            await db.commit()
+            return row.id
+
+    notification_id = asyncio.run(create_notification())
+
+    async def invalid_send(_provider, _token, _notification):
+        raise PushDeliveryError("fcm_http_404", invalid_token=True, retryable=False)
+
+    monkeypatch.setattr(push_dispatch, "send_push_notification", invalid_send)
+
+    async def dispatch():
+        async with factory() as db:
+            return await push_dispatch.dispatch_pending_push_notifications(db, limit=10)
+
+    result = asyncio.run(dispatch())
+    assert result["failed"] == 1
+    assert result["sent"] == 0
+
+    async def verify_disabled():
+        async with factory() as db:
+            delivery = await db.scalar(
+                select(NotificationPushDelivery).where(
+                    NotificationPushDelivery.notification_id == notification_id
+                )
+            )
+            device = await db.scalar(
+                select(NotificationDevice).where(
+                    NotificationDevice.device_id == "ben-push-invalid-0001"
+                )
+            )
+            assert delivery is not None and delivery.status == "failed"
+            assert device is not None and device.enabled is False
+            assert device.push_token_encrypted is None
+            assert device.push_token_hash is None
+
+    asyncio.run(verify_disabled())
+
+
+def test_push_transport_fails_closed_when_provider_credentials_are_missing(push_client):
+    _client, _factory, settings = push_client
+    monkeypatch_key = settings
+    monkeypatch_key.fcm_service_account_json = None
+    notification = Notification(
+        id=99,
+        user_id=1,
+        type="message",
+        text="Yeni mesaj",
+        is_read=False,
+    )
+    with pytest.raises(PushConfigurationError, match="fcm_service_account_not_configured"):
+        asyncio.run(send_push_notification("fcm", "fcm:test-token", notification))
