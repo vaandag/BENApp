@@ -57,7 +57,6 @@ def test_region_resolve_is_cached_and_returns_client_contract(client, monkeypatc
 
 
 def test_regional_room_is_idempotent_and_messages_respect_blocks(client, monkeypatch):
-    client, _ = client
     async def fake_reverse(lat, lng):
         return {"address": {"city": "İstanbul", "country_code": "tr"}}
     monkeypatch.setattr(region_routes, "_reverse_geocode", fake_reverse)
