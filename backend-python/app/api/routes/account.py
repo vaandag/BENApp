@@ -54,7 +54,7 @@ from app.services.rate_limits import enforce_rate_limit
 router = APIRouter()
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 _CODE_RE = re.compile(r"^\d{8}$")
-_STORED_NAME_RE = re.compile(r"^[a-f0-9]{32}\\.[a-z0-9]{2,8}$")
+_STORED_NAME_RE = re.compile(r"^[a-f0-9]{32}\.[a-z0-9]{2,8}$")
 
 
 def _error(status_code: int, message: str, code: str) -> HTTPException:
