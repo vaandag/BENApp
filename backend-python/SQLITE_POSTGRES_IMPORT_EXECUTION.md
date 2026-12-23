@@ -27,13 +27,22 @@ one-time staging rehearsal tool, not a production cutover command.
 - Source files are re-hashed while copied. Approved media and avatars go to the
   normal private media root; pending/rejected files go to \`.quarantine\`.
   Existing destination files are reused only when size and SHA-256 match.
-- All record inserts, FK checks, sequence advancement and the import audit
-  marker are in one PostgreSQL transaction. Newly copied media files are
-  removed if the database transaction fails.
+- Record inserts, FK checks and the import audit marker are in one
+  PostgreSQL transaction. Integer sequence synchronization uses PostgreSQL
+  `setval`, which is non-transactional: sequence values may advance even if a
+  later database statement rolls back. Gaps are expected and harmless; source
+  IDs and row data remain the authority.
+- Newly copied media files are removed after a confirmed database rollback. If
+  the connection is lost during COMMIT and the outcome cannot be confirmed, the
+  importer retains verified files and requires an audit-marker check before retry.
 - Source tables are flushed in target FK dependency order; self-referential
   comment replies are inserted with a temporary null parent and restored after
   all comments exist. The complete SQLite inventory is recomputed before
   commit to detect source-row changes during the import.
+- If PostgreSQL COMMIT succeeds but writing the JSON result report
+  fails, the CLI returns a distinct status and explicitly says the import is
+  already committed; it does not describe the import as rolled back. Do not
+  retry the source snapshot until the `legacy_import_runs` audit row is checked.
 - The source SQLite backup is opened read-only/query-only and never modified.
   The PHP database, production API, production media and Flutter configuration
   are not accessed or changed.
