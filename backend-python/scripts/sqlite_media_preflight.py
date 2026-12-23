@@ -20,7 +20,7 @@ from urllib.parse import unquote, urlsplit
 
 FORMAT = "benapp-sqlite-media-preflight/v1"
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
-EXTENSION_RE = re.compile(r"^[A-Za-z0-9]{1,10}$")
+TARGET_EXTENSIONS = {"jpg", "png", "webp", "mp4", "mov", "webm", "mp3", "m4a", "aac", "wav", "ogg", "flac"}
 AVATAR_OWNER_RE = re.compile(r"^u_(\d+)_")
 MEDIA_ROOT_NAMES = ("approved_media", "quarantine_media", "legacy_media")
 ALL_ROOT_NAMES = (*MEDIA_ROOT_NAMES, "avatars")
@@ -43,9 +43,9 @@ def _sha256_file(path: Path) -> tuple[int, str]:
 
 def _stored_name(legacy_filename: str) -> str:
     """Match the versioned contract's deterministic Python media filename."""
-    suffix = Path(legacy_filename).suffix.removeprefix(".")
-    if not EXTENSION_RE.fullmatch(suffix):
-        raise ValueError("Legacy media filename has no safe file extension.")
+    suffix = Path(legacy_filename).suffix.removeprefix(".").lower()
+    if suffix not in TARGET_EXTENSIONS:
+        raise ValueError("Legacy extension is not supported by the Python media route.")
     digest = hashlib.sha256(legacy_filename.encode("utf-8")).hexdigest()[:32]
     return f"{digest}.{suffix.lower()}"
 
@@ -179,6 +179,7 @@ def build_media_preflight(
         media_map: dict[str, dict[str, Any]] = {}
         files: list[dict[str, Any]] = []
         target_names: dict[str, str] = {}
+        verified_source_locations: set[tuple[str, str]] = set()
 
         for row in media_rows:
             filename = row["filename"]
@@ -232,8 +233,7 @@ def build_media_preflight(
             root_label, path = match
             try:
                 byte_size, actual_hash = _sha256_file(path)
-                stored_name = _stored_name(filename)
-            except (OSError, ValueError) as error:
+            except OSError as error:
                 errors.append(
                     {"code": "media_file_unreadable", "detail": f"{filename!r}: {error}"}
                 )
@@ -244,6 +244,13 @@ def build_media_preflight(
                     {"code": "media_sha256_mismatch", "detail": f"Physical hash differs for {filename!r}."}
                 )
                 continue
+            try:
+                stored_name = _stored_name(filename)
+            except ValueError as error:
+                errors.append(
+                    {"code": "unsupported_target_media_extension", "detail": f"{filename!r}: {error}"}
+                )
+                continue
             previous = target_names.get(stored_name)
             if previous is not None and previous != filename:
                 errors.append(
@@ -251,6 +258,7 @@ def build_media_preflight(
                 )
                 continue
             target_names[stored_name] = filename
+            verified_source_locations.add((root_label, filename))
             media_map[filename] = {
                 "stored_name": stored_name,
                 "status": target_status,
@@ -311,10 +319,16 @@ def build_media_preflight(
             root_label, path = match
             try:
                 byte_size, actual_hash = _sha256_file(path)
-                stored_name = _stored_name(filename)
-            except (OSError, ValueError) as error:
+            except OSError as error:
                 errors.append(
                     {"code": "avatar_file_unreadable", "detail": f"Avatar for user {row['id']}: {error}"}
+                )
+                continue
+            try:
+                stored_name = _stored_name(filename)
+            except ValueError as error:
+                errors.append(
+                    {"code": "unsupported_target_avatar_extension", "detail": f"Avatar for user {row['id']}: {error}"}
                 )
                 continue
             previous = target_names.get(stored_name)
@@ -324,6 +338,7 @@ def build_media_preflight(
                 )
                 continue
             target_names[stored_name] = filename
+            verified_source_locations.add((root_label, filename))
             files.append(
                 {
                     "kind": "avatar",
@@ -338,11 +353,29 @@ def build_media_preflight(
             )
             avatar_count += 1
 
+        orphaned_files: list[dict[str, str]] = []
+        for root_label, named_files in index.items():
+            for filename, paths in named_files.items():
+                if (root_label, filename) in verified_source_locations:
+                    continue
+                for _path in paths:
+                    orphaned_files.append(
+                        {"source_root": root_label, "legacy_filename": filename}
+                    )
+                    errors.append(
+                        {"code": "unmatched_physical_file", "detail": f"Unmatched source file {filename!r} in {root_label}."}
+                    )
+
         return {
             "format": FORMAT,
             "database_input": "declared_offline_sqlite_snapshot",
             "database_open_mode": "read_only_query_only",
             "media_roots_scanned": sorted(roots),
+            "physical_files_scanned": sum(
+                len(paths) for named_files in index.values() for paths in named_files.values()
+            ),
+            "unmatched_physical_file_count": len(orphaned_files),
+            "unmatched_physical_files": orphaned_files,
             "source_media_rows": len(media_rows),
             "verified_media_files": sum(item["kind"] == "media" for item in files),
             "nonempty_memory_media_references": len(memory_rows),
