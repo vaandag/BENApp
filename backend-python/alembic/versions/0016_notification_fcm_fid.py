@@ -1,4 +1,4 @@
-"""Add FCM target type for Firebase Installation IDs.
+"""Add explicit target type for push registration tokens.
 
 Revision ID: 0016_notification_fcm_fid
 Revises: 0015_notification_push_delivery
