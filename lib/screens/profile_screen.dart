@@ -703,6 +703,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         builder: (_) => AdminControlCenterScreen(
                           trustRepository: widget.trustRepository,
                           connectRepository: widget.connectRepository,
+                          mediaRepository: widget.mediaRepository,
                           placeSearchRepository: widget.worldRepository is WorldPlaceSearchRepositoryContract
                               ? widget.worldRepository as WorldPlaceSearchRepositoryContract
                               : null,
@@ -1002,7 +1003,12 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   ImageProvider? _avatarProvider() {
     final path = _avatarPath;
     if (path.isNotEmpty && path.startsWith('http')) {
-      return NetworkImage(path);
+      try {
+        final request = widget.mediaRepository.resolveProtectedMedia(path);
+        return NetworkImage(request.uri.toString(), headers: request.headers);
+      } catch (_) {
+        return null;
+      }
     }
     if (path.isNotEmpty && File(path).existsSync()) {
       return FileImage(File(path));
