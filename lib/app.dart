@@ -31,7 +31,15 @@ class _BENAppState extends State<BENApp> {
   }
 
   Future<void> _restoreSession() async {
-    final restored = await _deps.auth.restoreSession();
+    var restored = false;
+    try {
+      restored = await _deps.auth.restoreSession();
+    } catch (_) {
+      // Secure storage or local preferences can fail independently of the UI.
+      // Do not leave the app stuck on its splash screen; show account entry
+      // without deleting a token that may become readable again on retry.
+      AuthService.currentUser = null;
+    }
     if (!mounted) return;
     final restoredUser = AuthService.currentUser;
     final authenticated =
