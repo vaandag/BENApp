@@ -210,6 +210,7 @@ async def upload_media(
         quarantine_path = quarantine / stored_name
         os.replace(temp_path, quarantine_path)
         original_name = Path(file.filename or "upload").name[:255]
+        prescreen = await prescreen_media(quarantine_path, mime_type)
         asset = MediaAsset(
             owner_id=user.id,
             upload_id=client_id,
@@ -219,6 +220,11 @@ async def upload_media(
             byte_size=byte_size,
             sha256=digest.hexdigest(),
             status="pending",
+            moderation_provider=prescreen.provider,
+            moderation_flagged=prescreen.flagged,
+            moderation_categories=prescreen.categories,
+            moderation_checked_at=prescreen.checked_at,
+            moderation_error=prescreen.error_code,
         )
         db.add(asset)
         try:
