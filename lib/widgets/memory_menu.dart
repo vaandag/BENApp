@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 
-enum MemoryAction { photo, video, music, text, location, journal, live }
+enum MemoryAction { photo, video, music, text, location, journal }
 
 class MemoryMenuSelection {
   final MemoryAction action;
@@ -87,7 +87,6 @@ class _MemoryMenuSheetState extends State<_MemoryMenuSheet> {
               const SizedBox(height: 10),
               _CategoryCard(icon: Icons.bookmark_rounded, title: 'Anı', subtitle: 'Profilinde ve BEN haritanda kalıcı iz', accent: BenTokens.gold, onTap: () => setState(() => _category = 'memory')),
               const SizedBox(height: 10),
-              _CategoryCard(icon: Icons.sensors_rounded, title: 'Canlı', subtitle: 'Şimdi canlı yayın başlat', accent: BenTokens.cyan, onTap: () => _choose(MemoryAction.live)),
             ] else
               LayoutBuilder(builder: (context, constraints) {
                 final width = (constraints.maxWidth - 10) / 2;
