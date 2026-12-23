@@ -7,10 +7,32 @@ on:
       - ui/ben-design-system-v1
     paths:
       - "backend-python/**"
+      - "lib/**"
+      - "test/**"
+      - "screens/**"
+      - "features/**"
+      - "services/**"
+      - "core/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "analysis_options.yaml"
+      - "android/**"
+      - "ios/**"
       - ".github/workflows/python-backend.yml"
   pull_request:
     paths:
       - "backend-python/**"
+      - "lib/**"
+      - "test/**"
+      - "screens/**"
+      - "features/**"
+      - "services/**"
+      - "core/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "analysis_options.yaml"
+      - "android/**"
+      - "ios/**"
       - ".github/workflows/python-backend.yml"
   workflow_dispatch:
 
