@@ -472,7 +472,16 @@ async def delete_comment(
     comment = await db.get(Comment, comment_id)
     if comment is None or comment.user_id != user.id:
         raise _error(404, "Yorum bulunamadı veya silme yetkin yok.", "COMMENT_NOT_FOUND")
-    await db.delete(comment)
+    child_ids = list(
+        await db.scalars(
+            select(Comment.id).where(Comment.parent_comment_id == comment_id)
+        )
+    )
+    delete_ids = [comment_id, *child_ids]
+    await db.execute(delete(CommentLike).where(CommentLike.comment_id.in_(delete_ids)))
+    if child_ids:
+        await db.execute(delete(Comment).where(Comment.id.in_(child_ids)))
+    await db.execute(delete(Comment).where(Comment.id == comment_id, Comment.user_id == user.id))
     await db.commit()
     return {"ok": True}
 
