@@ -61,16 +61,18 @@ async def list_conversations(
         .group_by(other_id)
         .subquery()
     )
-    unread = (
-        select(func.count())
-        .select_from(Message)
+    unread_counts = (
+        select(
+            Message.sender_id.label("other_user_id"),
+            func.count().label("unread_count"),
+        )
         .where(
-            Message.sender_id == latest.c.other_user_id,
             Message.receiver_id == user.id,
             Message.is_read.is_(False),
             Message.deleted_at.is_(None),
         )
-        .scalar_subquery()
+        .group_by(Message.sender_id)
+        .subquery()
     )
     rows = (
         await db.execute(
@@ -82,10 +84,11 @@ async def list_conversations(
                 Message.body.label("last_message"),
                 Message.created_at.label("last_message_at"),
                 Message.is_read.label("last_message_read"),
-                unread.label("unread_count"),
+                func.coalesce(unread_counts.c.unread_count, 0).label("unread_count"),
             )
             .join(latest, latest.c.other_user_id == User.id)
             .join(Message, Message.id == latest.c.last_message_id)
+            .outerjoin(unread_counts, unread_counts.c.other_user_id == User.id)
             .where(not_(_is_blocked(user.id, User.id)))
             .order_by(Message.id.desc())
         )
