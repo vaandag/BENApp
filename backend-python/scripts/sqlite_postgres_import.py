@@ -243,6 +243,20 @@ def _copy_verified_media(
         raise
 
 
+
+
+async def _flush_row_buffers(
+    connection: AsyncConnection,
+    buffers: dict[tuple[str, tuple[str, ...]], list[dict[str, Any]]],
+) -> None:
+    """Flush target rows before moving to the next FK-dependent source table."""
+    for key, rows in list(buffers.items()):
+        if rows:
+            target_name, _signature = key
+            await connection.execute(Base.metadata.tables[target_name].insert(), rows)
+        buffers.pop(key, None)
+
+
 def _self_referential_foreign_key_columns(table: Any) -> list[str]:
     return sorted(
         {
@@ -580,6 +594,11 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                                 raise ImportSafetyError(
                                     f"Source rows changed or transform failed in {source_table}."
                                 ) from error
+
+                    # Flush every target produced by this source table. In particular,
+                    # users and derived avatar media must be visible before dependent
+                    # sessions, memories, messages and social rows are inserted.
+                    await _flush_row_buffers(connection, buffers)
 
                 for (table_name, _signature), buffer in buffers.items():
                     if buffer:
