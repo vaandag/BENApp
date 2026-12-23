@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/network/api_client.dart';
+import 'auth_service.dart';
 
 /// Optional remote-push integration. The BEN app remains usable when a
 /// Firebase project has not yet been configured for this build.
@@ -27,6 +28,7 @@ final class PushNotificationService {
   bool _notificationsAllowed = false;
   String? _pendingToken;
   String? _lastUploadedToken;
+  int? _lastUploadedUserId;
 
   Future<bool> initialize() async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return false;
@@ -123,10 +125,13 @@ final class PushNotificationService {
   }
 
   Future<void> _uploadToken(String token) async {
+    final userId = AuthService.currentUser?.id;
     if (!_notificationsAllowed ||
         _api.currentToken == null ||
+        userId == null ||
+        userId <= 0 ||
         token.trim().isEmpty ||
-        _lastUploadedToken == token) {
+        (_lastUploadedToken == token && _lastUploadedUserId == userId)) {
       return;
     }
 
@@ -144,6 +149,7 @@ final class PushNotificationService {
         },
       );
       _lastUploadedToken = token;
+      _lastUploadedUserId = userId;
     } catch (_) {
       // Do not cache failed uploads; the next registration callback/resume retries.
     }
@@ -158,6 +164,9 @@ final class PushNotificationService {
       );
     } catch (_) {
       // A failed remote unregister must not prevent the local logout.
+    } finally {
+      _lastUploadedToken = null;
+      _lastUploadedUserId = null;
     }
   }
 
