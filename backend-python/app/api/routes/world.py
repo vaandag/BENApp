@@ -22,7 +22,7 @@ from app.models.world import (
     WorldEvent,
     WorldEventAttendee,
     WorldEventChatMessage,
-    WorldEventReport,
+    WorldEventReminder,
 )
 from app.services.content_filter import enforce_text_moderation
 from app.services.rate_limits import enforce_rate_limit
