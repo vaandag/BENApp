@@ -1,4 +1,5 @@
 from app.models.base import Base
+from app.models.legacy_import import LegacyImportRun
 from app.models.clans import Clan, ClanMember, ClanMessage, ClanEvent, ClanEventAttendee, ClanMission, ClanMissionContribution
 from app.models.account_deletion import AccountDeletionCode
 from app.models.connect import (
@@ -26,6 +27,7 @@ from app.models.world import FeaturedPlace, MapAdCampaign, WorldEvent, WorldEven
 
 __all__ = [
     "Base",
+    "LegacyImportRun",
     "Clan",
     "ClanMember",
     "ClanMessage",
