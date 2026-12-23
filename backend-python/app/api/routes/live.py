@@ -293,7 +293,7 @@ async def get_live_signals(
     ack_mode: str = "",
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     user = await _require_user(db, authorization)
     await enforce_rate_limit(db, f"live-poll-user:{user.id}", limit=6000, window_seconds=3600)
     peer_id = _peer_id(peer_id)
@@ -328,7 +328,7 @@ async def get_live_signals(
             LiveSignal.id.in_(ids),
         ))
         await db.commit()
-    return result
+    return {"ok": True, "signals": result}
 
 
 @router.post("/live/{live_id:int}/signals/ack", tags=["live"])
