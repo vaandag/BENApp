@@ -15,6 +15,7 @@ from app.api.routes.identity import _resolve_user
 from app.config import get_settings
 from app.database import get_db
 from app.models.account_deletion import AccountDeletionCode
+from app.models.clans import Clan, ClanEvent, ClanEventAttendee, ClanMember, ClanMessage, ClanMission, ClanMissionContribution
 from app.models.collections import MemoryCollection, MemoryCollectionItem
 from app.models.connect import (
     AdminAnnouncement,
@@ -266,6 +267,46 @@ async def _delete_account_data(db: AsyncSession, user: User) -> None:
         UserBlock.blocker_id == user_id,
         UserBlock.blocked_id == user_id,
     )))
+    # Clan rows are removed in dependency order so the erasure workflow
+    # remains correct even when a database connection does not enforce FK
+    # cascades. Records in clans owned by this user are removed for all members.
+    owned_clan_ids = select(Clan.id).where(Clan.owner_id == user_id)
+    removed_clan_event_ids = select(ClanEvent.id).where(or_(
+        ClanEvent.created_by == user_id,
+        ClanEvent.clan_id.in_(owned_clan_ids),
+    ))
+    removed_clan_mission_ids = select(ClanMission.id).where(or_(
+        ClanMission.created_by == user_id,
+        ClanMission.clan_id.in_(owned_clan_ids),
+    ))
+    await db.execute(delete(ClanEventAttendee).where(or_(
+        ClanEventAttendee.user_id == user_id,
+        ClanEventAttendee.clan_id.in_(owned_clan_ids),
+        ClanEventAttendee.event_id.in_(removed_clan_event_ids),
+    )))
+    await db.execute(delete(ClanEvent).where(or_(
+        ClanEvent.created_by == user_id,
+        ClanEvent.clan_id.in_(owned_clan_ids),
+    )))
+    await db.execute(delete(ClanMissionContribution).where(or_(
+        ClanMissionContribution.user_id == user_id,
+        ClanMissionContribution.clan_id.in_(owned_clan_ids),
+        ClanMissionContribution.mission_id.in_(removed_clan_mission_ids),
+    )))
+    await db.execute(delete(ClanMission).where(or_(
+        ClanMission.created_by == user_id,
+        ClanMission.clan_id.in_(owned_clan_ids),
+    )))
+    await db.execute(delete(ClanMessage).where(or_(
+        ClanMessage.user_id == user_id,
+        ClanMessage.clan_id.in_(owned_clan_ids),
+    )))
+    await db.execute(delete(ClanMember).where(or_(
+        ClanMember.user_id == user_id,
+        ClanMember.clan_id.in_(owned_clan_ids),
+    )))
+    await db.execute(delete(Clan).where(Clan.owner_id == user_id))
+
     await db.execute(delete(RegionalMessage).where(RegionalMessage.user_id == user_id))
 
     await db.execute(delete(WorldEventReminder).where(or_(
