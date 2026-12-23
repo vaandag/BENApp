@@ -344,6 +344,11 @@ def build_media_preflight(
                     {"code": "memory_media_unmapped", "detail": f"Memory media reference has no verified media row: {filename!r}."}
                 )
                 continue
+            if media_map[filename]["status"] != "approved":
+                errors.append(
+                    {"code": "memory_media_not_approved", "detail": f"Memory media reference is not approved for normal delivery: {filename!r}."}
+                )
+                continue
             memory_refs_resolved += 1
 
         avatar_rows = connection.execute(
