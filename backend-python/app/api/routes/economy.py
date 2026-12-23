@@ -1,18 +1,17 @@
-import hashlib
 import json
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
 from app.models.connect import LiveGift, LivePeer, LiveRoom, Notification
-from app.models.economy import CoinLedger, CoinPurchase, CoinTransaction, CreatorEarningsLedger
+from app.models.economy import CoinPurchase, CoinTransaction, CreatorEarningsLedger
 from app.models.identity import User
 from app.models.social import UserBlock
 from app.models.progression import UserBadge, XpLedger
@@ -33,6 +32,13 @@ _LIVE_GIFT_CATALOG: tuple[dict[str, Any], ...] = (
     {"key": "galaxy", "name": "Galaksi", "emoji": "🌌", "coin_price": 5000, "category": "legendary", "effect": "fullscreen"},
 )
 _GIFT_BY_KEY = {gift["key"]: gift for gift in _LIVE_GIFT_CATALOG}
+
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def _error(status_code: int, message: str, code: str) -> HTTPException:
@@ -431,13 +437,13 @@ async def creator_earnings(
             func.count(CreatorEarningsLedger.id),
             func.coalesce(func.sum(CreatorEarningsLedger.gross_coin_amount), 0),
             func.coalesce(func.sum(
-                func.case((CreatorEarningsLedger.status == "pending", CreatorEarningsLedger.gross_coin_amount), else_=0)
+                case((CreatorEarningsLedger.status == "pending", CreatorEarningsLedger.gross_coin_amount), else_=0)
             ), 0),
             func.coalesce(func.sum(
-                func.case((CreatorEarningsLedger.status == "settled", CreatorEarningsLedger.gross_coin_amount), else_=0)
+                case((CreatorEarningsLedger.status == "settled", CreatorEarningsLedger.gross_coin_amount), else_=0)
             ), 0),
             func.coalesce(func.sum(
-                func.case((CreatorEarningsLedger.status == "legacy", CreatorEarningsLedger.gross_coin_amount), else_=0)
+                case((CreatorEarningsLedger.status == "legacy", CreatorEarningsLedger.gross_coin_amount), else_=0)
             ), 0),
         ).where(CreatorEarningsLedger.creator_user_id == user.id)
     )).one()
