@@ -591,3 +591,60 @@ def test_pending_push_is_cancelled_when_device_changes_accounts(push_client, mon
             assert device.user_id == _second_user_id
 
     asyncio.run(verify_cancelled())
+
+
+
+def test_concurrent_push_enqueues_create_only_one_delivery(push_client):
+    client, factory, _settings = push_client
+    user_id, token = _register(
+        client,
+        "push-concurrent-owner",
+        "push-concurrent-owner@example.com",
+    )
+    registered = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-push-concurrent-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_token": "fcm:concurrent-device-token",
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    async def create_notification():
+        async with factory() as db:
+            db.add(Notification(
+                user_id=user_id,
+                type="announcement",
+                text="Concurrent queue test",
+                is_read=False,
+                created_at=datetime.now(UTC),
+            ))
+            await db.commit()
+
+    asyncio.run(create_notification())
+
+    async def enqueue_in_separate_session():
+        async with factory() as db:
+            queued = await push_dispatch._enqueue_recent_notifications(db, limit=100)
+            await db.commit()
+            return queued
+
+    async def enqueue_concurrently():
+        return await asyncio.gather(
+            enqueue_in_separate_session(),
+            enqueue_in_separate_session(),
+        )
+
+    results = asyncio.run(enqueue_concurrently())
+    assert sum(results) == 1
+
+    async def verify_single_delivery():
+        async with factory() as db:
+            deliveries = (await db.scalars(select(NotificationPushDelivery))).all()
+            assert len(deliveries) == 1
+            assert deliveries[0].status == "pending"
+
+    asyncio.run(verify_single_delivery())
