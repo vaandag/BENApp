@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     moderation_blocked_terms_json: str | None = None
     turn_urls: str | None = None
     turn_shared_secret: str | None = None
+    media_storage_root: str = "./var/media"
+    max_upload_bytes: int = Field(default=26214400, ge=1024, le=104857600)
 
 
 @lru_cache
