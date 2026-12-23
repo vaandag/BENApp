@@ -765,7 +765,7 @@ class _Avatar extends StatelessWidget {
   }
 
   Widget _avatarImage() {
-    if (!chat.avatarUrl.startsWith('http')) return _i();
+    if (chat.avatarUrl.trim().isEmpty) return _i();
     try {
       final request = mediaRepository.resolveProtectedMedia(chat.avatarUrl);
       return Image.network(
