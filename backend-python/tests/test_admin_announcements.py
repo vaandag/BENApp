@@ -104,8 +104,18 @@ def test_admin_announcement_authorization_broadcast_target_and_history(client):
             announcement_count = int(await session.scalar(
                 select(func.count()).select_from(AdminAnnouncement)
             ) or 0)
+            targeted_notification = await session.scalar(
+                select(Notification)
+                .where(
+                    Notification.user_id == target_id,
+                    Notification.type == "announcement",
+                )
+                .order_by(Notification.id.desc())
+            )
             assert target_count == 2
             assert other_count == 1
             assert announcement_count == 2
+            assert targeted_notification is not None
+            assert targeted_notification.text == "Hesabına özel\\nSana özel bir duyuru."
 
     asyncio.run(verify_notifications())
