@@ -32,6 +32,7 @@ from app.models import Base
 from scripts.sqlite_inventory import build_inventory
 from scripts.sqlite_row_transform import (
     RowTransformError,
+    _media_context,
     transform_avatar_media_asset_row,
     transform_source_row,
 )
@@ -392,6 +393,7 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
     evidence_fingerprint = _json_sha256(inventory)
     contract_fingerprint = _json_sha256(contract)
 
+    media_context = _media_context(media_report)
     dry_run = build_transform_dry_run(
         source,
         inventory=inventory,
@@ -509,6 +511,7 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                                     row,
                                     contract=contract,
                                     media_report=media_report,
+                                    media_context=media_context,
                                 )
                                 if target_name != target_table.name:
                                     raise RowTransformError(
@@ -517,7 +520,7 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                                 avatar = None
                                 if source_table == "users":
                                     avatar = transform_avatar_media_asset_row(
-                                        row, media_report=media_report
+                                        row, media_report=media_report, media_context=media_context
                                     )
                                 rows_to_insert = _target_row_pairs(
                                     source_table, target_table, transformed, avatar
