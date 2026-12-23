@@ -84,6 +84,7 @@ async def list_conversations(
                 Message.body.label("last_message"),
                 Message.created_at.label("last_message_at"),
                 Message.is_read.label("last_message_read"),
+                Message.sender_id.label("sender_id"),
                 func.coalesce(unread_counts.c.unread_count, 0).label("unread_count"),
             )
             .join(latest, latest.c.other_user_id == User.id)
@@ -95,14 +96,21 @@ async def list_conversations(
     ).all()
     return [
         {
-            "user_id": row.user_id,
+            # Legacy PHP conversation contract consumed by existing Flutter builds.
+            "id": row.user_id,
             "username": row.username,
             "avatar_url": row.avatar_url,
+            "preview": row.last_message,
+            "created_at": row.last_message_at.isoformat() if row.last_message_at else None,
+            "sender_id": row.sender_id,
+            "is_read": bool(row.last_message_read),
+            "unread_count": int(row.unread_count or 0),
+            # Explicit aliases retained for newer in-flight clients.
+            "user_id": row.user_id,
             "last_message_id": row.last_message_id,
             "last_message": row.last_message,
             "last_message_at": row.last_message_at.isoformat() if row.last_message_at else None,
             "last_message_read": bool(row.last_message_read),
-            "unread_count": int(row.unread_count or 0),
         }
         for row in rows
     ]
