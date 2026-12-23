@@ -181,7 +181,7 @@ async def dispatch_pending_push_notifications(
             "fcm_token" if device.push_provider == "fcm" else "apns_token"
         )
         if (
-            (device.push_provider == "fcm" and token_type != "fcm_token")
+            (device.push_provider == "fcm" and token_type not in {"fcm_fid", "fcm_token"})
             or (device.push_provider == "apns" and token_type != "apns_token")
         ):
             delivery.status = "skipped"
