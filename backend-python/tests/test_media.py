@@ -145,7 +145,6 @@ def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(clien
     )
     assert admin_preview.status_code == 200
 
-    from pathlib import Path
     media_root = Path(settings.media_storage_root)
     quarantine_file = media_root / ".quarantine" / filename
     public_file = media_root / filename
