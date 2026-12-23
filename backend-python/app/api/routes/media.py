@@ -83,6 +83,18 @@ def _storage_root() -> Path:
     return root
 
 
+def _quarantine_root() -> Path:
+    root = _storage_root() / ".quarantine"
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if root.is_symlink() or root.resolve().parent != _storage_root():
+        raise _error(503, "Medya karantina alanı güvenli değil.", "MEDIA_STORAGE_UNAVAILABLE")
+    try:
+        root.chmod(0o700)
+    except OSError:
+        pass
+    return root
+
+
 def _admin_ids() -> set[int]:
     raw = get_settings().admin_user_ids
     result: set[int] = set()
@@ -168,8 +180,8 @@ async def upload_media(
         }
 
     max_size = get_settings().max_upload_bytes
-    root = _storage_root()
-    temp_path = root / f".upload-{uuid.uuid4().hex}.tmp"
+    quarantine = _quarantine_root()
+    temp_path = quarantine / f".upload-{uuid.uuid4().hex}.tmp"
     digest = hashlib.sha256()
     byte_size = 0
     header = b""
@@ -193,8 +205,8 @@ async def upload_media(
         if image_only and not mime_type.startswith("image/"):
             raise _error(415, "Profil fotoğrafı yalnızca görsel olabilir.", "AVATAR_IMAGE_REQUIRED")
         stored_name = uuid.uuid4().hex + extension
-        final_path = root / stored_name
-        os.replace(temp_path, final_path)
+        quarantine_path = quarantine / stored_name
+        os.replace(temp_path, quarantine_path)
         original_name = Path(file.filename or "upload").name[:255]
         asset = MediaAsset(
             owner_id=user.id,
@@ -212,7 +224,7 @@ async def upload_media(
             await db.refresh(asset)
         except IntegrityError:
             await db.rollback()
-            final_path.unlink(missing_ok=True)
+            quarantine_path.unlink(missing_ok=True)
             duplicate = await db.scalar(
                 select(MediaAsset).where(MediaAsset.owner_id == user.id, MediaAsset.upload_id == client_id).limit(1)
             )
@@ -276,9 +288,14 @@ async def serve_media(
     if asset is None:
         raise _error(404, "Medya bulunamadı.", "MEDIA_NOT_FOUND")
     viewer = await _require_user(db, authorization)
-    if asset.status != "approved" and viewer.id != asset.owner_id:
+    is_admin = viewer.id in _admin_ids()
+    if asset.status != "approved" and viewer.id != asset.owner_id and not is_admin:
         raise _error(404, "Medya bulunamadı.", "MEDIA_NOT_FOUND")
-    path = _storage_root() / asset.stored_name
+    path = (
+        _storage_root() / asset.stored_name
+        if asset.status == "approved"
+        else _quarantine_root() / asset.stored_name
+    )
     if not path.is_file():
         raise _error(404, "Medya dosyası bulunamadı.", "MEDIA_NOT_FOUND")
     selected = _parse_range(range_header, asset.byte_size)
@@ -356,8 +373,49 @@ async def update_media_moderation(
         raise _error(404, "Medya bulunamadı.", "MEDIA_NOT_FOUND")
     if asset.status != "pending":
         raise _error(409, "Yalnızca bekleyen medya değerlendirilebilir.", "MEDIA_ALREADY_REVIEWED")
-    asset.status = status_value
-    asset.reviewed_by = admin.id
-    asset.approved_at = datetime.now(UTC) if status_value == "approved" else None
-    await db.commit()
+
+    quarantine_path = _quarantine_root() / asset.stored_name
+    public_path = _storage_root() / asset.stored_name
+    if not quarantine_path.is_file() or quarantine_path.is_symlink():
+        raise _error(409, "Karantinadaki medya dosyası bulunamadı.", "MEDIA_QUARANTINE_FILE_MISSING")
+
+    if status_value == "approved":
+        digest = hashlib.sha256()
+        byte_size = 0
+        with quarantine_path.open("rb") as source:
+            while True:
+                chunk = source.read(_CHUNK_SIZE)
+                if not chunk:
+                    break
+                digest.update(chunk)
+                byte_size += len(chunk)
+        if byte_size != asset.byte_size or digest.hexdigest() != asset.sha256:
+            raise _error(409, "Medya dosyası doğrulaması başarısız.", "MEDIA_INTEGRITY_MISMATCH")
+        detected = _detect_mime(quarantine_path.open("rb").read(64))
+        if detected is None or detected[0] != asset.mime_type:
+            raise _error(409, "Medya dosyasının türü yükleme kaydıyla eşleşmiyor.", "MEDIA_TYPE_MISMATCH")
+        if public_path.exists():
+            raise _error(409, "Aynı medya adı yayın klasöründe zaten mevcut.", "MEDIA_DESTINATION_CONFLICT")
+        try:
+            os.replace(quarantine_path, public_path)
+        except OSError:
+            raise _error(503, "Medya yayın klasörüne taşınamadı.", "MEDIA_PROMOTION_FAILED") from None
+        asset.status = "approved"
+        asset.reviewed_by = admin.id
+        asset.approved_at = datetime.now(UTC)
+        try:
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            try:
+                os.replace(public_path, quarantine_path)
+            except OSError:
+                pass
+            raise
+    else:
+        asset.status = "rejected"
+        asset.reviewed_by = admin.id
+        asset.approved_at = None
+        await db.commit()
+        quarantine_path.unlink(missing_ok=True)
     return {"ok": True, "id": asset.id, "status": asset.status}
