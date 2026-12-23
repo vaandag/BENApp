@@ -410,6 +410,21 @@ def _write_report(path: Path | None, report: Mapping[str, Any]) -> None:
     os.replace(temporary, path)
 
 
+async def _import_audit_record_exists(
+    engine: Any,
+    inventory_fingerprint: str,
+) -> bool:
+    """Check the commit marker after an uncertain connection/commit outcome."""
+    audit_table = Base.metadata.tables["legacy_import_runs"]
+    async with engine.connect() as connection:
+        count = await connection.scalar(
+            select(func.count())
+            .select_from(audit_table)
+            .where(audit_table.c.source_inventory_sha256 == inventory_fingerprint)
+        )
+    return bool(count)
+
+
 async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
     _reject_symlink_components(args.database, label="The SQLite backup path")
     source = args.database.expanduser().resolve(strict=True)
@@ -745,9 +760,27 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
         finally:
             sqlite_connection.close()
 
-    except Exception:
-        for path in reversed(copied_files):
-            path.unlink(missing_ok=True)
+    except Exception as error:
+        if copied_files:
+            try:
+                committed_marker_exists = await _import_audit_record_exists(
+                    engine, evidence_fingerprint
+                )
+            except Exception as status_error:
+                # A lost connection during COMMIT leaves the transaction outcome
+                # uncertain. Retaining verified files is safer than deleting media
+                # that a committed database row may already reference.
+                raise ImportSafetyError(
+                    "PostgreSQL commit state could not be confirmed; verified media files were retained. "
+                    "Inspect legacy_import_runs before retrying the import."
+                ) from status_error
+            if committed_marker_exists:
+                raise ImportSafetyError(
+                    "The import audit marker exists after an error; database rows may be committed. "
+                    "Verified media files were retained. Inspect the staging target before retrying."
+                ) from error
+            for path in reversed(copied_files):
+                path.unlink(missing_ok=True)
         raise
     finally:
         await engine.dispose()
