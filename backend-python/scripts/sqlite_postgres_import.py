@@ -864,7 +864,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         _write_report(args.output, report)
-    except (OSError, ValueError) as error:
+    except (OSError, TypeError, ValueError) as error:
         fingerprint = report.get("source_inventory_sha256", "unavailable")
         print(
             "The PostgreSQL import transaction committed successfully, but the result report could not be written. "
