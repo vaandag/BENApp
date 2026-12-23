@@ -8,7 +8,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,9 +16,10 @@ from app.config import get_settings
 from app.database import get_db
 from app.models.connect import MediaAsset
 from app.models.identity import User
+from app.models.memory import Memory
 from app.services.rate_limits import enforce_rate_limit
 from app.services.media_moderation import prescreen_media
-from app.api.routes.memories import _require_user
+from app.api.routes.memories import _require_user, _visible_clause
 
 router = APIRouter()
 
@@ -394,15 +395,30 @@ async def serve_media(
     if asset is None:
         raise _error(404, "Medya bulunamadı.", "MEDIA_NOT_FOUND")
     viewer = await _require_user(db, authorization)
-    is_admin = viewer.id in _admin_ids()
-    if asset.status != "approved" and viewer.id != asset.owner_id and not is_admin:
+    # Match PHP ben_media_is_visible(): a media object is readable only while
+    # at least one linked memory is visible to this viewer and not blocked.
+    # Pending files are served exclusively through the admin-only quarantine
+    # preview route, never through the ordinary media URL.
+    if asset.status != "approved":
         raise _error(404, "Medya bulunamadı.", "MEDIA_NOT_FOUND")
-    path = (
-        _storage_root() / asset.stored_name
-        if asset.status == "approved"
-        else _quarantine_root() / asset.stored_name
+
+    media_path = f"/api/media/{filename}"
+    visible_memory = await db.scalar(
+        select(Memory.id)
+        .where(
+            or_(
+                Memory.media_url == media_path,
+                func.substr(Memory.media_url, -len(media_path)) == media_path,
+            ),
+            _visible_clause(viewer.id),
+        )
+        .limit(1)
     )
-    if not path.is_file():
+    if visible_memory is None:
+        raise _error(404, "Medya bulunamadı.", "MEDIA_NOT_FOUND")
+
+    path = _storage_root() / asset.stored_name
+    if not path.is_file() or path.is_symlink():
         raise _error(404, "Medya dosyası bulunamadı.", "MEDIA_NOT_FOUND")
     selected = _parse_range(range_header, asset.byte_size)
     if selected is None:
