@@ -590,8 +590,20 @@ async def register_notification_device(
             )
         )
     else:
-        # Match the legacy PHP upsert: an installation can change accounts
-        # without leaving the device registered to its previous owner.
+        # A device can move to a different signed-in account, but queued
+        # notifications belong to the previous account and must never follow it.
+        if existing.user_id != user.id:
+            await db.execute(
+                NotificationPushDelivery.__table__.update()
+                .where(
+                    NotificationPushDelivery.device_id == existing.id,
+                    NotificationPushDelivery.status == "pending",
+                )
+                .values(
+                    status="skipped",
+                    last_error="device_account_changed",
+                )
+            )
         existing.user_id = user.id
         existing.platform = platform
         existing.label = label
