@@ -22,7 +22,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from scripts.sqlite_inventory import build_inventory
+try:
+    from scripts.sqlite_inventory import build_inventory
+except ModuleNotFoundError:
+    from sqlite_inventory import build_inventory  # Script-mode import from this directory.
 
 FORMAT = "benapp-sqlite-value-preflight/v1"
 INVENTORY_FORMAT = "benapp-sqlite-inventory/v1"
