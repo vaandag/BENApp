@@ -111,6 +111,14 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
+      - name: Upload resolved Flutter dependency lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-pubspec-lock
+          path: pubspec.lock
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Analyze Flutter client
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
