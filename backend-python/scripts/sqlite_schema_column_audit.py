@@ -259,19 +259,22 @@ def build_column_audit(
                 source_primary_key_order = int(source_column["pk"])
                 source_required = bool(source_column["notnull"]) or source_primary_key_order > 0
                 source_nullable = not source_required
+                configured_value_transform = selected_contract.get(
+                    "column_value_transforms", {}
+                ).get(source_name, {}).get(source_column_name, "none")
                 if conversion.startswith("explicit_conversion_required"):
                     errors.append(
                         f"{source_name}.{source_column_name} requires an explicit "
                         f"conversion to {target_name}.{target_column_name}."
                     )
-                if source_nullable and not target_column.nullable:
+                nulls_normalized = configured_value_transform == (
+                    "replace_legacy_null_with_empty_string_to_match_python_non_null_default"
+                )
+                if source_nullable and not target_column.nullable and not nulls_normalized:
                     errors.append(
                         f"{source_name}.{source_column_name} permits NULL but "
                         f"{target_name}.{target_column_name} does not."
                     )
-                configured_value_transform = selected_contract.get(
-                    "column_value_transforms", {}
-                ).get(source_name, {}).get(source_column_name, "none")
                 mapped_pairs.append(
                     {
                         "source": source_column_name,
