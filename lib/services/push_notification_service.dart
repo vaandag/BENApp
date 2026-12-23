@@ -28,6 +28,7 @@ final class PushNotificationService {
   final Set<String> _uploadsInFlight = <String>{};
   bool _initialized = false;
   bool _notificationsAllowed = false;
+  bool _signingOut = false;
   String? _pendingFid;
   String? _lastUploadedFid;
   int? _lastUploadedUserId;
@@ -79,6 +80,7 @@ final class PushNotificationService {
   }
 
   Future<void> registerForAuthenticatedUser() async {
+    _signingOut = false;
     final messaging = _messaging;
     final userId = AuthService.currentUser?.id;
     if (!_initialized ||
@@ -136,7 +138,8 @@ final class PushNotificationService {
 
   Future<void> _uploadFid(String fid) async {
     final userId = AuthService.currentUser?.id;
-    if (!_notificationsAllowed ||
+    if (_signingOut ||
+        !_notificationsAllowed ||
         _api.currentToken == null ||
         userId == null ||
         userId <= 0 ||
@@ -176,6 +179,7 @@ final class PushNotificationService {
   }
 
   Future<void> unregisterForSignedOutUser() async {
+    _signingOut = true;
     if (!_initialized || _api.currentToken == null) return;
     try {
       await _api.post(
