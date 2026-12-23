@@ -31,3 +31,12 @@ def test_non_avatar_source_rows_keep_their_contract_target() -> None:
     )
 
     assert rows == [(Base.metadata.tables["comments"], transformed)]
+
+
+def test_self_referential_foreign_keys_are_detected_for_comment_replies() -> None:
+    from scripts.sqlite_postgres_import import _self_referential_foreign_key_columns
+
+    assert _self_referential_foreign_key_columns(Base.metadata.tables["comments"]) == [
+        "parent_comment_id"
+    ]
+    assert _self_referential_foreign_key_columns(Base.metadata.tables["users"]) == []
