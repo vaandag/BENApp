@@ -86,10 +86,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate Compose configuration
+      - name: Validate Compose configuration and database URLs
         run: |
           cp .env.example .env
-          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.yaml config --format json > /tmp/benapp-compose.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("/tmp/benapp-compose.json").read_text())
+          services = config["services"]
+          expected = "postgresql+asyncpg://benapp:local-only-change-this@db:5432/benapp"
+          for service_name in ("api", "world-reminders", "push-dispatcher"):
+              actual = services[service_name]["environment"]["BEN_DATABASE_URL"]
+              if actual != expected:
+                  raise SystemExit(
+                      f"{service_name} has an unexpected BEN_DATABASE_URL: {actual!r}"
+                  )
+          print("API and background workers share the resolved PostgreSQL connection.")
+          PY
 
       - name: Build API image
         run: docker build --file Dockerfile --tag benapp-python-api:ci .
