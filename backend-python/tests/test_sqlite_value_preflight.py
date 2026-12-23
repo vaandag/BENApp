@@ -32,7 +32,7 @@ def _snapshot(path: Path) -> dict[str, str]:
         connection.execute("CREATE TABLE lives (place TEXT)")
         connection.execute(
             "CREATE TABLE media_moderation_assets "
-            "(filename TEXT, sha256 TEXT, status TEXT, categories TEXT)"
+            "(filename TEXT, sha256 TEXT, status TEXT, mime TEXT, categories TEXT)"
         )
         connection.execute("CREATE TABLE memories (media_url TEXT)")
         connection.execute("CREATE TABLE schema_migrations (version TEXT)")
@@ -63,19 +63,21 @@ def _snapshot(path: Path) -> dict[str, str]:
             [(None,), ("Istanbul",)],
         )
         connection.executemany(
-            "INSERT INTO media_moderation_assets(filename, sha256, status, categories) "
-            "VALUES (?, ?, ?, ?)",
+            "INSERT INTO media_moderation_assets(filename, sha256, status, mime, categories) "
+            "VALUES (?, ?, ?, ?, ?)",
             [
                 (
                     approved_name,
                     hashlib.sha256(approved_bytes).hexdigest(),
                     "approved",
+                    "image/jpeg",
                     '["image","face"]',
                 ),
                 (
                     pending_name,
                     hashlib.sha256(pending_bytes).hexdigest(),
                     "review",
+                    "video/mp4",
                     '["video"]',
                 ),
             ],
@@ -84,7 +86,7 @@ def _snapshot(path: Path) -> dict[str, str]:
             "INSERT INTO memories(media_url) VALUES (?)",
             [
                 (f"/uploads/media/{approved_name}",),
-                (f"https://legacy.example/uploads/media/{pending_name}?v=1",),
+                (f"https://legacy.example/uploads/media/{approved_name}?v=1",),
             ],
         )
         connection.execute("INSERT INTO schema_migrations(version) VALUES ('001_core')")
@@ -230,6 +232,7 @@ def _evidence(database: Path, names: dict[str, str]) -> tuple[dict, dict, dict, 
                 "stored_name": _stored_name(names["approved_name"]),
                 "status": "approved",
                 "sha256": names["approved_sha256"],
+                "mime_type": "image/jpeg",
                 "checksum_verified": True,
             },
             {
@@ -238,6 +241,7 @@ def _evidence(database: Path, names: dict[str, str]) -> tuple[dict, dict, dict, 
                 "stored_name": _stored_name(names["pending_name"]),
                 "status": "pending",
                 "sha256": names["pending_sha256"],
+                "mime_type": "video/mp4",
                 "checksum_verified": True,
             },
             {
@@ -246,6 +250,7 @@ def _evidence(database: Path, names: dict[str, str]) -> tuple[dict, dict, dict, 
                 "legacy_filename": names["avatar_name"],
                 "stored_name": _stored_name(names["avatar_name"]),
                 "sha256": names["avatar_sha256"],
+                "mime_type": "image/png",
                 "checksum_computed": True,
             },
         ],
