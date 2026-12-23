@@ -53,6 +53,9 @@
     "users": {
       "updated_at": "copy_source_created_at"
     },
+    "comments": {
+      "created_at": "copy_source_updated_at_because_legacy_php_stores_only_updated_at"
+    },
     "media_assets": {
       "id": "generate_target_primary_key",
       "upload_id": "deterministic_legacy_key_from_source_filename",
