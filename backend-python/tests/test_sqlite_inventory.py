@@ -92,7 +92,8 @@ def test_inventory_reports_schema_rows_migrations_and_integrity(tmp_path: Path) 
 
     users = _table(report, "users")
     assert users["row_count"] == 2
-    assert users["primary_key_order"] if "primary_key_order" in users else True
+    id_column = next(column for column in users["columns"] if column["name"] == "id")
+    assert id_column["primary_key_order"] == 1
     assert any(index["unique"] for index in users["indexes"])
     assert _table(report, "memories")["foreign_keys"][0]["referenced_table"] == "users"
     assert _table(report, "users")["triggers"] == ["users_no_email_update"]
