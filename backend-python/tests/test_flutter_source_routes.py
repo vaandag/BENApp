@@ -66,6 +66,16 @@ def test_literal_flutter_api_calls_are_implemented_by_python() -> None:
 
     assert flutter_operations, "No literal Flutter API calls were discovered."
 
+    required_uploads = {
+        ("/api/uploads/media", "post"),
+        ("/api/uploads/avatar", "post"),
+    }
+    missing_uploads = sorted(required_uploads - set(flutter_operations))
+    assert not missing_uploads, (
+        "Flutter multipart upload endpoints were not discovered: "
+        f"{missing_uploads}"
+    )
+
     python_operations = {
         (_normalize_openapi_path(path), method)
         for path, methods in app.openapi()["paths"].items()
