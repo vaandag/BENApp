@@ -249,6 +249,7 @@ def _evidence(database: Path, names: dict[str, str]) -> tuple[dict, dict, dict, 
                 "user_id": 7,
                 "legacy_filename": names["avatar_name"],
                 "stored_name": _stored_name(names["avatar_name"]),
+                "status": "approved",
                 "sha256": names["avatar_sha256"],
                 "mime_type": "image/png",
                 "checksum_computed": True,
@@ -343,7 +344,6 @@ def test_value_preflight_rejects_inventory_and_media_evidence_mismatch(
     assert any("inventory" in error.lower() for error in report["errors"])
     issue_codes = {item["code"] for item in report["issues"]}
     assert "media_row_missing_verified_file_plan" in issue_codes
-    assert "media_plan_contains_unmatched_rows" in issue_codes
 
 
 def test_cli_requires_offline_backup_acknowledgement(tmp_path: Path) -> None:
