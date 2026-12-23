@@ -3,6 +3,30 @@ declare(strict_types=1);
 
 
 /**
+ * Live broadcast is deferred beyond BEN V1. It is opt-in for a future release.
+ * The default is deliberately disabled when the environment setting is absent.
+ */
+function ben_live_broadcasting_enabled(): bool {
+  $value = getenv('BEN_LIVE_BROADCASTING_ENABLED');
+  return is_string($value) &&
+    in_array(strtolower(trim($value)), ['1', 'true', 'yes', 'on'], true);
+}
+
+/**
+ * Reject live-only API operations while the V1 broadcast feature is disabled.
+ */
+function ben_require_live_broadcasting_enabled(): void {
+  if (!ben_live_broadcasting_enabled()) {
+    ben_error(
+      'Canlı yayın BEN V1 kapsamında devre dışıdır.',
+      410,
+      'LIVE_FEATURE_DISABLED'
+    );
+  }
+}
+
+
+/**
  * Build a public ICE configuration with short-lived, account-scoped coturn
  * credentials. The shared TURN secret is read only on the server and never
  * included in the returned payload.
