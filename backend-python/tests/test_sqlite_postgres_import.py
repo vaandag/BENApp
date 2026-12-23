@@ -10,6 +10,7 @@ from scripts.sqlite_postgres_import import (
     _copy_one_media,
     _media_destination,
     _validate_target_url,
+    _validate_target_media_root,
 )
 
 
@@ -123,3 +124,28 @@ def test_media_plan_rejects_path_traversal_and_unknown_status(tmp_path: Path) ->
             tmp_path,
             {"kind": "media", "status": "unknown", "stored_name": "file.mp4"},
         )
+
+
+def test_target_media_root_must_be_empty_staging_directory(tmp_path: Path) -> None:
+    source_root = tmp_path / "legacy-media"
+    source_root.mkdir()
+    target = tmp_path / "benapp-staging-media"
+
+    resolved = _validate_target_media_root(target, {"legacy_media": source_root})
+    assert resolved == target.resolve()
+
+    target.mkdir()
+    (target / "unexpected.bin").write_bytes(b"existing")
+    with pytest.raises(ImportSafetyError, match="must be empty"):
+        _validate_target_media_root(target, {"legacy_media": source_root})
+
+
+def test_target_media_root_refuses_source_overlap_and_ambiguous_path(tmp_path: Path) -> None:
+    source_root = tmp_path / "legacy-media"
+    source_root.mkdir()
+
+    with pytest.raises(ImportSafetyError, match="must visibly identify"):
+        _validate_target_media_root(tmp_path / "new-python-media", {"legacy_media": source_root})
+
+    with pytest.raises(ImportSafetyError, match="separate from source root"):
+        _validate_target_media_root(source_root / "benapp-staging-media", {"legacy_media": source_root})
