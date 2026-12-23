@@ -107,6 +107,29 @@ worker leaves delivery rows pending rather than claiming a send. Mobile FID acqu
 configuration and iOS/Android testing. A provider acceptance response is not a
 proof that the operating system displayed the notification.
 
+## SQLite migration preflight inventory
+
+Before designing or running an import, create a restorable copy of the live PHP
+SQLite database and run the standard-library inventory against that copy:
+
+    python scripts/sqlite_inventory.py /secure/copies/ben.sqlite \
+      --output /secure/reports/ben-sqlite-inventory.json
+
+The command opens SQLite with `mode=ro` and `PRAGMA query_only=ON`. It does not
+export row contents, modify the source, create PostgreSQL records or change API
+routing. The JSON report records table/column/index/trigger/foreign-key metadata,
+PHP migration version IDs, row counts, deterministic per-table SHA-256 checksums,
+SQLite quick-check results, foreign-key violations and AUTOINCREMENT sequence
+state. Row values such as emails, password hashes, messages and memory text are
+never written to the report.
+
+The command exits non-zero when SQLite integrity or foreign-key checks fail.
+Keep the report and source copy in a restricted location; do not commit either
+to Git. The inventory is a source-baseline tool only: it does not prove a target
+PostgreSQL import, ID preservation, media-file integrity, rollback or production
+cutover. Those must be verified by a separate importer rehearsal against a
+restorable copy before any routing change.
+
 ## Data safety
 
 Never point PHP and Python at the same writable database. Before cutover, inventory
