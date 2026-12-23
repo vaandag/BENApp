@@ -64,6 +64,31 @@ def upgrade() -> None:
     op.create_index("ix_live_signals_live_id", "live_signals", ["live_id", "id"])
     op.create_index("ix_live_signals_to_peer", "live_signals", ["live_id", "to_peer", "id"])
     op.create_table(
+        "live_gifts",
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
+        sa.Column("live_id", sa.Integer(), sa.ForeignKey("lives.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("sender_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("receiver_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("gift_key", sa.String(length=48), nullable=False),
+        sa.Column("amount", sa.Integer(), nullable=False),
+        sa.Column("idempotency_key", sa.String(length=128), nullable=True),
+        sa.Column("quantity", sa.Integer(), nullable=False, server_default="1"),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.CheckConstraint("quantity BETWEEN 1 AND 99", name="ck_live_gifts_quantity"),
+    )
+    op.create_index("ix_live_gifts_live_id", "live_gifts", ["live_id", "id"])
+    op.create_index("ix_live_gifts_sender_id", "live_gifts", ["sender_id"])
+    op.create_index("ix_live_gifts_receiver_id", "live_gifts", ["receiver_id"])
+    op.create_index(
+        "uq_live_gifts_sender_request",
+        "live_gifts",
+        ["sender_id", "idempotency_key"],
+        unique=True,
+        postgresql_where=sa.text("idempotency_key IS NOT NULL"),
+        sqlite_where=sa.text("idempotency_key IS NOT NULL"),
+    )
+
+    op.create_table(
         "live_chat_messages",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("live_id", sa.Integer(), sa.ForeignKey("lives.id", ondelete="CASCADE"), nullable=False),
@@ -75,6 +100,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_index("uq_live_gifts_sender_request", table_name="live_gifts")
+    op.drop_index("ix_live_gifts_receiver_id", table_name="live_gifts")
+    op.drop_index("ix_live_gifts_sender_id", table_name="live_gifts")
+    op.drop_index("ix_live_gifts_live_id", table_name="live_gifts")
+    op.drop_table("live_gifts")
     op.drop_index("ix_live_chat_messages_live_id", table_name="live_chat_messages")
     op.drop_table("live_chat_messages")
     op.drop_index("ix_live_signals_to_peer", table_name="live_signals")
