@@ -19,7 +19,7 @@ compatibility, data migration, staging and rollback gate passes.
 - Memories, map viewport/density, fresh-location publishing, visibility and collections.
 - Profiles, follows, comments/replies/reactions, Trust blocks, privacy and reports.
 - Clans, membership requests/roles, messages, events, RSVP, missions, geofence contributions and map discovery.
-- Direct messages, notification feed and admin announcement history/delivery.
+- Direct messages, notification feeds, encrypted APNs/FCM token registration, retrying remote-push dispatch, provider-acceptance records and admin delivery history.
 - Live room/peer lifecycle, HTTP WebRTC signaling, ICE configuration and live chat.
 - Flutter-compatible image/video/audio uploads, optional idempotency keys, owner-bound approved media, private quarantine/streaming and byte ranges. Images and sampled video pass a two-stage visual-policy plus taxonomy check; safe media is approved, uncertain/violence media remains quarantined for admin review, explicit visual-policy violations are rejected, and audio follows the legacy non-image moderation path.
 - Coin transfers, V369 live-gift/creator ledgers, wallet and fail-closed store-purchase endpoint.
@@ -36,7 +36,7 @@ fixtures. GitHub Actions runs Ruff and pytest on Python 3.12 and 3.13.
 - Production APNs/FCM project credentials, Firebase/APNs device-token acquisition from the Flutter app, sandbox/device delivery receipts and provider bounce monitoring.
 - Moderation appeals/history and real-device acceptance of image/video/audio upload, preview, admin review and publication.
 - Apple/Google signed purchase verification, refunds/revocation and financial reconciliation.
-- Scheduled dispatch of World event reminders and full map-ad analytics/billing.
+- Production APNs/FCM credentials, Flutter push-token registration and real-device notification acceptance; full map-ad analytics/billing.
 - Flutter legacy API fixture coverage, staging verification and real device testing.
 - Production secrets, object storage, backups, monitoring and operations playbook.
 
