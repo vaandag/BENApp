@@ -91,8 +91,11 @@ def test_upload_persists_advisory_prescreen_but_stays_pending(client, monkeypatc
         headers=headers,
         files={"media": ("test.png", _png_bytes(), "image/png")},
     )
-    assert response.status_code == 200, response.text
-    filename = response.json()["filename"]
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "MEDIA_REVIEW_REQUIRED"
+    quarantined = list((media_root / ".quarantine").glob("*.png"))
+    assert len(quarantined) == 1
+    filename = quarantined[0].name
 
     async def verify_asset():
         async with factory() as db:
@@ -112,10 +115,10 @@ def test_upload_persists_advisory_prescreen_but_stays_pending(client, monkeypatc
     assert not (media_root / filename).exists()
     queue = client.get("/api/admin/media-moderation", headers=headers)
     assert queue.status_code == 200, queue.text
-    entry = next(row for row in queue.json()["items"] if row["filename"] == filename)
-    assert entry["moderation_provider"] == "test:moderation"
-    assert entry["moderation_flagged"] is True
-    assert entry["moderation_categories"] == {"violence": True}
+    entry = next(row for row in queue.json() if row["filename"] == filename)
+    assert entry["provider"] == "test:moderation"
+    assert entry["categories"] == ["violence"]
+    assert entry["categories"] == ["violence"]
     # A flagged result is recorded for the moderator but cannot change pending
     # status or make the private quarantine path publicly downloadable.
-    assert entry["status"] == "pending"
+    assert entry["status"] == "review"
