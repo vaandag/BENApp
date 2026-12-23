@@ -18,6 +18,11 @@ class ApiException extends AppException {
   });
 }
 
+/// Marks a non-empty response body that could not be decoded as JSON.
+final class _InvalidJsonResponse {
+  const _InvalidJsonResponse();
+}
+
 /// Reusable HTTP boundary for the BEN API.
 class ApiClient {
   ApiClient({
@@ -264,9 +269,7 @@ class ApiClient {
     try {
       return jsonDecode(body);
     } catch (_) {
-      return <String, dynamic>{
-        'message': 'Sunucudan geçersiz JSON döndü.',
-      };
+      return const _InvalidJsonResponse();
     }
   }
 
@@ -275,14 +278,26 @@ class ApiClient {
     dynamic decoded, {
     String? requestId,
   }) {
-    if (response.statusCode >= 200 && response.statusCode < 400) return;
-
-    final message = decoded is Map ? decoded['message']?.toString() : null;
-    final errorCode = decoded is Map ? decoded['code']?.toString() : null;
     final responseRequestId = response.headers['x-request-id']?.trim();
     final correlatedId = responseRequestId?.isNotEmpty == true
         ? responseRequestId
         : requestId;
+    final isSuccessful = response.statusCode >= 200 && response.statusCode < 300;
+
+    if (isSuccessful) {
+      if (decoded is _InvalidJsonResponse) {
+        throw ApiException(
+          'Sunucudan geçersiz JSON döndü.',
+          statusCode: response.statusCode,
+          requestId: correlatedId,
+          cause: correlatedId,
+        );
+      }
+      return;
+    }
+
+    final message = decoded is Map ? decoded['message']?.toString() : null;
+    final errorCode = decoded is Map ? decoded['code']?.toString() : null;
     final text = message == null || message.isEmpty
         ? 'Sunucu isteği reddetti (${response.statusCode}).'
         : message;
