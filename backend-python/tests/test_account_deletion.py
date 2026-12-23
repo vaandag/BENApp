@@ -105,7 +105,7 @@ def test_password_confirmed_account_delete_removes_owned_media_only(client):
 
 def test_email_verified_account_deletion_is_generic_single_use_and_scoped(client, monkeypatch):
     client, _, _, settings = client
-    owner_id, owner_token = _register(client, "external-delete", "external-delete@example.com")
+    _, owner_token = _register(client, "external-delete", "external-delete@example.com")
     _, other_token = _register(client, "external-keep", "external-keep@example.com")
     monkeypatch.setattr(settings, "resend_api_key", "re_test_key")
     monkeypatch.setattr(settings, "mail_from", "BEN <no-reply@example.com>")
