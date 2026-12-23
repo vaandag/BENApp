@@ -44,7 +44,6 @@ class HomeScreen extends StatefulWidget {
   final List<Memory> connectionMemories;
   final Future<bool> Function(Memory memory)? onDelete;
   final VoidCallback? onCreate;
-  final VoidCallback? onOpenLive;
   final ValueChanged<Memory>? onOpenMap;
   final Future<void> Function()? onRefresh;
   final Future<bool?> Function(int filter)? onLoadMore;
@@ -64,7 +63,6 @@ class HomeScreen extends StatefulWidget {
     this.connectionMemories = const <Memory>[],
     this.onDelete,
     this.onCreate,
-    this.onOpenLive,
     this.onOpenMap,
     this.onRefresh,
     this.onLoadMore,
