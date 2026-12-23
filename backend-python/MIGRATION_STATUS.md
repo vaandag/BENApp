@@ -93,6 +93,7 @@ PostgreSQL/PostGIS integration workflow or production database acceptance.
 - Run geospatial and load/performance acceptance against realistic PostGIS data.
 
 ### Data migration and cutover
+- A read-only SQLite inventory CLI now reports source schema metadata, PHP migration IDs, row counts, per-table checksums, SQLite integrity and foreign-key checks against a consistent backup; it does not export records or import into PostgreSQL.
 - Inventory the live SQLite schema, migrations, row counts, indexes and constraints.
 - Build and rehearse a lossless SQLite-to-PostgreSQL import against a restorable copy.
 - Verify IDs, foreign keys, deterministic checksums, privacy, sessions, financial
