@@ -22,7 +22,7 @@ API_CALL_RE = re.compile(
 API_UPLOAD_ENDPOINT_RE = re.compile(
     r"\b(?P<client>_?api|_?apiClient)\s*\.\s*uploadFile"
     r"\s*\([^)]*?\bendpoint\s*:\s*"
-    r"(?P<quote>['\\"])(?P<path>.*?)(?P=quote)",
+    r"""(?P<quote>['"])(?P<path>.*?)(?P=quote)""",
     re.DOTALL,
 )
 
