@@ -1,8 +1,9 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -60,6 +61,38 @@ def test_password_confirmed_account_delete_removes_owned_media_only(client):
     owner_headers = {"Authorization": f"Bearer {owner_token}"}
     other_headers = {"Authorization": f"Bearer {other_token}"}
 
+    clan = client.post("/api/clans", headers=owner_headers, json={
+        "name": "Silinecek klan",
+        "description": "Hesap kapatma testi",
+        "category": "Genel",
+        "join_policy": "open",
+    })
+    assert clan.status_code == 201, clan.text
+    clan_id = clan.json()["clan"]["id"]
+    joined = client.post(f"/api/clans/{clan_id}/join", headers=other_headers)
+    assert joined.status_code == 200
+    event_now = datetime.now(UTC)
+    clan_event = client.post(f"/api/clans/{clan_id}/events", headers=owner_headers, json={
+        "title": "Silinecek klan buluşması",
+        "description": "",
+        "location_name": "İstanbul",
+        "latitude": 41.01,
+        "longitude": 28.97,
+        "starts_at": (event_now + timedelta(hours=2)).isoformat(),
+        "ends_at": (event_now + timedelta(hours=3)).isoformat(),
+    })
+    assert clan_event.status_code == 201, clan_event.text
+    clan_mission = client.post(f"/api/clans/{clan_id}/missions", headers=owner_headers, json={
+        "title": "Silinecek ortak görev",
+        "description": "",
+        "target_count": 2,
+        "ends_at": (event_now + timedelta(days=3)).isoformat(),
+    })
+    assert clan_mission.status_code == 201, clan_mission.text
+    clan_message = client.post(f"/api/clans/{clan_id}/messages", headers=other_headers,
+                               json={"body": "Klanda kalacak gibi görünen mesaj"})
+    assert clan_message.status_code == 200
+
     uploaded = client.post(
         "/api/uploads/media",
         headers={**owner_headers, "X-Upload-Id": "delete-account-media-0001"},
@@ -99,6 +132,9 @@ def test_password_confirmed_account_delete_removes_owned_media_only(client):
             assert await db.scalar(
                 select(MediaAsset.id).where(MediaAsset.owner_id == owner_id)
             ) is None
+            from app.models.clans import Clan, ClanMember, ClanMessage, ClanEvent, ClanEventAttendee, ClanMission, ClanMissionContribution
+            for model in (Clan, ClanMember, ClanMessage, ClanEvent, ClanEventAttendee, ClanMission, ClanMissionContribution):
+                assert int(await db.scalar(select(func.count()).select_from(model)) or 0) == 0
 
     asyncio.run(verify_rows())
 
