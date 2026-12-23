@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -6,10 +7,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.api.routes import media as media_routes
 from app.config import get_settings
 from app.database import get_db
 from app.main import app
 from app.models import Base
+from app.services.media_moderation import MediaPrescreenResult
 
 
 @pytest.fixture
@@ -61,58 +64,95 @@ def _png_bytes() -> bytes:
     return b"\x89PNG\r\n\x1a\n" + b"BEN-TEST-PNG-CONTENT"
 
 
-def test_upload_is_quarantined_private_idempotent_and_range_downloadable(client: TestClient) -> None:
-    owner_id, owner_token = _register(client, "media-owner", "media-owner@example.com")
+def _safe_prescreen(path, mime_type):
+    assert path.is_file()
+    assert mime_type == "image/png"
+    return MediaPrescreenResult(
+        provider="test:moderation",
+        flagged=False,
+        categories={},
+        checked_at=datetime.now(UTC),
+        error_code="",
+    )
+
+
+def _review_prescreen(path, mime_type):
+    assert path.is_file()
+    assert mime_type == "image/png"
+    return MediaPrescreenResult(
+        provider="test:moderation",
+        flagged=True,
+        categories={"violence": True},
+        checked_at=datetime.now(UTC),
+        error_code="",
+    )
+
+
+def _reject_prescreen(path, mime_type):
+    assert path.is_file()
+    assert mime_type == "image/png"
+    return MediaPrescreenResult(
+        provider="test:moderation",
+        flagged=True,
+        categories={"sexual": True},
+        checked_at=datetime.now(UTC),
+        error_code="",
+    )
+
+
+def test_approved_media_upload_matches_flutter_contract_and_is_idempotent(
+    client: TestClient,
+    monkeypatch,
+) -> None:
+    _owner_id, owner_token = _register(client, "media-owner", "media-owner@example.com")
     _, other_token = _register(client, "media-other", "media-other@example.com")
+    monkeypatch.setattr(media_routes, "prescreen_media", _safe_prescreen)
     headers = {
         "Authorization": f"Bearer {owner_token}",
         "X-Upload-Id": "client-media-upload-001",
     }
+
     upload = client.post(
         "/api/uploads/media",
         headers=headers,
         files={"media": ("photo.png", _png_bytes(), "image/png")},
     )
-    assert upload.status_code == 200
+    assert upload.status_code == 200, upload.text
     payload = upload.json()
-    assert payload["status"] == "pending"
-    assert payload["moderation_required"] is True
+    assert payload["status"] == "approved"
     filename = payload["filename"]
     assert payload["url"] == f"/api/media/{filename}"
     assert payload["media_url"] == f"/api/media/{filename}"
+    assert payload["mime_type"] == "image/png"
+
     media_root = Path(get_settings().media_storage_root)
-    quarantine_file = media_root / ".quarantine" / filename
     public_file = media_root / filename
-    assert quarantine_file.is_file()
-    assert not public_file.exists()
+    quarantine_file = media_root / ".quarantine" / filename
+    assert public_file.is_file()
+    assert not quarantine_file.exists()
 
     retry = client.post(
         "/api/uploads/media",
         headers=headers,
         files={"media": ("photo.png", _png_bytes(), "image/png")},
     )
-    assert retry.status_code == 200
+    assert retry.status_code == 200, retry.text
     assert retry.json()["filename"] == filename
     assert retry.json()["deduplicated"] is True
 
-    hidden = client.get(
+    public_read = client.get(
         f"/api/media/{filename}",
-        headers={"Authorization": f"Bearer {other_token}"},
+        headers={"Authorization": f"Bearer {other_token}", "Range": "bytes=0-7"},
     )
-    assert hidden.status_code == 404
-
-    owner_read = client.get(
-        f"/api/media/{filename}",
-        headers={"Authorization": f"Bearer {owner_token}", "Range": "bytes=0-7"},
-    )
-    assert owner_read.status_code == 206
-    assert owner_read.content == b"\x89PNG\r\n\x1a\n"
-    assert owner_read.headers["content-range"].startswith("bytes 0-7/")
-    assert quarantine_file.is_file()
-    assert not public_file.exists()
+    assert public_read.status_code == 206
+    assert public_read.content == b"\x89PNG\r\n\x1a\n"
+    assert public_read.headers["content-range"].startswith("bytes 0-7/")
 
 
-def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(client: TestClient, monkeypatch) -> None:
+def test_avatar_field_is_compatible_and_review_queue_can_approve_media(
+    client: TestClient,
+    monkeypatch,
+) -> None:
     owner_id, owner_token = _register(client, "media-admin-owner", "media-admin-owner@example.com")
     _, viewer_token = _register(client, "media-viewer", "media-viewer@example.com")
     owner_headers = {"Authorization": f"Bearer {owner_token}", "X-Upload-Id": "avatar-video-001"}
@@ -125,22 +165,34 @@ def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(clien
     assert video.status_code == 415
     assert video.json()["code"] == "AVATAR_IMAGE_REQUIRED"
 
+    monkeypatch.setattr(media_routes, "prescreen_media", _review_prescreen)
     upload = client.post(
         "/api/uploads/media",
         headers={"Authorization": f"Bearer {owner_token}", "X-Upload-Id": "moderate-image-001"},
         files={"media": ("image.png", _png_bytes(), "image/png")},
     )
-    assert upload.status_code == 200
-    filename = upload.json()["filename"]
+    assert upload.status_code == 422
+    assert upload.json()["code"] == "MEDIA_REVIEW_REQUIRED"
 
     settings = get_settings()
     monkeypatch.setattr(settings, "admin_user_ids", str(owner_id))
+    media_root = Path(settings.media_storage_root)
+    quarantine_files = list((media_root / ".quarantine").glob("*.png"))
+    assert len(quarantine_files) == 1
+    filename = quarantine_files[0].name
     queue = client.get(
         "/api/admin/media-moderation",
+        params={"status": "review"},
         headers={"Authorization": f"Bearer {owner_token}"},
     )
-    assert queue.status_code == 200
+    assert queue.status_code == 200, queue.text
     matching = next(item for item in queue.json() if item["filename"] == filename)
+    assert matching["status"] == "review"
+    assert matching["user_id"] == owner_id
+    assert matching["mime"] == "image/png"
+    assert matching["provider"] == "test:moderation"
+    assert matching["categories"] == ["violence"]
+
     admin_preview = client.get(
         f"/api/admin/media-moderation/{filename}/preview",
         headers={"Authorization": f"Bearer {owner_token}", "Range": "bytes=0-7"},
@@ -149,17 +201,12 @@ def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(clien
     assert admin_preview.content == b"\x89PNG\r\n\x1a\n"
     assert admin_preview.headers["cache-control"] == "private, no-store"
 
-    media_root = Path(settings.media_storage_root)
-    quarantine_file = media_root / ".quarantine" / filename
-    public_file = media_root / filename
-    assert quarantine_file.is_file()
-    assert not public_file.exists()
+    public_read_before = client.get(
+        f"/api/media/{filename}",
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    assert public_read_before.status_code == 404
 
-    assert matching["status"] == "review"
-    assert matching["user_id"] == owner_id
-    assert matching["mime"] == "image/png"
-    assert matching["provider"]
-    assert isinstance(matching["categories"], list)
     approve = client.post(
         f"/api/admin/media-moderation/{filename}/resolve",
         headers={"Authorization": f"Bearer {owner_token}"},
@@ -168,18 +215,22 @@ def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(clien
     assert approve.status_code == 200
     assert approve.json()["filename"] == filename
     assert approve.json()["status"] == "approved"
-    public_read = client.get(
+    assert (media_root / filename).is_file()
+    assert not (media_root / ".quarantine" / filename).exists()
+
+    public_read_after = client.get(
         f"/api/media/{filename}",
         headers={"Authorization": f"Bearer {viewer_token}"},
     )
-    assert public_read.status_code == 200
-    assert public_file.is_file()
-    assert not quarantine_file.exists()
+    assert public_read_after.status_code == 200
 
 
-def test_rejected_media_is_removed_from_quarantine_and_never_public(client: TestClient, monkeypatch) -> None:
+def test_rejected_media_is_audited_and_never_published(
+    client: TestClient,
+    monkeypatch,
+) -> None:
     owner_id, owner_token = _register(client, "media-reject-owner", "media-reject-owner@example.com")
-    _, viewer_token = _register(client, "media-reject-viewer", "media-reject-viewer@example.com")
+    monkeypatch.setattr(media_routes, "prescreen_media", _reject_prescreen)
     upload = client.post(
         "/api/uploads/media",
         headers={
@@ -188,28 +239,27 @@ def test_rejected_media_is_removed_from_quarantine_and_never_public(client: Test
         },
         files={"media": ("reject.png", _png_bytes(), "image/png")},
     )
-    assert upload.status_code == 200
-    filename = upload.json()["filename"]
+    assert upload.status_code == 422
+    assert upload.json()["code"] == "MEDIA_CONTENT_REJECTED"
+
     settings = get_settings()
     monkeypatch.setattr(settings, "admin_user_ids", str(owner_id))
     queue = client.get(
         "/api/admin/media-moderation",
+        params={"status": "rejected"},
         headers={"Authorization": f"Bearer {owner_token}"},
     )
-    entry = next(row for row in queue.json() if row["filename"] == filename)
-    assert entry["status"] == "review"
-    rejected = client.post(
-        f"/api/admin/media-moderation/{filename}/resolve",
-        headers={"Authorization": f"Bearer {owner_token}"},
-        json={"status": "rejected"},
-    )
-    assert rejected.status_code == 200
-    assert rejected.json()["filename"] == filename
+    assert queue.status_code == 200
+    assert len(queue.json()) == 1
+    entry = queue.json()[0]
+    filename = entry["filename"]
+    assert entry["status"] == "rejected"
+    assert entry["categories"] == ["sexual"]
 
     media_root = Path(settings.media_storage_root)
     assert not (media_root / ".quarantine" / filename).exists()
     assert not (media_root / filename).exists()
     assert client.get(
         f"/api/media/{filename}",
-        headers={"Authorization": f"Bearer {viewer_token}"},
+        headers={"Authorization": f"Bearer {owner_token}"},
     ).status_code == 404
