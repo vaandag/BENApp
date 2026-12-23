@@ -244,6 +244,16 @@ def _copy_verified_media(
         raise
 
 
+def _self_referential_foreign_key_columns(table: Any) -> list[str]:
+    return sorted(
+        {
+            foreign_key.parent.name
+            for foreign_key in table.foreign_keys
+            if foreign_key.column.table.name == table.name
+        }
+    )
+
+
 def _target_row_pairs(
     source_table: str,
     target_table: Any,
@@ -439,6 +449,21 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                     import_fingerprint=evidence_fingerprint,
                 )
                 buffers: dict[tuple[str, tuple[str, ...]], list[dict[str, Any]]] = {}
+                deferred_self_references: list[dict[str, Any]] = []
+                self_reference_columns: dict[str, list[str]] = {}
+                await connection.execute(
+                    text(
+                        """
+                        CREATE TEMP TABLE benapp_self_fk_refs (
+                            table_name TEXT NOT NULL,
+                            row_id BIGINT NOT NULL,
+                            column_name TEXT NOT NULL,
+                            target_id BIGINT NOT NULL,
+                            PRIMARY KEY (table_name, row_id, column_name)
+                        ) ON COMMIT DROP
+                        """
+                    )
+                )
                 timestamp = datetime.fromisoformat(
                     args.as_of.strip().replace("Z", "+00:00")
                 ).astimezone(UTC)
@@ -479,7 +504,47 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                                 rows_to_insert = _target_row_pairs(
                                     source_table, target_table, transformed, avatar
                                 )
+                                self_columns = self_reference_columns.setdefault(
+                                    target_table.name,
+                                    _self_referential_foreign_key_columns(target_table),
+                                )
                                 for destination_table, values in rows_to_insert:
+                                    if self_columns and destination_table is target_table:
+                                        primary_keys = list(destination_table.primary_key.columns)
+                                        if len(primary_keys) != 1:
+                                            raise ImportSafetyError(
+                                                "Self-referencing tables require one explicit primary key."
+                                            )
+                                        primary_key = primary_keys[0]
+                                        if not isinstance(primary_key.type, (Integer, BigInteger)):
+                                            raise ImportSafetyError(
+                                                "Self-referencing table primary keys must be integers."
+                                            )
+                                        for column_name in self_columns:
+                                            referenced_id = values.get(column_name)
+                                            if referenced_id is not None:
+                                                deferred_self_references.append(
+                                                    {
+                                                        "table_name": destination_table.name,
+                                                        "row_id": values[primary_key.name],
+                                                        "column_name": column_name,
+                                                        "target_id": referenced_id,
+                                                    }
+                                                )
+                                                values[column_name] = None
+                                    if deferred_self_references and len(deferred_self_references) >= args.batch_size:
+                                        await connection.execute(
+                                            text(
+                                                """
+                                                INSERT INTO benapp_self_fk_refs
+                                                    (table_name, row_id, column_name, target_id)
+                                                VALUES
+                                                    (:table_name, :row_id, :column_name, :target_id)
+                                                """
+                                            ),
+                                            deferred_self_references,
+                                        )
+                                        deferred_self_references.clear()
                                     signature = tuple(sorted(values))
                                     key = (destination_table.name, signature)
                                     buffer = buffers.setdefault(key, [])
@@ -499,6 +564,34 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                     if buffer:
                         await connection.execute(
                             Base.metadata.tables[table_name].insert(), buffer
+                        )
+
+                if deferred_self_references:
+                    await connection.execute(
+                        text(
+                            """
+                            INSERT INTO benapp_self_fk_refs
+                                (table_name, row_id, column_name, target_id)
+                            VALUES
+                                (:table_name, :row_id, :column_name, :target_id)
+                            """
+                        ),
+                        deferred_self_references,
+                    )
+                for table_name, columns in self_reference_columns.items():
+                    for column_name in columns:
+                        if not table_name.replace("_", "").isalnum() or not column_name.replace("_", "").isalnum():
+                            raise ImportSafetyError("Unsafe self-reference mapping in target metadata.")
+                        await connection.execute(
+                            text(
+                                f'UPDATE "{table_name}" AS target '
+                                f'SET "{column_name}" = refs.target_id '
+                                "FROM benapp_self_fk_refs AS refs "
+                                "WHERE refs.table_name = :table_name "
+                                "AND refs.column_name = :column_name "
+                                f'AND target."{list(Base.metadata.tables[table_name].primary_key.columns)[0].name}" = refs.row_id'
+                            ),
+                            {"table_name": table_name, "column_name": column_name},
                         )
 
                 if source.stat().st_size != before.st_size or source.stat().st_mtime_ns != before.st_mtime_ns:
