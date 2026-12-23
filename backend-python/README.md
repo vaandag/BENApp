@@ -21,7 +21,7 @@ compatibility, data migration, staging and rollback gate passes.
 - Clans, membership requests/roles, messages, events, RSVP, missions, geofence contributions and map discovery.
 - Direct messages, notification feed and admin announcement history/delivery.
 - Live room/peer lifecycle, HTTP WebRTC signaling, ICE configuration and live chat.
-- Media quarantine, signature/size checks, private storage/streaming, byte ranges and manual review.
+- Media quarantine, signature/size checks, private storage/streaming, byte ranges, advisory OpenAI image prescreen, FFmpeg sampled-video prescreen and mandatory manual publication approval.
 - Coin transfers, V369 live-gift/creator ledgers, wallet and fail-closed store-purchase endpoint.
 - XP/rank/levels/badges, regional rooms/chat, World events, featured places and sponsored map ads.
 
@@ -58,7 +58,7 @@ provisioned by this repository branch.
     python -m pip install -e ".[dev]"
     python -m pytest
 
-Copy `.env.example` to `.env`, configure a local PostgreSQL/PostGIS database,
+Copy `.env.example` to `.env`, optionally set `BEN_MEDIA_MODERATION_API_KEY` for advisory image/video prescreen (missing keys/tools fall back to manual review), configure a local PostgreSQL/PostGIS database,
 and then run:
 
     alembic upgrade head
