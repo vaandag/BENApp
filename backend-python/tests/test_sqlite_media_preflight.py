@@ -308,3 +308,36 @@ def test_media_preflight_blocks_avatar_extension_that_disagrees_with_signature(
         item["code"] == "avatar_extension_signature_mismatch"
         for item in report["errors"]
     )
+
+
+
+def test_media_preflight_blocks_same_target_name_across_media_and_avatar_roots(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "offline-copy.sqlite"
+    approved = tmp_path / "media"
+    avatars = tmp_path / "avatars"
+    approved.mkdir()
+    avatars.mkdir()
+    filename = "u_7_shared.jpg"
+    media_bytes = b"\xff\xd8\xff" + b"approved media contents"
+    avatar_bytes = b"\xff\xd8\xff" + b"different avatar contents"
+    (approved / filename).write_bytes(media_bytes)
+    (avatars / filename).write_bytes(avatar_bytes)
+    _snapshot(
+        database,
+        media_rows=[(filename, _digest(media_bytes), "approved", "image/jpeg")],
+        memory_urls=[f"/uploads/media/{filename}"],
+        avatar_rows=[(7, f"/uploads/avatars/{filename}")],
+    )
+
+    report = build_media_preflight(
+        database,
+        media_roots={"approved_media": approved, "avatars": avatars},
+    )
+
+    assert report["preflight_passed"] is False
+    assert any(
+        item["code"] == "target_filename_collision"
+        for item in report["errors"]
+    )
