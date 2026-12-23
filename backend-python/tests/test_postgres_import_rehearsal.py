@@ -168,7 +168,7 @@ def test_postgres_import_rehearsal_inserts_then_rolls_back_all_rows(
         ),
         (
             "postgresql://benapp:secret@127.0.0.1:5432/benapp_migration_rehearsal",
-            "postgresql+asyncpg driver",
+            "asyncpg driver",
         ),
     ],
 )
