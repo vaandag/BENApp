@@ -22,7 +22,7 @@ def test_readiness_fails_closed_when_database_is_unavailable(monkeypatch) -> Non
     response = client.get("/api/health/ready")
 
     assert response.status_code == 503
-    assert response.json()["detail"]["status"] == "not_ready"
+    assert response.json()["code"] == "DATABASE_NOT_READY"
 
 
 def test_readiness_succeeds_when_database_is_available(monkeypatch) -> None:
