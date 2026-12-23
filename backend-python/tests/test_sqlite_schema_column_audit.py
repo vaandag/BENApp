@@ -19,6 +19,10 @@ def test_column_audit_covers_every_php_domain_table_without_source_only_columns(
     assert report["rehearsal_ready"] is False
     assert report["source_table_count"] == 46
     assert report["table_count"] == 46
+    assert report["mapped_column_count"] > 200
+    assert report["columns_requiring_source_value_scan"] > 0
+    assert report["columns_with_explicit_value_transforms"] >= 5
+    assert report["target_only_column_count"] > 0
     assert report["structural_column_audit_passed"] is True, report["errors"]
     assert all(item["source_only_columns"] == [] for item in report["tables"])
 
