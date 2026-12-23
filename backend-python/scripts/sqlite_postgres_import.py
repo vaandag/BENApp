@@ -362,6 +362,37 @@ def _reject_symlink_components(path: Path, *, label: str) -> None:
             raise ImportSafetyError(f"{label} must not contain a symlink path component.")
 
 
+
+
+def _validate_target_media_root(
+    path: Path,
+    source_roots: Mapping[str, Path],
+) -> Path:
+    """Require a fresh, clearly non-production staging media directory."""
+    _reject_symlink_components(path, label="The target media root")
+    target = path.expanduser().resolve()
+    markers = ("staging", "stage", "sandbox", "test", "testing", "dev", "development", "rehearsal")
+    if not any(
+        marker in part.casefold()
+        for part in target.parts
+        for marker in markers
+    ):
+        raise ImportSafetyError(
+            "The target media path must visibly identify a staging, test, sandbox or rehearsal directory."
+        )
+    for label, source_root in source_roots.items():
+        source = source_root.resolve(strict=True)
+        if target == source or target in source.parents or source in target.parents:
+            raise ImportSafetyError(
+                f"The target media directory must be separate from source root {label}."
+            )
+    if target.exists() and any(target.iterdir()):
+        raise ImportSafetyError(
+            "The target media directory must be empty before a one-time import."
+        )
+    return target
+
+
 def _write_report(path: Path | None, report: Mapping[str, Any]) -> None:
     rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if path is None:
@@ -401,9 +432,10 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
             }
         )
     )
-    target_root_input = args.target_media_root.expanduser()
-    _reject_symlink_components(target_root_input, label="The target media root")
-    target_root = target_root_input.resolve()
+    target_root = _validate_target_media_root(
+        args.target_media_root,
+        source_roots,
+    )
     evidence_fingerprint = _json_sha256(inventory)
     contract_fingerprint = _json_sha256(contract)
 
@@ -456,16 +488,6 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
     reused_files = 0
     imported_rows = 0
     try:
-        async with engine.connect() as connection:
-            await _assert_target_ready(
-                connection,
-                expected_heads=expected_heads,
-                import_fingerprint=evidence_fingerprint,
-            )
-
-        copied_files, reused_files = _copy_verified_media(
-            media_report, source_roots, target_root
-        )
         before = source.stat()
         sqlite_connection = sqlite3.connect(
             f"{source.as_uri()}?mode=ro", uri=True
@@ -477,10 +499,24 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
             sqlite_connection.execute("BEGIN")
 
             async with engine.begin() as connection:
+                # Serialize import attempts and hold every target table stable while
+                # media and rows are staged in this one transaction.
+                await connection.execute(text("SELECT pg_advisory_xact_lock(114513, 2)"))
+                preparer = connection.dialect.identifier_preparer
+                for table in Base.metadata.sorted_tables:
+                    qualified_table = (
+                        f"{preparer.quote_schema('public')}.{preparer.quote(table.name)}"
+                    )
+                    await connection.exec_driver_sql(
+                        f"LOCK TABLE {qualified_table} IN ACCESS EXCLUSIVE MODE"
+                    )
                 await _assert_target_ready(
                     connection,
                     expected_heads=expected_heads,
                     import_fingerprint=evidence_fingerprint,
+                )
+                copied_files, reused_files = _copy_verified_media(
+                    media_report, source_roots, target_root
                 )
                 buffers: dict[tuple[str, tuple[str, ...]], list[dict[str, Any]]] = {}
                 deferred_self_references: list[dict[str, Any]] = []
