@@ -19,7 +19,8 @@ def _create_database(path: Path, *, reverse_insert: bool = False) -> None:
         CREATE TABLE users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             email TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE memories (
             id INTEGER PRIMARY KEY,
