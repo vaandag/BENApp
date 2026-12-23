@@ -6,29 +6,22 @@ from app.database import database_is_ready
 router = APIRouter()
 
 
-@router.get("/live", tags=["health"])
-async def liveness() -> dict[str, str | bool]:
-    """Report that the API process is running; no external dependency is required."""
+@router.get("/health", tags=["health"])
+async def health() -> dict[str, str | bool]:
     settings = get_settings()
-    return {
-        "ok": True,
-        "service": settings.service_name,
-        "version": settings.version,
-        "status": "alive",
-    }
+    return {"ok": True, "service": settings.service_name, "version": settings.version}
 
 
-@router.get("/ready", tags=["health"])
+@router.get("/health/live", tags=["health"])
+async def liveness() -> dict[str, str | bool]:
+    return {"ok": True, "status": "alive"}
+
+
+@router.get("/health/ready", tags=["health"])
 async def readiness() -> dict[str, str | bool]:
-    """Report readiness only when the configured PostgreSQL database is reachable."""
     if not await database_is_ready():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={
-                "ok": False,
-                "status": "not_ready",
-                "dependency": "database",
-            },
+            detail={"message": "Veritabanı hazır değil.", "code": "DATABASE_NOT_READY"},
         )
-
     return {"ok": True, "status": "ready"}

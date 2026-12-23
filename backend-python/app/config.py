@@ -12,12 +12,16 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    service_name: str = "benapp-python-api"
+    service_name: str = "BEN API"
     environment: str = "development"
-    version: str = "0.1.0"
-    api_prefix: str = "/api/v2"
+    version: str = "0.2.0"
+    api_prefix: str = "/api"
     database_url: str | None = None
+    redis_url: str | None = None
     cors_origins: list[str] = Field(default_factory=list)
+    session_lifetime_days: int = Field(default=30, ge=1, le=365)
+    resend_api_key: str | None = None
+    mail_from: str | None = None
 
 
 @lru_cache
