@@ -26,7 +26,7 @@ def _is_blocked(viewer_id: int, other_id: int):
             and_(UserBlock.blocker_id == viewer_id, UserBlock.blocked_id == other_id),
             and_(UserBlock.blocker_id == other_id, UserBlock.blocked_id == viewer_id),
         )
-    ).correlate_except(UserBlock).exists()
+    ).correlate(None).exists()
 
 
 def _message_json(message: Message) -> dict[str, Any]:
