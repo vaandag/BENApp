@@ -532,6 +532,11 @@ async def register_notification_device(
     platform = str(payload.get("platform", "")).strip().lower()
     label = str(payload.get("label", "")).strip()
     raw_push_token = payload.get("push_token")
+    if "push_fid" in payload:
+        raise HTTPException(
+            422,
+            detail={"message": "Firebase Installation ID gönderim hedefi değildir; FCM registration token gereklidir.", "code": "FCM_REGISTRATION_TOKEN_REQUIRED"},
+        )
     push_provider = str(payload.get("push_provider", "")).strip().lower()
     push_token_type = ""
     if not _DEVICE_ID_RE.fullmatch(device_id):
