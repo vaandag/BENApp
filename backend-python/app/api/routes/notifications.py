@@ -460,11 +460,12 @@ async def register_notification_device(
     if len(label) > 80:
         raise HTTPException(422, detail={"message": "Cihaz adı çok uzun.", "code": "INVALID_DEVICE_LABEL"})
     existing = await db.scalar(select(NotificationDevice).where(NotificationDevice.device_id == device_id).limit(1))
-    if existing is not None and existing.user_id != user.id:
-        raise HTTPException(409, detail={"message": "Cihaz başka bir hesaba kayıtlı.", "code": "DEVICE_ALREADY_REGISTERED"})
     if existing is None:
         db.add(NotificationDevice(user_id=user.id, device_id=device_id, platform=platform, label=label))
     else:
+        # Match the legacy PHP upsert: an installation can change accounts
+        # without leaving the device registered to its previous owner.
+        existing.user_id = user.id
         existing.platform = platform
         existing.label = label
         existing.enabled = True
