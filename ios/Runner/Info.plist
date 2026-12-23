@@ -26,6 +26,13 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<key>FirebaseMessagingInstallationIdEnabled</key>
+		<true/>
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>fetch</string>
+			<string>remote-notification</string>
+		</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>BEN, anılarına gerçek konum eklemek ve haritada göstermek için konumunu kullanır.</string>
 		<key>NSLocalNetworkUsageDescription</key>
