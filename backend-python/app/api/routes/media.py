@@ -17,6 +17,7 @@ from app.database import get_db
 from app.models.connect import MediaAsset
 from app.models.identity import User
 from app.services.rate_limits import enforce_rate_limit
+from app.services.media_moderation import prescreen_media
 from app.api.routes.memories import _require_user
 
 router = APIRouter()
