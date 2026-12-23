@@ -183,12 +183,18 @@ def _fcm_error_has_unregistered_token(payload: Any) -> bool:
     )
 
 
-async def _send_fcm(token: str, notification: Notification, data: dict[str, str]) -> str:
+async def _send_fcm(
+    target: str,
+    notification: Notification,
+    data: dict[str, str],
+    *,
+    target_type: str,
+) -> str:
     access_token, project_id = await _fcm_access_token()
     body = (notification.text or "").strip()[:3500] or "Yeni bir bildirimin var."
     payload = {
         "message": {
-            "token": token,
+            target_type: target,
             "notification": {"title": "BEN", "body": body},
             "data": data,
             "android": {"priority": "HIGH"},
@@ -291,6 +297,8 @@ async def send_push_notification(
     provider: str,
     token: str,
     notification: Notification,
+    *,
+    token_type: str = "fcm_token",
 ) -> str:
     data = {
         "notification_id": str(notification.id),
@@ -299,7 +307,20 @@ async def send_push_notification(
         "target_comment_id": str(notification.target_comment_id or ""),
     }
     if provider == "fcm":
-        return await _send_fcm(token, notification, data)
+        if token_type == "fcm_fid":
+            target_type = "fid"
+        elif token_type == "fcm_token":
+            target_type = "token"
+        else:
+            raise PushConfigurationError("fcm_target_type_not_supported")
+        return await _send_fcm(
+            token,
+            notification,
+            data,
+            target_type=target_type,
+        )
     if provider == "apns":
+        if token_type not in {"", "apns_token"}:
+            raise PushConfigurationError("apns_target_type_not_supported")
         return await _send_apns(token, notification, data)
     raise PushConfigurationError("push_provider_not_supported")
