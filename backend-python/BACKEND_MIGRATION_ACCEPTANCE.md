@@ -3,90 +3,97 @@
 Updated: 2026-12-23
 
 This ledger is intentionally conservative. A source file, model or endpoint is not
-considered production-migrated until it has exact route/payload compatibility,
-authorization and privacy checks, database migration coverage, passing automated
-tests, staging verification and an operational rollback procedure.
+considered production-migrated until route/payload compatibility, authorization,
+privacy, database migration coverage, passing tests, staging verification and an
+operational rollback procedure have all been proven.
 
 ## Present in the Python branch
 
 - FastAPI application at the existing `/api` route root.
-- Shared request IDs and PHP-compatible JSON error envelope.
-- Async SQLAlchemy database layer and Alembic migration chain.
-- Identity basics: registration, login, session lookup/logout, password change.
-- Bcrypt verification for legacy PHP password hashes and Argon2id for new hashes.
-- Memory create/edit/delete/detail/feed/map/viewport-density basics.
-- Fresh-location gate for new world memories and event proposals.
-- Public/followers/private memory visibility, expiry, journal isolation, follow and block filtering.
-- Social profile/search/follow, comments/replies/reactions, privacy search setting and basic reports.
-- Direct messages and conversations; edit/delete/read state.
-- Notification feed, unread count, read/delete and device registration.
+- Request IDs, CORS configuration and PHP-compatible JSON error envelope.
+- Async SQLAlchemy database layer and ordered Alembic migrations.
+- Identity: register/login/session/logout/password change, bcrypt-to-Argon2id upgrade.
+- One-time hashed password recovery with 15-minute expiry, five-attempt cap and Resend mail.
+- Password-confirmed account deletion and email-verified deletion request/confirmation.
+- Memory feed/detail/create/edit/delete/like/save/map/map-density basics, visibility, expiry, journal isolation and fresh publish-location validation.
+- Memory collections, membership, legacy import and paging.
+- Social profile/search/follow, comments/replies/reactions, block/privacy and basic report flows.
+- Clan create/list/detail, open/approval membership, roles, requests, messages, events, RSVP, attendance, missions, geofence contributions and privacy-aware map discovery.
+- Direct messages/conversations; edit/delete/read state.
+- Notifications and device registration; admin user search and in-app announcement history/broadcast/targeted delivery.
 - Live room/peer lifecycle, HTTP WebRTC signal queue/acknowledgement, ICE configuration and live chat.
+- Region resolution, Nominatim place search/cache, regional rooms and regional messages.
 - Private media upload, signature checks, size cap, idempotent upload key, private streaming, byte ranges and manual moderation queue.
-- Coin ledger, live-gift ledger, creator earning ledger, admin gift catalogue and fail-closed purchase verification endpoint.
-- XP ledger/badge read models.
-- World event proposal/approval/RSVP/chat/report basics, featured-place read/search/create, map-ad draft/activation and sponsored labels.
-- Python 3.12/3.13 CI workflow plus integration-test suites.
+- Coin transfers, live gift transactions, creator gross-earnings ledger, wallet and fail-closed store-purchase endpoint.
+- V369 XP/rank/level/badge read model.
+- World event proposal/moderation/RSVP/capacity/chat/edit/cancel/report, reminder records, featured places and map-ad draft/activation lifecycle.
+- Python 3.12/3.13 GitHub Actions quality workflow and integration tests.
 
 ## Still blocks PHP retirement
 
 ### Identity, account and compliance
-- Password recovery email parity and production Resend validation.
-- Account deletion request/confirmation and complete erasure/export workflows.
-- Session rotation/revocation parity under all legacy flows.
-- Rate-limit parity and abuse testing across every identity endpoint.
+- Full user data export and retention/legal-hold policies.
+- Production Resend configuration, domain verification and mail delivery monitoring.
+- Session rotation/revocation parity across every older client flow.
+- Abuse/threat-model testing and rate-limit parity across all identity endpoints.
+- Account deletion physical cleanup against production object storage and backup-retention policy.
 
 ### Memories, media and Trust
-- Memory collections and ordering.
-- Full media edit/replace/delete/ownership flow and protected byte-range parity with all old clients.
-- Automated image/video moderation provider; the current Python queue is manual review only.
-- Full moderation appeals/history, admin queue parity and operator workflows.
-- Full report targets, including live, clan and world-event records.
+- Full media replace/delete/ownership and legacy byte-range fixture parity.
+- Automated image/video moderation provider; current review queue is manual.
+- Moderation appeals/history and all admin operator workflows.
+- Full report target coverage and legacy moderation response fixtures.
+- Production file/object storage, virus scanning and orphan-file reconciliation.
 
 ### Social and community
-- Clan CRUD, membership, roles, messages, events, missions and contributions.
-- Exact profile, search, comments, notifications and legacy response-fixture parity.
-- Full block filtering in every World/community/chat notification surface.
+- Complete clan UI payload/fixture parity for every Flutter build still in the field.
+- Clan transfer-of-ownership and full admin/operator lifecycle parity.
+- Comprehensive block filtering across every remaining discovery, notification and chat surface.
+- Load tests for large clans, fan-out and hot conversations.
 
-### Connect and real-time
-- Production WebSocket transport/pub-sub; current live signaling and chat are HTTP polling.
-- Live gifts are separate ledger operations and not yet wired into every chat response/notification contract.
-- WebRTC TURN infrastructure, credentials and two-device acceptance across separate mobile/Wi-Fi networks.
-- Admin announcements/history/delivery parity.
-- Push delivery via APNs/FCM. Device registration alone does not prove remote notification delivery.
+### Connect and real time
+- Production WebSocket transport/pub-sub; signaling and chat still rely on HTTP polling.
+- APNs/FCM remote push delivery and delivery receipts. Device registration and in-app notification insertion do not prove remote delivery.
+- Provisioned TURN infrastructure, credentials and two-device iOS/Android acceptance across separate networks.
+- Backpressure, reconnect, offline queue and retention acceptance for live/chat services.
 
 ### Economy and progression
-- Apple App Store and Google Play signed transaction verification, refund/revocation and reconciliation.
-- Full coin purchase, wallet/ledger and creator settlement parity.
-- Audited XP award rules, level thresholds, badge catalogue, progression event triggers and idempotency.
-- Production creator/platform split policy and payout controls.
+- Apple App Store and Google Play signed receipt/transaction verification, refunds, revocation, reconciliation and sandbox tests.
+- Live-gift price/catalog confirmation against the canonical V369 seed/configuration.
+- Creator payout/settlement controls, financial reconciliation and audit review.
+- Audited progression triggers and anti-abuse rules; current rank view derives XP from activity counts.
+- Store purchase fulfillment remains disabled; no real-money purchase is accepted by Python.
 
 ### BEN WORLD
-- Region resolution/cache and regional-room membership/chat.
-- Full event reminder dispatch, organizer/admin workflows and event cancellation parity.
-- Full map-ad analytics, impressions/clicks, billing, self-service business onboarding and moderation.
-- Featured-place edit/delete and operational data management.
+- Scheduled execution and delivery of event reminders; reminder rows alone are not delivery.
+- Full map-ad impressions/clicks/billing, campaign analytics, self-service business onboarding and moderation.
+- Featured-place edit/delete and operator data-management parity.
 - Geospatial query/load/performance tests using PostgreSQL/PostGIS at realistic scale.
+- External geocoder availability, rate governance, attribution and fallback acceptance.
 
 ## Database and production cutover gates
 
-- The live deployment currently uses PHP/PDO and SQLite. The Python migration chain targets PostgreSQL/PostGIS.
+- Current live deployment uses PHP/PDO and SQLite. Python migrations target PostgreSQL; spatial queries are intended for PostGIS.
 - No production SQLite data has been copied by this branch.
-- No production DB credentials, backups or media directory have been used.
-- The importer must inventory every table, column, index, foreign key, migration ID and row count; preserve numeric IDs, password hashes, session expiry/digests, privacy, notification destinations, media names and immutable financial ledgers.
-- The full import must be rehearsed against a restorable copy; compare row counts and deterministic checksums; verify media hashes and foreign-key integrity.
-- Never run both API implementations as writers against divergent copies of production data.
-- Configure backup, restore, monitoring, secrets, Redis, object storage, email, TURN and TLS before cutover.
-- Switch DNS/reverse proxy only after Flutter integration tests and staging acceptance pass. Keep PHP rollback available until the rollback window expires.
+- No production database credentials, backups or media directory have been used.
+- Inventory every table, column, index, foreign key, migration ID and row count before export.
+- Preserve numeric IDs, password hashes, sessions, privacy, notification targets, media names, financial records, clan memberships and location-linked content.
+- Rehearse the import against a restorable copy; compare row counts and deterministic checksums; verify media hashes, FK integrity and spatial indexes.
+- Never run both API implementations as writers against divergent production copies.
+- Provision backup/restore, monitoring, secrets, Redis, object storage, mail, TURN, TLS and incident/rollback playbooks before cutover.
+- Switch DNS/reverse proxy only after Flutter contract tests and staging acceptance pass. Keep PHP rollback available until its rollback window expires.
 
 ## Mobile build gates
 
-- The Flutter client currently points at the legacy PHP API root.
-- Do not describe an IPA/APK as a Python-backend build until the build configuration points at the deployed Python API and critical flows pass.
-- SideStore IPA and installable Android APK must be produced by GitHub Actions from the verified release commit and their artifacts checked for existence.
-- Real iPhone and Android acceptance tests remain required after the user installs those artifacts.
+- Flutter still uses the legacy PHP API URL.
+- Do not call an IPA/APK a Python-backend build until build configuration points at a deployed Python staging API and critical flows pass.
+- IPA/APK must be produced by GitHub Actions from the verified release commit and artifact existence checked.
+- Real iPhone and Android install/acceptance tests remain required after the user installs the packages.
 
 ## Final release decision
 
 **NOT READY for PHP retirement, production API switch, or final IPA/APK sign-off.**
 
-The Python branch is a substantial migration foundation, not a completed drop-in replacement. Unchecked parity and operational gates above are release blockers, not optional polish.
+The Python branch is a substantial migration implementation and test foundation, not
+a completed production cutover. Unchecked parity and operational gates remain release
+blockers, not optional polish.
