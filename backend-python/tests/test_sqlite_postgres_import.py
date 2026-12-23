@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from pathlib import Path
 
 import pytest
+import scripts.sqlite_postgres_import as postgres_import
 
 from scripts.sqlite_postgres_import import (
     ImportSafetyError,
@@ -157,3 +159,60 @@ def test_target_media_root_refuses_source_overlap_and_ambiguous_path(tmp_path: P
 
     with pytest.raises(ImportSafetyError, match="separate from source root"):
         _validate_target_media_root(source_root / "benapp-staging-media", {"legacy_media": source_root})
+
+
+
+def test_report_write_failure_does_not_claim_committed_import_was_rolled_back(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv(
+        "BEN_IMPORT_TARGET_URL",
+        "postgresql+asyncpg://benapp:secret@localhost:5432/benapp_staging",
+    )
+    report = {
+        "source_inventory_sha256": "a" * 64,
+        "database_transaction_committed": True,
+        "records_imported": True,
+    }
+    monkeypatch.setattr(
+        postgres_import,
+        "_run_import",
+        lambda args: asyncio.sleep(0, result=report),
+    )
+
+    def run_and_return(coro):
+        coro.close()
+        return report
+
+    monkeypatch.setattr(postgres_import.asyncio, "run", run_and_return)
+
+    def fail_report_write(path, value):
+        raise OSError("synthetic report destination failure")
+
+    monkeypatch.setattr(postgres_import, "_write_report", fail_report_write)
+
+    result = postgres_import.main(
+        [
+            str(tmp_path / "offline.sqlite"),
+            "--acknowledge-offline-backup",
+            "--acknowledge-empty-staging-target",
+            "--acknowledge-media-copy",
+            "--inventory", str(tmp_path / "inventory.json"),
+            "--structural-report", str(tmp_path / "structural.json"),
+            "--column-audit", str(tmp_path / "columns.json"),
+            "--value-report", str(tmp_path / "value.json"),
+            "--media-report", str(tmp_path / "media.json"),
+            "--target-media-root", str(tmp_path / "benapp-staging-media"),
+            "--as-of", "2026-12-24T12:00:00+00:00",
+            "--output", str(tmp_path / "report.json"),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert result == 3
+    assert "committed successfully" in captured.err
+    assert "Do not retry the import" in captured.err
+    assert "aaaaaaaaaaaaaaaa" in captured.err
+    assert "rolled back" not in captured.err
