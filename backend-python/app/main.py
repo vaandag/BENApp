@@ -20,6 +20,8 @@ from app.api.routes.media import router as media_router
 from app.api.routes.economy import router as economy_router
 from app.api.routes.world import router as world_router
 from app.api.routes.progression import router as progression_router
+from app.api.routes.regions import router as regions_router
+from app.api.routes.regional_chat import router as regional_chat_router
 from app.config import get_settings
 from app.database import dispose_database
 
@@ -109,3 +111,5 @@ app.include_router(media_router, prefix=settings.api_prefix)
 app.include_router(economy_router, prefix=settings.api_prefix)
 app.include_router(world_router, prefix=settings.api_prefix)
 app.include_router(progression_router, prefix=settings.api_prefix)
+app.include_router(regions_router, prefix=settings.api_prefix)
+app.include_router(regional_chat_router, prefix=settings.api_prefix)
