@@ -20,6 +20,7 @@ class User(Base):
     bio_font: Mapped[str] = mapped_column(String(32), nullable=False, default="default", server_default="default")
     bio_color: Mapped[int] = mapped_column(Integer, nullable=False, default=12307199, server_default="12307199")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     sessions: Mapped[list["Session"]] = relationship(
         back_populates="user",
@@ -31,13 +32,8 @@ class User(Base):
 class Session(Base):
     __tablename__ = "sessions"
 
-    # Only a SHA-256 digest is stored. The opaque bearer token is returned once.
     token: Mapped[str] = mapped_column(String(80), primary_key=True)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     user: Mapped[User] = relationship(back_populates="sessions")
