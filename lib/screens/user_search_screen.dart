@@ -287,7 +287,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               child: avatarRequest != null
                   ? ClipOval(
                       child: Image.network(
-                        avatarRequest!.uri.toString(),
+                        avatarRequest.uri.toString(),
                         headers: avatarRequest.headers,
                         width: 92,
                         height: 92,
