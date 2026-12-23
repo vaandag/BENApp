@@ -672,6 +672,16 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
 
                 if source.stat().st_size != before.st_size or source.stat().st_mtime_ns != before.st_mtime_ns:
                     raise ImportSafetyError("The SQLite backup changed while rows were being imported.")
+                final_inventory = build_inventory(source)
+                if (
+                    final_inventory.get("tables") != inventory.get("tables")
+                    or final_inventory.get("summary") != inventory.get("summary")
+                    or final_inventory.get("schema_sha256") != inventory.get("schema_sha256")
+                    or final_inventory.get("sqlite") != inventory.get("sqlite")
+                ):
+                    raise ImportSafetyError(
+                        "The SQLite backup row fingerprints changed during the PostgreSQL import."
+                    )
 
                 expected_counts = dry_run.get("target_row_counts", {})
                 for table_name, expected_count in expected_counts.items():
