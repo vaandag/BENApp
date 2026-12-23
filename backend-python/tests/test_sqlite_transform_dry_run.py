@@ -267,3 +267,33 @@ def test_transform_dry_run_cli_requires_offline_backup_acknowledgement(
             "--as-of", AS_OF,
         ]
     ) == 2
+
+
+
+def test_transform_dry_run_rejects_changed_media_evidence_after_value_scan(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "offline.sqlite"
+    php_connection = _snapshot(database)
+    try:
+        inventory, structural, column_audit, value, media = _evidence(database)
+        changed_media = dict(media)
+        changed_media["operator_note"] = "changed after value preflight"
+
+        report = build_transform_dry_run(
+            database,
+            inventory=inventory,
+            structural_report=structural,
+            column_audit=column_audit,
+            value_report=value,
+            media_report=changed_media,
+            as_of=AS_OF,
+        )
+
+        assert report["dry_run_passed"] is False
+        assert any(
+            "Media preflight evidence changed" in error
+            for error in report["errors"]
+        )
+    finally:
+        php_connection.close()
