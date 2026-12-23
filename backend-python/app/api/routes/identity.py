@@ -55,8 +55,8 @@ class PasswordRecoveryCompleteBody(BaseModel):
     new_password: str = Field(min_length=8, max_length=72)
 
 
-def _user_json(user: User) -> dict[str, Any]:
-    return {
+def _user_json(user: User, *, include_created_at: bool = False) -> dict[str, Any]:
+    payload = {
         "id": user.id,
         "username": user.username,
         "email": user.email,
@@ -67,6 +67,9 @@ def _user_json(user: User) -> dict[str, Any]:
         "bio_font": user.bio_font,
         "bio_color": user.bio_color,
     }
+    if include_created_at:
+        payload["created_at"] = user.created_at.isoformat() if user.created_at else None
+    return payload
 
 
 def _ip_hash(request: Request) -> str:
@@ -208,7 +211,9 @@ async def me(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     user, _ = await _resolve_user(db, authorization)
-    return {"ok": True, "user": _user_json(user)}
+    # The legacy PHP auth/me response included created_at; registration and
+    # login intentionally retain their older, smaller user payload.
+    return {"ok": True, "user": _user_json(user, include_created_at=True)}
 
 
 @router.post("/auth/logout", tags=["identity"])
