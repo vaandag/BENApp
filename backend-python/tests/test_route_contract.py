@@ -4,7 +4,7 @@ from app.main import app
 
 
 def test_python_api_exposes_the_required_legacy_route_families() -> None:
-    paths = {route.path for route in app.routes}
+    paths = set(app.openapi()["paths"])
 
     required_paths = {
         "/api/auth/register",
