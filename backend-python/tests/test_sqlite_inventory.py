@@ -4,7 +4,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from scripts.sqlite_inventory import build_inventory
+from scripts.sqlite_inventory import build_inventory, main
 
 
 def _create_database(path: Path, *, reverse_insert: bool = False) -> None:
@@ -184,3 +184,15 @@ def test_inventory_uses_the_source_without_mutating_it(tmp_path: Path) -> None:
 
     assert after_count == before_count
     assert after_version == before_version
+
+
+
+def test_cli_refuses_to_overwrite_the_source_database(tmp_path: Path) -> None:
+    database = tmp_path / "ben.sqlite"
+    _create_database(database)
+
+    assert main([str(database), "--output", str(database)]) == 2
+
+    connection = sqlite3.connect(database)
+    assert connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2
+    connection.close()
