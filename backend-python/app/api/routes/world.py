@@ -1,20 +1,20 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import math
 from typing import Any
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
-from sqlalchemy import and_, func, or_, select
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.memories import (
     _optional_user_id,
     _require_user,
     _validate_bounds,
-    validate_current_world_location,
 )
 from app.config import get_settings
 from app.database import get_db
+from app.models.connect import Notification
 from app.models.identity import User
 from app.models.social import ContentReport, UserBlock
 from app.models.world import (
@@ -66,6 +66,18 @@ def _parse_datetime(value: Any) -> datetime | None:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
+
+
+
+async def _blocked_pair(db: AsyncSession, first_id: int, second_id: int) -> bool:
+    if first_id <= 0 or second_id <= 0 or first_id == second_id:
+        return False
+    return bool(await db.scalar(
+        select(UserBlock.blocker_id).where(or_(
+            and_(UserBlock.blocker_id == first_id, UserBlock.blocked_id == second_id),
+            and_(UserBlock.blocker_id == second_id, UserBlock.blocked_id == first_id),
+        )).limit(1)
+    ))
 
 
 def _in_bounds(lat: float, lng: float, bounds: tuple[float, float, float, float]) -> bool:
