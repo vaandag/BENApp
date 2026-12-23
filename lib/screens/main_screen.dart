@@ -113,6 +113,9 @@ class _MainScreenState
     _repository = widget.dependencies.localMemoryRepository;
     _phpRepository = widget.dependencies.memories;
     _pendingMemorySync = PendingMemorySync();
+    widget.dependencies.pushNotifications.openedNotificationId.addListener(
+      _onPushNotificationOpened,
+    );
     BENNavigationBridge.selectedTab.addListener(_onBridgeTabChanged);
     BENNavigationBridge.openCreate = _openMemoryMenu;
     WidgetsBinding.instance.addObserver(this);
@@ -120,11 +123,15 @@ class _MainScreenState
     _loadUnreadNotifications();
     _loadUnreadMessages();
     _startNotificationPolling();
+    _onPushNotificationOpened();
   }
 
   @override
   void dispose() {
     _notificationTimer?.cancel();
+    widget.dependencies.pushNotifications.openedNotificationId.removeListener(
+      _onPushNotificationOpened,
+    );
     BENNavigationBridge.selectedTab.removeListener(_onBridgeTabChanged);
     if (BENNavigationBridge.openCreate == _openMemoryMenu) BENNavigationBridge.openCreate = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -163,6 +170,7 @@ class _MainScreenState
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _startNotificationPolling();
+      unawaited(widget.dependencies.pushNotifications.registerForAuthenticatedUser());
       unawaited(_syncPendingMemories());
       unawaited(_loadUnreadNotifications());
       unawaited(_loadUnreadMessages());
@@ -242,6 +250,46 @@ class _MainScreenState
         ),
       ),
     );
+  }
+
+  void _onPushNotificationOpened() {
+    final notificationId =
+        widget.dependencies.pushNotifications.openedNotificationId.value;
+    if (notificationId == null || notificationId <= 0) return;
+    widget.dependencies.pushNotifications.openedNotificationId.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_openPushNotification(notificationId));
+    });
+  }
+
+  Future<void> _openPushNotification(int notificationId) async {
+    final userId = _activeUserId;
+    if (userId == null) return;
+    try {
+      final notifications = await widget.dependencies.connect.listNotifications(
+        userId: userId,
+      );
+      Map<String, dynamic>? notification;
+      for (final item in notifications) {
+        if (int.tryParse('${item['id'] ?? ''}') == notificationId) {
+          notification = item;
+          break;
+        }
+      }
+      if (!mounted) return;
+      if (notification == null) {
+        await _openNotifications();
+        return;
+      }
+      await widget.dependencies.connect.markNotificationRead(notificationId);
+      if (!mounted) return;
+      await _openNotificationDestination(notification);
+      await _loadUnreadNotifications();
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Bildirim açılamadı. Bildirimler ekranından tekrar deneyebilirsin.');
+      }
+    }
   }
 
   Future<void> _openNotifications() async {
