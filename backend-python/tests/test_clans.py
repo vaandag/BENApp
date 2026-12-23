@@ -116,6 +116,9 @@ def test_clan_membership_approval_roles_messages_and_close(client):
     assert messages.json()[0]["body"] == "Merhaba klan"
     assert messages.json()[0]["username"] == "clan-member"
 
+    demoted = client.post(f"/api/clans/{clan_id}/members/{member_id}/role", headers=owner,
+                          json={"role": "member"})
+    assert demoted.status_code == 200
     removed = client.post(f"/api/clans/{clan_id}/members/{member_id}/remove", headers=owner)
     assert removed.status_code == 200
     assert client.get(f"/api/clans/{clan_id}/messages", headers=member).status_code == 403
