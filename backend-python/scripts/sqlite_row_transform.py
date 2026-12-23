@@ -164,6 +164,8 @@ def _media_context(media_report: Mapping[str, Any]) -> tuple[dict[str, dict[str,
                 raise RowTransformError(f"Avatar {filename!r} has an invalid byte size.")
             if item.get("mime_type") not in {"image/jpeg", "image/png", "image/webp"}:
                 raise RowTransformError(f"Avatar {filename!r} has an unsupported MIME type.")
+            if item.get("status") != "approved":
+                raise RowTransformError(f"Avatar {filename!r} is not approved for normal delivery.")
             if item.get("stored_name") != _stored_name(filename):
                 raise RowTransformError(f"Avatar {filename!r} has an unexpected target filename.")
             key = (owner, filename)
