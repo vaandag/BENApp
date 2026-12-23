@@ -63,7 +63,7 @@ def _event_payload():
         "longitude": 28.97,
         "starts_at": (now + timedelta(hours=2)).isoformat(),
         "ends_at": (now + timedelta(hours=4)).isoformat(),
-        "capacity": 1,
+        "capacity": 2,
     }
 
 
@@ -72,9 +72,11 @@ def test_world_event_moderation_rsvp_capacity_detail_and_chat(client) -> None:
     organizer_id, organizer_token = _register(client, "world-organizer", "world-organizer@example.com")
     attendee_id, attendee_token = _register(client, "world-attendee", "world-attendee@example.com")
     _, second_attendee_token = _register(client, "world-attendee-2", "world-attendee-2@example.com")
+    _, third_attendee_token = _register(client, "world-attendee-3", "world-attendee-3@example.com")
     organizer = {"Authorization": f"Bearer {organizer_token}"}
     attendee = {"Authorization": f"Bearer {attendee_token}"}
     second_attendee = {"Authorization": f"Bearer {second_attendee_token}"}
+    third_attendee = {"Authorization": f"Bearer {third_attendee_token}"}
 
     proposal = client.post("/api/world/events", headers=organizer, json=_event_payload())
     assert proposal.status_code == 201, proposal.text
@@ -115,9 +117,15 @@ def test_world_event_moderation_rsvp_capacity_detail_and_chat(client) -> None:
         json={"status": "going"},
     )
     assert rsvp.status_code == 200
-    full = client.post(
+    second_rsvp = client.post(
         f"/api/world/events/{event_id}/rsvp",
         headers=second_attendee,
+        json={"status": "going"},
+    )
+    assert second_rsvp.status_code == 200
+    full = client.post(
+        f"/api/world/events/{event_id}/rsvp",
+        headers=third_attendee,
         json={"status": "going"},
     )
     assert full.status_code == 409
@@ -125,7 +133,7 @@ def test_world_event_moderation_rsvp_capacity_detail_and_chat(client) -> None:
 
     detail = client.get(f"/api/world/events/{event_id}", headers=attendee)
     assert detail.status_code == 200
-    assert detail.json()["event"]["going_count"] == 1
+    assert detail.json()["event"]["going_count"] == 2
     assert detail.json()["event"]["my_rsvp"] == "going"
 
     chat = client.post(
