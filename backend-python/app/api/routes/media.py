@@ -8,7 +8,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, exists, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.models.connect import MediaAsset
 from app.models.identity import User
+from app.models.social import UserBlock
 from app.models.memory import Memory
 from app.services.rate_limits import enforce_rate_limit
 from app.services.media_moderation import prescreen_media
@@ -414,7 +415,27 @@ async def serve_media(
         )
         .limit(1)
     )
-    if visible_memory is None:
+    visible_avatar = await db.scalar(
+        select(User.id)
+        .where(
+            or_(
+                User.avatar_url == media_path,
+                func.substr(User.avatar_url, -len(media_path)) == media_path,
+            ),
+            not_(
+                exists().where(
+                    or_(
+                        and_(UserBlock.blocker_id == viewer.id, UserBlock.blocked_id == User.id),
+                        and_(UserBlock.blocker_id == User.id, UserBlock.blocked_id == viewer.id),
+                    )
+                )
+            ),
+        )
+        .limit(1)
+    )
+    # The owner may preview their own approved upload before linking it to a
+    # memory or profile. Other viewers must have a visible memory/profile ref.
+    if viewer.id != asset.owner_id and visible_memory is None and visible_avatar is None:
         raise _error(404, "Medya bulunamadı.", "MEDIA_NOT_FOUND")
 
     path = _storage_root() / asset.stored_name
