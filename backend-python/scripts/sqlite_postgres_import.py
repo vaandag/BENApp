@@ -244,6 +244,19 @@ def _copy_verified_media(
         raise
 
 
+def _target_row_pairs(
+    source_table: str,
+    target_table: Any,
+    transformed: dict[str, Any],
+    avatar_row: dict[str, Any] | None = None,
+) -> list[tuple[Any, dict[str, Any]]]:
+    """Route derived avatar assets to media_assets, never to the users table."""
+    rows = [(target_table, transformed)]
+    if source_table == "users" and avatar_row is not None:
+        rows.append((Base.metadata.tables["media_assets"], avatar_row))
+    return rows
+
+
 def _current_alembic_heads() -> set[str]:
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     config.set_main_option(
@@ -458,22 +471,23 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                                     raise RowTransformError(
                                         "Transformed target table differs from the contract."
                                     )
-                                rows_to_insert = [transformed]
+                                avatar = None
                                 if source_table == "users":
                                     avatar = transform_avatar_media_asset_row(
                                         row, media_report=media_report
                                     )
-                                    if avatar is not None:
-                                        rows_to_insert.append(avatar)
-                                for values in rows_to_insert:
+                                rows_to_insert = _target_row_pairs(
+                                    source_table, target_table, transformed, avatar
+                                )
+                                for destination_table, values in rows_to_insert:
                                     signature = tuple(sorted(values))
-                                    key = (target_table.name, signature)
+                                    key = (destination_table.name, signature)
                                     buffer = buffers.setdefault(key, [])
                                     buffer.append(values)
                                     imported_rows += 1
                                     if len(buffer) >= args.batch_size:
                                         await connection.execute(
-                                            target_table.insert(), buffer
+                                            destination_table.insert(), buffer
                                         )
                                         buffers[key] = []
                             except RowTransformError as error:
