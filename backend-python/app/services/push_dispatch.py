@@ -124,6 +124,12 @@ async def dispatch_pending_push_notifications(
             skipped += 1
             continue
 
+        if notification.user_id != device.user_id:
+            delivery.status = "skipped"
+            delivery.last_error = "device_account_changed"
+            skipped += 1
+            continue
+
         if notification.is_read:
             delivery.status = "skipped"
             delivery.last_error = "notification_already_read"
