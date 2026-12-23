@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     mail_from: str | None = None
     moderation_required: bool = False
     moderation_blocked_terms_json: str | None = None
+    turn_urls: str | None = None
+    turn_shared_secret: str | None = None
 
 
 @lru_cache
