@@ -15,6 +15,7 @@ from app.models.economy import CoinLedger, CoinPurchase, CreatorEarningsLedger, 
 from app.models.progression import UserBadge, XpLedger
 from app.models.memory import Memory, MemoryLike, MemorySave
 from app.models.collections import MemoryCollection, MemoryCollectionItem
+from app.models.recovery import PasswordRecoveryCode
 from app.models.social import Comment, CommentLike, ContentReport, Follow, UserBlock, UserPrivacySettings
 from app.models.world import FeaturedPlace, MapAdCampaign, WorldEvent, WorldEventAttendee, WorldEventChatMessage, WorldEventReport
 
@@ -48,6 +49,7 @@ __all__ = [
     "MemorySave",
     "MemoryCollection",
     "MemoryCollectionItem",
+    "PasswordRecoveryCode",
     "Message",
     "Notification",
     "NotificationDevice",
