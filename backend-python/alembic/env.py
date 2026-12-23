@@ -70,6 +70,16 @@ _POSTGIS_TABLES = {
 }
 
 
+def compare_server_default(context_, inspected_column, metadata_column, inspected_default, metadata_default, rendered_metadata_default):
+    # PostgreSQL's JSON type has no equality operator for direct default
+    # comparison. Its default is created by the migration and verified by
+    # explicit catalog checks, so skip only this JSON comparison.
+    from sqlalchemy import JSON
+    if isinstance(metadata_column.type, JSON):
+        return False
+    return None
+
+
 def include_object(obj, name, type_, reflected, compare_to):
     if type_ == "table":
         schema = getattr(obj, "schema", None)
@@ -101,7 +111,7 @@ def do_run_migrations(connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
-        compare_server_default=True,
+        compare_server_default=compare_server_default,
         include_object=include_object,
     )
     with context.begin_transaction():
