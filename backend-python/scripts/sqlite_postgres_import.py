@@ -851,10 +851,26 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         report = asyncio.run(_run_import(args))
-        _write_report(args.output, report)
     except (ImportSafetyError, OSError, sqlite3.Error, SQLAlchemyError, ValueError, json.JSONDecodeError) as error:
-        print(f"BENApp offline import refused or rolled back: {error}", file=sys.stderr)
+        print(
+            "BENApp import did not report a confirmed successful completion. "
+            "Inspect the staging database and legacy_import_runs audit marker before retrying.",
+            file=sys.stderr,
+        )
+        print(f"Details: {error}", file=sys.stderr)
         return 1
+
+    try:
+        _write_report(args.output, report)
+    except (OSError, ValueError) as error:
+        fingerprint = report.get("source_inventory_sha256", "unavailable")
+        print(
+            "The PostgreSQL import transaction committed successfully, but the result report could not be written. "
+            "Do not retry the import. Verify legacy_import_runs using inventory SHA-256 "
+            f"{fingerprint} and write a new report path. Details: {error}",
+            file=sys.stderr,
+        )
+        return 3
     return 0
 
 
