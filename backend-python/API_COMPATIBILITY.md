@@ -31,16 +31,15 @@ not by itself prove every historical Flutter version or production-scale behavio
 - [x] Memory collection CRUD, legacy import, membership and paging
 
 ## Media and Trust
-- [x] POST uploads/avatar
-- [x] POST uploads/media
+- [x] POST uploads/avatar and uploads/media with Flutter multipart field names, relative URL response and optional idempotency key
 - [x] GET media/{filename} with private authorization and byte-range support
+- [x] Owner-bound approved media attachments on memories; unowned, unapproved or mismatched media is rejected
 - [x] User block/unblock and blocks list
 - [x] privacy/settings
-- [x] Basic report creation and media review queue
-- [x] Private quarantine, signature checks, size cap, owner/admin preview and verified approve/reject promotion
-- [x] Optional OpenAI image prescreen and FFmpeg sampled-video prescreen; missing provider/tools fail closed to manual review
-- [ ] Full policy-specific moderation classifier, appeals/history and complete operator parity; prescreen flags still require human decisions
-
+- [x] Trust admin status, report queue enrichment, report resolution and supported report targets
+- [x] Private quarantine, signature/size checks, admin-only preview, verified approve/reject promotion and audit timestamps
+- [x] Two-stage visual-policy plus standard taxonomy moderation for images and one-frame-per-second video sampling up to 60 seconds; missing provider/tools fail closed to manual review
+- [ ] Moderation appeals/history and real-device end-to-end media acceptance
 ## Social and community
 - [x] User search/profile/profile edit
 - [x] Followers/following/follow actions
