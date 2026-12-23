@@ -12,6 +12,7 @@ from app.models.connect import (
     Message,
     Notification,
     NotificationDevice,
+    NotificationPushDelivery,
 )
 from app.models.identity import AuthRateLimit, Session, User
 from app.models.economy import CoinLedger, CoinPurchase, CoinTransaction, CreatorEarningsLedger
@@ -69,6 +70,7 @@ __all__ = [
     "Message",
     "Notification",
     "NotificationDevice",
+    "NotificationPushDelivery",
     "Session",
     "User",
     "UserBlock",
