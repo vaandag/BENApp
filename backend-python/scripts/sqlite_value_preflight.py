@@ -100,6 +100,14 @@ def _check_column_value(
     value: Any,
     issues: dict[str, int],
 ) -> None:
+    if column.get("value_transform") == EXPECTED_TRANSFORMS[("sessions", "token")]:
+        if not isinstance(value, str) or not value:
+            _record_issue(issues, "invalid_legacy_session_token")
+        elif not SHA256_RE.fullmatch(value):
+            try:
+                value.encode("utf-8", errors="strict")
+            except UnicodeEncodeError:
+                _record_issue(issues, "session_token_not_utf8")
     if value is None:
         if not column.get("target_nullable", True) and column.get("value_transform") == "none":
             _record_issue(issues, "required_target_value_null")
@@ -355,6 +363,7 @@ def _validate_media_rows(
     avatar_rows = connection.execute(
         "SELECT id, avatar_url FROM users WHERE avatar_url IS NOT NULL AND avatar_url != ''"
     ).fetchall()
+    matched_avatar_plans: set[tuple[int, str]] = set()
     for row in avatar_rows:
         try:
             filename = _url_filename(row["avatar_url"])
@@ -372,10 +381,19 @@ def _validate_media_rows(
             continue
         if plan.get("checksum_computed") is not True:
             _record_issue(issues, "avatar_checksum_not_computed")
-        if plan.get("stored_name") != _stored_name(filename):
-            _record_issue(issues, "avatar_target_name_does_not_match_contract")
+        try:
+            expected_avatar_name = _stored_name(filename)
+        except ValueError:
+            _record_issue(issues, "unsupported_avatar_target_extension")
+        else:
+            if plan.get("stored_name") != expected_avatar_name:
+                _record_issue(issues, "avatar_target_name_does_not_match_contract")
+        matched_avatar_plans.add((user_id, filename))
         counts["avatar_references"] += 1
         counts["verified_avatar_files"] += 1
+
+    if set(avatar_plans) != matched_avatar_plans:
+        _record_issue(issues, "avatar_plan_contains_unmatched_rows", len(set(avatar_plans) - matched_avatar_plans))
 
     if media_report.get("source_media_rows") != counts["media_rows"]:
         _record_issue(issues, "media_report_source_row_count_mismatch")
