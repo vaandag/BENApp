@@ -173,10 +173,21 @@ async def dispatch_pending_push_notifications(
                 skipped += 1
                 continue
 
-        # The device may have refreshed its token/provider after this delivery
-        # was queued. Use the currently registered provider with the current
-        # encrypted token rather than sending it to the old provider.
+        # The device may have refreshed its identifier/provider after this
+        # delivery was queued. Use the current encrypted target and its explicit
+        # target type; infer legacy rows from their provider during rollout.
         delivery.provider = device.push_provider
+        token_type = device.push_token_type or (
+            "fcm_token" if device.push_provider == "fcm" else "apns_token"
+        )
+        if (
+            (device.push_provider == "fcm" and token_type not in {"fcm_fid", "fcm_token"})
+            or (device.push_provider == "apns" and token_type != "apns_token")
+        ):
+            delivery.status = "skipped"
+            delivery.last_error = "push_target_type_provider_mismatch"
+            skipped += 1
+            continue
 
         try:
             token = decrypt_push_token(device.push_token_encrypted)
@@ -184,6 +195,7 @@ async def dispatch_pending_push_notifications(
                 device.push_provider,
                 token,
                 notification,
+                token_type=token_type,
             )
         except PushConfigurationError as exc:
             # Credentials and encryption keys are deployment configuration.
@@ -199,6 +211,7 @@ async def dispatch_pending_push_notifications(
             if exc.invalid_token:
                 device.enabled = False
                 device.push_provider = None
+                device.push_token_type = None
                 device.push_token_hash = None
                 device.push_token_encrypted = None
                 delivery.status = "failed"
