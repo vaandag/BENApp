@@ -133,10 +133,27 @@ never written to the report.
 
 The command exits non-zero when SQLite integrity or foreign-key checks fail.
 Keep the report and source copy in a restricted location; do not commit either
-to Git. The inventory is a source-baseline tool only: it does not prove a target
-PostgreSQL import, ID preservation, media-file integrity, rollback or production
-cutover. Those must be verified by a separate importer rehearsal against a
-restorable copy before any routing change.
+to Git.
+
+Validate that inventory against the version-controlled, machine-readable mapping
+contract and the target Python ORM:
+
+    python scripts/sqlite_import_preflight.py /secure/reports/ben-sqlite-inventory.json \
+      --output /secure/reports/ben-sqlite-import-preflight.json
+
+The contract enumerates the 46 PHP domain tables, the schema_migrations
+manifest-only rule, media/session transformations and Python-only target tables.
+The preflight checks missing or unknown source tables, target ORM table coverage,
+source integrity, foreign keys, row counts and checksum metadata. It does not
+open either database, export row values or import records. Its report sets
+import_performed=false and rehearsal_ready=false by design: column-level
+mapping, physical media/avatar verification, destination restore and rollback
+are still separate acceptance gates.
+
+The inventory and preflight are source-baseline tools only. A structurally valid
+report is not proof of a target PostgreSQL import, ID preservation, media-file
+integrity, rollback or production cutover. Those must be verified by a separate
+importer rehearsal against a restorable copy before any routing change.
 
 ## Data safety
 
