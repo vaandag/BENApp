@@ -10,6 +10,7 @@ PostgreSQL. No target records are inserted.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sqlite3
 import sys
@@ -92,6 +93,18 @@ def _validate_evidence(
         errors.append("SQLite value preflight is missing or did not pass.")
     if value_report.get("source_inventory_verified") is not True:
         errors.append("Value preflight does not prove that the inventory matches the source snapshot.")
+    if value_report.get("source_schema_sha256") != inventory.get("schema_sha256"):
+        errors.append("Value preflight schema fingerprint differs from the supplied inventory.")
+    media_fingerprint = hashlib.sha256(
+        json.dumps(
+            media_report,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+    if value_report.get("media_report_sha256") != media_fingerprint:
+        errors.append("Media preflight evidence changed after value validation.")
     if media_report.get("format") != MEDIA_FORMAT or media_report.get("preflight_passed") is not True:
         errors.append("Physical media preflight is missing or did not pass.")
     if inventory.get("summary", {}).get("integrity_ok") is not True:
