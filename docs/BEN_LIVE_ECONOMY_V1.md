@@ -1,5 +1,7 @@
 # BEN Live Economy — Product & Technical Blueprint (V1)
 
+> Product scope update (2026-12-24): Live broadcasting, live gifts and creator earnings are deferred beyond BENApp V1. This document is retained as historical design exploration only; its planned features are not current V1 delivery requirements.
+
 ## Goal
 
 Turn BEN Live into a creator-and-viewer economy, inspired by the interaction pattern in the supplied live-stream recording, while retaining BEN's teal/dark visual identity and global live-stream scope.
