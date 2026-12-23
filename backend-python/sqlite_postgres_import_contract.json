@@ -71,12 +71,13 @@
       "token": "preserve_valid_sha256_digest_or_sha256_hash_exact_legacy_bearer_bytes"
     },
     "memories": {
-      "media_url": "rewrite_legacy_upload_media_prefix_to_protected_api_media_route"
+      "media_url": "map_php_source_filename_to_deterministic_python_stored_name_and_rewrite_protected_api_media_route"
     },
     "users": {
-      "avatar_url": "verify_copy_avatar_file_and_rewrite_url_to_private_python_media_route"
+      "avatar_url": "verify_copy_avatar_file_create_approved_media_asset_and_rewrite_url_to_private_python_media_route"
     },
     "media_moderation_assets": {
+      "filename": "derive_32_hex_sha256_prefix_stored_name_from_legacy_filename_and_rename_verified_physical_file",
       "status": "map_review_to_pending_and_preserve_approved_rejected",
       "categories": "parse_json_string_array_and_convert_names_to_boolean_category_map"
     }
@@ -129,6 +130,22 @@
     {"source":"world_featured_places","target":"world_featured_places","strategy":"copy_records_only","rule":"preserve_place_ids_status_and_location"},
     {"source":"world_region_cache","target":"world_region_cache","strategy":"copy_records_only","rule":"preserve_region_ids_coordinates_and_cached_metadata; validate_postgis"}
   ],
+  "media_file_migration": {
+    "target_filename_rule": "lowercase_sha256_of_exact_legacy_filename_utf8_first_32_hex_characters_plus_verified_extension",
+    "target_media_root": "Python private media storage root",
+    "target_pending_root": "Python private .quarantine directory",
+    "normal_media_source_roots": [
+      "backend/storage/media",
+      "backend/public/uploads/media"
+    ],
+    "pending_media_source_root": "backend/storage/media_quarantine",
+    "avatar_source_root": "backend/public/uploads/avatars",
+    "normal_media_proof": "physical file must exist; computed byte_size and SHA-256 must match the legacy moderation row before copy",
+    "avatar_proof": "physical file must exist; compute SHA-256 and byte_size; derive owner from the legacy avatar filename and verify it matches the owning users.avatar_url",
+    "avatar_target_status": "approved only because the legacy avatar upload flow stored the file only after moderation allowed it",
+    "url_rewrite": "Build a source-filename-to-target-stored_name map once; use it to rewrite every memories.media_url and users.avatar_url reference. Never rewrite only the URL prefix while retaining a PHP filename.",
+    "source_retention": "Keep PHP source files unchanged until import, restore, media parity and rollback rehearsal are accepted."
+  },
   "global_invariants": [
     "Preserve explicit numeric primary keys and advance PostgreSQL sequences after import.",
     "Preserve PHP password hashes exactly; do not hash an existing hash.",
