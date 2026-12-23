@@ -19,7 +19,7 @@ from app.models.collections import MemoryCollection, MemoryCollectionItem
 from app.models.recovery import PasswordRecoveryCode
 from app.models.regions import RegionalMessage, RegionalRoom, WorldRegionCache
 from app.models.social import Comment, CommentLike, ContentReport, Follow, UserBlock, UserPrivacySettings
-from app.models.world import FeaturedPlace, MapAdCampaign, WorldEvent, WorldEventAttendee, WorldEventChatMessage, WorldEventReport
+from app.models.world import FeaturedPlace, MapAdCampaign, WorldEvent, WorldEventAttendee, WorldEventChatMessage, WorldEventReminder
 
 __all__ = [
     "Base",
@@ -41,7 +41,7 @@ __all__ = [
     "WorldEvent",
     "WorldEventAttendee",
     "WorldEventChatMessage",
-    "WorldEventReport",
+    "WorldEventReminder",
     "LiveChatMessage",
     "LivePeer",
     "LiveRoom",
