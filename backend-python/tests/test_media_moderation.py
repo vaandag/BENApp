@@ -2,8 +2,6 @@ import asyncio
 from pathlib import Path
 import tempfile
 
-import pytest
-
 from app.services import media_moderation as moderation
 from app.config import get_settings
 
