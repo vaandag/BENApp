@@ -38,6 +38,9 @@ non-empty avatar URLs.
 - Every \`media_moderation_assets\` row has one unambiguous physical file in the
   status-appropriate source root.
 - The physical file byte size and SHA-256 match the legacy row's SHA-256.
+- File magic bytes identify a MIME type that matches both the legacy mime
+  column and the filename extension. Avatar files must be real JPEG, PNG or
+  WebP images; renaming a different file type is a blocker.
 - Legacy \`review\` status maps to Python \`pending\`; approved and rejected
   statuses retain their meaning.
 - The stable target name follows the import contract:
