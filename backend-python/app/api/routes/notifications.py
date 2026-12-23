@@ -15,6 +15,7 @@ from app.models.memory import Memory, MemoryLike
 from app.models.social import Comment, CommentLike, Follow, UserBlock
 from app.services.rate_limits import enforce_rate_limit
 from app.services.content_filter import enforce_text_moderation
+from app.services.push_notifications import PushConfigurationError, encrypt_push_token, push_token_digest
 from app.api.routes.memories import _require_user
 
 router = APIRouter()
@@ -453,15 +454,64 @@ async def register_notification_device(
     device_id = str(payload.get("device_id", "")).strip()
     platform = str(payload.get("platform", "")).strip().lower()
     label = str(payload.get("label", "")).strip()
+    raw_push_token = payload.get("push_token")
+    push_provider = str(payload.get("push_provider", "")).strip().lower()
     if not _DEVICE_ID_RE.fullmatch(device_id):
         raise HTTPException(422, detail={"message": "Cihaz kimliği geçersiz.", "code": "INVALID_DEVICE_ID"})
     if platform not in {"ios", "android"}:
         raise HTTPException(422, detail={"message": "Platform ios veya android olmalı.", "code": "INVALID_PLATFORM"})
     if len(label) > 80:
         raise HTTPException(422, detail={"message": "Cihaz adı çok uzun.", "code": "INVALID_DEVICE_LABEL"})
-    existing = await db.scalar(select(NotificationDevice).where(NotificationDevice.device_id == device_id).limit(1))
+
+    encrypted_token: str | None = None
+    token_hash: str | None = None
+    if raw_push_token is not None:
+        if not isinstance(raw_push_token, str):
+            raise HTTPException(422, detail={"message": "Push token geçersiz.", "code": "INVALID_PUSH_TOKEN"})
+        if not push_provider:
+            push_provider = "apns" if platform == "ios" else "fcm"
+        if push_provider not in {"fcm", "apns"} or (push_provider == "apns" and platform != "ios"):
+            raise HTTPException(422, detail={"message": "Push sağlayıcısı platformla uyumlu değil.", "code": "INVALID_PUSH_PROVIDER"})
+        try:
+            encrypted_token = encrypt_push_token(raw_push_token)
+            token_hash = push_token_digest(raw_push_token)
+        except PushConfigurationError:
+            raise HTTPException(
+                503,
+                detail={
+                    "message": "Cihaz push token şifreleme anahtarı sunucuda yapılandırılmadı.",
+                    "code": "PUSH_TOKEN_ENCRYPTION_UNAVAILABLE",
+                },
+            ) from None
+        except ValueError:
+            raise HTTPException(422, detail={"message": "Push token geçersiz.", "code": "INVALID_PUSH_TOKEN"}) from None
+    elif "push_provider" in payload and push_provider not in {"", "fcm", "apns"}:
+        raise HTTPException(422, detail={"message": "Push sağlayıcısı geçersiz.", "code": "INVALID_PUSH_PROVIDER"})
+
+    existing = await db.scalar(
+        select(NotificationDevice).where(NotificationDevice.device_id == device_id).limit(1)
+    )
+    if token_hash is not None:
+        token_owner = await db.scalar(
+            select(NotificationDevice).where(NotificationDevice.push_token_hash == token_hash).limit(1)
+        )
+        if token_owner is not None and (existing is None or token_owner.id != existing.id):
+            token_owner.push_provider = None
+            token_owner.push_token_hash = None
+            token_owner.push_token_encrypted = None
+
     if existing is None:
-        db.add(NotificationDevice(user_id=user.id, device_id=device_id, platform=platform, label=label))
+        db.add(
+            NotificationDevice(
+                user_id=user.id,
+                device_id=device_id,
+                platform=platform,
+                label=label,
+                push_provider=push_provider if encrypted_token else None,
+                push_token_hash=token_hash,
+                push_token_encrypted=encrypted_token,
+            )
+        )
     else:
         # Match the legacy PHP upsert: an installation can change accounts
         # without leaving the device registered to its previous owner.
@@ -470,8 +520,23 @@ async def register_notification_device(
         existing.label = label
         existing.enabled = True
         existing.last_seen_at = datetime.now(UTC)
+        if encrypted_token is not None:
+            existing.push_provider = push_provider
+            existing.push_token_hash = token_hash
+            existing.push_token_encrypted = encrypted_token
+        elif payload.get("clear_push_token") is True:
+            existing.push_provider = None
+            existing.push_token_hash = None
+            existing.push_token_encrypted = None
     await db.commit()
-    return {"ok": True, "registered": True, "platform": platform}
+    return {
+        "ok": True,
+        "registered": True,
+        "platform": platform,
+        "push_enabled": encrypted_token is not None or (
+            existing is not None and existing.push_token_encrypted is not None
+        ),
+    }
 
 
 @router.post("/notifications/devices/unregister", tags=["connect"])
@@ -492,5 +557,8 @@ async def unregister_notification_device(
     )
     if row is not None:
         row.enabled = False
+        row.push_provider = None
+        row.push_token_hash = None
+        row.push_token_encrypted = None
         await db.commit()
     return {"ok": True, "unregistered": row is not None}
