@@ -2,6 +2,8 @@ import asyncio
 from pathlib import Path
 import tempfile
 
+import pytest
+
 from app.services import media_moderation as moderation
 from app.config import get_settings
 
@@ -86,3 +88,17 @@ def test_video_prescreen_falls_back_to_manual_review_when_ffmpeg_unavailable(tmp
     assert result.provider == "manual-review"
     assert result.flagged is None
     assert result.error_code == "provider_or_video_processing_unavailable"
+
+
+
+def test_video_frame_sampler_rejects_clips_longer_than_legacy_limit(tmp_path, monkeypatch):
+    video = tmp_path / "too-long.mp4"
+    video.write_bytes(b"test-video-placeholder")
+    monkeypatch.setattr(moderation.shutil, "which", lambda name: f"/usr/bin/{name}")
+
+    async def long_video_metadata(*_args, **_kwargs):
+        return 0, b'{"format":{"duration":"60.1"}}', b""
+
+    monkeypatch.setattr(moderation, "_run_process", long_video_metadata)
+    with pytest.raises(RuntimeError, match="video_duration_out_of_range"):
+        asyncio.run(moderation._extract_video_frames(video))
