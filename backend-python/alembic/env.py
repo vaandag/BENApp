@@ -33,8 +33,6 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection) -> None:
-    if connection.dialect.name == "postgresql":
-        connection.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS postgis")
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
@@ -42,6 +40,8 @@ def do_run_migrations(connection) -> None:
         compare_server_default=True,
     )
     with context.begin_transaction():
+        if connection.dialect.name == "postgresql":
+            connection.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS postgis")
         context.run_migrations()
 
 
