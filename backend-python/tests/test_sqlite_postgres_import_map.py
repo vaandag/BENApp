@@ -78,3 +78,34 @@ def test_special_mappings_and_non_replay_rules_are_documented() -> None:
     )
     missing = [item for item in required_contracts if item not in import_map]
     assert not missing, f"Import map is missing special-case rules: {missing}"
+
+def test_machine_readable_contract_covers_every_php_domain_table() -> None:
+    contract_path = REPOSITORY_ROOT / "backend-python/sqlite_postgres_import_contract.json"
+    contract = __import__("json").loads(contract_path.read_text(encoding="utf-8"))
+    mappings = contract["mappings"]
+    mapped_sources = [item["source"] for item in mappings]
+    expected_sources = _php_domain_tables()
+
+    assert len(mapped_sources) == len(set(mapped_sources)) == 46
+    assert set(mapped_sources) == expected_sources
+    assert contract["source"]["expected_domain_table_count"] == len(expected_sources)
+    assert "schema_migrations" in contract["source"]["system_tables"]
+    assert "schema_migrations" not in mapped_sources
+
+    target_only = {
+        item["table"] for item in contract["target"]["target_only_tables"]
+    }
+    mapped_targets = {item["target"] for item in mappings}
+    assert target_only == {
+        "notification_push_deliveries",
+        "xp_ledger",
+        "user_badges",
+    }
+    assert not (target_only & mapped_targets)
+    assert any(
+        item["source"] == "media_moderation_assets"
+        and item["target"] == "media_assets"
+        and item["strategy"] == "transform"
+        for item in mappings
+    )
+
