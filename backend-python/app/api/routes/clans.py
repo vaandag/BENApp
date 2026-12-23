@@ -19,6 +19,7 @@ from app.models.clans import (
     ClanMissionContribution,
 )
 from app.models.identity import User
+from app.models.social import UserBlock
 from app.services.content_filter import enforce_text_moderation
 from app.services.rate_limits import enforce_rate_limit
 from app.api.routes.memories import _require_user
@@ -993,4 +994,11 @@ async def list_clan_map_events(
 
 
 async def _blocked_clan_owner(db: AsyncSession, viewer_id: int, owner_id: int) -> bool:
-    return False
+    if viewer_id <= 0 or owner_id <= 0 or viewer_id == owner_id:
+        return False
+    return bool(await db.scalar(
+        select(UserBlock.blocker_id).where(or_(
+            and_(UserBlock.blocker_id == viewer_id, UserBlock.blocked_id == owner_id),
+            and_(UserBlock.blocker_id == owner_id, UserBlock.blocked_id == viewer_id),
+        )).limit(1)
+    ))
