@@ -343,7 +343,7 @@ def test_value_preflight_rejects_inventory_and_media_evidence_mismatch(
     assert any("inventory" in error.lower() for error in report["errors"])
     issue_codes = {item["code"] for item in report["issues"]}
     assert "media_row_missing_verified_file_plan" in issue_codes
-    assert "memory_media_unmapped" in issue_codes
+    assert "media_plan_contains_unmatched_rows" in issue_codes
 
 
 def test_cli_requires_offline_backup_acknowledgement(tmp_path: Path) -> None:
