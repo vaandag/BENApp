@@ -415,6 +415,7 @@ def build_media_preflight(
                     "legacy_filename": filename,
                     "source_root": root_label,
                     "stored_name": stored_name,
+                    "status": "approved",
                     "mime_type": detected[0],
                     "byte_size": byte_size,
                     "sha256": actual_hash,
