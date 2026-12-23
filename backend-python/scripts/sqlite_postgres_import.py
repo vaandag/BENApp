@@ -306,11 +306,15 @@ async def _assert_target_ready(
 
 
 def _source_root_arguments(args: argparse.Namespace) -> dict[str, Path]:
-    roots = {
-        label: Path(getattr(args, argument)).expanduser().resolve()
-        for label, argument in ROOT_ARGUMENTS.items()
-        if getattr(args, argument)
-    }
+    roots: dict[str, Path] = {}
+    for label, argument in ROOT_ARGUMENTS.items():
+        value = getattr(args, argument)
+        if not value:
+            continue
+        candidate = Path(value).expanduser()
+        if candidate.is_symlink():
+            raise ImportSafetyError(f"A source media root must not be a symlink: {label}.")
+        roots[label] = candidate.resolve()
     if set(roots) != set(args.media_roots_scanned):
         raise ImportSafetyError("The provided source roots do not match the media preflight report.")
     for label, path in roots.items():
@@ -357,7 +361,10 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
             }
         )
     )
-    target_root = args.target_media_root.expanduser().resolve()
+    target_root_input = args.target_media_root.expanduser()
+    if target_root_input.is_symlink():
+        raise ImportSafetyError("The target media root must not be a symlink.")
+    target_root = target_root_input.resolve()
     evidence_fingerprint = _json_sha256(inventory)
     contract_fingerprint = _json_sha256(contract)
 
@@ -547,8 +554,6 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
         finally:
             sqlite_connection.close()
 
-        if source.stat().st_size != before.st_size or source.stat().st_mtime_ns != before.st_mtime_ns:
-            raise ImportSafetyError("The SQLite backup changed during import finalization.")
     except Exception:
         for path in reversed(copied_files):
             path.unlink(missing_ok=True)
