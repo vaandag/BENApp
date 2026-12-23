@@ -20,6 +20,7 @@ from app.services.push_notifications import (
     PushDeliveryError,
     decrypt_push_token,
     send_push_notification,
+    push_token_digest,
     _fcm_error_has_unregistered_token,
 )
 from app.services import push_notifications
@@ -741,9 +742,7 @@ def test_firebase_installation_id_is_encrypted_and_typed(push_client):
             assert device.user_id == user_id
             assert device.push_provider == "fcm"
             assert device.push_token_type == "fcm_fid"
-            assert device.push_token_hash == __import__(
-                "app.services.push_notifications", fromlist=["push_token_digest"]
-            ).push_token_digest(fid)
+            assert device.push_token_hash == push_token_digest(fid)
             assert fid not in (device.push_token_encrypted or "")
             assert decrypt_push_token(device.push_token_encrypted) == fid
 
