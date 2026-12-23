@@ -254,7 +254,7 @@ async def mark_messages_read(
             .values(is_read=True)
         )
     else:
-        result = await db.execute(
+        await db.execute(
             Message.__table__.update()
             .where(
                 Message.receiver_id == user.id,
