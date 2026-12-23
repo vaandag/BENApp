@@ -23,7 +23,6 @@ from app.models import Base
 
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 MEDIA_ROUTE_PREFIX = "/api/media/"
-CATEGORY_TRANSFORM = "parse_json_string_array_and_convert_names_to_boolean_category_map"
 
 
 class RowTransformError(ValueError):
@@ -119,6 +118,15 @@ def _target_value(value: Any, column_type: Any, *, field: str) -> Any:
     return value
 
 
+def _stored_name(filename: str) -> str:
+    extension = PurePosixPath(filename).suffix.removeprefix(".").lower()
+    allowed = {"jpg", "png", "webp", "mp4", "mov", "webm", "mp3", "m4a", "aac", "wav", "ogg", "flac"}
+    if extension not in allowed:
+        raise RowTransformError("Legacy media filename has an unsupported extension.")
+    digest = hashlib.sha256(filename.encode("utf-8")).hexdigest()[:32]
+    return f"{digest}.{extension}"
+
+
 def _media_context(media_report: Mapping[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[tuple[int, str], dict[str, Any]]]:
     if media_report.get("format") != "benapp-sqlite-media-preflight/v1":
         raise RowTransformError("A supported physical media preflight report is required.")
@@ -135,6 +143,14 @@ def _media_context(media_report: Mapping[str, Any]) -> tuple[dict[str, dict[str,
         if item.get("kind") == "media":
             if item.get("checksum_verified") is not True:
                 raise RowTransformError(f"Media file {filename!r} has no verified checksum.")
+            if item.get("sha256") is None or not SHA256_RE.fullmatch(str(item.get("sha256"))):
+                raise RowTransformError(f"Media file {filename!r} has an invalid checksum.")
+            if not isinstance(item.get("byte_size"), int) or item.get("byte_size") < 0:
+                raise RowTransformError(f"Media file {filename!r} has an invalid byte size.")
+            if not isinstance(item.get("mime_type"), str) or not item.get("mime_type"):
+                raise RowTransformError(f"Media file {filename!r} has no verified MIME type.")
+            if item.get("stored_name") != _stored_name(filename):
+                raise RowTransformError(f"Media file {filename!r} has an unexpected target filename.")
             if filename in media:
                 raise RowTransformError(f"Duplicate media evidence for {filename!r}.")
             media[filename] = dict(item)
@@ -142,6 +158,14 @@ def _media_context(media_report: Mapping[str, Any]) -> tuple[dict[str, dict[str,
             owner = item.get("user_id")
             if not isinstance(owner, int) or item.get("checksum_computed") is not True:
                 raise RowTransformError(f"Avatar evidence for {filename!r} is incomplete.")
+            if item.get("sha256") is None or not SHA256_RE.fullmatch(str(item.get("sha256"))):
+                raise RowTransformError(f"Avatar {filename!r} has an invalid checksum.")
+            if not isinstance(item.get("byte_size"), int) or item.get("byte_size") < 0:
+                raise RowTransformError(f"Avatar {filename!r} has an invalid byte size.")
+            if item.get("mime_type") not in {"image/jpeg", "image/png", "image/webp"}:
+                raise RowTransformError(f"Avatar {filename!r} has an unsupported MIME type.")
+            if item.get("stored_name") != _stored_name(filename):
+                raise RowTransformError(f"Avatar {filename!r} has an unexpected target filename.")
             key = (owner, filename)
             if key in avatars:
                 raise RowTransformError(f"Duplicate avatar evidence for {filename!r}.")
@@ -288,6 +312,8 @@ def _coerce_target_row(target_table: str, values: Mapping[str, Any]) -> dict[str
         column = target.columns.get(name)
         if column is None:
             raise RowTransformError(f"Transformed field has no target column: {target_table}.{name}.")
+        if value is None and not column.nullable:
+            raise RowTransformError(f"Required target field is NULL: {target_table}.{name}.")
         output[name] = _target_value(value, column.type, field=f"{target_table}.{name}")
     return output
 
