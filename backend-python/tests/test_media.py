@@ -71,13 +71,15 @@ def test_upload_is_quarantined_private_idempotent_and_range_downloadable(client:
     upload = client.post(
         "/api/uploads/media",
         headers=headers,
-        files={"file": ("photo.png", _png_bytes(), "image/png")},
+        files={"media": ("photo.png", _png_bytes(), "image/png")},
     )
     assert upload.status_code == 200
     payload = upload.json()
     assert payload["status"] == "pending"
     assert payload["moderation_required"] is True
     filename = payload["filename"]
+    assert payload["url"] == f"/api/media/{filename}"
+    assert payload["media_url"] == f"/api/media/{filename}"
     media_root = Path(get_settings().media_storage_root)
     quarantine_file = media_root / ".quarantine" / filename
     public_file = media_root / filename
@@ -87,7 +89,7 @@ def test_upload_is_quarantined_private_idempotent_and_range_downloadable(client:
     retry = client.post(
         "/api/uploads/media",
         headers=headers,
-        files={"file": ("photo.png", _png_bytes(), "image/png")},
+        files={"media": ("photo.png", _png_bytes(), "image/png")},
     )
     assert retry.status_code == 200
     assert retry.json()["filename"] == filename
@@ -118,7 +120,7 @@ def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(clien
     video = client.post(
         "/api/uploads/avatar",
         headers=owner_headers,
-        files={"file": ("clip.mp4", b"\x00\x00\x00\x18ftypisomrest", "video/mp4")},
+        files={"avatar": ("clip.mp4", b"\x00\x00\x00\x18ftypisomrest", "video/mp4")},
     )
     assert video.status_code == 415
     assert video.json()["code"] == "AVATAR_IMAGE_REQUIRED"
@@ -126,7 +128,7 @@ def test_avatar_rejects_video_before_saving_and_media_needs_admin_approval(clien
     upload = client.post(
         "/api/uploads/media",
         headers={"Authorization": f"Bearer {owner_token}", "X-Upload-Id": "moderate-image-001"},
-        files={"file": ("image.png", _png_bytes(), "image/png")},
+        files={"media": ("image.png", _png_bytes(), "image/png")},
     )
     assert upload.status_code == 200
     filename = upload.json()["filename"]
@@ -184,7 +186,7 @@ def test_rejected_media_is_removed_from_quarantine_and_never_public(client: Test
             "Authorization": f"Bearer {owner_token}",
             "X-Upload-Id": "media-reject-unique-001",
         },
-        files={"file": ("reject.png", _png_bytes(), "image/png")},
+        files={"media": ("reject.png", _png_bytes(), "image/png")},
     )
     assert upload.status_code == 200
     filename = upload.json()["filename"]
