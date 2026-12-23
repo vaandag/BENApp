@@ -100,11 +100,13 @@ The worker claims due rows with `FOR UPDATE SKIP LOCKED`, creates the in-app
 notification and marks the reminder delivered in the same transaction. Docker
 Compose now runs it once per minute. A separate push dispatcher queues recent
 notifications for registered devices, sends through APNs or FCM, records each
-provider receipt, retries transient failures with backoff and disables invalid
-tokens. Configure the push secrets in `.env`; without provider credentials the
+provider acceptance response, retries transient failures with backoff and disables invalid
+tokens. Admins can inspect attempt state and provider message IDs through
+`GET /api/admin/notifications/push-deliveries`; the endpoint never reveals raw or encrypted tokens. Configure the push secrets in `.env`; without provider credentials the
 worker leaves delivery rows pending rather than claiming a send. Mobile device
-token acquisition and real provider delivery still need Firebase/APNs project
-configuration and iOS/Android acceptance.
+token acquisition and real device installation/display acceptance still need Firebase/APNs project
+configuration and iOS/Android testing. A provider acceptance response is not a
+proof that the operating system displayed the notification.
 
 ## Data safety
 
