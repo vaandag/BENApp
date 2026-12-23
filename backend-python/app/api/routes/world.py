@@ -278,22 +278,59 @@ async def world_event_rsvp(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     user = await _require_user(db, authorization)
-    event = await db.get(WorldEvent, event_id)
-    if event is None or event.status != "active" or _as_utc(event.ends_at) <= datetime.now(UTC):
-        raise _error(404, "Etkinlik bulunamadı veya sona erdi.", "WORLD_EVENT_NOT_FOUND")
-    status_value = str(payload.get("status", "interested")).strip().lower()
+    await enforce_rate_limit(db, f"world-event-rsvp:{user.id}", limit=120, window_seconds=3600)
+    event = await db.scalar(
+        select(WorldEvent).where(WorldEvent.id == event_id).with_for_update().limit(1)
+    )
+    if event is None or event.status != "active":
+        raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    if event.organizer_id == user.id:
+        raise _error(422, "Kendi düzenlediğin etkinliğe katılım kaydı oluşturamazsın.", "WORLD_EVENT_OWN_RSVP")
+    if await _blocked_pair(db, user.id, event.organizer_id):
+        raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    if _as_utc(event.starts_at) <= datetime.now(UTC):
+        raise _error(409, "Başlamış etkinliğe yeni katılım alınmıyor.", "WORLD_EVENT_ALREADY_STARTED")
+    status_value = str(payload.get("status", "")).strip().lower()
     if status_value not in {"going", "interested", "cancel"}:
         raise _error(422, "Katılım durumu geçersiz.", "INVALID_RSVP")
     attendance = await db.get(WorldEventAttendee, {"event_id": event_id, "user_id": user.id})
     if status_value == "cancel":
         if attendance is not None:
             await db.delete(attendance)
-    elif attendance is None:
-        db.add(WorldEventAttendee(event_id=event_id, user_id=user.id, status=status_value))
+        await db.execute(delete(WorldEventReminder).where(
+            WorldEventReminder.event_id == event_id,
+            WorldEventReminder.user_id == user.id,
+            WorldEventReminder.delivered_at.is_(None),
+        ))
+        await db.commit()
+        return {"ok": True, "status": "none"}
+    if status_value == "going" and event.capacity is not None:
+        count = int(await db.scalar(
+            select(func.count()).select_from(WorldEventAttendee).where(
+                WorldEventAttendee.event_id == event_id,
+                WorldEventAttendee.status == "going",
+            )
+        ) or 0)
+        already_going = attendance is not None and attendance.status == "going"
+        if not already_going and count >= event.capacity:
+            raise _error(409, "Etkinliğin katılımcı sınırı doldu.", "WORLD_EVENT_CAPACITY_FULL")
+    if attendance is None:
+        attendance = WorldEventAttendee(event_id=event_id, user_id=user.id, status=status_value)
+        db.add(attendance)
     else:
         attendance.status = status_value
+        attendance.updated_at = datetime.now(UTC)
+    if status_value == "going":
+        await db.flush()
+        await _schedule_event_reminders(db, event)
+    else:
+        await db.execute(delete(WorldEventReminder).where(
+            WorldEventReminder.event_id == event_id,
+            WorldEventReminder.user_id == user.id,
+            WorldEventReminder.delivered_at.is_(None),
+        ))
     await db.commit()
-    return {"ok": True, "status": None if status_value == "cancel" else status_value}
+    return {"ok": True, "status": status_value}
 
 
 async def _can_access_event_chat(db: AsyncSession, user_id: int, event: WorldEvent) -> bool:
