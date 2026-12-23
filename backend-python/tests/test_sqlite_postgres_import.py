@@ -145,7 +145,10 @@ def test_target_media_root_refuses_source_overlap_and_ambiguous_path(tmp_path: P
     source_root.mkdir()
 
     with pytest.raises(ImportSafetyError, match="must visibly identify"):
-        _validate_target_media_root(tmp_path / "new-python-media", {"legacy_media": source_root})
+        _validate_target_media_root(
+            tmp_path.parent.parent / "new-python-media",
+            {"legacy_media": source_root},
+        )
 
     with pytest.raises(ImportSafetyError, match="separate from source root"):
         _validate_target_media_root(source_root / "benapp-staging-media", {"legacy_media": source_root})
