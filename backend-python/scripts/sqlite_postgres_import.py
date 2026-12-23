@@ -14,35 +14,31 @@ import asyncio
 import hashlib
 import json
 import os
-import shutil
 import sqlite3
 import sys
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Mapping
-from urllib.parse import urlsplit
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import BigInteger, Integer, func, select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from app.models import Base
-from scripts.sqlite_import_preflight import build_preflight_report
 from scripts.sqlite_inventory import build_inventory
 from scripts.sqlite_row_transform import (
     RowTransformError,
     transform_avatar_media_asset_row,
     transform_source_row,
 )
-from scripts.sqlite_schema_column_audit import build_column_audit
 from scripts.sqlite_transform_dry_run import (
     _conditional_skip_reason,
     build_transform_dry_run,
 )
-from scripts.sqlite_value_preflight import build_value_preflight
 
 
 IMPORT_FORMAT = "benapp-sqlite-postgres-import/v1"
@@ -430,7 +426,6 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                     import_fingerprint=evidence_fingerprint,
                 )
                 buffers: dict[tuple[str, tuple[str, ...]], list[dict[str, Any]]] = {}
-                target_counts: dict[str, int] = {}
                 timestamp = datetime.fromisoformat(
                     args.as_of.strip().replace("Z", "+00:00")
                 ).astimezone(UTC)
@@ -475,9 +470,6 @@ async def _run_import(args: argparse.Namespace) -> dict[str, Any]:
                                     key = (target_table.name, signature)
                                     buffer = buffers.setdefault(key, [])
                                     buffer.append(values)
-                                    target_counts[target_table.name] = (
-                                        target_counts.get(target_table.name, 0) + 1
-                                    )
                                     imported_rows += 1
                                     if len(buffer) >= args.batch_size:
                                         await connection.execute(
@@ -628,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         report = asyncio.run(_run_import(args))
         _write_report(args.output, report)
-    except (ImportSafetyError, OSError, sqlite3.Error, ValueError, json.JSONDecodeError) as error:
+    except (ImportSafetyError, OSError, sqlite3.Error, SQLAlchemyError, ValueError, json.JSONDecodeError) as error:
         print(f"BENApp offline import refused or rolled back: {error}", file=sys.stderr)
         return 1
     return 0
