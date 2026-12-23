@@ -149,6 +149,13 @@ async def _fcm_access_token() -> tuple[str, str]:
             result = response.json()
         access_token = str(result["access_token"])
         expires_in = int(result.get("expires_in", 3600))
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in {400, 401, 403}:
+            raise PushConfigurationError("fcm_oauth_credentials_rejected") from None
+        raise PushDeliveryError(
+            "fcm_oauth_exchange_failed",
+            retryable=exc.response.status_code >= 500 or exc.response.status_code == 429,
+        ) from None
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
         raise PushDeliveryError("fcm_oauth_exchange_failed") from None
 
@@ -203,6 +210,8 @@ async def _send_fcm(token: str, notification: Notification, data: dict[str, str]
                 json=payload,
             )
         if response.status_code >= 400:
+            if response.status_code in {401, 403}:
+                raise PushConfigurationError("fcm_provider_credentials_rejected")
             try:
                 error_payload = response.json()
             except ValueError:
@@ -265,7 +274,9 @@ async def _send_apns(token: str, notification: Notification, data: dict[str, str
                 reason = str(response.json().get("reason", ""))
             except (ValueError, AttributeError):
                 pass
-            invalid = response.status_code == 410 or reason in {"BadDeviceToken", "Unregistered"}
+            if response.status_code == 403:
+                raise PushConfigurationError("apns_provider_credentials_rejected")
+            invalid = response.status_code == 410 or reason == "Unregistered"
             raise PushDeliveryError(
                 f"apns_http_{response.status_code}:{reason[:80]}",
                 invalid_token=invalid,
