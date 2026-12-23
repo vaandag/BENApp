@@ -385,7 +385,7 @@ async def list_media_moderation(
                 else None,
                 "reviewed_by": asset.reviewed_by,
                 "reviewed_at": (
-                    asset.approved_at.isoformat() if asset.approved_at else None
+                    asset.reviewed_at.isoformat() if asset.reviewed_at else None
                 ),
                 # Additional integrity metadata is safe for the authenticated
                 # admin UI and is ignored by the legacy Flutter contract.
@@ -531,9 +531,11 @@ async def update_media_moderation(
             os.replace(quarantine_path, public_path)
         except OSError:
             raise _error(503, "Medya yayın klasörüne taşınamadı.", "MEDIA_PROMOTION_FAILED") from None
+        reviewed_at = datetime.now(UTC)
         asset.status = "approved"
         asset.reviewed_by = admin.id
-        asset.approved_at = datetime.now(UTC)
+        asset.approved_at = reviewed_at
+        asset.reviewed_at = reviewed_at
         try:
             await db.commit()
         except Exception:
@@ -547,6 +549,7 @@ async def update_media_moderation(
         asset.status = "rejected"
         asset.reviewed_by = admin.id
         asset.approved_at = None
+        asset.reviewed_at = datetime.now(UTC)
         await db.commit()
         try:
             quarantine_path.unlink(missing_ok=True)
