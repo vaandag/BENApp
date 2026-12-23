@@ -141,14 +141,18 @@ def test_approved_media_upload_matches_flutter_contract_and_is_idempotent(
     assert retry.json()["deduplicated"] is True
 
     media_url = payload["url"]
-    # Approval alone does not make a file globally readable. Until the user
-    # attaches it to a visible memory, both owner and other users receive 404.
-    for token in (owner_token, other_token):
-        unavailable = client.get(
-            f"/api/media/{filename}",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        assert unavailable.status_code == 404
+    # The owner can preview an approved upload immediately. Other users
+    # cannot discover it until it is linked to a visible memory or profile.
+    owner_preview = client.get(
+        f"/api/media/{filename}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert owner_preview.status_code == 200
+    unavailable = client.get(
+        f"/api/media/{filename}",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+    assert unavailable.status_code == 404
 
     memory = client.post(
         "/api/memories",
@@ -335,6 +339,21 @@ def test_avatar_field_is_compatible_and_review_queue_can_approve_media(
     assert approve.json()["status"] == "approved"
     assert (media_root / filename).is_file()
     assert not (media_root / ".quarantine" / filename).exists()
+
+    # Admin approval keeps the file private until the owner links it to the
+    # profile. The profile write validates asset ownership and approval.
+    profile = client.post(
+        "/api/users/profile",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "username": "media-admin-owner",
+            "bio": "Approved media avatar",
+            "avatar_url": f"/api/media/{filename}",
+            "bio_font": "default",
+            "bio_color": 12307199,
+        },
+    )
+    assert profile.status_code == 200, profile.text
 
     public_read_after = client.get(
         f"/api/media/{filename}",
