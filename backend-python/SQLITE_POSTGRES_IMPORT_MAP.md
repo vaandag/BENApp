@@ -68,7 +68,8 @@ passwords or re-hash an existing hash as if it were a plaintext password.
 The PHP media moderation table is not structurally equivalent to Python's
 `media_assets`:
 
-- PHP `filename` → Python `stored_name`.
+- PHP `filename` → Python `stored_name`, but **not by copying the value**: PHP uses `u_<user>_<hash>.<ext>` while Python accepts only a 32-character lowercase hex basename plus extension. Derive a deterministic 32-hex name from SHA-256 of the exact legacy filename, preserve the verified extension, and physically rename/copy the file into Python private storage or `.quarantine`.
+- Build one `legacy filename → target stored_name` map and use it for both media database rows and every `memories.media_url`; changing only `/uploads/media/` to `/api/media/` while leaving the PHP basename is invalid.
 - PHP `user_id` → Python `owner_id`.
 - PHP `sha256` and `mime` → Python `sha256` and `mime_type`.
 - PHP `provider` → Python `moderation_provider`.
@@ -102,6 +103,13 @@ Python-accepted private media filename, then rewrite the user's avatar URL to
 the Python API path. Do not leave avatar URLs pointing to an old public PHP
 upload path after cutover.
 
+Legacy media filename and URL conversion rules:
+
+- Stable legacy `upload_id`: derive it from the exact source filename, for example `legacy:` plus its full SHA-256 digest; do not claim the original client idempotency key is recoverable.
+- `original_name`: record an explicitly labeled legacy-filename fallback because PHP does not store the original client filename in `media_moderation_assets`.
+- `byte_size`: read from the verified physical file; do not estimate it from MIME or filename.
+- Avatars are a separate migration path. Parse and validate the owner encoded in `u_<user-id>_...`, match it to `users.avatar_url`, compute the file SHA-256 and size, create an approved Python `media_assets` row, rename to the Python 32-hex convention, then rewrite `users.avatar_url` to `/api/media/<stored_name>`.
+- Preserve all PHP source files until the import, restore, media parity and rollback rehearsals have passed.
 Rows whose referenced file is missing, whose SHA-256 does not match, or whose
 status/file location is ambiguous are hard reconciliation exceptions. Do not
 silently discard them or manufacture file metadata.
