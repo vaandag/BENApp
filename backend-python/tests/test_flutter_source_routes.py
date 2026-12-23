@@ -19,6 +19,14 @@ API_CALL_RE = re.compile(
     re.DOTALL,
 )
 
+API_UPLOAD_ENDPOINT_RE = re.compile(
+    r"\\b(?P<client>_?api|_?apiClient)\\s*\\.\\s*uploadFile"
+    r"\\s*\\([^)]*?\\bendpoint\\s*:\\s*"
+    r"(?P<quote>[\"'])(?P<path>.*?)(?P=quote)",
+    re.DOTALL,
+)
+
+
 
 def _normalize_flutter_path(path: str) -> str:
     """Convert Dart interpolation segments into FastAPI path-template segments."""
@@ -45,14 +53,17 @@ def test_literal_flutter_api_calls_are_implemented_by_python() -> None:
     flutter_operations: dict[tuple[str, str], list[str]] = {}
     for source in source_files:
         text = source.read_text(encoding="utf-8")
+        source_label = source.relative_to(REPOSITORY_ROOT).as_posix()
         for match in API_CALL_RE.finditer(text):
             method = match.group("method").lower()
             if method.startswith("upload"):
                 method = "post"
             path = _normalize_flutter_path(match.group("path"))
-            flutter_operations.setdefault((path, method), []).append(
-                source.relative_to(REPOSITORY_ROOT).as_posix()
-            )
+            flutter_operations.setdefault((path, method), []).append(source_label)
+        # ApiClient.uploadFile receives its HTTP route as the named endpoint argument.
+        for match in API_UPLOAD_ENDPOINT_RE.finditer(text):
+            path = _normalize_flutter_path(match.group("path"))
+            flutter_operations.setdefault((path, "post"), []).append(source_label)
 
     assert flutter_operations, "No literal Flutter API calls were discovered."
 
