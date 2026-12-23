@@ -11,7 +11,8 @@ from app.database import get_db
 from app.config import get_settings
 from app.models.connect import AdminAnnouncement, Notification, NotificationDevice
 from app.models.identity import User
-from app.models.social import UserBlock
+from app.models.memory import Memory, MemoryLike
+from app.models.social import Comment, CommentLike, Follow, UserBlock
 from app.services.rate_limits import enforce_rate_limit
 from app.services.content_filter import enforce_text_moderation
 from app.api.routes.memories import _require_user
@@ -41,6 +42,122 @@ def _notification_json(row: Notification) -> dict[str, Any]:
         "actor_user_id": row.actor_user_id,
         "target_comment_id": row.target_comment_id,
     }
+
+
+async def _notification_json_with_legacy_target(
+    db: AsyncSession,
+    user_id: int,
+    row: Notification,
+) -> dict[str, Any]:
+    """Resolve legacy notification destinations only when a unique event matches."""
+    payload = _notification_json(row)
+    if row.target_id is not None and row.target_id > 0:
+        return payload
+
+    actor_id = int(row.actor_user_id or 0)
+    created_at = row.created_at
+    notification_type = (row.type or "").strip().lower()
+    if actor_id <= 0 or created_at is None:
+        return payload
+
+    active_memory = or_(Memory.expires_at.is_(None), Memory.expires_at > datetime.now(UTC))
+    visible_memory = or_(
+        Memory.privacy == "public",
+        Memory.user_id == user_id,
+        and_(
+            Memory.privacy == "followers",
+            exists().where(
+                Follow.follower_id == user_id,
+                Follow.following_id == Memory.user_id,
+            ),
+        ),
+    )
+    not_blocked = not_(
+        exists().where(
+            or_(
+                and_(UserBlock.blocker_id == user_id, UserBlock.blocked_id == Memory.user_id),
+                and_(UserBlock.blocker_id == Memory.user_id, UserBlock.blocked_id == user_id),
+            )
+        )
+    )
+
+    candidates = []
+    if notification_type in {"like", "post_like", "memory_like"}:
+        statement = (
+            select(Memory.id.label("memory_id"), literal(None).label("comment_id"))
+            .join(MemoryLike, MemoryLike.memory_id == Memory.id)
+            .where(
+                MemoryLike.user_id == actor_id,
+                Memory.user_id == user_id,
+                MemoryLike.created_at == created_at,
+                active_memory,
+            )
+            .distinct()
+        )
+        candidates = (await db.execute(statement)).all()
+    elif notification_type == "comment":
+        statement = (
+            select(Comment.memory_id.label("memory_id"), Comment.id.label("comment_id"))
+            .join(Memory, Memory.id == Comment.memory_id)
+            .where(
+                Comment.user_id == actor_id,
+                Memory.user_id == user_id,
+                Comment.parent_comment_id.is_(None),
+                Comment.updated_at == created_at,
+                active_memory,
+            )
+            .distinct()
+        )
+        candidates = (await db.execute(statement)).all()
+    elif notification_type == "comment_reply":
+        parent = aliased(Comment)
+        statement = (
+            select(Comment.memory_id.label("memory_id"), Comment.id.label("comment_id"))
+            .join(parent, parent.id == Comment.parent_comment_id)
+            .join(Memory, Memory.id == Comment.memory_id)
+            .where(
+                Comment.user_id == actor_id,
+                parent.user_id == user_id,
+                Comment.parent_comment_id.is_not(None),
+                Comment.updated_at == created_at,
+                active_memory,
+                visible_memory,
+                not_blocked,
+            )
+            .distinct()
+        )
+        candidates = (await db.execute(statement)).all()
+    elif notification_type == "comment_like":
+        statement = (
+            select(Comment.memory_id.label("memory_id"), Comment.id.label("comment_id"))
+            .join(CommentLike, CommentLike.comment_id == Comment.id)
+            .join(Memory, Memory.id == Comment.memory_id)
+            .where(
+                CommentLike.user_id == actor_id,
+                Comment.user_id == user_id,
+                CommentLike.created_at == created_at,
+                active_memory,
+                visible_memory,
+                not_blocked,
+            )
+            .distinct()
+        )
+        candidates = (await db.execute(statement)).all()
+
+    memory_ids = {int(candidate.memory_id) for candidate in candidates if candidate.memory_id}
+    if len(memory_ids) != 1:
+        return payload
+
+    payload["target_type"] = "memory"
+    payload["target_id"] = next(iter(memory_ids))
+    comment_ids = {
+        int(candidate.comment_id)
+        for candidate in candidates
+        if candidate.comment_id is not None
+    }
+    if len(comment_ids) == 1:
+        payload["target_comment_id"] = next(iter(comment_ids))
+    return payload
 
 
 
@@ -237,7 +354,10 @@ async def notification_feed(
         )
     ) or 0
     return {
-        "items": [_notification_json(row) for row in visible],
+        "items": [
+            await _notification_json_with_legacy_target(db, user.id, row)
+            for row in visible
+        ],
         "next_cursor": next_cursor,
         "unread_count": int(count),
     }
@@ -260,7 +380,10 @@ async def list_notifications(
             .limit(100)
         )
     ).all()
-    return [_notification_json(row) for row in rows]
+    return [
+        await _notification_json_with_legacy_target(db, user.id, row)
+        for row in rows
+    ]
 
 
 @router.post("/notifications/{notification_id:int}/read", tags=["connect"])
