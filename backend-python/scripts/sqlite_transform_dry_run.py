@@ -350,10 +350,7 @@ def build_transform_dry_run(
                             if missing is not None:
                                 raise RowTransformError(missing)
 
-                            stats["rows_planned"] += 1
-                            target_counts[target_table] = target_counts.get(target_table, 0) + 1
-                            total_planned += 1
-
+                            avatar_row = None
                             if source_table == "users":
                                 avatar_row = transform_avatar_media_asset_row(
                                     row, media_report=media_report
@@ -364,10 +361,15 @@ def build_transform_dry_run(
                                     )
                                     if missing_avatar is not None:
                                         raise RowTransformError(missing_avatar)
-                                    derived_avatar_rows += 1
-                                    target_counts["media_assets"] = (
-                                        target_counts.get("media_assets", 0) + 1
-                                    )
+
+                            stats["rows_planned"] += 1
+                            target_counts[target_table] = target_counts.get(target_table, 0) + 1
+                            total_planned += 1
+                            if avatar_row is not None:
+                                derived_avatar_rows += 1
+                                target_counts["media_assets"] = (
+                                    target_counts.get("media_assets", 0) + 1
+                                )
                         except RowTransformError as error:
                             code = _issue_code(error)
                             stats["rows_rejected"] += 1
