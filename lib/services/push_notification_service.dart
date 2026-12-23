@@ -26,7 +26,6 @@ final class PushNotificationService {
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
   bool _initialized = false;
   bool _notificationsAllowed = false;
-  String? _pendingToken;
   String? _lastUploadedToken;
   int? _lastUploadedUserId;
 
@@ -109,7 +108,6 @@ final class PushNotificationService {
 
       final token = await messaging.getToken();
       if (token != null && token.isNotEmpty) {
-        _pendingToken = token;
         await _uploadToken(token);
       }
     } catch (_) {
@@ -120,7 +118,6 @@ final class PushNotificationService {
   void _onTokenRefreshed(String token) {
     final normalized = token.trim();
     if (normalized.isEmpty) return;
-    _pendingToken = normalized;
     if (_notificationsAllowed) unawaited(_uploadToken(normalized));
   }
 
