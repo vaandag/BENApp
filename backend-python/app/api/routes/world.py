@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 import math
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from sqlalchemy import and_, func, or_, select
@@ -71,6 +72,15 @@ def _in_bounds(lat: float, lng: float, bounds: tuple[float, float, float, float]
     south, west, north, east = bounds
     lon_ok = west <= lng <= east if west <= east else (lng >= west or lng <= east)
     return south <= lat <= north and lon_ok
+
+
+
+def _require_https_url(value: str, label: str, max_length: int = 500) -> None:
+    if not value:
+        return
+    parsed = urlparse(value)
+    if len(value) > max_length or parsed.scheme.lower() != "https" or not parsed.netloc:
+        raise _error(422, f"{label} adresi HTTPS olmalı.", "INVALID_WORLD_URL")
 
 
 def _event_json(event: WorldEvent, organizer: User, attendees: int = 0) -> dict[str, Any]:
@@ -268,6 +278,82 @@ async def world_event_detail(
         attendance = await db.get(WorldEventAttendee, {"event_id": event_id, "user_id": viewer_id})
         result["my_rsvp"] = attendance.status if attendance else None
     return {"ok": True, "event": result}
+
+
+@router.post("/world/events/{event_id:int}/edit", tags=["world"])
+async def edit_world_event(
+    event_id: int,
+    payload: dict[str, Any] = Body(...),
+    authorization: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    user = await _require_user(db, authorization)
+    await enforce_rate_limit(db, f"world-event-edit:{user.id}", limit=20, window_seconds=3600)
+    event = await db.scalar(
+        select(WorldEvent).where(WorldEvent.id == event_id).with_for_update().limit(1)
+    )
+    if event is None:
+        raise _error(404, "Etkinlik bulunamadı.", "WORLD_EVENT_NOT_FOUND")
+    if event.organizer_id != user.id:
+        raise _error(403, "Yalnızca etkinliği düzenleyen kişi değişiklik yapabilir.", "WORLD_EVENT_FORBIDDEN")
+    if event.status not in {"pending", "active"} or _as_utc(event.starts_at) <= datetime.now(UTC):
+        raise _error(409, "Bu etkinlik artık düzenlenemez.", "WORLD_EVENT_EDIT_LOCKED")
+
+    title = str(payload.get("title", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    category = str(payload.get("category", "")).strip().lower()
+    location_name = str(payload.get("location_name", "")).strip()
+    try:
+        latitude, longitude = float(payload.get("latitude")), float(payload.get("longitude"))
+        capacity = int(payload["capacity"]) if payload.get("capacity") not in (None, "") else None
+    except (TypeError, ValueError):
+        raise _error(422, "Etkinlik koordinatları veya katılımcı sınırı geçersiz.", "INVALID_WORLD_EVENT") from None
+    starts_at = _parse_datetime(payload.get("starts_at"))
+    ends_at = _parse_datetime(payload.get("ends_at"))
+    now = datetime.now(UTC)
+    if (
+        len(title) < 3 or len(title) > 90 or len(description) > 2000
+        or category not in {"concert", "festival", "meetup", "exhibition", "sports", "walking", "workshop", "community", "other"}
+        or len(location_name) < 2 or len(location_name) > 160
+        or not math.isfinite(latitude) or not -90 <= latitude <= 90
+        or not math.isfinite(longitude) or not -180 <= longitude <= 180
+        or starts_at is None or ends_at is None
+        or starts_at <= now or starts_at > now + timedelta(days=365)
+        or ends_at <= starts_at or ends_at > starts_at + timedelta(days=7)
+        or (capacity is not None and not 2 <= capacity <= 100000)
+    ):
+        raise _error(422, "Etkinlik değişiklikleri geçersiz.", "INVALID_WORLD_EVENT")
+    if (
+        location_name != event.location_name
+        or abs(latitude - event.latitude) > 0.0000001
+        or abs(longitude - event.longitude) > 0.0000001
+    ):
+        raise _error(409, "Etkinlik konumu bu düzenleme akışında değiştirilemez.", "WORLD_EVENT_LOCATION_LOCKED")
+    if capacity is not None:
+        going_count = int(await db.scalar(
+            select(func.count()).select_from(WorldEventAttendee).where(
+                WorldEventAttendee.event_id == event_id,
+                WorldEventAttendee.status == "going",
+            )
+        ) or 0)
+        if capacity < going_count:
+            raise _error(409, "Katılımcı sınırı mevcut katılımcı sayısından düşük olamaz.", "WORLD_EVENT_CAPACITY_TOO_LOW")
+    for value, context in ((title, "world event title"), (description, "world event description")):
+        enforce_text_moderation(value, context)
+    event.title = title
+    event.description = description
+    event.category = category
+    event.starts_at = starts_at
+    event.ends_at = ends_at
+    event.capacity = capacity
+    event.status = "pending"
+    event.moderation_note = "Organizatör güncellemesi yeniden inceleme bekliyor."
+    event.reviewed_by = None
+    event.reviewed_at = None
+    event.updated_at = now
+    await db.execute(delete(WorldEventReminder).where(WorldEventReminder.event_id == event_id))
+    await db.commit()
+    return {"ok": True, "updated": True, "status": "pending"}
 
 
 @router.post("/world/events/{event_id:int}/rsvp", tags=["world"])
