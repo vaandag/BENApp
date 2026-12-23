@@ -648,3 +648,61 @@ def test_concurrent_push_enqueues_create_only_one_delivery(push_client):
             assert deliveries[0].status == "pending"
 
     asyncio.run(verify_single_delivery())
+
+
+
+def test_push_configuration_errors_defer_without_burning_attempts(push_client, monkeypatch):
+    client, factory, _settings = push_client
+    user_id, token = _register(
+        client,
+        "push-config-deferred",
+        "push-config-deferred@example.com",
+    )
+    registered = client.post(
+        "/api/notifications/devices/register",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "ben-push-config-defer-0001",
+            "platform": "android",
+            "push_provider": "fcm",
+            "push_token": "fcm:config-defer-device-token",
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    async def create_notification():
+        async with factory() as db:
+            db.add(Notification(
+                user_id=user_id,
+                type="announcement",
+                text="Config defer test",
+                is_read=False,
+                created_at=datetime.now(UTC),
+            ))
+            await db.commit()
+
+    asyncio.run(create_notification())
+
+    async def configuration_rejected(_provider, _token, _notification):
+        raise PushConfigurationError("fcm_provider_credentials_rejected")
+
+    monkeypatch.setattr(push_dispatch, "send_push_notification", configuration_rejected)
+
+    async def dispatch():
+        async with factory() as db:
+            return await push_dispatch.dispatch_pending_push_notifications(db, limit=20)
+
+    result = asyncio.run(dispatch())
+    assert result["deferred"] == 1
+    assert result["failed"] == 0
+    assert result["accepted"] == 0
+
+    async def verify_deferred():
+        async with factory() as db:
+            delivery = await db.scalar(select(NotificationPushDelivery))
+            assert delivery is not None
+            assert delivery.status == "pending"
+            assert delivery.attempts == 0
+            assert delivery.last_error == "fcm_provider_credentials_rejected"
+
+    asyncio.run(verify_deferred())
