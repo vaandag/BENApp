@@ -2,7 +2,6 @@ import asyncio
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -10,7 +9,6 @@ from app.config import get_settings
 from app.database import get_db
 from app.main import app
 from app.models import Base
-from app.models.connect import MediaAsset
 
 
 @pytest.fixture
