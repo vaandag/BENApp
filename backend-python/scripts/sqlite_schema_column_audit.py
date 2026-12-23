@@ -132,6 +132,27 @@ def _target_kind(column_type: Any) -> str:
     return type(column_type).__name__.lower()
 
 
+def _column_value_checks(source_affinity: str, target_column: Any) -> list[str]:
+    checks: list[str] = []
+    target_kind = _target_kind(target_column.type)
+    if source_affinity == "integer" and target_kind == "integer":
+        if isinstance(target_column.type, BigInteger):
+            checks.append("scan_signed_int64_range")
+        else:
+            checks.append("scan_postgresql_int32_range")
+    if source_affinity == "text" and target_kind == "text":
+        max_length = getattr(target_column.type, "length", None)
+        if max_length:
+            checks.append(f"scan_max_string_length_{max_length}")
+    if source_affinity == "text" and target_kind == "datetime":
+        checks.append("parse_every_timestamp_and_reject_ambiguous_timezone")
+    if source_affinity == "integer" and target_kind == "boolean":
+        checks.append("verify_every_value_is_zero_or_one")
+    if source_affinity == "text" and target_kind == "json":
+        checks.append("parse_every_json_value_and_validate_expected_shape")
+    return checks
+
+
 def _conversion_for(source_affinity: str, target_kind: str) -> str:
     if source_affinity == target_kind:
         return "direct"
@@ -233,23 +254,41 @@ def build_column_audit(
                 source_affinity = _sqlite_affinity(source_type)
                 target_kind = _target_kind(target_column.type)
                 conversion = _conversion_for(source_affinity, target_kind)
+                value_checks = _column_value_checks(source_affinity, target_column)
+                source_primary_key_order = int(source_column["pk"])
+                source_required = bool(source_column["notnull"]) or source_primary_key_order > 0
+                source_nullable = not source_required
                 if conversion.startswith("explicit_conversion_required"):
                     errors.append(
                         f"{source_name}.{source_column_name} requires an explicit "
                         f"conversion to {target_name}.{target_column_name}."
                     )
+                if source_nullable and not target_column.nullable:
+                    errors.append(
+                        f"{source_name}.{source_column_name} permits NULL but "
+                        f"{target_name}.{target_column_name} does not."
+                    )
+                configured_value_transform = selected_contract.get(
+                    "column_value_transforms", {}
+                ).get(source_name, {}).get(source_column_name, "none")
                 mapped_pairs.append(
                     {
                         "source": source_column_name,
                         "target": target_column_name,
                         "source_declared_type": source_type,
                         "source_affinity": source_affinity,
-                        "source_not_null": bool(source_column["notnull"]),
-                        "source_primary_key_order": int(source_column["pk"]),
+                        "source_not_null": source_required,
+                        "source_nullable": source_nullable,
+                        "source_primary_key_order": source_primary_key_order,
                         "target_type": str(target_column.type),
                         "target_kind": target_kind,
+                        "target_max_length": getattr(target_column.type, "length", None),
                         "target_nullable": bool(target_column.nullable),
                         "conversion": conversion,
+                        "value_transform": configured_value_transform,
+                        "value_checks": value_checks,
+                        "requires_source_value_scan": bool(value_checks)
+                        or configured_value_transform != "none",
                     }
                 )
 
