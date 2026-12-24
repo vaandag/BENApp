@@ -387,7 +387,7 @@ def _php_int_cast(raw: Any, *, default: int = 0) -> int:
     try:
         numeric = float(raw)
     except (TypeError, ValueError):
-        numeric_match = re.match(r"^\\s*([+-]?\\d+)", str(raw))
+        numeric_match = re.match(r"^\s*([+-]?\d+)", str(raw))
         return int(numeric_match.group(1)) if numeric_match else 0
     if not math.isfinite(numeric):
         return 0
