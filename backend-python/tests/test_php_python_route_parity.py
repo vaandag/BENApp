@@ -140,6 +140,11 @@ def _php_dynamic_route_inventory() -> tuple[dict[tuple[str, str], list[str]], in
         for match in PREG_MATCH_ROUTE_RE.finditer(content):
             pattern_count += 1
             tail = content[match.end() : match.end() + 500]
+            # Only inspect this if-condition. Looking ahead a fixed number of
+            # characters can accidentally capture the method of a later route.
+            condition_end = tail.find("{")
+            if condition_end >= 0:
+                tail = tail[:condition_end]
             methods = [
                 method_match.group(2)
                 for method_match in METHOD_EQUAL_RE.finditer(tail)
