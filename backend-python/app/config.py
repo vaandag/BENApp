@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from fastapi import HTTPException
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -26,6 +27,7 @@ class Settings(BaseSettings):
     moderation_blocked_terms_json: str | None = None
     turn_urls: str | None = None
     turn_shared_secret: str | None = None
+    live_broadcasting_enabled: bool = False
     media_storage_root: str = "./var/media"
     max_upload_bytes: int = Field(default=104857600, ge=1024, le=104857600)
     media_moderation_api_key: str | None = None
@@ -47,3 +49,15 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def require_live_broadcasting_enabled() -> None:
+    """Keep live broadcasting out of V1 unless an operator explicitly enables it."""
+    if not get_settings().live_broadcasting_enabled:
+        raise HTTPException(
+            status_code=410,
+            detail={
+                "message": "Canlı yayın özelliği bu sürümde kullanıma kapalıdır.",
+                "code": "LIVE_FEATURE_DISABLED",
+            },
+        )
