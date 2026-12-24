@@ -11,7 +11,7 @@ from sqlalchemy import and_, delete, exists, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes.memories import _optional_user_id, _require_user
-from app.config import get_settings
+from app.config import get_settings, require_live_broadcasting_enabled
 from app.database import get_db
 from app.models.connect import LiveChatMessage, LivePeer, LiveRoom, LiveSignal
 from app.models.identity import User
@@ -19,7 +19,7 @@ from app.models.social import UserBlock
 from app.services.content_filter import enforce_text_moderation
 from app.services.rate_limits import enforce_rate_limit
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_live_broadcasting_enabled)])
 _PEER_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")
 
