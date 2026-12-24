@@ -440,6 +440,14 @@ def _tag_list(raw: Any, *, private: bool) -> list[str]:
     return tags
 
 
+def _memory_feed_search_patterns(search: str) -> tuple[str, str]:
+    """Return separate literal substring patterns for text and hashtag fields."""
+    text_needle = f"%{_escape_like_literal(search.lower())}%"
+    tag_search = search.lstrip("#") or search
+    tag_needle = f"%{_escape_like_literal(tag_search.lower())}%"
+    return text_needle, tag_needle
+
+
 @router.get("/memories", tags=["memories"])
 async def feed(
     request: Request,
@@ -508,9 +516,7 @@ async def feed(
 
     search = str(query.get("q", "")).strip()[:80]
     if search:
-        text_needle = f"%{_escape_like_literal(search.lower())}%"
-        tag_search = search.lstrip("#") or search
-        tag_needle = f"%{_escape_like_literal(tag_search.lower())}%"
+        text_needle, tag_needle = _memory_feed_search_patterns(search)
         where = and_(
             where,
             or_(
