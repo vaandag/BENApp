@@ -378,6 +378,29 @@ def _parse_filters(query):
     return post_type, media_type
 
 
+
+
+def _query_numeric_int(
+    raw: Any,
+    *,
+    default: int,
+    code: str,
+    message: str,
+    allow_empty_default: bool = False,
+) -> int:
+    if raw is None:
+        return default
+    if allow_empty_default and raw == "":
+        return default
+    try:
+        numeric = float(raw)
+    except (TypeError, ValueError):
+        raise _error(422, message, code) from None
+    if not math.isfinite(numeric):
+        raise _error(422, message, code)
+    return int(numeric)
+
+
 def _tag_list(raw: Any, *, private: bool) -> list[str]:
     if not isinstance(raw, list) or len(raw) > 12:
         raise _error(422, "Bir anıya en fazla 12 etiket ekleyebilirsin.", "INVALID_MEMORY_TAGS")
@@ -510,9 +533,22 @@ async def map_discovery(
     await _rate_limit(db, request, "memory-map", viewer_id, 120)
     bounds = _validate_bounds(request.query_params)
     post_type, media_type = _parse_filters(request.query_params)
-    limit = max(1, min(100, int(request.query_params.get("limit", "100") or 100)))
-    before_id = int(request.query_params.get("before_id", "0") or 0)
-    if before_id < 0:
+    limit_value = _query_numeric_int(
+        request.query_params.get("limit", "100"),
+        default=100,
+        code="INVALID_MAP_QUERY",
+        message="Harita sayfa boyutu geçersiz.",
+    )
+    limit = max(1, min(100, limit_value))
+    before_raw = request.query_params.get("before_id")
+    before_id = _query_numeric_int(
+        before_raw,
+        default=0,
+        code="INVALID_MAP_QUERY",
+        message="Harita sayfa imleci geçersiz.",
+        allow_empty_default=True,
+    )
+    if before_raw not in (None, "") and before_id < 1:
         raise _error(422, "Harita sayfa imleci geçersiz.", "INVALID_MAP_QUERY")
 
     where = and_(_visible_clause(viewer_id), _bounds_clause(bounds))
@@ -529,6 +565,7 @@ async def map_discovery(
     has_more = len(rows) > limit
     rows = rows[:limit]
     return {
+        "ok": True,
         "items": [_serialize(row) for row in rows],
         "total_count": int(total),
         "next_cursor": int(rows[-1][0].id) if rows else before_id,
@@ -548,9 +585,15 @@ async def map_density(
     post_type, media_type = _parse_filters(request.query_params)
     try:
         cell_size = float(request.query_params.get("cell_size", "0.05"))
-        limit = max(1, min(300, int(request.query_params.get("limit", "240"))))
-    except ValueError:
+    except (TypeError, ValueError):
         raise _error(422, "Yoğunluk sorgusu geçersiz.", "INVALID_MAP_DENSITY_QUERY") from None
+    limit_value = _query_numeric_int(
+        request.query_params.get("limit", "240"),
+        default=240,
+        code="INVALID_MAP_DENSITY_QUERY",
+        message="Yoğunluk sonucu sayısı geçersiz.",
+    )
+    limit = max(1, min(300, limit_value))
     if not math.isfinite(cell_size) or not 0.001 <= cell_size <= 1.0:
         raise _error(422, "Yoğunluk hücresi 0.001-1.0 derece arasında olmalı.", "INVALID_MAP_DENSITY_QUERY")
 
@@ -592,6 +635,7 @@ async def map_density(
     )
     rows = (await db.execute(grouped)).all()
     return {
+        "ok": True,
         "cells": [{"lat": float(row.lat), "lng": float(row.lng), "count": int(row.count)} for row in rows],
         "total_count": total,
         "cell_size": effective,
