@@ -97,8 +97,7 @@ def test_every_static_php_route_is_exposed_by_python() -> None:
 
 
 PREG_MATCH_ROUTE_RE = re.compile(
-    r"""preg_match\s*\(\s*(['"])(?P<pattern>.*?)\1\s*,\s*\$path""",
-    re.DOTALL,
+    r"""preg_match\s*\(\s*(['"])(?P<pattern>[^'"]+)\1\s*,\s*\$path"""
 )
 METHOD_EQUAL_RE = re.compile(r"""\$method\s*===\s*(['"])([A-Z]+)\1""")
 METHOD_LIST_RE = re.compile(
