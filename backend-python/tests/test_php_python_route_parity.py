@@ -120,6 +120,11 @@ def _regex_to_path_template(pattern: str) -> str:
         "{}",
         expression,
     )
+    expression = re.sub(
+        r"\[[^\]]+\](?:[+*?]|\{\d+(?:,\d*)?\})?",
+        "{}",
+        expression,
+    )
     expression = re.sub(r"/+", "/", expression)
     if any(token in expression for token in ("^", "$", "(", ")", "[", "]", "|")):
         raise AssertionError(
