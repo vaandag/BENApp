@@ -8,7 +8,7 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
+from app.config import get_settings, require_live_broadcasting_enabled
 from app.database import get_db
 from app.models.connect import LiveGift, LivePeer, LiveRoom, Notification
 from app.models.economy import CoinPurchase, CoinTransaction, CreatorEarningsLedger
@@ -258,7 +258,7 @@ async def coin_transactions(
     }
 
 
-@router.get("/live/gifts/catalog", tags=["economy"])
+@router.get("/live/gifts/catalog", tags=["economy"], dependencies=[Depends(require_live_broadcasting_enabled)])
 async def live_gift_catalog(
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
@@ -268,7 +268,7 @@ async def live_gift_catalog(
     return {"gifts": list(_LIVE_GIFT_CATALOG)}
 
 
-@router.post("/live/{live_id:int}/gift", tags=["economy"])
+@router.post("/live/{live_id:int}/gift", tags=["economy"], dependencies=[Depends(require_live_broadcasting_enabled)])
 async def send_live_gift(
     live_id: int,
     payload: dict[str, Any] = Body(...),
@@ -426,7 +426,7 @@ async def send_live_gift(
         raise _error(409, "Canlı hediye işlemi tekrarı veya çakışması algılandı.", "IDEMPOTENCY_CONFLICT") from None
 
 
-@router.get("/creator/earnings", tags=["economy"])
+@router.get("/creator/earnings", tags=["economy"], dependencies=[Depends(require_live_broadcasting_enabled)])
 async def creator_earnings(
     limit: int = Query(default=30, ge=1, le=100),
     authorization: str | None = Header(default=None),
