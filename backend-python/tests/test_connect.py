@@ -5,13 +5,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.config import get_settings
 from app.database import get_db
 from app.main import app
 from app.models import Base
 
 
 @pytest.fixture
-def client(tmp_path):
+def client(tmp_path, monkeypatch):
+    monkeypatch.delenv("BEN_LIVE_BROADCASTING_ENABLED", raising=False)
+    get_settings.cache_clear()
     database_file = tmp_path / "connect-test.sqlite3"
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{database_file}",
@@ -35,6 +38,7 @@ def client(tmp_path):
             yield test_client
     finally:
         app.dependency_overrides.clear()
+        get_settings.cache_clear()
         asyncio.run(engine.dispose())
 
 
@@ -194,7 +198,30 @@ def test_notification_devices_register_transfer_and_unregister(client: TestClien
     assert removed.json()["unregistered"] is True
 
 
-def test_live_room_peer_signal_ack_and_chat(client: TestClient) -> None:
+
+def test_live_broadcasting_is_disabled_by_default(client: TestClient) -> None:
+    _, token = _register(client, "live-disabled-user", "live-disabled@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    create = client.post(
+        "/api/live",
+        headers=headers,
+        json={"title": "Must stay disabled", "host_peer_id": "peer-disabled-0001"},
+    )
+    assert create.status_code == 410
+    assert create.json()["code"] == "LIVE_FEATURE_DISABLED"
+
+    listing = client.get("/api/live", headers=headers)
+    assert listing.status_code == 410
+    assert listing.json()["code"] == "LIVE_FEATURE_DISABLED"
+
+    ice = client.get("/api/live/ice-servers", headers=headers)
+    assert ice.status_code == 410
+    assert ice.json()["code"] == "LIVE_FEATURE_DISABLED"
+
+def test_live_room_peer_signal_ack_and_chat(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setenv("BEN_LIVE_BROADCASTING_ENABLED", "true")
+    get_settings.cache_clear()
     host_id, host_token = _register(client, "live-host", "live-host@example.com")
     viewer_id, viewer_token = _register(client, "live-viewer", "live-viewer@example.com")
     host = {"Authorization": f"Bearer {host_token}"}
@@ -296,7 +323,9 @@ def test_live_room_peer_signal_ack_and_chat(client: TestClient) -> None:
     assert all(row["id"] != live_id for row in rooms.json())
 
 
-def test_live_signal_cannot_be_sent_by_unregistered_peer(client: TestClient) -> None:
+def test_live_signal_cannot_be_sent_by_unregistered_peer(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setenv("BEN_LIVE_BROADCASTING_ENABLED", "true")
+    get_settings.cache_clear()
     _, host_token = _register(client, "unverified-host", "unverified-host@example.com")
     _, viewer_token = _register(client, "unverified-viewer", "unverified-viewer@example.com")
     host = {"Authorization": f"Bearer {host_token}"}
