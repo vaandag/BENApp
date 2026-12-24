@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-from types import SimpleNamespace
-
 import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
