@@ -21,11 +21,11 @@ operational rollback procedure have all been proven.
 - Clan create/list/detail, open/approval membership, roles, requests, messages, events, RSVP, attendance, missions, geofence contributions and privacy-aware map discovery.
 - Direct messages/conversations; edit/delete/read state.
 - Notifications and device registration; encrypted FCM FIDs with HTTP v1 `fid` targeting, legacy FCM token and direct APNs-token compatibility, provider dispatch queue, provider acceptance records and in-app admin announcement history/broadcast/targeted delivery.
-- Live room/peer lifecycle, HTTP WebRTC signal queue/acknowledgement, ICE configuration and live chat.
+- Live broadcasting implementation is retained for a later release, but every live/WebRTC/chat route and live-only economy endpoint is disabled by default in V1 with `410 LIVE_FEATURE_DISABLED`; activation requires the explicit `BEN_LIVE_BROADCASTING_ENABLED=true` operator flag.
 - Region resolution, Nominatim place search/cache, regional rooms and regional messages.
 - Private media upload, signature checks, size cap, idempotent upload key, isolated quarantine, owner/admin preview, verified promotion on approval, byte ranges and manual review.
 - Optional OpenAI image prescreen and FFmpeg sampled-video prescreen; missing configuration/tooling safely falls back to manual review and never auto-approves.
-- Coin transfers, live gift transactions, creator gross-earnings ledger, wallet and fail-closed store-purchase endpoint.
+- Coin transfers and wallet remain available; store purchase verification fails closed. Live gifts and creator earnings are retained but feature-gated and excluded from V1.
 - V369 XP/rank/level/badge read model.
 - World event proposal/moderation/RSVP/capacity/chat/edit/cancel/report, reminder records, featured places and map-ad draft/activation lifecycle.
 - Python 3.12/3.13 GitHub Actions quality workflow and integration tests.
@@ -55,13 +55,9 @@ operational rollback procedure have all been proven.
 ### Connect and real time
 - Production WebSocket transport/pub-sub; signaling and chat still rely on HTTP polling.
 - Production APNs/FCM project credentials, Firebase FID acquisition in Flutter, device installation acceptance and provider delivery/bounce monitoring. Provider acceptance is recorded; actual on-device display is not guaranteed.
-- Provisioned TURN infrastructure, credentials and two-device iOS/Android acceptance across separate networks.
-- Backpressure, reconnect, offline queue and retention acceptance for live/chat services.
 
 ### Economy and progression
 - Apple App Store and Google Play signed receipt/transaction verification, refunds, revocation, reconciliation and sandbox tests.
-- Live-gift price/catalog confirmation against the canonical V369 seed/configuration.
-- Creator payout/settlement controls, financial reconciliation and audit review.
 - Audited progression triggers and anti-abuse rules; current rank view derives XP from activity counts.
 - Store purchase fulfillment remains disabled; no real-money purchase is accepted by Python.
 
@@ -71,6 +67,11 @@ operational rollback procedure have all been proven.
 - Featured-place edit/delete and operator data-management parity.
 - Geospatial query/load/performance tests using PostgreSQL/PostGIS at realistic scale.
 - External geocoder availability, rate governance, attribution and fallback acceptance.
+
+## Intentionally deferred beyond V1
+
+- Live broadcast creation/viewer flows, WebRTC/TURN signaling, live chat, gifts and creator earnings. Their code and historical data remain in the repository/database, but the Python API now returns `410 LIVE_FEATURE_DISABLED` by default. Do not provision TURN or activate live endpoints for V1.
+- Live-only economy settlement and creator payout operations. Normal wallet, coin transfers and progression remain separate.
 
 ## Database and production cutover gates
 
