@@ -383,6 +383,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
                 Navigator.pop(sheetContext);
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => MessagesScreen(
                   repository: widget.connectRepository,
+                  mediaRepository: widget.mediaRepository,
                   memoryToShare: memory,
                 )));
               },

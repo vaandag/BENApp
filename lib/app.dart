@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'core/di/app_dependencies.dart';
@@ -27,6 +29,13 @@ class _BENAppState extends State<BENApp> {
   void initState() {
     super.initState();
     _deps = AppDependencies.create();
+    unawaited(
+      _deps.pushNotifications.initialize().then((available) async {
+        if (available && AuthService.currentUser?.id != null) {
+          await _deps.pushNotifications.registerForAuthenticatedUser();
+        }
+      }),
+    );
     _restoreSession();
   }
 
@@ -58,6 +67,9 @@ class _BENAppState extends State<BENApp> {
             : SessionChangeReason.noActiveSession,
       ),
     );
+    if (authenticated) {
+      unawaited(_deps.pushNotifications.registerForAuthenticatedUser());
+    }
   }
 
   Future<void> _onAuthenticated(BenUser user) async {
@@ -79,10 +91,12 @@ class _BENAppState extends State<BENApp> {
         reason: SessionChangeReason.authenticated,
       ),
     );
+    unawaited(_deps.pushNotifications.registerForAuthenticatedUser());
   }
 
   Future<void> _logout() async {
     final previousUserId = _user?.id ?? AuthService.currentUser?.id;
+    await _deps.pushNotifications.unregisterForSignedOutUser();
     await _deps.auth.logout();
     if (!mounted) return;
     setState(() {
@@ -96,6 +110,12 @@ class _BENAppState extends State<BENApp> {
         reason: SessionChangeReason.signedOut,
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_deps.pushNotifications.dispose());
+    super.dispose();
   }
 
   @override

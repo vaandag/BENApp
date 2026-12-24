@@ -1,0 +1,96 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: benapp
+      POSTGRES_USER: benapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-this}
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - benapp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U benapp -d benapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    volumes:
+      - benapp_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      BEN_ENVIRONMENT: development
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
+      BEN_REDIS_URL: redis://redis:6379/0
+      BEN_MEDIA_STORAGE_ROOT: /var/lib/benapp/media
+      BEN_MAX_UPLOAD_BYTES: 104857600
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8001:8000"
+    volumes:
+      - benapp_media:/var/lib/benapp/media
+    command: ["/bin/sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/live', timeout=3).read()"]
+      interval: 20s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    restart: unless-stopped
+
+  world-reminders:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      BEN_ENVIRONMENT: development
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
+      BEN_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["/bin/sh", "-c", "while true; do python scripts/dispatch_world_event_reminders.py || true; sleep 60; done"]
+    restart: unless-stopped
+
+  push-dispatcher:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      BEN_ENVIRONMENT: development
+      BEN_DATABASE_URL: postgresql+asyncpg://benapp:${POSTGRES_PASSWORD:-local-only-change-this}@db:5432/benapp
+      BEN_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["/bin/sh", "-c", "while true; do python scripts/dispatch_push_notifications.py || true; sleep 60; done"]
+    restart: unless-stopped
+
+volumes:
+  benapp_pgdata:
+  benapp_redisdata:
+  benapp_media:

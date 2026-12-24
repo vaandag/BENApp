@@ -236,6 +236,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final user = _user ?? <String, dynamic>{};
     final name = '${user['username'] ?? 'BEN'}';
     final initial = name.isEmpty ? 'B' : name.substring(0, 1).toUpperCase();
+    final avatarUrl = user['avatar_url']?.toString().trim() ?? '';
+    ProtectedMediaRequest? avatarRequest;
+    if (avatarUrl.isNotEmpty) {
+      try {
+        avatarRequest = widget.mediaRepository.resolveProtectedMedia(avatarUrl);
+      } catch (_) {
+        avatarRequest = null;
+      }
+    }
 
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
@@ -275,10 +284,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             child: CircleAvatar(
               radius: 46,
               backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: (user['avatar_url']?.toString().trim().isNotEmpty == true)
+              child: avatarRequest != null
                   ? ClipOval(
                       child: Image.network(
-                        '${user['avatar_url']}',
+                        avatarRequest.uri.toString(),
+                        headers: avatarRequest.headers,
                         width: 92,
                         height: 92,
                         fit: BoxFit.cover,

@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../features/media/domain/media_repository_contract.dart';
 
 /// Privacy-safe administrative account directory backed by admin/users.
 class AdminUsersScreen extends StatefulWidget {
-  const AdminUsersScreen({super.key, required this.repository});
+  const AdminUsersScreen({super.key, required this.repository, required this.mediaRepository});
 
   final TrustRepositoryContract repository;
+  final MediaRepositoryContract mediaRepository;
 
   @override
   State<AdminUsersScreen> createState() => _AdminUsersScreenState();
@@ -74,6 +76,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     final username = '${user['username'] ?? 'Kullanıcı'}';
     final id = int.tryParse('${user['id'] ?? ''}') ?? 0;
     final avatar = '${user['avatar_url'] ?? ''}';
+    final avatarImage = _protectedAvatar(widget.mediaRepository, avatar);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: BenTokens.panel,
@@ -87,10 +90,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               CircleAvatar(
                 radius: 34,
                 backgroundColor: BenTokens.panel2,
-                backgroundImage: avatar.startsWith('https://')
-                    ? NetworkImage(avatar)
-                    : null,
-                child: avatar.startsWith('https://')
+                backgroundImage: avatarImage,
+                child: avatarImage == null
                     ? null
                     : const Icon(Icons.person_rounded,
                         color: BenTokens.cyan, size: 34),
@@ -238,7 +239,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             )
           else
             for (final user in _users)
-              _UserRow(user: user, onTap: () => _showUser(user)),
+              _UserRow(
+                user: user,
+                mediaRepository: widget.mediaRepository,
+                onTap: () => _showUser(user),
+              ),
         ],
       ),
     );
@@ -267,14 +272,16 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 }
 
 class _UserRow extends StatelessWidget {
-  const _UserRow({required this.user, required this.onTap});
+  const _UserRow({required this.user, required this.mediaRepository, required this.onTap});
 
   final Map<String, dynamic> user;
+  final MediaRepositoryContract mediaRepository;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final avatar = '${user['avatar_url'] ?? ''}';
+    final avatarImage = _protectedAvatar(mediaRepository, avatar);
     final username = '${user['username'] ?? 'Kullanıcı'}';
     final id = user['id'] ?? '';
     return Padding(
@@ -295,10 +302,8 @@ class _UserRow extends StatelessWidget {
               children: [
                 CircleAvatar(
                   backgroundColor: BenTokens.panel2,
-                  backgroundImage: avatar.startsWith('https://')
-                      ? NetworkImage(avatar)
-                      : null,
-                  child: avatar.startsWith('https://')
+                  backgroundImage: avatarImage,
+                  child: avatarImage == null
                       ? null
                       : const Icon(Icons.person_rounded,
                           color: BenTokens.cyan),
@@ -334,5 +339,16 @@ class _UserRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+ImageProvider? _protectedAvatar(MediaRepositoryContract mediaRepository, String storedUrl) {
+  if (storedUrl.trim().isEmpty) return null;
+  try {
+    final request = mediaRepository.resolveProtectedMedia(storedUrl);
+    return NetworkImage(request.uri.toString(), headers: request.headers);
+  } catch (_) {
+    return null;
   }
 }
