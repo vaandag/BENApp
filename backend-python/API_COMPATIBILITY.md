@@ -51,16 +51,15 @@ not by itself prove every historical Flutter version or production-scale behavio
 ## Connect and real time
 - [x] Conversation and message list/send/read/edit/delete
 - [x] Notification list/feed/unread/read/delete, encrypted Firebase Installation ID (FID) registration for FCM, legacy FCM registration-token and direct APNs-token compatibility, retrying provider dispatch and admin-only provider-acceptance history
-- [x] Live session create/list/join/peers/heartbeat/leave/stop
-- [x] HTTP WebRTC signaling queue, acknowledgements and ICE/TURN configuration endpoint
-- [x] Live chat and regional messages
+- [x] Regional messages
+- [deferred/disabled for V1] Live session, WebRTC signaling, ICE/TURN and live chat implementations are retained, but route dependencies return `410 LIVE_FEATURE_DISABLED` unless `BEN_LIVE_BROADCASTING_ENABLED=true` is explicitly configured.
 - [x] Admin user search and announcement history/broadcast/targeted delivery to in-app notifications
 - [ ] Production WebSocket/pub-sub fanout
 - [ ] Firebase project/native app configuration, APNs credentials and release entitlements, production service credentials, real-device iOS/Android acceptance and provider bounce/operational monitoring. Firebase FID registration is wired; the backend sends FIDs via the FCM HTTP v1 `fid` target and retains `token` support for legacy clients. Provider acceptance is recorded but OS display is not yet proven.
-- [ ] Provisioned TURN infrastructure and cross-network two-device acceptance
 
 ## Economy, progression and BEN WORLD
-- [x] Coin wallet, transfers, live gifts, idempotency and creator earnings ledger
+- [x] Coin wallet, transfers and idempotent coin gifting
+- [deferred/disabled for V1] Live gifts and creator earnings endpoints return `410 LIVE_FEATURE_DISABLED` by default; implementation and historical data are retained.
 - [x] Purchase verification endpoint fails closed until Apple/Google receipt verification is configured
 - [x] XP/rank/level/badge summary
 - [x] Map ads and admin draft/activation lifecycle
@@ -76,7 +75,9 @@ not by itself prove every historical Flutter version or production-scale behavio
 
 ## Acceptance rule
 
-Every unchecked item blocks the production API switch. Every checked item still
-requires production PostgreSQL migration rehearsal, Flutter fixture comparison,
-authorization/privacy testing, staging verification and rollback evidence before
-PHP retirement. No production API cutover is approved by this checklist alone.
+Every unchecked in-scope V1 item blocks the production API switch. Explicitly deferred
+items are not V1 acceptance requirements and must remain disabled until a later
+release scope is approved. Every checked item still requires production PostgreSQL
+migration rehearsal, Flutter fixture comparison, authorization/privacy testing,
+staging verification and rollback evidence before PHP retirement. No production API
+cutover is approved by this checklist alone.
