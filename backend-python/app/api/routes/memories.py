@@ -380,6 +380,25 @@ def _parse_filters(query):
 
 
 
+def _php_int_cast(raw: Any, *, default: int = 0) -> int:
+    """Match PHP's permissive (int) query-string cast used by legacy feed routes."""
+    if raw is None:
+        return default
+    try:
+        numeric = float(raw)
+    except (TypeError, ValueError):
+        numeric_match = re.match(r"^\\s*([+-]?\\d+)", str(raw))
+        return int(numeric_match.group(1)) if numeric_match else 0
+    if not math.isfinite(numeric):
+        return 0
+    return int(numeric)
+
+
+def _escape_like_literal(value: str) -> str:
+    """Escape SQL LIKE metacharacters so substring search matches PHP instr()."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _query_numeric_int(
     raw: Any,
     *,
@@ -431,8 +450,8 @@ async def feed(
     await _rate_limit(db, request, "memory-feed", viewer_id, 120)
     query = request.query_params
     scope = str(query.get("scope", "discover")).strip()
-    limit = max(1, min(100, int(query.get("limit", "50") or 50)))
-    before_id = max(0, int(query.get("before_id", "0") or 0))
+    limit = max(1, min(100, _php_int_cast(query.get("limit", "50"), default=50)))
+    before_id = max(0, _php_int_cast(query.get("before_id", "0"), default=0))
     where = _visible_clause(viewer_id)
 
     if scope == "following":
@@ -470,7 +489,7 @@ async def feed(
             ),
         )
     elif scope == "journal":
-        requested = int(query.get("user_id", "0") or 0)
+        requested = _php_int_cast(query.get("user_id", "0"), default=0)
         if requested <= 0 or requested != viewer_id:
             raise _error(403, "Günlük kayıtlarına erişim yetkin yok.", "JOURNAL_FORBIDDEN")
         where = and_(
@@ -481,7 +500,7 @@ async def feed(
     else:
         where = and_(where, Memory.entry_format == "post")
 
-    requested_user = int(query.get("user_id", "0") or 0)
+    requested_user = _php_int_cast(query.get("user_id", "0"), default=0)
     if requested_user > 0:
         where = and_(where, Memory.user_id == requested_user)
     if before_id > 0:
@@ -489,14 +508,21 @@ async def feed(
 
     search = str(query.get("q", "")).strip()[:80]
     if search:
-        needle = f"%{search.lstrip('#').casefold()}%"
+        text_needle = f"%{_escape_like_literal(search.lower())}%"
+        tag_search = search.lstrip("#") or search
+        tag_needle = f"%{_escape_like_literal(tag_search.lower())}%"
         where = and_(
             where,
             or_(
-                func.lower(Memory.title).like(needle),
-                func.lower(Memory.body).like(needle),
-                func.lower(Memory.tags).like(needle),
-                exists(select(User.id).where(User.id == Memory.user_id, func.lower(User.username).like(needle))),
+                func.lower(Memory.title).like(text_needle, escape="\\"),
+                func.lower(Memory.body).like(text_needle, escape="\\"),
+                func.lower(Memory.tags).like(tag_needle, escape="\\"),
+                exists(
+                    select(User.id).where(
+                        User.id == Memory.user_id,
+                        func.lower(User.username).like(text_needle, escape="\\"),
+                    )
+                ),
             ),
         )
 
