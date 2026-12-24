@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.config import get_settings
 from app.database import get_db
 from app.main import app
 from app.models import Base
@@ -15,7 +16,9 @@ from app.models.identity import User
 
 
 @pytest.fixture
-def client(tmp_path):
+def client(tmp_path, monkeypatch):
+    monkeypatch.delenv("BEN_LIVE_BROADCASTING_ENABLED", raising=False)
+    get_settings.cache_clear()
     database_file = tmp_path / "economy-test.sqlite3"
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{database_file}",
@@ -39,6 +42,7 @@ def client(tmp_path):
             yield test_client, factory
     finally:
         app.dependency_overrides.clear()
+        get_settings.cache_clear()
         asyncio.run(engine.dispose())
 
 
@@ -73,10 +77,12 @@ def test_v369_wallet_catalog_products_and_progression_contract(client) -> None:
     assert wallet.json()["purchases"] == []
 
     catalog = client.get("/api/live/gifts/catalog", headers=headers)
-    assert catalog.status_code == 200
-    assert len(catalog.json()["gifts"]) == 9
-    assert catalog.json()["gifts"][0]["key"] == "rose"
-    assert catalog.json()["gifts"][0]["coin_price"] == 10
+    assert catalog.status_code == 410
+    assert catalog.json()["code"] == "LIVE_FEATURE_DISABLED"
+
+    earnings = client.get("/api/creator/earnings", headers=headers)
+    assert earnings.status_code == 410
+    assert earnings.json()["code"] == "LIVE_FEATURE_DISABLED"
 
     products = client.get("/api/coins/products", headers=headers)
     assert products.status_code == 200
@@ -138,7 +144,9 @@ def test_v369_coin_gift_is_atomic_and_idempotent(client) -> None:
     assert wallet.json()["transactions"][0]["direction"] == "outgoing"
 
 
-def test_v369_live_gift_requires_live_membership_and_records_all_ledgers(client) -> None:
+def test_v369_live_gift_requires_live_membership_and_records_all_ledgers(client, monkeypatch) -> None:
+    monkeypatch.setenv("BEN_LIVE_BROADCASTING_ENABLED", "true")
+    get_settings.cache_clear()
     client, factory = client
     sender_id, sender_token = _register(client, "live-gift-sender", "live-gift-sender@example.com")
     creator_id, creator_token = _register(client, "live-gift-creator", "live-gift-creator@example.com")
