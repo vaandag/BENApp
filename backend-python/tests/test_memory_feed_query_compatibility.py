@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.routes.memories import _escape_like_literal, _php_int_cast
+from app.api.routes.memories import (
+    _escape_like_literal,
+    _memory_feed_search_patterns,
+    _php_int_cast,
+)
 
 
 @pytest.mark.parametrize(
@@ -28,7 +32,10 @@ def test_like_search_escapes_literal_wildcards_and_backslashes() -> None:
 
 
 def test_hashtag_search_normalization_is_separate_from_text_search() -> None:
-    search = "#OpenAir"
-    tag_search = search.lstrip("#") or search
-    assert search.lower() == "#openair"
-    assert tag_search.lower() == "openair"
+    text_pattern, tag_pattern = _memory_feed_search_patterns("#OpenAir")
+    assert text_pattern == "%#openair%"
+    assert tag_pattern == "%openair%"
+
+    escaped_text, escaped_tags = _memory_feed_search_patterns("place_10%")
+    assert escaped_text == r"%place\\_10\\%%"
+    assert escaped_tags == escaped_text
