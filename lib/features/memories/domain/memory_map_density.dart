@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../../../models/memory.dart';
+
 /// One aggregated BEN memory-density cell returned for a map viewport.
 final class MemoryMapDensityCell {
   const MemoryMapDensityCell({
@@ -33,6 +35,77 @@ final class MemoryMapDensityCell {
       longitude: longitude,
       count: count,
     );
+  }
+}
+
+/// Builds an immediate, client-side density fallback from memory records
+/// that have already passed the server's visibility and privacy checks.
+/// The authoritative density endpoint replaces this summary when it returns.
+abstract final class MemoryMapDensityFallbackBuilder {
+  static List<MemoryMapDensityCell> build(
+    Iterable<Memory> memories, {
+    required double cellSize,
+    int limit = 240,
+  }) {
+    if (!cellSize.isFinite || cellSize < 0.001 || cellSize > 1.0 ||
+        limit < 1 || limit > 300) {
+      throw ArgumentError('Harita yoğunluk yedeği parametreleri geçersiz.');
+    }
+
+    final groups = <(int, int), List<Memory>>{};
+    for (final memory in memories) {
+      final latitude = memory.latitude;
+      final longitude = memory.longitude;
+      if (memory.entryFormat != 'post' ||
+          memory.isExpired ||
+          !memory.hasLocation ||
+          latitude == null ||
+          longitude == null ||
+          !latitude.isFinite ||
+          !longitude.isFinite ||
+          latitude.abs() > 90 ||
+          longitude.abs() > 180) {
+        continue;
+      }
+
+      final latitudeCell = (latitude / cellSize).floor();
+      final longitudeScale = math
+          .cos(latitude * math.pi / 180)
+          .abs()
+          .clamp(0.05, 1.0)
+          .toDouble();
+      final longitudeCellSize = cellSize / longitudeScale;
+      final longitudeCell = (longitude / longitudeCellSize).floor();
+      (groups[(latitudeCell, longitudeCell)] ??= <Memory>[]).add(memory);
+    }
+
+    final cells = groups.values.map((items) {
+      final latitude = items.fold<double>(
+            0,
+            (sum, memory) => sum + memory.latitude!,
+          ) /
+          items.length;
+      final longitude = items.fold<double>(
+            0,
+            (sum, memory) => sum + memory.longitude!,
+          ) /
+          items.length;
+      return MemoryMapDensityCell(
+        latitude: latitude,
+        longitude: longitude,
+        count: items.length,
+      );
+    }).toList()
+      ..sort((a, b) {
+        final countOrder = b.count.compareTo(a.count);
+        if (countOrder != 0) return countOrder;
+        final latitudeOrder = a.latitude.compareTo(b.latitude);
+        return latitudeOrder != 0
+            ? latitudeOrder
+            : a.longitude.compareTo(b.longitude);
+      });
+
+    return cells.take(limit).toList(growable: false);
   }
 }
 
