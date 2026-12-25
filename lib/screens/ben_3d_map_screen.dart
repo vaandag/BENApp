@@ -291,8 +291,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _worldGalleryLoadingMore = false;
       _worldGalleryHasMore = false;
       _worldTilePositions = const <_WorldTilePosition>[];
+      _densityPositions = const <_MemoryDensityPosition>[];
+      _densityCells = const <MemoryMapDensityCell>[];
+      _densityQuerySignature = '';
+      _densityQueryAt = null;
+      _densityQuerySucceeded = false;
     });
     _worldTileProjectionRequest++;
+    _densityRequestId++;
+    _densityQueryPending = false;
     if (widget.profilePreview) {
       unawaited(_refreshMemoryDensity());
       unawaited(_refreshWorldTilePositions());
@@ -317,8 +324,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       _viewportQueryAt = null;
       _densityQuerySignature = '';
       _densityQueryAt = null;
+      _densityPositions = const <_MemoryDensityPosition>[];
+      _densityCells = const <MemoryMapDensityCell>[];
+      _densityQuerySucceeded = false;
     });
     _worldTileProjectionRequest++;
+    _densityRequestId++;
+    _densityQueryPending = false;
     if (widget.profilePreview) {
       unawaited(_refreshMemoryDensity());
       unawaited(_refreshWorldTilePositions());
@@ -334,6 +346,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       if (!visible) {
         _worldTilePositions = const <_WorldTilePosition>[];
         _densityPositions = const <_MemoryDensityPosition>[];
+        _densityCells = const <MemoryMapDensityCell>[];
+        _densityQuerySucceeded = false;
+        _densityQuerySignature = '';
+        _densityQueryAt = null;
       }
     });
     _worldTileProjectionRequest++;
@@ -344,6 +360,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       // last server response is still within the viewport cache TTL.
       _viewportQueryAt = null;
       _densityQueryAt = null;
+      _densityQuerySignature = '';
+      _densityQuerySucceeded = false;
     }
     if (!visible) {
       _worldTileTimer?.cancel();
@@ -550,6 +568,25 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _viewportQueryAt = DateTime.now();
         _viewportQuerySucceeded = true;
       });
+      if (!widget.profilePreview &&
+          !_densityQuerySucceeded &&
+          WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
+        final cellSize = (0.025 * math.pow(2, (12 - _zoom) / 2))
+            .clamp(0.006, 1.0)
+            .toDouble();
+        final fallbackCells = _buildViewportDensityCells(
+          cellSize,
+          visibleBounds: visible,
+        );
+        if (fallbackCells.isNotEmpty) {
+          setState(() => _densityCells = fallbackCells);
+          unawaited(_projectMemoryDensity(
+            controller,
+            _densityRequestId,
+            cameraRevision: activeCameraRevision,
+          ));
+        }
+      }
       _worldTileProjectionRequest++;
       // The shared discovery-shelf refresh may have started against the last
       // viewport records while this request was in flight. Reconcile it once
@@ -561,7 +598,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       if (visibleBounds == null) {
         unawaited(_refreshMemoryDensity());
       }
-    } catch (_) {
+    } catch (error) {
+      debugPrint('BEN World viewport query failed: $error');
       // Keep the last good viewport data (or the local feed fallback) during
       // temporary network/API failures. Camera movement must remain responsive.
     } finally {
@@ -576,53 +614,25 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
   }
 
 
-  List<MemoryMapDensityCell> _buildPersonalDensityCells(double cellSize) {
-    final groups = <(int, int), List<Memory>>{};
-    for (final memory in _profileOwnMemories) {
-      final latitude = memory.latitude;
-      final longitude = memory.longitude;
-      if (memory.isExpired ||
-          !memory.hasLocation ||
-          latitude == null ||
-          longitude == null ||
-          !latitude.isFinite ||
-          !longitude.isFinite ||
-          latitude.abs() > 90 ||
-          longitude.abs() > 180) {
-        continue;
-      }
-
-      final latitudeCell = (latitude / cellSize).floor();
-      final longitudeScale = math
-          .cos(latitude * math.pi / 180)
-          .abs()
-          .clamp(.05, 1.0)
-          .toDouble();
-      final longitudeCellSize = cellSize / longitudeScale;
-      final longitudeCell = (longitude / longitudeCellSize).floor();
-      (groups[(latitudeCell, longitudeCell)] ??= <Memory>[]).add(memory);
-    }
-
-    final cells = groups.values.map((memories) {
-      final latitude = memories.fold<double>(
-            0,
-            (sum, memory) => sum + memory.latitude!,
-          ) /
-          memories.length;
-      final longitude = memories.fold<double>(
-            0,
-            (sum, memory) => sum + memory.longitude!,
-          ) /
-          memories.length;
-      return MemoryMapDensityCell(
-        latitude: latitude,
-        longitude: longitude,
-        count: memories.length,
+  List<MemoryMapDensityCell> _buildPersonalDensityCells(double cellSize) =>
+      MemoryMapDensityFallbackBuilder.build(
+        _profileOwnMemories,
+        cellSize: cellSize,
       );
-    }).toList()
-      ..sort((a, b) => b.count.compareTo(a.count));
 
-    return cells.take(240).toList(growable: false);
+  List<MemoryMapDensityCell> _buildViewportDensityCells(
+    double cellSize, {
+    LatLngBounds? visibleBounds,
+  }) {
+    final memories = visibleBounds == null
+        ? _mapMemories
+        : _mapMemories.where(
+            (memory) => _isInsideVisibleRegion(memory, visibleBounds),
+          );
+    return MemoryMapDensityFallbackBuilder.build(
+      memories,
+      cellSize: cellSize,
+    );
   }
 
   Future<void> _refreshMemoryDensity({
@@ -630,20 +640,27 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     int? cameraRevision,
   }) async {
     final activeCameraRevision = cameraRevision ?? _cameraMoveRevision;
-    if (!_showMemoryLayer ||
-        !_styleReady ||
-        !mounted ||
-        !WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
+    if (!_showMemoryLayer || !_styleReady || !mounted) {
       _densityRequestId++;
       _densityQueryPending = false;
-      if (_densityPositions.isNotEmpty || _densityCells.isNotEmpty) {
+      if (!_showMemoryLayer &&
+          (_densityPositions.isNotEmpty || _densityCells.isNotEmpty)) {
         setState(() {
           _densityPositions = const <_MemoryDensityPosition>[];
           _densityCells = const <MemoryMapDensityCell>[];
           _densityQuerySucceeded = false;
           _densityQuerySignature = '';
+          _densityQueryAt = null;
         });
       }
+      return;
+    }
+
+    if (!WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
+      // The density layer is only visually faded out at street zoom. Keep its
+      // last authorized cells so zooming back out never exposes an empty gap.
+      _densityRequestId++;
+      _densityQueryPending = false;
       return;
     }
 
@@ -657,6 +674,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (_densityQueryRunning) {
       _densityRequestId++;
       _densityQueryPending = true;
+      _densityQuerySucceeded = false;
       return;
     }
 
@@ -749,6 +767,21 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         return;
       }
 
+      _densityQuerySucceeded = false;
+      final fallbackCells = _buildViewportDensityCells(
+        cellSize,
+        visibleBounds: visible,
+      );
+      if (fallbackCells.isNotEmpty) {
+        setState(() => _densityCells = fallbackCells);
+        // Do not wait for the network aggregate before showing known memories.
+        unawaited(_projectMemoryDensity(
+          controller,
+          requestId,
+          cameraRevision: activeCameraRevision,
+        ));
+      }
+
       final mapRepository =
           _memoryRepository as MemoryMapRepositoryContract;
       final density = await mapRepository.listDensity(
@@ -778,7 +811,8 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
             requestId,
             cameraRevision: activeCameraRevision,
           );
-    } catch (_) {
+    } catch (error) {
+      debugPrint('BEN World density query failed: $error');
       // Density is supplemental and never blocks the 3D map.
     } finally {
       _densityQueryRunning = false;
@@ -797,12 +831,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
   Future<void> _reprojectCachedMemoryDensity() async {
     final controller = _controller;
-    if (!_cameraIsMoving ||
-        !_showMemoryLayer ||
+    if (!_showMemoryLayer ||
         !_styleReady ||
         !mounted ||
         !WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom) ||
-        _densityCells.isEmpty ||
         controller == null ||
         !_isUsableController(controller)) {
       _densityProjectionPending = false;
@@ -816,6 +848,28 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
 
     _densityProjectionRunning = true;
     try {
+      if (_densityCells.isEmpty && !widget.profilePreview) {
+        final visible = await controller.getVisibleRegion();
+        if (!mounted ||
+            !_isUsableController(controller) ||
+            !WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
+          return;
+        }
+        final cellSize = (0.025 * math.pow(2, (12 - _zoom) / 2))
+            .clamp(0.006, 1.0)
+            .toDouble();
+        final fallbackCells = _buildViewportDensityCells(
+          cellSize,
+          visibleBounds: visible,
+        );
+        if (fallbackCells.isNotEmpty) {
+          setState(() {
+            _densityCells = fallbackCells;
+            _densityQuerySucceeded = false;
+          });
+        }
+      }
+      if (_densityCells.isEmpty) return;
       await _projectMemoryDensity(
         controller,
         _densityRequestId,
@@ -3802,6 +3856,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     if (!_styleReady || !mounted) return;
     if (!widget.profilePreview) {
       _scheduleMapViewportRefresh();
+      if (_showMemoryLayer &&
+          WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
+        unawaited(_reprojectCachedMemoryDensity());
+      }
     }
     final controller = _controller;
     if (controller == null || !_isUsableController(controller)) return;
@@ -3842,10 +3900,10 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       unawaited(_refreshWorldTilePositions());
       return;
     }
-    // During camera motion, refresh a smaller nearby set at a bounded cadence.
-    // The settled-camera pass restores the full visible projection.
+    // Reproject the complete authorized viewport at a bounded cadence. A
+    // smaller gesture subset made pins disappear and reappear while panning.
     _worldTileTimer ??= Timer.periodic(
-      const Duration(milliseconds: 120),
+      const Duration(milliseconds: 180),
       (_) {
         unawaited(_refreshWorldTilePositions());
         // Reuse the last authorized density aggregates while the camera moves;
