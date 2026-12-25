@@ -568,23 +568,43 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _viewportQueryAt = DateTime.now();
         _viewportQuerySucceeded = true;
       });
-      if (!widget.profilePreview &&
-          (!_densityQuerySucceeded || _densityCells.isEmpty) &&
-          WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
+      if (!widget.profilePreview) {
         final cellSize = (0.025 * math.pow(2, (12 - _zoom) / 2))
             .clamp(0.006, 1.0)
             .toDouble();
-        final fallbackCells = _buildViewportDensityCells(
-          cellSize,
-          visibleBounds: visible,
-        );
-        if (fallbackCells.isNotEmpty) {
-          setState(() => _densityCells = fallbackCells);
-          unawaited(_projectMemoryDensity(
-            controller,
-            _densityRequestId,
-            cameraRevision: activeCameraRevision,
-          ));
+        final densitySignature =
+            '${WorldMapViewportSignature.create(
+              south: math.min(
+                visible.southwest.latitude,
+                visible.northeast.latitude,
+              ).toDouble(),
+              west: visible.southwest.longitude,
+              north: math.max(
+                visible.southwest.latitude,
+                visible.northeast.latitude,
+              ).toDouble(),
+              east: visible.northeast.longitude,
+            )}:$postType:$mediaType:${cellSize.toStringAsFixed(4)}';
+        if (densitySignature != _densityQuerySignature) {
+          // Keep a local, authorized preview of the newly loaded viewport
+          // ready even while density is hidden at street zoom.
+          final fallbackCells = _buildViewportDensityCells(
+            cellSize,
+            visibleBounds: visible,
+          );
+          setState(() {
+            _densityCells = fallbackCells;
+            _densityPositions = const <_MemoryDensityPosition>[];
+            _densityQuerySucceeded = false;
+          });
+          if (WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom) &&
+              fallbackCells.isNotEmpty) {
+            unawaited(_projectMemoryDensity(
+              controller,
+              _densityRequestId,
+              cameraRevision: activeCameraRevision,
+            ));
+          }
         }
       }
       _worldTileProjectionRequest++;
