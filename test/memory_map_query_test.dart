@@ -1,6 +1,7 @@
 import 'package:benapp/features/memories/domain/memory_map_query.dart';
 import 'package:benapp/features/memories/domain/memory_map_density.dart';
 import 'package:benapp/features/world/domain/world_map_zoom_level_policy.dart';
+import 'package:benapp/models/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -107,6 +108,97 @@ void main() {
       );
       expect(
         () => MemoryMapDensityVisualPolicy.diameterFor(count: 0, zoom: 8),
+        throwsArgumentError,
+      );
+    });
+  });
+
+
+  group('MemoryMapDensityFallbackBuilder', () {
+    test('creates immediate cells from visible post memories only', () {
+      final now = DateTime.utc(2026, 12, 25);
+      final memories = [
+        Memory(
+          id: '1',
+          type: MemoryType.photo,
+          latitude: 41.010,
+          longitude: 29.010,
+          createdAt: now,
+        ),
+        Memory(
+          id: '2',
+          type: MemoryType.text,
+          latitude: 41.011,
+          longitude: 29.011,
+          createdAt: now,
+        ),
+        Memory(
+          id: '3',
+          type: MemoryType.video,
+          latitude: 41.210,
+          longitude: 29.210,
+          createdAt: now,
+        ),
+        Memory(
+          id: '4',
+          type: MemoryType.text,
+          latitude: 41.012,
+          longitude: 29.012,
+          entryFormat: 'journal',
+          createdAt: now,
+        ),
+        Memory(
+          id: '5',
+          type: MemoryType.text,
+          latitude: 41.013,
+          longitude: 29.013,
+          postType: 'story',
+          expiresAt: now.subtract(const Duration(minutes: 1)),
+          createdAt: now,
+        ),
+        Memory(
+          id: '6',
+          type: MemoryType.text,
+          createdAt: now,
+        ),
+      ];
+
+      final cells = MemoryMapDensityFallbackBuilder.build(
+        memories,
+        cellSize: 0.05,
+      );
+
+      expect(cells, hasLength(2));
+      expect(cells.first.count, 2);
+      expect(cells.fold<int>(0, (sum, cell) => sum + cell.count), 3);
+    });
+
+    test('bounds fallback cell count and rejects invalid parameters', () {
+      final now = DateTime.utc(2026, 12, 25);
+      final memories = List<Memory>.generate(
+        8,
+        (index) => Memory(
+          id: '$index',
+          type: MemoryType.text,
+          latitude: 41 + index * 0.1,
+          longitude: 29 + index * 0.1,
+          createdAt: now,
+        ),
+      );
+
+      expect(
+        MemoryMapDensityFallbackBuilder.build(
+          memories,
+          cellSize: 0.05,
+          limit: 3,
+        ),
+        hasLength(3),
+      );
+      expect(
+        () => MemoryMapDensityFallbackBuilder.build(
+          memories,
+          cellSize: 0,
+        ),
         throwsArgumentError,
       );
     });
