@@ -569,7 +569,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _viewportQuerySucceeded = true;
       });
       if (!widget.profilePreview &&
-          !_densityQuerySucceeded &&
+          (!_densityQuerySucceeded || _densityCells.isEmpty) &&
           WorldMapZoomLevelPolicy.shouldLoadMemoryDensity(_zoom)) {
         final cellSize = (0.025 * math.pow(2, (12 - _zoom) / 2))
             .clamp(0.006, 1.0)
@@ -801,7 +801,12 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       }
 
       setState(() {
-        _densityCells = density.cells;
+        _densityCells = density.cells.isNotEmpty
+            ? density.cells
+            : _buildViewportDensityCells(
+                cellSize,
+                visibleBounds: visible,
+              );
         _densityQuerySignature = signature;
         _densityQueryAt = DateTime.now();
         _densityQuerySucceeded = true;
@@ -877,12 +882,13 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
       );
     } finally {
       _densityProjectionRunning = false;
-      if (_densityProjectionPending &&
-          _worldTileTimer != null &&
-          _cameraIsMoving &&
-          mounted) {
+      if (_densityProjectionPending && mounted) {
         _densityProjectionPending = false;
-        unawaited(_reprojectCachedMemoryDensity());
+        // A camera-idle refresh may have arrived while the final gesture
+        // projection was running. Run one settled pass instead of dropping it.
+        if (_cameraIsMoving || _worldTileTimer == null) {
+          unawaited(_reprojectCachedMemoryDensity());
+        }
       } else {
         _densityProjectionPending = false;
       }
