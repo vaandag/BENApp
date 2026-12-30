@@ -1177,14 +1177,19 @@ class _MainScreenState
           switch (item) {
             case BenSlidingTopBarItem.community:
               _selectHomeFeedTab(0);
+              break;
             case BenSlidingTopBarItem.following:
               _selectHomeFeedTab(1);
+              break;
             case BenSlidingTopBarItem.forYou:
               _selectHomeFeedTab(2);
+              break;
             case BenSlidingTopBarItem.search:
               _showGlobalSearch(context);
+              break;
             case BenSlidingTopBarItem.notifications:
               unawaited(_openNotifications());
+              break;
           }
         },
       );
