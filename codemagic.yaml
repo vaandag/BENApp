@@ -1,0 +1,62 @@
+workflows:
+  benapp-ios-unsigned:
+    name: BENApp iOS — Unsigned IPA for SideStore
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      vars:
+        BEN_API_URL: https://api.bicanem.store/api
+
+    scripts:
+      - name: Check iOS build prerequisites
+        script: |
+          set -euo pipefail
+          test -f ios/Podfile
+          test -f ios/Runner.xcodeproj/project.pbxproj
+          test -d ios/Runner
+          echo "iOS project files are present."
+
+      - name: Resolve Flutter packages
+        script: flutter pub get
+
+      - name: Generate BEN launcher icons
+        script: dart run flutter_launcher_icons
+
+      - name: Build unsigned iOS app
+        script: |
+          set -euo pipefail
+
+          if [[ -z "${BEN_API_URL:-}" ]]; then
+            echo "BEN_API_URL is missing."
+            exit 1
+          fi
+
+          build_args=(
+            --dart-define="BEN_API_URL=${BEN_API_URL}"
+          )
+
+          if [[ -n "${BEN_MAPTILER_KEY:-}" ]]; then
+            build_args+=(--dart-define="BEN_MAPTILER_KEY=${BEN_MAPTILER_KEY}")
+          fi
+
+          flutter build ios --release --no-codesign "${build_args[@]}"
+
+      - name: Package unsigned IPA for SideStore
+        script: |
+          set -euo pipefail
+
+          APP_PATH="build/ios/iphoneos/Runner.app"
+          test -d "$APP_PATH"
+
+          rm -rf Payload BENApp-unsigned.ipa
+          mkdir -p Payload
+          ditto "$APP_PATH" "Payload/Runner.app"
+          /usr/bin/zip -qry BENApp-unsigned.ipa Payload
+          test -s BENApp-unsigned.ipa
+
+    artifacts:
+      - BENApp-unsigned.ipa
