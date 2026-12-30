@@ -9,15 +9,22 @@ import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../widgets/ben_surface.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_sliding_top_bar.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final Future<void> Function(Map<String, dynamic> notification)? onOpenNotification;
   final ConnectRepositoryContract repository;
+  final int unreadNotificationCount;
+  final ValueChanged<int>? onSelectFeedTab;
+  final VoidCallback? onOpenSearch;
 
   const NotificationsScreen({
     super.key,
     this.onOpenNotification,
     required this.repository,
+    this.unreadNotificationCount = 0,
+    this.onSelectFeedTab,
+    this.onOpenSearch,
   });
 
   @override
@@ -44,6 +51,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     _isForeground = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     _repository = widget.repository;
+    _unreadCount = widget.unreadNotificationCount;
     _load();
     _startPolling();
   }
@@ -279,63 +287,93 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: (dark ? BenTokens.night : Colors.white).withValues(alpha: .82),
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          if (_unreadCount > 0)
-            IconButton(
-              onPressed: _markAllRead,
-              tooltip: 'Tümünü okundu işaretle',
-              icon: const Icon(Icons.done_all_rounded, color: BenTokens.cyanBright),
-            ),
-        ],
-        title: Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Bildirimler',
-                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -.35),
-              ),
-            ),
-            if (_unreadCount > 0)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                decoration: BoxDecoration(
-                  color: BenTokens.cyan.withValues(alpha: dark ? .16 : .11),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: BenTokens.cyan.withValues(alpha: .28)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: BenTokens.cyanBright,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '$_unreadCount yeni',
-                      style: TextStyle(
-                        color: dark ? BenTokens.cyanBright : BenTokens.ink,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      body: Stack(
-        children: [
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            BenSlidingTopBar(
+              selectedItem: BenSlidingTopBarItem.notifications,
+              unreadNotificationCount: _unreadCount,
+              onBack: () => Navigator.of(context).maybePop(),
+              onSelected: (item) {
+                if (item == BenSlidingTopBarItem.notifications) return;
+                if (item == BenSlidingTopBarItem.search) {
+                  final callback = widget.onOpenSearch;
+                  if (callback == null) return;
+                  Navigator.of(context).pop();
+                  callback();
+                  return;
+                }
+                final callback = widget.onSelectFeedTab;
+                if (callback == null) return;
+                final index = switch (item) {
+                  BenSlidingTopBarItem.community => 0,
+                  BenSlidingTopBarItem.following => 1,
+                  BenSlidingTopBarItem.forYou => 2,
+                  _ => 2,
+                };
+                Navigator.of(context).pop();
+                callback(index);
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 1, 12, 4),
+              child: Row(
+                children: [
+                  const Text(
+                    'Bildirimler',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -.3,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_unreadCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: BenTokens.cyan.withValues(alpha: dark ? .16 : .11),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: BenTokens.cyan.withValues(alpha: .28)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: BenTokens.cyanBright,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '$_unreadCount yeni',
+                            style: TextStyle(
+                              color: dark ? BenTokens.cyanBright : BenTokens.ink,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (_unreadCount > 0)
+                    IconButton(
+                      onPressed: _markAllRead,
+                      tooltip: 'Tümünü okundu işaretle',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.done_all_rounded, color: BenTokens.cyanBright),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Stack(
+                children: [
           Positioned.fill(child: BenCosmicBackdrop(dark: dark)),
           if (_loading)
             Center(
@@ -492,7 +530,11 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                       },
                     ),
             ),
-        ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
