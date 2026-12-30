@@ -82,6 +82,7 @@ class _MainScreenState
 
   int _selectedIndex = 0;
   int _homeFeedTab = 2;
+  int _feedHeaderRevision = 0;
   bool _mapInitialized = false;
   bool _mapSearchActive = false;
   final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
@@ -267,6 +268,7 @@ class _MainScreenState
         ),
       ),
     );
+    if (mounted) setState(() => _feedHeaderRevision++);
     await _loadUnreadNotifications();
   }
 
@@ -1179,6 +1181,7 @@ class _MainScreenState
         _ => BenSlidingTopBarItem.forYou,
       };
       return BenSlidingTopBar(
+        key: ValueKey('ben-feed-header-$_feedHeaderRevision'),
         selectedItem: selectedFeedItem,
         unreadNotificationCount: _unreadNotifications,
         onSelected: (item) {
@@ -1356,8 +1359,8 @@ class _MainScreenState
     );
   }
 
-  void _showGlobalSearch(BuildContext context) {
-    Navigator.of(context).push(
+  Future<void> _showGlobalSearch(BuildContext context) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => GlobalSearchScreen(
           socialRepository: widget.dependencies.social,
@@ -1372,6 +1375,7 @@ class _MainScreenState
         ),
       ),
     );
+    if (mounted) setState(() => _feedHeaderRevision++);
   }
 
 
