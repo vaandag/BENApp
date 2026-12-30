@@ -45,6 +45,27 @@ void main() {
       isTrue,
     );
 
+    final following = find.byKey(
+      const ValueKey('ben-topbar-following'),
+    );
+    final forYou = find.byKey(
+      const ValueKey('ben-topbar-forYou'),
+    );
+
+    await tester.tap(following);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(selected, BenSlidingTopBarItem.following);
+    expect(
+      tester.getSemantics(following).hasFlag(SemanticsFlag.isSelected),
+      isTrue,
+    );
+
+    await tester.tap(forYou);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(selected, BenSlidingTopBarItem.forYou);
+
     await tester.tap(search);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
