@@ -68,6 +68,7 @@ void main() {
 
     await tester.tap(search);
     await tester.pump();
+    expect(selected, BenSlidingTopBarItem.forYou);
     await tester.pump(const Duration(milliseconds: 300));
     expect(selected, BenSlidingTopBarItem.search);
     expect(
