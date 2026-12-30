@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -59,12 +60,12 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar> {
     }
 
     setState(() => _displayedItem = item);
-    Future<void>.delayed(_selectionDuration, () {
+    unawaited(Future<void>.delayed(_selectionDuration, () {
       if (!mounted || request != _selectionRequest || _displayedItem != item) {
         return;
       }
       widget.onSelected(item);
-    });
+    }));
   }
 
   @override
