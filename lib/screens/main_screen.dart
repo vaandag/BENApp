@@ -16,8 +16,8 @@ import '../services/memory_repository.dart';
 import '../services/pending_memory_sync.dart';
 import '../widgets/memory_menu.dart';
 import '../widgets/ben_brand_header.dart';
-import '../widgets/ben_mark.dart';
 import '../widgets/ben_header_action.dart';
+import '../widgets/ben_sliding_top_bar.dart';
 import '../widgets/ben_social_icons.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'user_search_screen.dart';
@@ -242,12 +242,20 @@ class _MainScreenState
     );
   }
 
+  void _selectHomeFeedTab(int index) {
+    if (!mounted || index < 0 || index > 2 || _homeFeedTab == index) return;
+    setState(() => _homeFeedTab = index);
+  }
+
   Future<void> _openNotifications() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => NotificationsScreen(
           onOpenNotification: _openNotificationDestination,
           repository: widget.dependencies.connect,
+          unreadNotificationCount: _unreadNotifications,
+          onSelectFeedTab: _selectHomeFeedTab,
+          onOpenSearch: () => _showGlobalSearch(context),
         ),
       ),
     );
@@ -1104,78 +1112,6 @@ class _MainScreenState
     }
   }
 
-  Widget _homeFeedTabButton(String label, int index) {
-    final selected = _homeFeedTab == index;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            if (_homeFeedTab == index || !mounted) return;
-            setState(() => _homeFeedTab = index);
-          },
-          borderRadius: BorderRadius.circular(11),
-          splashColor: BenTokens.cyan.withValues(alpha: .12),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 210),
-            curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minHeight: 34),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-            decoration: BoxDecoration(
-              gradient: selected
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        BenTokens.cyan.withValues(alpha: .22),
-                        BenTokens.cyan.withValues(alpha: .09),
-                      ],
-                    )
-                  : null,
-              color: selected ? null : Colors.transparent,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(
-                color: selected
-                    ? BenTokens.cyan.withValues(alpha: .38)
-                    : Colors.transparent,
-              ),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: BenTokens.cyan.withValues(alpha: .10),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : const [],
-            ),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: selected
-                        ? BenTokens.white
-                        : BenTokens.white.withValues(alpha: .58),
-                    fontSize: 9.6,
-                    fontWeight:
-                        selected ? FontWeight.w900 : FontWeight.w700,
-                    letterSpacing: -.28,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _headerSurface({required Widget child}) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
@@ -1229,47 +1165,28 @@ class _MainScreenState
     };
 
     if (_selectedIndex == 0) {
-      return _headerSurface(
-        child: Row(
-          children: [
-            const BENHeaderLogo(),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Container(
-                height: 40,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [BenTokens.panel, BenTokens.ink],
-                  ),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: BenTokens.white.withValues(alpha: .07),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(child: _homeFeedTabButton('Topluluk', 0)),
-                    Expanded(child: _homeFeedTabButton('Takipte', 1)),
-                    Expanded(child: _homeFeedTabButton('Sizin İçin', 2)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 5),
-            _topAction(
-              BenHeaderActionType.search,
-              () => _showGlobalSearch(context),
-            ),
-            const SizedBox(width: 3),
-            _topAction(
-              BenHeaderActionType.notifications,
-              _openNotifications,
-            ),
-          ],
-        ),
+      final selectedFeedItem = switch (_homeFeedTab) {
+        0 => BenSlidingTopBarItem.community,
+        1 => BenSlidingTopBarItem.following,
+        _ => BenSlidingTopBarItem.forYou,
+      };
+      return BenSlidingTopBar(
+        selectedItem: selectedFeedItem,
+        unreadNotificationCount: _unreadNotifications,
+        onSelected: (item) {
+          switch (item) {
+            case BenSlidingTopBarItem.community:
+              _selectHomeFeedTab(0);
+            case BenSlidingTopBarItem.following:
+              _selectHomeFeedTab(1);
+            case BenSlidingTopBarItem.forYou:
+              _selectHomeFeedTab(2);
+            case BenSlidingTopBarItem.search:
+              _showGlobalSearch(context);
+            case BenSlidingTopBarItem.notifications:
+              unawaited(_openNotifications());
+          }
+        },
       );
     }
 
@@ -1436,6 +1353,9 @@ class _MainScreenState
           discoverySearch: widget.dependencies.discoverySearch,
           mediaRepository: widget.dependencies.media,
           connectRepository: widget.dependencies.connect,
+          unreadNotificationCount: _unreadNotifications,
+          onSelectFeedTab: _selectHomeFeedTab,
+          onOpenNotifications: () => unawaited(_openNotifications()),
         ),
       ),
     );
