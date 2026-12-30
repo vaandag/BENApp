@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_sliding_top_bar.dart';
 import 'package:flutter/material.dart';
 
 import '../features/media/domain/media_repository_contract.dart';
@@ -23,6 +24,9 @@ class GlobalSearchScreen extends StatefulWidget {
   final DiscoverySearchService discoverySearch;
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
+  final int unreadNotificationCount;
+  final ValueChanged<int>? onSelectFeedTab;
+  final VoidCallback? onOpenNotifications;
 
   const GlobalSearchScreen({
     super.key,
@@ -32,6 +36,9 @@ class GlobalSearchScreen extends StatefulWidget {
     required this.discoverySearch,
     required this.mediaRepository,
     required this.connectRepository,
+    this.unreadNotificationCount = 0,
+    this.onSelectFeedTab,
+    this.onOpenNotifications,
   });
 
   @override
@@ -40,6 +47,7 @@ class GlobalSearchScreen extends StatefulWidget {
 
 class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode(debugLabel: 'ben-global-search');
   late final DiscoverySearchService _searchService;
   late final MemoryRepositoryContract _memoryRepository;
 
@@ -64,7 +72,34 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     _debounce?.cancel();
     _generation++;
     _controller.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  void _onHeaderSelected(BenSlidingTopBarItem item) {
+    if (item == BenSlidingTopBarItem.search) {
+      _searchFocusNode.requestFocus();
+      return;
+    }
+
+    if (item == BenSlidingTopBarItem.notifications) {
+      final callback = widget.onOpenNotifications;
+      if (callback == null) return;
+      Navigator.of(context).pop();
+      callback();
+      return;
+    }
+
+    final callback = widget.onSelectFeedTab;
+    if (callback == null) return;
+    final index = switch (item) {
+      BenSlidingTopBarItem.community => 0,
+      BenSlidingTopBarItem.following => 1,
+      BenSlidingTopBarItem.forYou => 2,
+      _ => 2,
+    };
+    Navigator.of(context).pop();
+    callback(index);
   }
 
   void _onQueryChanged(String value) {
@@ -115,15 +150,21 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     return Scaffold(
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      appBar: AppBar(title: const Text('BEN’de keşfet'), backgroundColor: Colors.transparent),
       body: SafeArea(
         child: Column(
           children: [
+            BenSlidingTopBar(
+              selectedItem: BenSlidingTopBarItem.search,
+              unreadNotificationCount: widget.unreadNotificationCount,
+              onBack: () => Navigator.of(context).maybePop(),
+              onSelected: _onHeaderSelected,
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: TextField(
                 controller: _controller,
                 autofocus: true,
+                focusNode: _searchFocusNode,
                 onChanged: _onQueryChanged,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
