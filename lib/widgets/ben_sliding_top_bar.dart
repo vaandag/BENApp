@@ -54,7 +54,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar> {
   void _onItemTap(BenSlidingTopBarItem item) {
     final request = ++_selectionRequest;
     if (_displayedItem == item) {
-      widget.widget.onSelected(item);
+      widget.onSelected(item);
       return;
     }
 
