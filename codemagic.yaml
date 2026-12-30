@@ -15,13 +15,21 @@ workflows:
       - name: Check iOS build prerequisites
         script: |
           set -euo pipefail
-          test -f ios/Podfile
+          test ! -f ios/Podfile
           test -f ios/Runner.xcodeproj/project.pbxproj
           test -d ios/Runner
-          echo "iOS project files are present."
+          echo "iOS project files are present and CocoaPods is not configured."
 
-      - name: Resolve Flutter packages
-        script: flutter pub get
+      - name: Prepare Flutter Swift Package Manager dependencies
+        script: |
+          set -euo pipefail
+          flutter config --enable-swift-package-manager
+          flutter clean
+          flutter pub get
+          test -d ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage
+          grep -q 'FlutterGeneratedPluginSwiftPackage' ios/Runner.xcodeproj/project.pbxproj
+          grep -q 'Run Prepare Flutter Framework Script' ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
+          echo "Flutter Swift Package Manager integration is ready."
 
       - name: Generate BEN launcher icons
         script: dart run flutter_launcher_icons
