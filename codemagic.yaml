@@ -7,7 +7,6 @@ workflows:
     environment:
       flutter: stable
       xcode: latest
-      cocoapods: default
       vars:
         BEN_API_URL: https://api.bicanem.store/api
 
