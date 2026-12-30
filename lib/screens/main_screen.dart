@@ -243,8 +243,16 @@ class _MainScreenState
   }
 
   void _selectHomeFeedTab(int index) {
-    if (!mounted || index < 0 || index > 2 || _homeFeedTab == index) return;
-    setState(() => _homeFeedTab = index);
+    if (!mounted || index < 0 || index > 2) return;
+    if (_homeFeedTab == index && _selectedIndex == 0) return;
+    if (_mapSearchActive) _closeMapPlaceSearch();
+
+    setState(() {
+      _homeFeedTab = index;
+      _selectedIndex = 0;
+      _mapSearchActive = false;
+    });
+    BENNavigationBridge.select(0);
   }
 
   Future<void> _openNotifications() async {
