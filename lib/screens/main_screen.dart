@@ -1196,7 +1196,7 @@ class _MainScreenState
               _selectHomeFeedTab(2);
               break;
             case BenSlidingTopBarItem.search:
-              _showGlobalSearch(context);
+              unawaited(_showGlobalSearch(context));
               break;
             case BenSlidingTopBarItem.notifications:
               unawaited(_openNotifications());
