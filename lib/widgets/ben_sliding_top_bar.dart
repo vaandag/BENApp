@@ -202,6 +202,7 @@ class BenSlidingTopBar extends StatelessWidget {
             ),
           ),
         );
+        break;
       case BenSlidingTopBarItem.search:
         content = BENSearchIcon(
           size: 19,
@@ -210,6 +211,7 @@ class BenSlidingTopBar extends StatelessWidget {
               : BenTokens.white.withValues(alpha: .60),
           accentColor: BenTokens.cyan,
         );
+        break;
       case BenSlidingTopBarItem.notifications:
         content = Stack(
           clipBehavior: Clip.none,
@@ -250,6 +252,7 @@ class BenSlidingTopBar extends StatelessWidget {
               ),
           ],
         );
+        break;
     }
 
     return Expanded(
