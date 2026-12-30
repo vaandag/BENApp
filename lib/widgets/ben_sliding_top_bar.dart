@@ -18,7 +18,7 @@ enum BenSlidingTopBarItem {
 ///
 /// A single glass indicator glides between all five destinations so the header
 /// feels like one connected control rather than five independent buttons.
-class BenSlidingTopBar extends StatelessWidget {
+class BenSlidingTopBar extends StatefulWidget {
   final BenSlidingTopBarItem selectedItem;
   final ValueChanged<BenSlidingTopBarItem> onSelected;
   final int unreadNotificationCount;
@@ -31,6 +31,41 @@ class BenSlidingTopBar extends StatelessWidget {
     this.unreadNotificationCount = 0,
     this.onBack,
   });
+
+  @override
+  State<BenSlidingTopBar> createState() => _BenSlidingTopBarState();
+}
+
+class _BenSlidingTopBarState extends State<BenSlidingTopBar> {
+  static const Duration _selectionDuration = Duration(milliseconds: 280);
+
+  late BenSlidingTopBarItem _displayedItem = widget.selectedItem;
+  int _selectionRequest = 0;
+
+  @override
+  void didUpdateWidget(covariant BenSlidingTopBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedItem != widget.selectedItem) {
+      _selectionRequest++;
+      _displayedItem = widget.selectedItem;
+    }
+  }
+
+  void _onItemTap(BenSlidingTopBarItem item) {
+    final request = ++_selectionRequest;
+    if (_displayedItem == item) {
+      widget.widget.onSelected(item);
+      return;
+    }
+
+    setState(() => _displayedItem = item);
+    Future<void>.delayed(_selectionDuration, () {
+      if (!mounted || request != _selectionRequest || _displayedItem != item) {
+        return;
+      }
+      widget.onSelected(item);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +103,7 @@ class BenSlidingTopBar extends StatelessWidget {
                 SizedBox(
                   width: 40,
                   height: 44,
-                  child: onBack == null
+                  child: widget.onBack == null
                       ? const Center(
                           child: SizedBox(
                             width: 38,
@@ -80,7 +115,7 @@ class BenSlidingTopBar extends StatelessWidget {
                           tooltip: 'Geri',
                           visualDensity: VisualDensity.compact,
                           padding: EdgeInsets.zero,
-                          onPressed: onBack,
+                          onPressed: widget.onBack,
                           icon: const Icon(
                             Icons.arrow_back_rounded,
                             color: BenTokens.white,
@@ -101,7 +136,7 @@ class BenSlidingTopBar extends StatelessWidget {
                             AnimatedPositioned(
                               duration: const Duration(milliseconds: 280),
                               curve: Curves.easeInOutCubic,
-                              left: segmentWidth * selectedItem.index,
+                              left: segmentWidth * _displayedItem.index,
                               top: 2,
                               bottom: 2,
                               width: segmentWidth,
@@ -151,8 +186,8 @@ class BenSlidingTopBar extends StatelessWidget {
                                 ),
                                 _segment(
                                   item: BenSlidingTopBarItem.notifications,
-                                  label: unreadNotificationCount > 0
-                                      ? 'Bildirimler, $unreadNotificationCount okunmamış'
+                                  label: widget.unreadNotificationCount > 0
+                                      ? 'Bildirimler, ${widget.unreadNotificationCount} okunmamış'
                                       : 'Bildirimler',
                                 ),
                               ],
@@ -175,7 +210,7 @@ class BenSlidingTopBar extends StatelessWidget {
     required BenSlidingTopBarItem item,
     required String label,
   }) {
-    final selected = selectedItem == item;
+    final selected = _displayedItem == item;
 
     Widget content;
     switch (item) {
@@ -224,7 +259,7 @@ class BenSlidingTopBar extends StatelessWidget {
                   : BenTokens.white.withValues(alpha: .60),
               accentColor: BenTokens.cyan,
             ),
-            if (unreadNotificationCount > 0)
+            if (widget.unreadNotificationCount > 0)
               Positioned(
                 right: -7,
                 top: -6,
@@ -238,9 +273,9 @@ class BenSlidingTopBar extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    unreadNotificationCount > 99
+                    widget.unreadNotificationCount > 99
                         ? '99+'
-                        : '$unreadNotificationCount',
+                        : '${widget.unreadNotificationCount}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 7,
@@ -264,7 +299,7 @@ class BenSlidingTopBar extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: () => onSelected(item),
+            onTap: () => _onItemTap(item),
             borderRadius: BorderRadius.circular(11),
             splashColor: BenTokens.cyan.withValues(alpha: .12),
             highlightColor: BenTokens.cyan.withValues(alpha: .05),
