@@ -310,7 +310,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
                               flex: _segmentFlex[1],
                               child: _segment(
                                 item: BenSlidingTopBarItem.following,
-                                label: 'Takip\nettıklarımız',
+                                label: 'Takip\nettiklerimiz',
                                 semanticsLabel: 'Takip ettiklerimiz',
                                 icon: Icons.people_alt_rounded,
                               ),

@@ -51,7 +51,7 @@ void main() {
     final following = find.byKey(
       const ValueKey('ben-topbar-following'),
     );
-    final forYou = find.byKey(
+    final discoverTab = find.byKey(
       const ValueKey('ben-topbar-discover'),
     );
 
@@ -63,7 +63,7 @@ void main() {
       isTrue,
     );
 
-    await tester.tap(forYou);
+    await tester.tap(discoverTab);
     await tester.pumpAndSettle();
     expect(selected, BenSlidingTopBarItem.discover);
 
