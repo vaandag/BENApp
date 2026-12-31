@@ -115,6 +115,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
             stiffness: 440,
             damping: 27,
           ),
+          current,
           target,
           velocity.clamp(-8.0, 8.0).toDouble(),
           tolerance: const Tolerance(
