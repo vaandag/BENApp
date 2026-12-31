@@ -75,8 +75,7 @@ void main() {
     );
 
     await tester.tap(notifications);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(selected, BenSlidingTopBarItem.notifications);
     expect(
       tester.getSemantics(notifications).hasFlag(SemanticsFlag.isSelected),
