@@ -58,6 +58,8 @@ jobs:
         run: php backend/tests/schema_migration_test.php
       - name: PHP memory edit ownership
         run: php backend/tests/memory_update_test.php
+      - name: PHP following feed excludes own posts
+        run: php backend/tests/memory_following_feed_scope_test.php
       - name: PHP account deletion cleanup
         run: php backend/tests/account_deletion_test.php
       - name: PHP external account deletion

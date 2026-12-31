@@ -13,8 +13,9 @@ require_once __DIR__ . '/collections.php';
  */
 function ben_memory_feed_scope_sql(int $uid, string $scope): string {
   if ($scope === 'following') {
-    // Followed accounts may expose public and follower-only content, never private.
-    return " AND (m.user_id=$uid OR (m.privacy IN ('public','followers') AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)))";
+    // Following is strictly about followed accounts; the viewer's own posts
+    // remain in Discover and must never leak into this feed.
+    return " AND m.user_id <> $uid AND m.privacy IN ('public','followers') AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)";
   }
 
   $visible = " AND (m.privacy='public' OR m.user_id=$uid OR (m.privacy='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=$uid AND f.following_id=m.user_id)))";

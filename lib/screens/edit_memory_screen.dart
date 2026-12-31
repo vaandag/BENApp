@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_top_bar_surface.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../services/memory_repository.dart';
@@ -109,29 +109,82 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     return Scaffold(
-      bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(widget.memory.isJournalEntry ? 'Günlük kaydını düzenle' : 'Anıyı düzenle'),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Kaydet'),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+      body: SafeArea(
+        child: Column(
           children: [
+            BenTopBarSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Geri',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 44,
+                    ),
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.of(context).maybePop(),
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: BenTokens.white,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      widget.memory.isJournalEntry
+                          ? 'Günlük kaydını düzenle'
+                          : 'Anıyı düzenle',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BenTokens.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.2,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _saving ? null : _save,
+                    style: TextButton.styleFrom(
+                      foregroundColor: BenTokens.cyanBright,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: BenTokens.cyanBright,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded, size: 17),
+                    label: Text(
+                      _saving ? 'Kaydediliyor' : 'Kaydet',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+                  children: [
             if (!widget.memory.isJournalEntry) Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -263,12 +316,6 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.check_rounded),
-              label: Text(_saving ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'),
-            ),
             const SizedBox(height: 8),
             Text(
               widget.memory.isJournalEntry
@@ -279,9 +326,12 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
                 color: theme.colorScheme.onSurface.withValues(alpha: .55),
               ),
             ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-}

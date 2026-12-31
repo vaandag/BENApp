@@ -96,6 +96,8 @@ jobs:
         run: php backend/tests/media_moderation_test.php
       - name: PHP memory updates
         run: php backend/tests/memory_update_test.php
+      - name: PHP following feed excludes own posts
+        run: php backend/tests/memory_following_feed_scope_test.php
       - name: PHP current world location integrity
         run: php backend/tests/memory_location_integrity_test.php
       - name: PHP memory map discovery
