@@ -30,5 +30,7 @@ void main() {
     expect(find.text('Topluluk'), findsOneWidget);
     expect(find.text('Takipte'), findsOneWidget);
     expect(find.text('Sizin için'), findsOneWidget);
+    expect(find.text('Ara'), findsOneWidget);
+    expect(find.text('Bildirim'), findsOneWidget);
   });
 }
