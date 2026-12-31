@@ -335,3 +335,4 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
       ),
     );
   }
+}
