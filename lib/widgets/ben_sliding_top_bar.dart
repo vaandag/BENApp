@@ -116,7 +116,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
             damping: 27,
           ),
           target,
-          velocity.clamp(-8.0, 8.0),
+          velocity.clamp(-8.0, 8.0).toDouble(),
           tolerance: const Tolerance(
             distance: .001,
             velocity: .01,
@@ -150,7 +150,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
     final projected = (_positionController.value + velocity * .055)
         .clamp(0.0, _lastIndex)
         .toDouble();
-    final target = projected.round().clamp(0, 4);
+    final target = projected.round().clamp(0, 4).toInt();
     unawaited(
       _animateTo(
         BenSlidingTopBarItem.values[target],
@@ -287,7 +287,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
     required String label,
     IconData? icon,
   }) {
-    final selected = _positionController.value.round() == item.index;
+    final selected = _positionController.value.round().clamp(0, 4) == item.index;
     final color = selected
         ? BenTokens.white
         : BenTokens.white.withValues(alpha: .62);
