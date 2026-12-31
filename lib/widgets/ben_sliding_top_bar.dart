@@ -9,16 +9,14 @@ import 'ben_social_icons.dart';
 import 'ben_top_bar_surface.dart';
 
 enum BenSlidingTopBarItem {
-  community,
+  discover,
   following,
-  forYou,
   search,
   notifications,
 }
 
-/// Shared BEN selector. Its luminous thumb follows taps and direct horizontal
-/// drags, then settles with a spring so navigation feels like one connected
-/// physical control across the feed, search and notifications.
+/// Shared BEN selector. The illuminated thumb follows both taps and direct
+/// horizontal drags, then settles with a spring across every shared header.
 class BenSlidingTopBar extends StatefulWidget {
   final BenSlidingTopBarItem selectedItem;
   final ValueChanged<BenSlidingTopBarItem> onSelected;
@@ -39,7 +37,8 @@ class BenSlidingTopBar extends StatefulWidget {
 
 class _BenSlidingTopBarState extends State<BenSlidingTopBar>
     with TickerProviderStateMixin {
-  static const double _lastIndex = 4;
+  static const double _lastIndex = 3;
+  static const List<int> _segmentFlex = [4, 6, 3, 4];
   static const Duration _stretchDuration = Duration(milliseconds: 360);
 
   late final AnimationController _positionController =
@@ -93,6 +92,45 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
     super.dispose();
   }
 
+  List<double> _segmentWidths(double totalWidth) {
+    const totalFlex = 17;
+    return _segmentFlex
+        .map((flex) => totalWidth * flex / totalFlex)
+        .toList(growable: false);
+  }
+
+  List<double> _segmentCenters(List<double> widths) {
+    var start = 0.0;
+    return widths.map((width) {
+      final center = start + width / 2;
+      start += width;
+      return center;
+    }).toList(growable: false);
+  }
+
+  double _centerForPosition(double position, List<double> centers) {
+    final value = position.clamp(0.0, _lastIndex).toDouble();
+    final lower = value.floor().clamp(0, 3);
+    final upper = (lower + 1).clamp(0, 3);
+    final fraction = value - lower;
+    return centers[lower] + (centers[upper] - centers[lower]) * fraction;
+  }
+
+  double _positionForCenter(double center, List<double> centers) {
+    if (center <= centers.first) return 0;
+    if (center >= centers.last) return _lastIndex;
+
+    for (var i = 0; i < centers.length - 1; i++) {
+      final next = centers[i + 1];
+      if (center <= next) {
+        final span = next - centers[i];
+        if (span <= 0) return i.toDouble();
+        return i + ((center - centers[i]) / span);
+      }
+    }
+    return _lastIndex;
+  }
+
   Future<void> _animateTo(
     BenSlidingTopBarItem item, {
     double velocity = 0,
@@ -137,21 +175,26 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
     unawaited(_animateTo(item));
   }
 
-  void _onDragUpdate(DragUpdateDetails details, double segmentWidth) {
-    if (segmentWidth <= 0) return;
-    _positionController.value = (_positionController.value +
-            details.delta.dx / segmentWidth)
-        .clamp(0.0, _lastIndex)
-        .toDouble();
+  void _onDragUpdate(DragUpdateDetails details, List<double> centers) {
+    final currentCenter =
+        _centerForPosition(_positionController.value, centers);
+    _positionController.value =
+        _positionForCenter(currentCenter + details.delta.dx, centers);
   }
 
-  void _onDragEnd(DragEndDetails details, double segmentWidth) {
-    if (segmentWidth <= 0) return;
-    final velocity = details.velocity.pixelsPerSecond.dx / segmentWidth;
+  void _onDragEnd(DragEndDetails details, List<double> centers) {
+    final nearest = _positionController.value.round().clamp(0, 3);
+    final span = nearest < 3
+        ? centers[nearest + 1] - centers[nearest]
+        : centers[3] - centers[2];
+    if (span <= 0) return;
+
+    final velocity = details.velocity.pixelsPerSecond.dx / span;
     final projected = (_positionController.value + velocity * .055)
         .clamp(0.0, _lastIndex)
         .toDouble();
-    final target = projected.round().clamp(0, 4).toInt();
+    final target = projected.round().clamp(0, 3).toInt();
+
     unawaited(
       _animateTo(
         BenSlidingTopBarItem.values[target],
@@ -193,7 +236,9 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final segmentWidth = constraints.maxWidth / 5;
+                final widths = _segmentWidths(constraints.maxWidth);
+                final centers = _segmentCenters(widths);
+
                 return SizedBox(
                   height: 40,
                   child: GestureDetector(
@@ -203,9 +248,9 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
                       _positionController.stop();
                     },
                     onHorizontalDragUpdate: (details) =>
-                        _onDragUpdate(details, segmentWidth),
+                        _onDragUpdate(details, centers),
                     onHorizontalDragEnd: (details) =>
-                        _onDragEnd(details, segmentWidth),
+                        _onDragEnd(details, centers),
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -226,12 +271,19 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
                             _stretchController,
                           ]),
                           builder: (context, child) {
-                            final width = segmentWidth * _stretch.value;
-                            final maxLeft = constraints.maxWidth - width;
-                            final left = (_positionController.value *
-                                        segmentWidth +
-                                    (segmentWidth - width) / 2)
-                                .clamp(0.0, maxLeft)
+                            final position = _positionController.value
+                                .clamp(0.0, _lastIndex)
+                                .toDouble();
+                            final lower = position.floor().clamp(0, 3);
+                            final upper = (lower + 1).clamp(0, 3);
+                            final fraction = position - lower;
+                            final center = centers[lower] +
+                                (centers[upper] - centers[lower]) * fraction;
+                            final baseWidth = widths[lower] +
+                                (widths[upper] - widths[lower]) * fraction;
+                            final width = baseWidth * _stretch.value;
+                            final left = (center - width / 2)
+                                .clamp(0.0, constraints.maxWidth - width)
                                 .toDouble();
 
                             return Positioned(
@@ -246,28 +298,36 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
                         ),
                         Row(
                           children: [
-                            _segment(
-                              item: BenSlidingTopBarItem.community,
-                              label: 'Topluluk',
-                              icon: Icons.groups_rounded,
+                            Expanded(
+                              flex: _segmentFlex[0],
+                              child: _segment(
+                                item: BenSlidingTopBarItem.discover,
+                                label: 'Keşfet',
+                                icon: Icons.explore_rounded,
+                              ),
                             ),
-                            _segment(
-                              item: BenSlidingTopBarItem.following,
-                              label: 'Takipte',
-                              icon: Icons.people_alt_rounded,
+                            Expanded(
+                              flex: _segmentFlex[1],
+                              child: _segment(
+                                item: BenSlidingTopBarItem.following,
+                                label: 'Takip\nettıklarımız',
+                                semanticsLabel: 'Takip ettiklerimiz',
+                                icon: Icons.people_alt_rounded,
+                              ),
                             ),
-                            _segment(
-                              item: BenSlidingTopBarItem.forYou,
-                              label: 'Sizin için',
-                              icon: Icons.auto_awesome_rounded,
+                            Expanded(
+                              flex: _segmentFlex[2],
+                              child: _segment(
+                                item: BenSlidingTopBarItem.search,
+                                label: 'Ara',
+                              ),
                             ),
-                            _segment(
-                              item: BenSlidingTopBarItem.search,
-                              label: 'Ara',
-                            ),
-                            _segment(
-                              item: BenSlidingTopBarItem.notifications,
-                              label: 'Bildirimler',
+                            Expanded(
+                              flex: _segmentFlex[3],
+                              child: _segment(
+                                item: BenSlidingTopBarItem.notifications,
+                                label: 'Bildirimler',
+                              ),
                             ),
                           ],
                         ),
@@ -286,131 +346,111 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
   Widget _segment({
     required BenSlidingTopBarItem item,
     required String label,
+    String? semanticsLabel,
     IconData? icon,
   }) {
-    return Expanded(
-      child: AnimatedBuilder(
-        animation: _positionController,
-        builder: (context, _) {
-          final selected =
-              _positionController.value.round().clamp(0, 4) == item.index;
-          final color = selected
-              ? BenTokens.white
-              : BenTokens.white.withValues(alpha: .62);
+    return AnimatedBuilder(
+      animation: _positionController,
+      builder: (context, _) {
+        final selected =
+            _positionController.value.round().clamp(0, 3) == item.index;
+        final color = selected
+            ? BenTokens.white
+            : BenTokens.white.withValues(alpha: .62);
 
-          Widget content;
-          switch (item) {
-            case BenSlidingTopBarItem.community:
-            case BenSlidingTopBarItem.following:
-            case BenSlidingTopBarItem.forYou:
-              content = Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 13, color: color),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 8.5,
-                        fontWeight:
-                            selected ? FontWeight.w900 : FontWeight.w700,
-                        letterSpacing: -.18,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-              break;
-            case BenSlidingTopBarItem.search:
-              content = _iconWithLabel(
-                icon: BENSearchIcon(
-                  size: 17,
-                  color: color,
-                  accentColor: BenTokens.cyan,
-                ),
-                label: label,
+        Widget content;
+        switch (item) {
+          case BenSlidingTopBarItem.discover:
+          case BenSlidingTopBarItem.following:
+            content = _iconWithLabel(
+              icon: Icon(icon, size: 13, color: color),
+              label: label,
+              color: color,
+            );
+            break;
+          case BenSlidingTopBarItem.search:
+            content = _iconWithLabel(
+              icon: BENSearchIcon(
+                size: 17,
                 color: color,
-              );
-              break;
-            case BenSlidingTopBarItem.notifications:
-              content = _iconWithLabel(
-                icon: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    BENNotificationIcon(
-                      size: 17,
-                      color: color,
-                      accentColor: BenTokens.cyan,
-                    ),
-                    if (widget.unreadNotificationCount > 0)
-                      Positioned(
-                        right: -7,
-                        top: -6,
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minWidth: 12,
-                            minHeight: 12,
+                accentColor: BenTokens.cyan,
+              ),
+              label: label,
+              color: color,
+            );
+            break;
+          case BenSlidingTopBarItem.notifications:
+            content = _iconWithLabel(
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  BENNotificationIcon(
+                    size: 17,
+                    color: color,
+                    accentColor: BenTokens.cyan,
+                  ),
+                  if (widget.unreadNotificationCount > 0)
+                    Positioned(
+                      right: -7,
+                      top: -6,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 12,
+                          minHeight: 12,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: BenTokens.danger,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: BenTokens.night,
+                            width: 1,
                           ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 3,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: BenTokens.danger,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: BenTokens.night,
-                              width: 1,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            widget.unreadNotificationCount > 99
-                                ? '99+'
-                                : '${widget.unreadNotificationCount}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 7,
-                              height: 1,
-                              fontWeight: FontWeight.w900,
-                            ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          widget.unreadNotificationCount > 99
+                              ? '99+'
+                              : '${widget.unreadNotificationCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 7,
+                            height: 1,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
-                  ],
-                ),
-                label: 'Bildirim',
-                color: color,
-              );
-              break;
-          }
+                    ),
+                ],
+              ),
+              label: label,
+              color: color,
+            );
+            break;
+        }
 
-          return Semantics(
-            key: ValueKey('ben-topbar-${item.name}'),
-            button: true,
-            selected: selected,
-            label: label,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => _onItemTap(item),
-                borderRadius: BorderRadius.circular(12),
-                splashColor: BenTokens.cyan.withValues(alpha: .12),
-                highlightColor: BenTokens.cyan.withValues(alpha: .05),
-                child: SizedBox.expand(
-                  child: Center(child: content),
-                ),
+        return Semantics(
+          key: ValueKey('ben-topbar-${item.name}'),
+          button: true,
+          selected: selected,
+          label: semanticsLabel ?? label.replaceAll('\n', ' '),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _onItemTap(item),
+              borderRadius: BorderRadius.circular(12),
+              splashColor: BenTokens.cyan.withValues(alpha: .12),
+              highlightColor: BenTokens.cyan.withValues(alpha: .05),
+              child: SizedBox.expand(
+                child: Center(child: content),
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -424,16 +464,19 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
       children: [
         icon,
         const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              color: color,
-              fontSize: 7.5,
-              height: 1,
-              fontWeight: FontWeight.w800,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: color,
+                fontSize: 7.5,
+                height: 1,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),

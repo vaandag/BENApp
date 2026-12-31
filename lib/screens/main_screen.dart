@@ -81,7 +81,7 @@ class _MainScreenState
   int _unreadMessages = 0;
 
   int _selectedIndex = 0;
-  int _homeFeedTab = 2;
+  int _homeFeedTab = 0;
   int _feedHeaderRevision = 0;
   bool _mapInitialized = false;
   bool _mapSearchActive = false;
@@ -244,7 +244,7 @@ class _MainScreenState
   }
 
   void _selectHomeFeedTab(int index) {
-    if (!mounted || index < 0 || index > 2) return;
+    if (!mounted || index < 0 || index > 1) return;
     if (_homeFeedTab == index && _selectedIndex == 0) return;
     if (_mapSearchActive) _closeMapPlaceSearch();
 
@@ -1146,25 +1146,20 @@ class _MainScreenState
     };
 
     if (_selectedIndex == 0) {
-      final selectedFeedItem = switch (_homeFeedTab) {
-        0 => BenSlidingTopBarItem.community,
-        1 => BenSlidingTopBarItem.following,
-        _ => BenSlidingTopBarItem.forYou,
-      };
+      final selectedFeedItem = _homeFeedTab == 1
+          ? BenSlidingTopBarItem.following
+          : BenSlidingTopBarItem.discover;
       return BenSlidingTopBar(
         key: ValueKey('ben-feed-header-$_feedHeaderRevision'),
         selectedItem: selectedFeedItem,
         unreadNotificationCount: _unreadNotifications,
         onSelected: (item) {
           switch (item) {
-            case BenSlidingTopBarItem.community:
+            case BenSlidingTopBarItem.discover:
               _selectHomeFeedTab(0);
               break;
             case BenSlidingTopBarItem.following:
               _selectHomeFeedTab(1);
-              break;
-            case BenSlidingTopBarItem.forYou:
-              _selectHomeFeedTab(2);
               break;
             case BenSlidingTopBarItem.search:
               unawaited(_showGlobalSearch(context));

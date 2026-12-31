@@ -308,10 +308,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 final callback = widget.onSelectFeedTab;
                 if (callback == null) return;
                 final index = switch (item) {
-                  BenSlidingTopBarItem.community => 0,
+                  BenSlidingTopBarItem.discover => 0,
                   BenSlidingTopBarItem.following => 1,
-                  BenSlidingTopBarItem.forYou => 2,
-                  _ => 2,
+                  _ => 0,
                 };
                 Navigator.of(context).pop();
                 callback(index);

@@ -67,7 +67,7 @@ class HomeScreen extends StatefulWidget {
     this.onRefresh,
     this.onLoadMore,
     this.currentUser,
-    this.activeFeedTab = 2,
+    this.activeFeedTab = 0,
   });
 
   @override
@@ -1504,83 +1504,120 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                     DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: .10), Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .72)]))),
                   if (memory != null)
                     Positioned(
-                    top: 12,
-                    left: 13,
-                    right: widget.immersive ? 76 : 13,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .48),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: Colors.white.withValues(alpha: .12)),
-                      ),
-                      child: Row(
-                      children: [
-                        _Avatar(name: widget.item.user, avatarUrl: widget.item.avatarUrl),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.item.user,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -.1,
-                                ),
+                      top: 12,
+                      left: 13,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width -
+                              13 -
+                              (widget.immersive ? 76 : 13),
+                        ),
+                        child: AnimatedSize(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .48),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .12),
                               ),
-                              Text(
-                                widget.item.time,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _Avatar(
+                                  name: widget.item.user,
+                                  avatarUrl: widget.item.avatarUrl,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  fit: FlexFit.loose,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        widget.item.user,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -.1,
+                                        ),
+                                      ),
+                                      Text(
+                                        widget.item.time,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (widget.canManage) ...[
+                                  const SizedBox(width: 3),
+                                  PopupMenuButton<String>(
+                                    tooltip: 'Gönderi seçenekleri',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 34,
+                                      height: 34,
+                                    ),
+                                    iconSize: 20,
+                                    color: BenTokens.panel,
+                                    icon: const Icon(
+                                      Icons.more_horiz_rounded,
+                                      color: Colors.white,
+                                    ),
+                                    onSelected: (value) {
+                                      if (value == 'edit') {
+                                        widget.onEdit();
+                                      } else if (value == 'delete') {
+                                        widget.onDelete();
+                                      }
+                                    },
+                                    itemBuilder: (_) => <PopupMenuEntry<String>>[
+                                      const PopupMenuItem<String>(
+                                        value: 'edit',
+                                        child: Row(children: [
+                                          Icon(Icons.edit_outlined, size: 18),
+                                          SizedBox(width: 9),
+                                          Text('Düzenle'),
+                                        ]),
+                                      ),
+                                      const PopupMenuItem<String>(
+                                        value: 'delete',
+                                        child: Row(children: [
+                                          Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 18,
+                                            color: BenTokens.danger,
+                                          ),
+                                          SizedBox(width: 9),
+                                          Text('Sil'),
+                                        ]),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
-                        if (widget.canManage) ...[
-                          const SizedBox(width: 3),
-                          PopupMenuButton<String>(
-                            tooltip: 'Gönderi seçenekleri',
-                            padding: EdgeInsets.zero,
-                            iconSize: 20,
-                            color: BenTokens.panel,
-                            icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
-                            onSelected: (value) {
-                              if (value == 'edit') {
-                                widget.onEdit();
-                              } else if (value == 'delete') {
-                                widget.onDelete();
-                              }
-                            },
-                            itemBuilder: (_) => <PopupMenuEntry<String>>[
-                              const PopupMenuItem<String>(
-                                value: 'edit',
-                                child: Row(children: [
-                                  Icon(Icons.edit_outlined, size: 18),
-                                  SizedBox(width: 9),
-                                  Text('Düzenle'),
-                                ]),
-                              ),
-                              const PopupMenuItem<String>(
-                                value: 'delete',
-                                child: Row(children: [
-                                  Icon(Icons.delete_outline_rounded, size: 18, color: BenTokens.danger),
-                                  SizedBox(width: 9),
-                                  Text('Sil'),
-                                ]),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
                       ),
                     ),
-                  ),
                   if (!hasDedicatedArtwork)
                     Positioned(
                       left: 15,

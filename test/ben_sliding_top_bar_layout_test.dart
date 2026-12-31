@@ -17,7 +17,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: BenSlidingTopBar(
-            selectedItem: BenSlidingTopBarItem.forYou,
+            selectedItem: BenSlidingTopBarItem.discover,
             unreadNotificationCount: 123,
             onSelected: (_) {},
           ),
@@ -27,10 +27,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Topluluk'), findsOneWidget);
-    expect(find.text('Takipte'), findsOneWidget);
-    expect(find.text('Sizin için'), findsOneWidget);
+    expect(find.text('Topluluk'), findsNothing);
+    expect(find.text('Keşfet'), findsOneWidget);
+    expect(find.textContaining('Takip'), findsOneWidget);
+    
     expect(find.text('Ara'), findsOneWidget);
-    expect(find.text('Bildirim'), findsOneWidget);
+    expect(find.text('Bildirimler'), findsOneWidget);
   });
 }

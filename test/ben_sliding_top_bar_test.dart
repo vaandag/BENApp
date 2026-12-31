@@ -11,7 +11,7 @@ void main() {
   testWidgets('BEN top bar slides its selected state across all destinations',
       (tester) async {
     final semanticsHandle = tester.ensureSemantics();
-    var selected = BenSlidingTopBarItem.community;
+    var selected = BenSlidingTopBarItem.discover;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -27,8 +27,8 @@ void main() {
       ),
     );
 
-    final community = find.byKey(
-      const ValueKey('ben-topbar-community'),
+    final discover = find.byKey(
+      const ValueKey('ben-topbar-discover'),
     );
     final search = find.byKey(
       const ValueKey('ben-topbar-search'),
@@ -37,11 +37,14 @@ void main() {
       const ValueKey('ben-topbar-notifications'),
     );
 
-    expect(community, findsOneWidget);
+    expect(discover, findsOneWidget);
+    expect(find.text('Topluluk'), findsNothing);
+    expect(find.text('Keşfet'), findsOneWidget);
+    expect(find.textContaining('Takip'), findsOneWidget);
     expect(search, findsOneWidget);
     expect(notifications, findsOneWidget);
     expect(
-      tester.getSemantics(community).hasFlag(SemanticsFlag.isSelected),
+      tester.getSemantics(discover).hasFlag(SemanticsFlag.isSelected),
       isTrue,
     );
 
@@ -49,7 +52,7 @@ void main() {
       const ValueKey('ben-topbar-following'),
     );
     final forYou = find.byKey(
-      const ValueKey('ben-topbar-forYou'),
+      const ValueKey('ben-topbar-discover'),
     );
 
     await tester.tap(following);
@@ -62,11 +65,11 @@ void main() {
 
     await tester.tap(forYou);
     await tester.pumpAndSettle();
-    expect(selected, BenSlidingTopBarItem.forYou);
+    expect(selected, BenSlidingTopBarItem.discover);
 
     await tester.tap(search);
     await tester.pump();
-    expect(selected, BenSlidingTopBarItem.forYou);
+    expect(selected, BenSlidingTopBarItem.discover);
     await tester.pumpAndSettle();
     expect(selected, BenSlidingTopBarItem.search);
     expect(
@@ -83,12 +86,12 @@ void main() {
     );
 
     final dragStart = tester.getCenter(notifications);
-    final dragEnd = tester.getCenter(community);
+    final dragEnd = tester.getCenter(discover);
     await tester.dragFrom(dragStart, dragEnd - dragStart);
     await tester.pumpAndSettle();
-    expect(selected, BenSlidingTopBarItem.community);
+    expect(selected, BenSlidingTopBarItem.discover);
     expect(
-      tester.getSemantics(community).hasFlag(SemanticsFlag.isSelected),
+      tester.getSemantics(discover).hasFlag(SemanticsFlag.isSelected),
       isTrue,
     );
 
