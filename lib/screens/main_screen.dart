@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'dart:ui';
 
 import '../core/theme/app_tokens.dart';
 import '../core/di/app_dependencies.dart';
@@ -18,6 +17,7 @@ import '../widgets/memory_menu.dart';
 import '../widgets/ben_brand_header.dart';
 import '../widgets/ben_header_action.dart';
 import '../widgets/ben_sliding_top_bar.dart';
+import '../widgets/ben_top_bar_surface.dart';
 import '../widgets/ben_social_icons.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'user_search_screen.dart';
@@ -1123,38 +1123,9 @@ class _MainScreenState
   }
 
   Widget _headerSurface({required Widget child}) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            height: 58,
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [BenTokens.panel, BenTokens.navy, BenTokens.ink],
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: BenTokens.cyan.withValues(alpha: .22),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? .16 : .05),
-                  blurRadius: 20,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: child,
-          ),
-        ),
-      ),
+    return BenTopBarSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 9),
+      child: child,
     );
   }
 
