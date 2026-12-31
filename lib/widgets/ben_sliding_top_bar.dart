@@ -288,118 +288,128 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
     required String label,
     IconData? icon,
   }) {
-    final selected = _positionController.value.round().clamp(0, 4) == item.index;
-    final color = selected
-        ? BenTokens.white
-        : BenTokens.white.withValues(alpha: .62);
+    return Expanded(
+      child: AnimatedBuilder(
+        animation: _positionController,
+        builder: (context, _) {
+          final selected =
+              _positionController.value.round().clamp(0, 4) == item.index;
+          final color = selected
+              ? BenTokens.white
+              : BenTokens.white.withValues(alpha: .62);
 
-    Widget content;
-    switch (item) {
-      case BenSlidingTopBarItem.community:
-      case BenSlidingTopBarItem.following:
-      case BenSlidingTopBarItem.forYou:
-        content = Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 8.5,
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                  letterSpacing: -.18,
-                  height: 1,
-                ),
-              ),
-            ),
-          ],
-        );
-        break;
-      case BenSlidingTopBarItem.search:
-        content = _iconWithLabel(
-          icon: BENSearchIcon(
-            size: 17,
-            color: color,
-            accentColor: BenTokens.cyan,
-          ),
-          label: label,
-          color: color,
-        );
-        break;
-      case BenSlidingTopBarItem.notifications:
-        content = _iconWithLabel(
-          icon: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              BENNotificationIcon(
-                size: 17,
-                color: color,
-                accentColor: BenTokens.cyan,
-              ),
-              if (widget.unreadNotificationCount > 0)
-                Positioned(
-                  right: -7,
-                  top: -6,
-                  child: Container(
-                    constraints: const BoxConstraints(
-                      minWidth: 12,
-                      minHeight: 12,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 3,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: BenTokens.danger,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: BenTokens.night, width: 1),
-                    ),
-                    alignment: Alignment.center,
+          Widget content;
+          switch (item) {
+            case BenSlidingTopBarItem.community:
+            case BenSlidingTopBarItem.following:
+            case BenSlidingTopBarItem.forYou:
+              content = Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 13, color: color),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
-                      widget.unreadNotificationCount > 99
-                          ? '99+'
-                          : '${widget.unreadNotificationCount}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 7,
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 8.5,
+                        fontWeight:
+                            selected ? FontWeight.w900 : FontWeight.w700,
+                        letterSpacing: -.18,
                         height: 1,
-                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
+                ],
+              );
+              break;
+            case BenSlidingTopBarItem.search:
+              content = _iconWithLabel(
+                icon: BENSearchIcon(
+                  size: 17,
+                  color: color,
+                  accentColor: BenTokens.cyan,
                 ),
-            ],
-          ),
-          label: 'Bildirim',
-          color: color,
-        );
-        break;
-    }
+                label: label,
+                color: color,
+              );
+              break;
+            case BenSlidingTopBarItem.notifications:
+              content = _iconWithLabel(
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    BENNotificationIcon(
+                      size: 17,
+                      color: color,
+                      accentColor: BenTokens.cyan,
+                    ),
+                    if (widget.unreadNotificationCount > 0)
+                      Positioned(
+                        right: -7,
+                        top: -6,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 12,
+                            minHeight: 12,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: BenTokens.danger,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: BenTokens.night,
+                              width: 1,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            widget.unreadNotificationCount > 99
+                                ? '99+'
+                                : '${widget.unreadNotificationCount}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 7,
+                              height: 1,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                label: 'Bildirim',
+                color: color,
+              );
+              break;
+          }
 
-    return Expanded(
-      child: Semantics(
-        key: ValueKey('ben-topbar-${item.name}'),
-        button: true,
-        selected: selected,
-        label: label,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _onItemTap(item),
-            borderRadius: BorderRadius.circular(12),
-            splashColor: BenTokens.cyan.withValues(alpha: .12),
-            highlightColor: BenTokens.cyan.withValues(alpha: .05),
-            child: SizedBox.expand(
-              child: Center(child: content),
+          return Semantics(
+            key: ValueKey('ben-topbar-${item.name}'),
+            button: true,
+            selected: selected,
+            label: label,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _onItemTap(item),
+                borderRadius: BorderRadius.circular(12),
+                splashColor: BenTokens.cyan.withValues(alpha: .12),
+                highlightColor: BenTokens.cyan.withValues(alpha: .05),
+                child: SizedBox.expand(
+                  child: Center(child: content),
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
