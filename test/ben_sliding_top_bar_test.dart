@@ -67,7 +67,7 @@ void main() {
     await tester.tap(search);
     await tester.pump();
     expect(selected, BenSlidingTopBarItem.forYou);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(selected, BenSlidingTopBarItem.search);
     expect(
       tester.getSemantics(search).hasFlag(SemanticsFlag.isSelected),
@@ -82,13 +82,13 @@ void main() {
       isTrue,
     );
 
-    final dragStart = tester.getCenter(community);
-    final dragEnd = tester.getCenter(notifications);
+    final dragStart = tester.getCenter(notifications);
+    final dragEnd = tester.getCenter(community);
     await tester.dragFrom(dragStart, dragEnd - dragStart);
     await tester.pumpAndSettle();
-    expect(selected, BenSlidingTopBarItem.notifications);
+    expect(selected, BenSlidingTopBarItem.community);
     expect(
-      tester.getSemantics(notifications).hasFlag(SemanticsFlag.isSelected),
+      tester.getSemantics(community).hasFlag(SemanticsFlag.isSelected),
       isTrue,
     );
 
