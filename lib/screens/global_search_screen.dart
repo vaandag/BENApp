@@ -151,6 +151,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       bottomNavigationBar: const BENSecondaryBottomNav(),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             BenSlidingTopBar(
