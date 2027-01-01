@@ -57,6 +57,8 @@ void main() {
     const scaffoldExceptions = <String, String>{
       'lib/widgets/ben_page_scaffold.dart':
           'The shared page shell implementation owns the single Scaffold allowed for ordinary routes.',
+      'lib/widgets/ben_memory_tree.dart':
+          'Dedicated full-screen memory-tree experience uses a custom immersive backdrop and header, not an ordinary route shell.',
       'lib/screens/main_screen.dart':
           'Global five-tab application shell owns its own navigation.',
       'lib/screens/home_screen.dart':
