@@ -696,8 +696,11 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  final repository = widget.worldRepository;
-                  if (repository is! WorldDiscoveryRepositoryContract) {
+                  final WorldDiscoveryRepositoryContract? discoveryRepository =
+                      widget.worldRepository is WorldDiscoveryRepositoryContract
+                          ? widget.worldRepository as WorldDiscoveryRepositoryContract
+                          : null;
+                  if (discoveryRepository == null) {
                     _snack('BEN WORLD keşif hizmeti şu anda kullanılamıyor.');
                     return;
                   }
@@ -705,7 +708,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                     MaterialPageRoute(
                       builder: (_) => WorldDiscoveryHubScreen(
                         worldRepository: widget.worldRepository,
-                        discoveryRepository: repository,
+                        discoveryRepository: discoveryRepository,
                       ),
                     ),
                   );
