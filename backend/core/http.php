@@ -154,12 +154,8 @@ function ben_json(mixed $payload, int $status = 200): never {
   global $pdo;
   if ($status >= 200 && $status < 300 &&
       ($pdo ?? null) instanceof PDO &&
-      function_exists('ben_notification_dispatch_pending')) {
-    try {
-      ben_notification_dispatch_pending($pdo, 1);
-    } catch (Throwable $error) {
-      error_log('[BEN PUSH] Inline dispatch failed: ' . get_class($error));
-    }
+      function_exists('ben_notification_try_dispatch_inline')) {
+    ben_notification_try_dispatch_inline($pdo, 1);
   }
   http_response_code($status);
   echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
