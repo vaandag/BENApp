@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_state_panel.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/social/domain/social_repository_contract.dart';
@@ -349,53 +350,30 @@ class _ClanHubScreenState extends State<ClanHubScreen> {
 
   Widget _emptyState() => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(28, 42, 28, 30),
+        padding: const EdgeInsets.fromLTRB(24, 36, 24, 30),
         children: [
-          Icon(
-            _scope == 'mine'
+          BenStatePanel(
+            icon: _scope == 'mine'
                 ? Icons.groups_2_outlined
                 : Icons.travel_explore_rounded,
-            size: 48,
-            color: BenTokens.cyan.withValues(alpha: .65),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _scope == 'mine'
+            title: _scope == 'mine'
                 ? 'Henüz bir klana katılmadın'
                 : 'Henüz burada klan yok',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-              fontSize: 15,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _scope == 'mine'
+            message: _scope == 'mine'
                 ? 'İlgi alanına uygun bir klan keşfet veya kendi klanını kur.'
                 : 'İlk klanı sen oluştur ve topluluğunu bir araya getir.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white60,
-              fontSize: 11,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: OutlinedButton.icon(
-              onPressed: _scope == 'mine'
-                  ? () {
-                      setState(() => _scope = 'all');
-                      _loadClans();
-                    }
-                  : _createClan,
-              icon: Icon(
-                _scope == 'mine' ? Icons.explore_rounded : Icons.add_rounded,
-              ),
-              label: Text(_scope == 'mine' ? 'Klanları keşfet' : 'İlk klanı oluştur'),
-            ),
+            actionLabel: _scope == 'mine'
+                ? 'Klanları keşfet'
+                : 'İlk klanı oluştur',
+            actionIcon: _scope == 'mine'
+                ? Icons.explore_rounded
+                : Icons.add_rounded,
+            onAction: _scope == 'mine'
+                ? () {
+                    setState(() => _scope = 'all');
+                    _loadClans();
+                  }
+                : _createClan,
           ),
         ],
       );
