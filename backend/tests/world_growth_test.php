@@ -64,14 +64,19 @@ $placeA = [
   'name'=>'Sahil Parkı',
   'display_name'=>'Sahil Parkı, Beylikdüzü, İstanbul, Türkiye',
   'category'=>'park',
-  'lat'=>41.001,
-  'lng'=>28.641,
+  'lat'=>41.0082,
+  'lng'=>28.9784,
 ];
 ben_world_growth_save_place($pdo,1,$placeA,'world_place_saves');
 ben_world_growth_save_place($pdo,1,$placeA,'world_place_saves');
 ben_world_growth_save_place($pdo,1,$placeA,'world_place_follows');
 growth_expect(count(ben_world_growth_place_list($pdo,1,'world_place_saves'))===1,'Repeated place save created duplicates.');
 growth_expect(ben_world_growth_place_list($pdo,2,'world_place_saves')===[],'Saved places leaked between users.');
+$followFeed = ben_world_growth_followed_places_feed($pdo,1);
+growth_expect(count($followFeed)===1,'Following a place did not surface its nearby public memory.');
+growth_expect(($followFeed[0]['place_name']??'')==='Sahil Parkı','Followed-place feed lost its place context.');
+growth_expect(!array_key_exists('lat',$followFeed[0]) && !array_key_exists('lng',$followFeed[0]),'Followed-place feed exposed precise memory coordinates.');
+growth_expect(ben_world_growth_followed_places_feed($pdo,2)===[],'Followed-place feed leaked across accounts.');
 $placeKey = ben_world_growth_place_list($pdo,1,'world_place_saves')[0]['place_key'];
 ben_world_growth_remove_place($pdo,1,'world_place_saves',$placeKey);
 growth_expect(ben_world_growth_place_list($pdo,1,'world_place_saves')===[],'Saved place removal failed.');
