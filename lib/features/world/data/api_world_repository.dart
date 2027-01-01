@@ -525,6 +525,16 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listFollowedPlacesFeed({int limit = 100}) async {
+    final bounded = limit.clamp(1, 100);
+    final result = _asMap(await _api.get(
+      'places/followed/feed',
+      query: {'limit': '$bounded'},
+    ));
+    return _asRows(result['items'], 'Takip edilen mekân akışı yanıtı geçersiz.');
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> listFollowedPlaces() async {
     final result = _asMap(await _api.get('places/followed'));
     return _asRows(result['items'], 'Takip edilen mekânlar yanıtı geçersiz.');
