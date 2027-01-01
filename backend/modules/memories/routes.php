@@ -353,7 +353,28 @@ if ($path === 'memories/map-density' && $method === 'GET') {
       throw $e;
     }
 
-    echo json_encode(['ok' => true, 'id' => $pdo->lastInsertId(), 'deduplicated' => false]);
+    $newMemoryId = (int)$pdo->lastInsertId();
+    if ($newMemoryId > 0 &&
+        function_exists('ben_world_growth_notify_followed_place_memory')) {
+      try {
+        $createdPlaceNotifications =
+          ben_world_growth_notify_followed_place_memory($pdo, $newMemoryId);
+        if ($createdPlaceNotifications > 0 &&
+            function_exists('ben_notification_try_dispatch_inline')) {
+          // The outbox trigger queues every recipient; the cron worker handles
+          // the remainder while this request attempts one immediate delivery.
+          ben_notification_try_dispatch_inline($pdo, 1);
+        }
+      } catch (Throwable $notificationError) {
+        // A push failure must never roll back a successfully published memory.
+        error_log(
+          '[BEN WORLD] Followed-place notification failed: ' .
+          get_class($notificationError)
+        );
+      }
+    }
+
+    echo json_encode(['ok' => true, 'id' => $newMemoryId, 'deduplicated' => false]);
     exit;
   }
   
