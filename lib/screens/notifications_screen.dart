@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/messages/domain/notification_semantics.dart';
@@ -285,7 +286,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
+    return BENPageScaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       bottomNavigationBar: const BENSecondaryBottomNav(),
       body: SafeArea(

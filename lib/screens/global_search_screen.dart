@@ -3,6 +3,7 @@ import 'dart:async';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/ben_sliding_top_bar.dart';
 import 'package:flutter/material.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../features/media/domain/media_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
@@ -146,7 +147,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final resultCount = _tab == 0 ? _users.length : _posts.length;
-    return Scaffold(
+    return BENPageScaffold(
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       bottomNavigationBar: const BENSecondaryBottomNav(),
       body: SafeArea(
