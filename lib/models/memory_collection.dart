@@ -6,6 +6,8 @@ class MemoryCollection {
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isFavorite;
+  final bool isPublic;
+  final String? shareSlug;
   final int itemCount;
   final String? legacyId;
 
@@ -17,6 +19,8 @@ class MemoryCollection {
     required this.createdAt,
     required this.updatedAt,
     this.isFavorite = false,
+    this.isPublic = false,
+    this.shareSlug,
     this.itemCount = 0,
     this.legacyId,
   });
@@ -30,6 +34,9 @@ class MemoryCollection {
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? isFavorite,
+    bool? isPublic,
+    String? shareSlug,
+    bool clearShareSlug = false,
     int? itemCount,
     String? legacyId,
   }) {
@@ -41,6 +48,8 @@ class MemoryCollection {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
       isFavorite: isFavorite ?? this.isFavorite,
+      isPublic: isPublic ?? this.isPublic,
+      shareSlug: clearShareSlug ? null : (shareSlug ?? this.shareSlug),
       itemCount: itemCount ?? this.itemCount,
       legacyId: legacyId ?? this.legacyId,
     );
@@ -55,6 +64,8 @@ class MemoryCollection {
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
       'isFavorite': isFavorite,
+      'isPublic': isPublic,
+      'shareSlug': shareSlug,
       'itemCount': itemCount,
       'legacyId': legacyId,
     };
@@ -65,6 +76,7 @@ class MemoryCollection {
     final id = json['id']?.toString().trim() ?? '';
     if (id.isEmpty) throw const FormatException('Koleksiyon kimliği eksik.');
     final rawFavorite = json['isFavorite'] ?? json['is_favorite'];
+    final rawPublic = json['isPublic'] ?? json['is_public'];
     final rawCount = json['itemCount'] ?? json['item_count'] ?? 0;
 
     return MemoryCollection(
@@ -83,6 +95,8 @@ class MemoryCollection {
           ) ??
           now,
       isFavorite: rawFavorite == true || rawFavorite == 1 || rawFavorite == '1',
+      isPublic: rawPublic == true || rawPublic == 1 || rawPublic == '1',
+      shareSlug: (json['shareSlug'] ?? json['share_slug'])?.toString(),
       itemCount: rawCount is num ? rawCount.toInt() : int.tryParse('$rawCount') ?? 0,
       legacyId: (json['legacyId'] ?? json['legacy_id'])?.toString(),
     );
