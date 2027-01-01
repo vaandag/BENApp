@@ -6,6 +6,12 @@ declare(strict_types=1);
  * memory collections, daily exploration tasks and privacy-safe product events.
  */
 
+function ben_world_growth_length(string $value): int {
+  if (function_exists('mb_strlen')) return mb_strlen($value, 'UTF-8');
+  $length = preg_match_all('/./us', $value);
+  return $length === false ? strlen($value) : $length;
+}
+
 function ben_world_growth_key(string $value): string {
   $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', trim($value));
   if (!is_string($ascii) || $ascii === '') $ascii = trim($value);
@@ -163,9 +169,9 @@ function ben_world_growth_place_payload(array $input): array {
   $name = trim((string)($input['name'] ?? ''));
   $displayName = trim((string)($input['display_name'] ?? $input['address'] ?? $name));
   $category = trim((string)($input['category'] ?? 'place'));
-  if (mb_strlen($name, 'UTF-8') < 2 || mb_strlen($name, 'UTF-8') > 160 ||
-      mb_strlen($displayName, 'UTF-8') > 500 ||
-      mb_strlen($category, 'UTF-8') > 80) {
+  if (ben_world_growth_length($name) < 2 || ben_world_growth_length($name) > 160 ||
+      ben_world_growth_length($displayName) > 500 ||
+      ben_world_growth_length($category) > 80) {
     throw new DomainException('Mekân adı veya adresi geçersiz.', 422);
   }
   $keyInput = trim((string)($input['place_key'] ?? ''));
@@ -224,7 +230,7 @@ function ben_world_growth_remove_place(PDO $pdo, int $userId, string $table, str
 function ben_world_growth_follow_region(PDO $pdo, int $userId, array $input, bool $follow): void {
   $region = trim((string)($input['region'] ?? ''));
   $country = strtoupper(trim((string)($input['country'] ?? 'TR')));
-  if ($region === '' || mb_strlen($region, 'UTF-8') > 120 ||
+  if ($region === '' || ben_world_growth_length($region) > 120 ||
       !preg_match('/^[A-Z]{2}$/', $country)) {
     throw new DomainException('Bölge bilgisi geçersiz.', 422);
   }
@@ -327,7 +333,7 @@ function ben_world_growth_track_event(PDO $pdo, int $userId, array $input): void
     $value = $properties[$key];
     if (is_scalar($value)) {
       $string = trim((string)$value);
-      if (mb_strlen($string, 'UTF-8') <= 80) $safe[$key] = $string;
+      if (ben_world_growth_length($string) <= 80) $safe[$key] = $string;
     }
   }
   $pdo->prepare(
