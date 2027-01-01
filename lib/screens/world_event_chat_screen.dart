@@ -168,10 +168,14 @@ class _WorldEventChatSheetState extends State<WorldEventChatSheet>
         padding: EdgeInsets.only(bottom: keyboardInset),
         child: Container(
           height: MediaQuery.sizeOf(context).height * .78,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: BenTokens.night,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-            border: Border(top: BorderSide(color: BenTokens.cyan.withValues(alpha: .33))),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            border: Border(
+              top: BorderSide(
+                color: BenTokens.cyan.withValues(alpha: .33),
+              ),
+            ),
           ),
           child: Column(
             children: [
