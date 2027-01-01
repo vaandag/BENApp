@@ -55,6 +55,18 @@ The following Scaffold owners are explicit exceptions in the current app:
 
 These exceptions are not a general permission for new pages to use raw Scaffold. If the map implementation or splash architecture changes, update this list and its contract test together. A bottom sheet or embedded widget does not qualify as a page-shell exception merely because it looks different.
 
+The route-module contract also requires every Dart screen under `lib/screens/` to construct `BENPageScaffold`, unless it is one of these deliberately non-route modules:
+
+- `main_screen.dart`: the global tab host.
+- `ben_3d_map_screen.dart`: immersive map canvas.
+- `ben_particle_splash_screen.dart`, `ben_splash_screen.dart`, and `splash_screen.dart`: standalone startup experiences.
+- `map_screen.dart`: deprecated legacy map compatibility widget; the active app host uses the primary map surface.
+- `memory_detail_screen.dart`: compatibility delegate to `MemoryFullscreenViewer`.
+- `clan_activities_screen.dart`: an embedded panel hosted by the clan hub.
+- `world_event_chat_screen.dart`: event chat bottom sheet.
+
+These are explicit architectural roles, not templates for new screens. Any new standalone destination must use the shared shell. A new exception requires a clear architectural reason, documentation here, and a matching contract-test entry.
+
 ## 5. Adding a new screen
 
 Before implementing a new destination:
@@ -78,6 +90,7 @@ flutter test test/ben_design_system_contract_test.dart
 The contract currently checks that:
 
 - production code does not construct raw Flutter AppBars;
+- every standalone screen under `lib/screens/` uses the shared page shell or an explicit embedded/immersive exception;
 - ordinary routes across the entire `lib/` tree use the shared page shell;
 - only the documented Scaffold owners are exempt;
 - the BEN theme uses the canonical palette;
