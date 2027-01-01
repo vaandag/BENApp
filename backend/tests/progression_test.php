@@ -64,14 +64,16 @@ $expectedCounts = [
   'likes' => 4,
   'following' => 5,
   'regional_messages' => 6,
-  'lives' => 2,
-  'live_chat_messages' => 10,
+  'discovery_task_xp' => 0,
+  'regions_explored' => 0,
+  'places_saved' => 0,
+  'public_collections' => 0,
 ];
 if ($counts !== $expectedCounts) {
   throw new RuntimeException('Progression activity counters do not match canonical domain tables.');
 }
 
-$expectedXp = 533;
+$expectedXp = 403;
 if ($summary['xp'] !== $expectedXp ||
     $summary['level'] !== 2 ||
     $summary['base_xp'] !== 500 ||
@@ -83,11 +85,10 @@ if ($summary['xp'] !== $expectedXp ||
 $badges = [];
 foreach ($summary['badges'] as $badge) $badges[$badge['id']] = $badge;
 if (count($badges) !== 12 ||
-    $summary['total_badges'] !== 12 ||
+    $summary['total_badges'] !== 13 ||
     $badges['first_memory']['earned'] !== true ||
     $badges['first_story']['earned'] !== true ||
     $badges['first_comment']['earned'] !== true ||
-    $badges['first_live']['earned'] !== true ||
     $badges['local_voice']['earned'] !== false ||
     $badges['time_keeper']['earned'] !== false ||
     $badges['time_keeper']['current'] !== 2 ||
@@ -95,7 +96,10 @@ if (count($badges) !== 12 ||
     $badges['world_mapper']['earned'] !== false ||
     $badges['world_mapper']['current'] !== 2 ||
     abs($badges['world_mapper']['progress'] - 0.4) > 0.000001 ||
-    $summary['earned_badges'] !== 4) {
+    $badges['first_region']['earned'] !== false ||
+    $badges['place_collector']['earned'] !== false ||
+    $badges['public_curator']['earned'] !== false ||
+    $summary['earned_badges'] !== 3) {
   throw new RuntimeException('Progression badge unlock rules or totals are incorrect.');
 }
 
