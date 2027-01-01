@@ -235,7 +235,7 @@ function ben_notification_dispatch_pending(PDO $pdo, int $limit = 1): array {
   $accessToken = ben_notification_fcm_access_token($account);
   if ($accessToken === null) return ['configured' => true, 'sent' => 0, 'failed' => 0];
 
-  $limit = max(1, min(20, $limit));
+  $limit = max(1, min(50, $limit));
   $statement = $pdo->prepare(
     "SELECT o.notification_id,o.attempts,n.user_id,n.type,n.text,n.target_type,
             n.target_id,n.actor_user_id,n.target_comment_id
@@ -251,6 +251,19 @@ function ben_notification_dispatch_pending(PDO $pdo, int $limit = 1): array {
   $failed = 0;
 
   foreach ($rows as $row) {
+    $notificationId = (int)$row['notification_id'];
+    // Claim one due row before network I/O. The two-minute lease prevents an
+    // inline API response and the scheduled worker from sending it together.
+    // A crashed worker leaves it retryable after the short lease expires.
+    $claim = $pdo->prepare(
+      "UPDATE notification_push_outbox
+       SET next_attempt_at=datetime('now','+2 minutes')
+       WHERE notification_id=? AND status='pending'
+         AND next_attempt_at<=CURRENT_TIMESTAMP"
+    );
+    $claim->execute([$notificationId]);
+    if ($claim->rowCount() !== 1) continue;
+
     $devices = $pdo->prepare(
       "SELECT d.id,d.push_token,d.platform
        FROM notification_devices d
