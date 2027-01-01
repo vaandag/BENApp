@@ -149,6 +149,18 @@ function ben_bootstrap_http(): string {
 }
 
 function ben_json(mixed $payload, int $status = 200): never {
+  // Push delivery is best-effort and never changes the API response result.
+  // The scheduled worker retries queued notifications when a provider is down.
+  global $pdo;
+  if ($status >= 200 && $status < 300 &&
+      ($pdo ?? null) instanceof PDO &&
+      function_exists('ben_notification_dispatch_pending')) {
+    try {
+      ben_notification_dispatch_pending($pdo, 1);
+    } catch (Throwable $error) {
+      error_log('[BEN PUSH] Inline dispatch failed: ' . get_class($error));
+    }
+  }
   http_response_code($status);
   echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
   exit;
