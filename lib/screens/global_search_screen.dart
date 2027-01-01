@@ -30,6 +30,7 @@ class GlobalSearchScreen extends StatefulWidget {
   final int unreadNotificationCount;
   final ValueChanged<int>? onSelectFeedTab;
   final VoidCallback? onOpenNotifications;
+  final ValueChanged<Memory>? onOpenMemoryMap;
 
   const GlobalSearchScreen({
     super.key,
@@ -43,6 +44,7 @@ class GlobalSearchScreen extends StatefulWidget {
     this.unreadNotificationCount = 0,
     this.onSelectFeedTab,
     this.onOpenNotifications,
+    this.onOpenMemoryMap,
   });
 
   @override
@@ -253,6 +255,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               mediaRepository: widget.mediaRepository,
               connectRepository: widget.connectRepository,
               discoveryRepository: widget.discoveryRepository,
+              onOpenMemoryMap: widget.onOpenMemoryMap,
             ))),
           );
         },
