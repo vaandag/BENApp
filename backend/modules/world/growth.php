@@ -373,11 +373,49 @@ function ben_world_growth_metrics(PDO $pdo, int $days): array {
      FROM ben_product_analytics WHERE created_at>=datetime('now',?)"
   );
   $funnel->execute(['-' . $days . ' days']);
+
+  $retention = [];
+  foreach ([1, 7, 30] as $offsetDays) {
+    $cohort = $pdo->prepare(
+      "SELECT
+        COUNT(*) AS cohort_users,
+        SUM(CASE WHEN EXISTS(
+          SELECT 1 FROM ben_product_analytics returned
+          WHERE returned.user_id=cohort.user_id
+            AND returned.event_name='app_open'
+            AND returned.created_at>=datetime(cohort.first_seen, ?)
+            AND returned.created_at<datetime(cohort.first_seen, ?)
+        ) THEN 1 ELSE 0 END) AS returned_users
+       FROM (
+         SELECT user_id,MIN(created_at) AS first_seen
+         FROM ben_product_analytics
+         WHERE event_name='app_open' AND user_id IS NOT NULL
+         GROUP BY user_id
+       ) cohort
+       WHERE cohort.first_seen>=datetime('now','-90 days')
+         AND cohort.first_seen<datetime('now',?)"
+    );
+    $cohort->execute([
+      '+' . $offsetDays . ' days',
+      '+' . ($offsetDays + 1) . ' days',
+      '-' . $offsetDays . ' days',
+    ]);
+    $row = $cohort->fetch(PDO::FETCH_ASSOC) ?: [];
+    $cohortUsers = (int)($row['cohort_users'] ?? 0);
+    $returnedUsers = (int)($row['returned_users'] ?? 0);
+    $retention['d' . $offsetDays] = [
+      'cohort_users' => $cohortUsers,
+      'returned_users' => $returnedUsers,
+      'rate' => $cohortUsers > 0 ? round($returnedUsers / $cohortUsers, 4) : 0.0,
+    ];
+  }
+
   return [
     'days'=>$days,
     'summary'=>$counts,
     'events'=>$top->fetchAll(PDO::FETCH_ASSOC) ?: [],
     'funnel'=>$funnel->fetch(PDO::FETCH_ASSOC) ?: [],
+    'retention'=>$retention,
   ];
 }
 
@@ -505,6 +543,16 @@ function ben_dispatch_world_growth_routes(
 
   if ($path === 'analytics/events' && $method === 'POST') {
     $userId = ben_optional_user_id($pdo);
+    $remoteAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    ben_enforce_rate_limit(
+      $pdo,
+      'analytics-event-ip:' . hash('sha256', $remoteAddress !== '' ? $remoteAddress : 'unknown'),
+      240,
+      60
+    );
+    if ($userId > 0) {
+      ben_enforce_rate_limit($pdo, 'analytics-event-user:' . $userId, 120, 60);
+    }
     try {
       ben_world_growth_track_event($pdo,$userId,$input);
       ben_json(['ok'=>true]);
