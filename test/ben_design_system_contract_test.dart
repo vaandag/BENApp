@@ -8,6 +8,8 @@ import 'package:benapp/core/theme/app_tokens.dart';
 import 'package:benapp/widgets/ben_app_bar.dart';
 import 'package:benapp/widgets/ben_page_scaffold.dart';
 import 'package:benapp/widgets/ben_secondary_bottom_nav.dart';
+import 'package:benapp/widgets/ben_state_panel.dart';
+import 'package:benapp/widgets/ben_surface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -177,6 +179,35 @@ void main() {
 
     expect(find.byType(BENPageScaffold), findsOneWidget);
     expect(find.byType(BENSecondaryBottomNav), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('BEN state panel uses shared surface and supports retry',
+      (tester) async {
+    var retried = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: BenStatePanel(
+            icon: Icons.error_outline_rounded,
+            title: 'İçerik yüklenemedi',
+            message: 'Bağlantını kontrol edip yeniden deneyebilirsin.',
+            actionLabel: 'Tekrar dene',
+            onAction: () => retried = true,
+            isError: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BenStatePanel), findsOneWidget);
+    expect(find.byType(BenSurface), findsOneWidget);
+    expect(find.text('İçerik yüklenemedi'), findsOneWidget);
+    await tester.tap(find.text('Tekrar dene'));
+    await tester.pump();
+    expect(retried, isTrue);
     expect(tester.takeException(), isNull);
   });
 
