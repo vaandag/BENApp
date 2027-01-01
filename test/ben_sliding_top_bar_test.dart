@@ -97,4 +97,51 @@ void main() {
 
     semanticsHandle.dispose();
   });
+
+  testWidgets('secondary tabs hide feed sections but keep search and notifications',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final selectedItems = <BenSlidingTopBarItem>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BenSlidingTopBar(
+            selectedItem: BenSlidingTopBarItem.discover,
+            showFeedSections: false,
+            unreadNotificationCount: 2,
+            onSelected: selectedItems.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Keşfet'), findsNothing);
+    expect(find.textContaining('Takip'), findsNothing);
+    expect(find.byKey(const ValueKey('ben-topbar-discover')), findsNothing);
+    expect(find.byKey(const ValueKey('ben-topbar-following')), findsNothing);
+    expect(find.text('Ara'), findsOneWidget);
+    expect(find.text('Bildirimler'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ben-topbar-search')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('ben-topbar-notifications')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const ValueKey('ben-topbar-search')));
+    expect(selectedItems, [BenSlidingTopBarItem.search]);
+
+    await tester.tap(find.byKey(const ValueKey('ben-topbar-notifications')));
+    expect(selectedItems, [
+      BenSlidingTopBarItem.search,
+      BenSlidingTopBarItem.notifications,
+    ]);
+  });
+
 }
