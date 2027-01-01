@@ -15,8 +15,6 @@ import '../services/memory_repository.dart';
 import '../services/pending_memory_sync.dart';
 import '../services/push_notification_service.dart';
 import '../widgets/memory_menu.dart';
-import '../widgets/ben_brand_header.dart';
-import '../widgets/ben_header_action.dart';
 import '../widgets/ben_sliding_top_bar.dart';
 import '../widgets/ben_top_bar_surface.dart';
 import '../widgets/ben_social_icons.dart';
@@ -1062,8 +1060,7 @@ class _MainScreenState
         bottom: false,
         child: Column(
           children: [
-            // Tüm ana sekmeler aynı BEN üst kabuğunu kullanır.
-            // Sayfaya özgü kontroller yalnızca başlık içeriğini değiştirir.
+            // All primary tabs share the same BEN sliding top bar.
             _globalTopBar(context),
             Expanded(
               child: _loadingMemories
@@ -1159,52 +1156,12 @@ class _MainScreenState
   }
 
   Widget _globalTopBar(BuildContext context) {
-    final showSectionTitle =
-        _selectedIndex == 1 || _selectedIndex == 3 || _selectedIndex == 4;
-    final sectionTitle = switch (_selectedIndex) {
-      1 => 'Harita',
-      3 => 'Mesajlar',
-      4 => 'Profil',
-      _ => 'BEN',
-    };
-    final sectionSubtitle = switch (_selectedIndex) {
-      1 => 'BEN WORLD · Keşfet',
-      3 => 'Konuşmaların ve bağlantıların',
-      4 => 'Anıların ve izlerin',
-      _ => '',
-    };
-
-    if (_selectedIndex == 0) {
-      final selectedFeedItem = _homeFeedTab == 1
-          ? BenSlidingTopBarItem.following
-          : BenSlidingTopBarItem.discover;
-      return BenSlidingTopBar(
-        key: ValueKey('ben-feed-header-$_feedHeaderRevision'),
-        selectedItem: selectedFeedItem,
-        unreadNotificationCount: _unreadNotifications,
-        onSelected: (item) {
-          switch (item) {
-            case BenSlidingTopBarItem.discover:
-              _selectHomeFeedTab(0);
-              break;
-            case BenSlidingTopBarItem.following:
-              _selectHomeFeedTab(1);
-              break;
-            case BenSlidingTopBarItem.search:
-              unawaited(_showGlobalSearch(context));
-              break;
-            case BenSlidingTopBarItem.notifications:
-              unawaited(_openNotifications());
-              break;
-          }
-        },
-      );
-    }
-
-    return _headerSurface(
-      child: Row(
-        children: [
-          if (_selectedIndex == 1 && _mapSearchActive) ...[
+    // Every primary tab uses the exact same BEN sliding header. The search
+    // segment keeps its section-specific behavior without changing the UI.
+    if (_selectedIndex == 1 && _mapSearchActive) {
+      return _headerSurface(
+        child: Row(
+          children: [
             const SizedBox(width: 8),
             const BENSearchIcon(
               size: 20,
@@ -1258,99 +1215,40 @@ class _MainScreenState
                 size: 19,
               ),
             ),
-          ] else ...[
-            const SizedBox(width: 4),
-            const BENBrandHeader(),
-            if (showSectionTitle) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sectionTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: BenTokens.white,
-                        fontSize: 15,
-                        height: 1.05,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -.2,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      sectionSubtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: BenTokens.muted,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: .1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ] else
-              const Spacer(),
-            _topAction(
-              BenHeaderActionType.search,
-              _selectedIndex == 1
-                  ? _openMapPlaceSearch
-                  : _selectedIndex == 3
-                      ? _messagesSearchFocusNode.requestFocus
-                      : () => _showGlobalSearch(context),
-            ),
-            const SizedBox(width: 3),
-            _topAction(
-              BenHeaderActionType.notifications,
-              _openNotifications,
-            ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _topAction(BenHeaderActionType type, VoidCallback onTap) {
-    final action = BenHeaderAction(type: type, onTap: onTap);
-    final badgeCount = switch (type) {
-      BenHeaderActionType.notifications => _unreadNotifications,
-      _ => 0,
-    };
-    if (badgeCount <= 0) return action;
-    final label = badgeCount > 99 ? '99+' : '$badgeCount';
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        action,
-        Positioned(
-          right: -3,
-          top: -4,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: BoxDecoration(
-              color: BenTokens.danger,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: BenTokens.night, width: 1.2),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 9,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
         ),
-      ],
+      );
+    }
+
+    final selectedFeedItem = _homeFeedTab == 1
+        ? BenSlidingTopBarItem.following
+        : BenSlidingTopBarItem.discover;
+
+    return BenSlidingTopBar(
+      selectedItem: selectedFeedItem,
+      unreadNotificationCount: _unreadNotifications,
+      onSelected: (item) {
+        switch (item) {
+          case BenSlidingTopBarItem.discover:
+            _selectHomeFeedTab(0);
+            break;
+          case BenSlidingTopBarItem.following:
+            _selectHomeFeedTab(1);
+            break;
+          case BenSlidingTopBarItem.search:
+            if (_selectedIndex == 1) {
+              _openMapPlaceSearch();
+            } else if (_selectedIndex == 3) {
+              _messagesSearchFocusNode.requestFocus();
+            } else {
+              unawaited(_showGlobalSearch(context));
+            }
+            break;
+          case BenSlidingTopBarItem.notifications:
+            unawaited(_openNotifications());
+            break;
+        }
+      },
     );
   }
 
