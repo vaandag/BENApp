@@ -43,6 +43,7 @@ $expectedVersions = [
   '034_world_growth_features',
   '035_public_collections',
   '035_push_notification_outbox',
+  '036_followed_place_memory_notifications',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
@@ -125,6 +126,7 @@ $checks = [
   'notification target column' => ben_schema_column_exists($pdo, 'notifications', 'target_type'),
   'notification actor column' => ben_schema_column_exists($pdo, 'notifications', 'actor_user_id'),
   'notification comment target column' => ben_schema_column_exists($pdo, 'notifications', 'target_comment_id'),
+  'followed-place notification idempotency index' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_notifications_unique_place_memory'")->fetchColumn(),
   'Trust privacy settings table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_privacy_settings'")->fetchColumn(),
   'password recovery codes table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='password_recovery_codes'")->fetchColumn(),
   'external account deletion codes table' => (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_deletion_codes'")->fetchColumn(),
