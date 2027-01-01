@@ -52,7 +52,7 @@ The following Scaffold owners are explicit exceptions in the current app:
 - `lib/widgets/ben_memory_tree.dart`: dedicated full-screen memory-tree experience with its own immersive backdrop and focused header.
 - `lib/screens/main_screen.dart`: global five-tab application host.
 - `lib/screens/home_screen.dart`: embedded Home destination hosted by MainScreen.
-- `lib/screens/map_screen.dart`: primary normal FlutterMap tab surface, hosted by MainScreen.
+- `lib/screens/ben_3d_map_screen.dart`: immersive map canvas with its own overlays.
 - `lib/screens/ben_particle_splash_screen.dart`, `lib/screens/ben_splash_screen.dart`, and `lib/screens/splash_screen.dart`: standalone splash implementations.
 
 These exceptions are not a general permission for new pages to use raw Scaffold. If the map implementation or splash architecture changes, update this list and its contract test together. A bottom sheet or embedded widget does not qualify as a page-shell exception merely because it looks different.
@@ -60,9 +60,9 @@ These exceptions are not a general permission for new pages to use raw Scaffold.
 The route-module contract also requires every Dart screen under `lib/screens/` to construct `BENPageScaffold`, unless it is one of these deliberately non-route modules:
 
 - `main_screen.dart`: the global tab host.
-- `map_screen.dart`: primary FlutterMap tab surface, not a pushed page route.
+- `ben_3d_map_screen.dart`: immersive map canvas.
 - `ben_particle_splash_screen.dart`, `ben_splash_screen.dart`, and `splash_screen.dart`: standalone startup experiences.
-- `map_screen.dart`: primary normal FlutterMap destination hosted by the main tab shell.
+- `map_screen.dart`: deprecated legacy map compatibility widget; the active app host uses the primary map surface.
 - `memory_detail_screen.dart`: compatibility delegate to `MemoryFullscreenViewer`.
 - `clan_activities_screen.dart`: an embedded panel hosted by the clan hub.
 - `world_event_chat_screen.dart`: event chat bottom sheet.
@@ -95,8 +95,6 @@ The contract currently checks that:
 
 - production code does not construct raw Flutter AppBars;
 - every standalone screen under `lib/screens/` uses the shared page shell or an explicit embedded/immersive exception;
-- the main navigation mounts the normal `MapScreen`/`FlutterMap` path, not `Ben3DMapScreen`;
-- the normal map keeps its event deep-link and place-search entry points;
 - ordinary routes across the entire `lib/` tree use the shared page shell;
 - only the documented Scaffold owners are exempt;
 - the BEN theme uses the canonical palette;
