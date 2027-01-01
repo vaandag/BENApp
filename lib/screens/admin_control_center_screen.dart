@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -161,13 +162,15 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
   @override
   Widget build(BuildContext context) {
     if (_checkingAccess) {
-      return const Scaffold(
+      return const BENPageScaffold(
+      showBottomNavigation: false,
         backgroundColor: BenTokens.night,
         body: Center(child: CircularProgressIndicator()),
       );
     }
     if (!_isAdmin) {
-      return Scaffold(
+      return BENPageScaffold(
+      showBottomNavigation: false,
         backgroundColor: BenTokens.night,
         appBar: BENAppBar(title: const Text('Yönetim erişimi')),
         body: Center(
@@ -199,7 +202,8 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
       );
     }
 
-    return Scaffold(
+    return BENPageScaffold(
+      showBottomNavigation: false,
       backgroundColor: BenTokens.night,
       appBar: _selectedIndex == 0
           ? BENAppBar(

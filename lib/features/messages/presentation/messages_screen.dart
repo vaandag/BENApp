@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../../widgets/ben_app_bar.dart';
+import '../../../widgets/ben_page_scaffold.dart';
 
 import '../../../core/input/utf8_byte_limit_formatter.dart';
 
@@ -1300,7 +1301,8 @@ class _ChatScreenState extends State<_ChatScreen>
   @override
   Widget build(BuildContext c) {
     final dark = Theme.of(c).brightness == Brightness.dark;
-    return Scaffold(
+    return BENPageScaffold(
+      showBottomNavigation: false,
       extendBodyBehindAppBar: true,
       appBar: BENAppBar(
         backgroundColor: (dark ? BenTokens.night : Colors.white).withValues(alpha: .82),
