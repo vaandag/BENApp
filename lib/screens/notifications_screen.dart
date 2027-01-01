@@ -9,6 +9,7 @@ import '../services/auth_service.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../widgets/ben_surface.dart';
+import '../widgets/ben_state_panel.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/ben_sliding_top_bar.dart';
 
@@ -386,46 +387,13 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               child: _items.isEmpty
                   ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      children: [
-                        const SizedBox(height: 150),
-                        BenSurface(
-                          glass: true,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
-                          radius: BorderRadius.circular(24),
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 62,
-                                height: 62,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: BenTokens.cyan.withValues(alpha: .12),
-                                  border: Border.all(color: BenTokens.cyan.withValues(alpha: .22)),
-                                ),
-                                child: const Icon(
-                                  Icons.notifications_none_rounded,
-                                  color: BenTokens.cyanBright,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              const Text(
-                                'Şimdilik sessiz',
-                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Yeni beğeniler, yorumlar ve bağlantılar burada görünecek.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurface.withValues(alpha: .58),
-                                  height: 1.45,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
+                      children: const [
+                        SizedBox(height: 120),
+                        BenStatePanel(
+                          icon: Icons.notifications_none_rounded,
+                          title: 'Şimdilik sessiz',
+                          message:
+                              'Yeni beğeniler, yorumlar ve bağlantılar burada görünecek.',
                         ),
                       ],
                     )
