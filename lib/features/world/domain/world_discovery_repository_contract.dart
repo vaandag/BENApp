@@ -7,6 +7,7 @@ abstract interface class WorldDiscoveryRepositoryContract {
 
   Future<List<Map<String, dynamic>>> listSavedPlaces();
   Future<List<Map<String, dynamic>>> listFollowedPlaces();
+  Future<List<Map<String, dynamic>>> listFollowedPlacesFeed({int limit = 100});
   Future<String> savePlace({
     required String name,
     required String displayName,
