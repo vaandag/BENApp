@@ -298,7 +298,7 @@ class BenMapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       }
       return;
     }
-    final eventsRepository = repository as WorldMapEventsRepositoryContract;
+    final eventsRepository = repository;
 
     try {
       final event = await eventsRepository.getWorldEvent(eventId);
