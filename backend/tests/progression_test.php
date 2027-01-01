@@ -75,10 +75,10 @@ if ($counts !== $expectedCounts) {
 
 $expectedXp = 403;
 if ($summary['xp'] !== $expectedXp ||
-    $summary['level'] !== 2 ||
-    $summary['base_xp'] !== 500 ||
-    $summary['next_xp'] !== 1000 ||
-    abs($summary['progress'] - 0.066) > 0.000001) {
+    $summary['level'] !== 1 ||
+    $summary['base_xp'] !== 0 ||
+    $summary['next_xp'] !== 500 ||
+    abs($summary['progress'] - 0.806) > 0.000001) {
   throw new RuntimeException('Progression XP, level or progress calculation is incorrect.');
 }
 
