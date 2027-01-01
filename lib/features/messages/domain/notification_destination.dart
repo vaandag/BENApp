@@ -4,7 +4,6 @@ enum NotificationDestinationKind {
   announcement,
   message,
   user,
-  live,
   worldEvent,
   memory,
   detail,
@@ -107,11 +106,8 @@ final class NotificationDestination {
     }
 
     if (targetType == 'live' || type == 'live_gift') {
-      return NotificationDestination(
-        kind: targetId == null
-            ? NotificationDestinationKind.unavailable
-            : NotificationDestinationKind.live,
-        id: targetId,
+      return const NotificationDestination(
+        kind: NotificationDestinationKind.unavailable,
       );
     }
 

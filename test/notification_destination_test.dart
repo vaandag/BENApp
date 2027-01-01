@@ -68,24 +68,20 @@ void main() {
       expect(message.id, 10);
     });
 
-    test('routes live gifts and announcements to their dedicated destinations', () {
+    test('legacy live gifts no longer open a live room', () {
       final gift = NotificationDestination.fromNotification({
         'type': 'live_gift',
         'target_type': 'live',
-        'target_id': 77,
+        'target_id': 17,
       });
+      expect(gift.kind, NotificationDestinationKind.unavailable);
+    });
+
+    test('announcement notifications remain deep-linkable from push', () {
       final announcement = NotificationDestination.fromNotification({
         'type': 'announcement',
-        'target_type': 'announcement',
-        'target_id': 3,
       });
-
-      expect(gift.kind, NotificationDestinationKind.live);
-      expect(gift.id, 77);
-      expect(
-        announcement.kind,
-        NotificationDestinationKind.announcement,
-      );
+      expect(announcement.kind, NotificationDestinationKind.announcement);
     });
 
     test('routes BEN World event reminders, status and chat to the event', () {

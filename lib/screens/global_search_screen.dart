@@ -25,9 +25,7 @@ class GlobalSearchScreen extends StatefulWidget {
   final DiscoverySearchService discoverySearch;
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
-  final int unreadNotificationCount;
   final ValueChanged<int>? onSelectFeedTab;
-  final VoidCallback? onOpenNotifications;
 
   const GlobalSearchScreen({
     super.key,
@@ -37,9 +35,7 @@ class GlobalSearchScreen extends StatefulWidget {
     required this.discoverySearch,
     required this.mediaRepository,
     required this.connectRepository,
-    this.unreadNotificationCount = 0,
     this.onSelectFeedTab,
-    this.onOpenNotifications,
   });
 
   @override
@@ -82,21 +78,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _searchFocusNode.requestFocus();
       return;
     }
-
-    if (item == BenSlidingTopBarItem.notifications) {
-      final callback = widget.onOpenNotifications;
-      if (callback == null) return;
-      Navigator.of(context).pop();
-      callback();
-      return;
-    }
-
     final callback = widget.onSelectFeedTab;
     if (callback == null) return;
     final index = switch (item) {
       BenSlidingTopBarItem.discover => 0,
       BenSlidingTopBarItem.following => 1,
-      _ => 0,
+      BenSlidingTopBarItem.search => 0,
     };
     Navigator.of(context).pop();
     callback(index);
@@ -156,7 +143,6 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           children: [
             BenSlidingTopBar(
               selectedItem: BenSlidingTopBarItem.search,
-              unreadNotificationCount: widget.unreadNotificationCount,
               onBack: () => Navigator.of(context).maybePop(),
               onSelected: _onHeaderSelected,
             ),

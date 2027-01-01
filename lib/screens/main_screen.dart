@@ -29,7 +29,6 @@ import 'journal_screen.dart';
 import 'home_screen.dart';
 import 'ben_3d_map_screen.dart';
 import 'profile_screen.dart';
-import 'notifications_screen.dart';
 import 'notification_detail_screen.dart';
 import 'global_search_screen.dart';
 import 'collections_screen.dart';
@@ -79,12 +78,10 @@ class _MainScreenState
   bool _syncingPending = false;
   Timer? _messageUnreadTimer;
   late final PushNotificationService _pushNotifications;
-  int _unreadNotifications = 0;
   int _unreadMessages = 0;
 
   int _selectedIndex = 0;
   int _homeFeedTab = 0;
-  int _feedHeaderRevision = 0;
   bool _mapInitialized = false;
   bool _mapSearchActive = false;
   final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
@@ -119,7 +116,6 @@ class _MainScreenState
     BENNavigationBridge.openCreate = _openMemoryMenu;
     WidgetsBinding.instance.addObserver(this);
     _loadMemories();
-    _loadUnreadNotifications();
     _loadUnreadMessages();
     _startMessageUnreadPolling();
     unawaited(
@@ -160,7 +156,6 @@ class _MainScreenState
 
   void _handlePushNotificationReceived() {
     if (!mounted) return;
-    unawaited(_loadUnreadNotifications());
     unawaited(_loadUnreadMessages());
   }
 
@@ -193,22 +188,10 @@ class _MainScreenState
       _startMessageUnreadPolling();
       unawaited(_pushNotifications.refreshRegistration());
       unawaited(_syncPendingMemories());
-      unawaited(_loadUnreadNotifications());
-      unawaited(_loadUnreadMessages());
+        unawaited(_loadUnreadMessages());
     } else {
       _messageUnreadTimer?.cancel();
       _messageUnreadTimer = null;
-    }
-  }
-
-  Future<void> _loadUnreadNotifications() async {
-    if (AuthService.currentUser?.id == null) return;
-    try {
-      final count = await widget.dependencies.connect.unreadNotificationCount();
-      if (!mounted || count == _unreadNotifications) return;
-      setState(() => _unreadNotifications = count);
-    } catch (_) {
-      // Keep the last successful count during temporary network outages.
     }
   }
 
@@ -286,22 +269,6 @@ class _MainScreenState
     BENNavigationBridge.select(0);
   }
 
-  Future<void> _openNotifications() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => NotificationsScreen(
-          onOpenNotification: _openNotificationDestination,
-          repository: widget.dependencies.connect,
-          unreadNotificationCount: _unreadNotifications,
-          onSelectFeedTab: _selectHomeFeedTab,
-          onOpenSearch: () => _showGlobalSearch(context),
-        ),
-      ),
-    );
-    if (mounted) setState(() => _feedHeaderRevision++);
-    await _loadUnreadNotifications();
-  }
-
   Future<void> _openNotificationDetails(
     Map<String, dynamic> notification, {
     String? unavailableMessage,
@@ -375,14 +342,6 @@ class _MainScreenState
           return;
         }
         await mapState.openWorldEvent(destination.id!);
-        return;
-
-      case NotificationDestinationKind.live:
-        await _openNotificationDetails(
-          notification,
-          unavailableMessage:
-              'Canlı yayın özelliği BEN V1 kapsamında sunulmuyor. Bildirim kaydın korundu.',
-        );
         return;
 
       case NotificationDestinationKind.memory:
@@ -1049,7 +1008,6 @@ class _MainScreenState
         });
         BENNavigationBridge.select(1);
       },
-      onOpenNotifications: () => unawaited(_openNotifications()),
       onOpenCollections: () => unawaited(_openCollections()),
       onDeleteMemory: _deleteMemory,
       onRefreshMemories: _refreshMemories,
@@ -1179,9 +1137,7 @@ class _MainScreenState
           ? BenSlidingTopBarItem.following
           : BenSlidingTopBarItem.discover;
       return BenSlidingTopBar(
-        key: ValueKey('ben-feed-header-$_feedHeaderRevision'),
         selectedItem: selectedFeedItem,
-        unreadNotificationCount: _unreadNotifications,
         onSelected: (item) {
           switch (item) {
             case BenSlidingTopBarItem.discover:
@@ -1192,9 +1148,6 @@ class _MainScreenState
               break;
             case BenSlidingTopBarItem.search:
               unawaited(_showGlobalSearch(context));
-              break;
-            case BenSlidingTopBarItem.notifications:
-              unawaited(_openNotifications());
               break;
           }
         },
@@ -1305,54 +1258,14 @@ class _MainScreenState
                       ? _messagesSearchFocusNode.requestFocus
                       : () => _showGlobalSearch(context),
             ),
-            const SizedBox(width: 3),
-            _topAction(
-              BenHeaderActionType.notifications,
-              _openNotifications,
-            ),
           ],
         ],
       ),
     );
   }
 
-  Widget _topAction(BenHeaderActionType type, VoidCallback onTap) {
-    final action = BenHeaderAction(type: type, onTap: onTap);
-    final badgeCount = switch (type) {
-      BenHeaderActionType.notifications => _unreadNotifications,
-      _ => 0,
-    };
-    if (badgeCount <= 0) return action;
-    final label = badgeCount > 99 ? '99+' : '$badgeCount';
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        action,
-        Positioned(
-          right: -3,
-          top: -4,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: BoxDecoration(
-              color: BenTokens.danger,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: BenTokens.night, width: 1.2),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 9,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _topAction(BenHeaderActionType type, VoidCallback onTap) =>
+      BenHeaderAction(type: type, onTap: onTap);
 
   Future<void> _showGlobalSearch(BuildContext context) async {
     await Navigator.of(context).push(
@@ -1364,10 +1277,8 @@ class _MainScreenState
           discoverySearch: widget.dependencies.discoverySearch,
           mediaRepository: widget.dependencies.media,
           connectRepository: widget.dependencies.connect,
-          unreadNotificationCount: _unreadNotifications,
-          onSelectFeedTab: _selectHomeFeedTab,
-          onOpenNotifications: () => unawaited(_openNotifications()),
-        ),
+            onSelectFeedTab: _selectHomeFeedTab,
+            ),
       ),
     );
     if (mounted) setState(() => _feedHeaderRevision++);

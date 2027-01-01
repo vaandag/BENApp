@@ -28,10 +28,8 @@ function ben_dispatch_api_routes(
   ben_dispatch_social_comment_routes($pdo, $path, $method, $input);
   ben_dispatch_progression_routes($pdo, $path, $method);
   ben_dispatch_connect_routes($pdo, $path, $method, $input, $query, $post);
-  ben_dispatch_connect_live_routes($pdo, $path, $method, $input, $query);
   ben_dispatch_connect_aux_routes($pdo, $path, $method, $input, $query);
   ben_dispatch_connect_admin_routes($pdo, $path, $method, $input, $query);
-  ben_dispatch_economy_routes($pdo, $path, $method, $input, $query);
   ben_dispatch_media_upload_routes($pdo, $path, $method, $input);
   ben_dispatch_world_routes($pdo, $path, $method, $query, $input);
 }

@@ -52,7 +52,6 @@ class ProfileScreen extends StatefulWidget {
   final VoidCallback onLogout;
   final BenUser? currentUser;
   final VoidCallback onOpenMap;
-  final VoidCallback onOpenNotifications;
   final VoidCallback onOpenCollections;
   final Uint8List? mapPreviewImage;
   final bool useLiveMapBackground;
@@ -74,7 +73,6 @@ class ProfileScreen extends StatefulWidget {
     required this.onLogout,
     this.currentUser,
     required this.onOpenMap,
-    required this.onOpenNotifications,
     required this.onOpenCollections,
     this.mapPreviewImage,
     this.useLiveMapBackground = false,
@@ -267,7 +265,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           'Bican',
       currentUserId: widget.currentUser?.id ?? AuthService.currentUser?.id,
       onOpenMap: widget.onOpenMap,
-      onOpenNotifications: widget.onOpenNotifications,
       onOpenCollections: widget.onOpenCollections,
       mapPreviewImage: widget.mapPreviewImage,
       useLiveMapBackground: widget.useLiveMapBackground,
@@ -294,7 +291,6 @@ class _ProfileExperience extends StatefulWidget {
   final String username;
   final int? currentUserId;
   final VoidCallback onOpenMap;
-  final VoidCallback onOpenNotifications;
   final VoidCallback onOpenCollections;
   final Uint8List? mapPreviewImage;
   final bool useLiveMapBackground;
@@ -318,7 +314,6 @@ class _ProfileExperience extends StatefulWidget {
     required this.username,
     required this.currentUserId,
     required this.onOpenMap,
-    required this.onOpenNotifications,
     required this.onOpenCollections,
     this.mapPreviewImage,
     this.useLiveMapBackground = false,

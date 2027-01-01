@@ -12,7 +12,6 @@ enum BenSlidingTopBarItem {
   discover,
   following,
   search,
-  notifications,
 }
 
 /// Shared BEN selector. The illuminated thumb follows both taps and direct
@@ -20,14 +19,12 @@ enum BenSlidingTopBarItem {
 class BenSlidingTopBar extends StatefulWidget {
   final BenSlidingTopBarItem selectedItem;
   final ValueChanged<BenSlidingTopBarItem> onSelected;
-  final int unreadNotificationCount;
   final VoidCallback? onBack;
 
   const BenSlidingTopBar({
     super.key,
     required this.selectedItem,
     required this.onSelected,
-    this.unreadNotificationCount = 0,
     this.onBack,
   });
 
@@ -37,8 +34,8 @@ class BenSlidingTopBar extends StatefulWidget {
 
 class _BenSlidingTopBarState extends State<BenSlidingTopBar>
     with TickerProviderStateMixin {
-  static const double _lastIndex = 3;
-  static const List<int> _segmentFlex = [4, 6, 3, 4];
+  static const double _lastIndex = 2;
+  static const List<int> _segmentFlex = [4, 6, 3];
   static const Duration _stretchDuration = Duration(milliseconds: 360);
 
   late final AnimationController _positionController =
@@ -93,7 +90,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
   }
 
   List<double> _segmentWidths(double totalWidth) {
-    const totalFlex = 17;
+    const totalFlex = 13;
     return _segmentFlex
         .map((flex) => totalWidth * flex / totalFlex)
         .toList(growable: false);
@@ -110,8 +107,8 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
 
   double _centerForPosition(double position, List<double> centers) {
     final value = position.clamp(0.0, _lastIndex).toDouble();
-    final lower = value.floor().clamp(0, 3);
-    final upper = (lower + 1).clamp(0, 3);
+    final lower = value.floor().clamp(0, 2);
+    final upper = (lower + 1).clamp(0, 2);
     final fraction = value - lower;
     return centers[lower] + (centers[upper] - centers[lower]) * fraction;
   }
@@ -183,17 +180,17 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
   }
 
   void _onDragEnd(DragEndDetails details, List<double> centers) {
-    final nearest = _positionController.value.round().clamp(0, 3);
-    final span = nearest < 3
+    final nearest = _positionController.value.round().clamp(0, 2);
+    final span = nearest < 2
         ? centers[nearest + 1] - centers[nearest]
-        : centers[3] - centers[2];
+        : centers[2] - centers[1];
     if (span <= 0) return;
 
     final velocity = details.velocity.pixelsPerSecond.dx / span;
     final projected = (_positionController.value + velocity * .055)
         .clamp(0.0, _lastIndex)
         .toDouble();
-    final target = projected.round().clamp(0, 3).toInt();
+    final target = projected.round().clamp(0, 2).toInt();
 
     unawaited(
       _animateTo(
@@ -274,8 +271,8 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
                             final position = _positionController.value
                                 .clamp(0.0, _lastIndex)
                                 .toDouble();
-                            final lower = position.floor().clamp(0, 3);
-                            final upper = (lower + 1).clamp(0, 3);
+                            final lower = position.floor().clamp(0, 2);
+                            final upper = (lower + 1).clamp(0, 2);
                             final fraction = position - lower;
                             final center = centers[lower] +
                                 (centers[upper] - centers[lower]) * fraction;
@@ -322,13 +319,6 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
                                 label: 'Ara',
                               ),
                             ),
-                            Expanded(
-                              flex: _segmentFlex[3],
-                              child: _segment(
-                                item: BenSlidingTopBarItem.notifications,
-                                label: 'Bildirimler',
-                              ),
-                            ),
                           ],
                         ),
                       ],
@@ -353,7 +343,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
       animation: _positionController,
       builder: (context, _) {
         final selected =
-            _positionController.value.round().clamp(0, 3) == item.index;
+            _positionController.value.round().clamp(0, 2) == item.index;
         final color = selected
             ? BenTokens.white
             : BenTokens.white.withValues(alpha: .62);
@@ -378,59 +368,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
               label: label,
               color: color,
             );
-            break;
-          case BenSlidingTopBarItem.notifications:
-            content = _iconWithLabel(
-              icon: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  BENNotificationIcon(
-                    size: 17,
-                    color: color,
-                    accentColor: BenTokens.cyan,
-                  ),
-                  if (widget.unreadNotificationCount > 0)
-                    Positioned(
-                      right: -7,
-                      top: -6,
-                      child: Container(
-                        constraints: const BoxConstraints(
-                          minWidth: 12,
-                          minHeight: 12,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: BenTokens.danger,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: BenTokens.night,
-                            width: 1,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          widget.unreadNotificationCount > 99
-                              ? '99+'
-                              : '${widget.unreadNotificationCount}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 7,
-                            height: 1,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              label: label,
-              color: color,
-            );
-            break;
-        }
+            break;        }
 
         return Semantics(
           key: ValueKey('ben-topbar-${item.name}'),
