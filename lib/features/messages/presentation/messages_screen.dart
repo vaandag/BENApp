@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../widgets/ben_app_bar.dart';
 
 import '../../../core/input/utf8_byte_limit_formatter.dart';
 
@@ -1301,7 +1302,7 @@ class _ChatScreenState extends State<_ChatScreen>
     final dark = Theme.of(c).brightness == Brightness.dark;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: (dark ? BenTokens.night : Colors.white).withValues(alpha: .82),
         surfaceTintColor: Colors.transparent,
         elevation: 0,

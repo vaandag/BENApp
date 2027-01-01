@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:video_player/video_player.dart';
@@ -205,7 +206,7 @@ class _MemoryMapDetailScreenState
     if (!_memory.hasLocation) {
       return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
-        appBar: AppBar(
+        appBar: BENAppBar(
           title: const Text('Anı'),
         ),
         body: const Center(
