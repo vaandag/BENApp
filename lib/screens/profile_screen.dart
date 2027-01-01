@@ -26,7 +26,6 @@ import '../features/world/domain/world_repository_contract.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_map_featured_places_repository_contract.dart';
 import '../features/world/domain/world_map_events_repository_contract.dart';
-import '../features/economy/domain/economy_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_cosmic_backdrop.dart';
 import '../widgets/ben_memory_tree.dart';
@@ -37,7 +36,6 @@ import 'community_screen.dart';
 import 'memory_detail_screen.dart';
 import 'admin_control_center_screen.dart';
 import 'trust_safety_screen.dart';
-import 'coin_wallet_screen.dart';
 
 const _night = BenTokens.night;
 const _panel = BenTokens.panel;
@@ -68,7 +66,6 @@ class ProfileScreen extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
-  final EconomyRepositoryContract economyRepository;
   final ProgressionRepositoryContract progressionRepository;
 
   const ProfileScreen({
@@ -91,7 +88,6 @@ class ProfileScreen extends StatefulWidget {
     required this.mediaRepository,
     required this.connectRepository,
     required this.worldRepository,
-    required this.economyRepository,
     required this.progressionRepository,
   });
 
@@ -262,7 +258,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       mediaRepository: widget.mediaRepository,
       connectRepository: widget.connectRepository,
       worldRepository: widget.worldRepository,
-      economyRepository: widget.economyRepository,
       progressionRepository: widget.progressionRepository,
       followers: followers,
       followingCount: followingCount,
@@ -1564,33 +1559,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           onOpenMemory: _showMemory,
                           onOpenMap: widget.onOpenMap,
                           progressionRepository: widget.progressionRepository,
-                        ),
-                        ],
-                        if (_profileSection == 2) ...[
-                        const SizedBox(height: 20),
-                        _SectionHeading(
-                          title: 'BEN EKONOMİ',
-                          icon: Icons.account_balance_wallet_outlined,
-                          count: 'JETON',
-                        ),
-                        const SizedBox(height: 11),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _EconomyEntryCard(
-                                icon: Icons.account_balance_wallet_rounded,
-                                title: 'Jeton cüzdanı',
-                                subtitle: 'Bakiye ve işlemler',
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => CoinWalletScreen(
-                                      economyRepository: widget.economyRepository,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
                         ),
                         ],
                         if (_profileSection == 1) ...[
