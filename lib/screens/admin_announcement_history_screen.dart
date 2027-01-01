@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -64,7 +65,8 @@ class _AdminAnnouncementHistoryScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return BENPageScaffold(
+      showBottomNavigation: widget.showBenBottomNav,
       bottomNavigationBar: widget.showBenBottomNav ? const BENSecondaryBottomNav() : null,
       appBar: BENAppBar(
         title: const Text(
