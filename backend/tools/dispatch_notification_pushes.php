@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../core/http.php';
 require_once __DIR__ . '/../public/db.php';
 require_once __DIR__ . '/../public/lib/schema.php';
 require_once __DIR__ . '/../public/lib/notification_engine.php';
@@ -18,7 +19,7 @@ try {
   ben_migrate($pdo);
   $result = ben_notification_dispatch_pending($pdo, $limit);
   echo json_encode($result, JSON_UNESCAPED_SLASHES) . PHP_EOL;
-  exit(($result['configured'] ?? false) ? 0 : 2);
+  exit(0);
 } catch (Throwable $error) {
   error_log('[BEN PUSH WORKER] ' . get_class($error));
   fwrite(STDERR, "Push worker failed. Check the server error log.\n");
