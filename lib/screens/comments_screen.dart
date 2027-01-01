@@ -10,6 +10,7 @@ import '../features/social/domain/comment_focus_order.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_state_panel.dart';
 import '../services/auth_service.dart';
 import '../services/trust_safety_actions.dart';
 
@@ -492,7 +493,12 @@ class _CommentsScreenState extends State<CommentsScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _comments.isEmpty
-                    ? _EmptyComments(dark: dark)
+                    ? const BenStatePanel(
+                        icon: Icons.forum_outlined,
+                        title: 'Henüz yorum yok',
+                        message: 'İlk izi sen bırak.',
+                        compact: true,
+                      )
                     : ListView.builder(
                         controller: _commentsScrollController,
                         physics: const BouncingScrollPhysics(),
@@ -545,33 +551,6 @@ class _CommentsScreenState extends State<CommentsScreen> {
       ),
     );
   }
-}
-
-class _EmptyComments extends StatelessWidget {
-  final bool dark;
-  const _EmptyComments({required this.dark});
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(colors: [BenTokens.cyanBright, BenTokens.cyanDeep]),
-                boxShadow: [BoxShadow(color: BenTokens.cyan.withValues(alpha: .18), blurRadius: 30)],
-              ),
-              child: const Icon(Icons.forum_rounded, color: BenTokens.ink, size: 34),
-            ),
-            const SizedBox(height: 16),
-            const Text('Henüz yorum yok', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 5),
-            Text('İlk izi sen bırak.', style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .5))),
-          ],
-        ),
-      );
 }
 
 class _CommentCard extends StatelessWidget {
