@@ -3,12 +3,25 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:benapp/core/theme/app_theme.dart';
+import 'package:benapp/core/theme/app_tokens.dart';
 import 'package:benapp/widgets/ben_app_bar.dart';
 import 'package:benapp/widgets/ben_page_scaffold.dart';
 import 'package:benapp/widgets/ben_secondary_bottom_nav.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('BEN theme uses the canonical dark palette', () {
+    final theme = AppTheme.dark();
+
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.colorScheme.primary, BenTokens.cyan);
+    expect(theme.colorScheme.secondary, BenTokens.gold);
+    expect(theme.scaffoldBackgroundColor, BenTokens.night);
+    expect(theme.colorScheme.surface, BenTokens.panel);
+    expect(theme.colorScheme.onSurface, BenTokens.white);
+  });
 
   test('production screens do not create raw Flutter AppBars', () {
     final rawAppBar = RegExp(r'\bAppBar\s*\(');
@@ -91,6 +104,23 @@ void main() {
           'Keep raw Scaffold only for documented app-shell/immersive exceptions: '
           '${violations.join(', ')}',
     );
+  });
+
+  testWidgets('BEN page shell can intentionally hide secondary navigation',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BENPageScaffold(
+          showBottomNavigation: false,
+          body: const SizedBox.expand(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BENPageScaffold), findsOneWidget);
+    expect(find.byType(BENSecondaryBottomNav), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('BEN page scaffold supplies shared app bar and bottom navigation',
