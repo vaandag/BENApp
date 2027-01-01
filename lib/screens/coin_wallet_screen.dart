@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -212,7 +213,7 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return BENPageScaffold(
       backgroundColor: BenTokens.night,
       bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: BENAppBar(
