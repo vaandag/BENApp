@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/identity/domain/identity_repository_contract.dart';
 
@@ -108,7 +109,8 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return BENPageScaffold(
+      showBottomNavigation: false,
       backgroundColor: BenTokens.night,
       appBar: BENAppBar(
         backgroundColor: Colors.transparent,
