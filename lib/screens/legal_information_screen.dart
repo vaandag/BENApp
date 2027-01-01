@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../core/theme/app_tokens.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 enum LegalDocument { privacy, terms }
@@ -28,20 +29,20 @@ class LegalInformationScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF3D6),
+              color: BenTokens.gold.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFD6A23E)),
+              border: Border.all(color: BenTokens.gold.withValues(alpha: .52)),
             ),
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.warning_amber_rounded, color: Color(0xFF805400)),
+                Icon(Icons.warning_amber_rounded, color: BenTokens.goldBright),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'YAYIN ÖNCESİ TASLAK — İşletmeci ve destek iletişim bilgileri, sunucu/alt hizmet sağlayıcıları, saklama süreleri ve hukuki değerlendirme tamamlanmadan bu metinler resmî politika olarak kullanılmamalıdır.',
                     style: TextStyle(
-                      color: Color(0xFF684600),
+                      color: BenTokens.goldBright,
                       fontWeight: FontWeight.w700,
                       height: 1.4,
                     ),
