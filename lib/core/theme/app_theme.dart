@@ -99,6 +99,23 @@ class AppTheme {
           letterSpacing: -.25,
         ),
       ),
+      tabBarTheme: const TabBarThemeData(
+        indicatorColor: BenTokens.cyan,
+        dividerColor: Colors.transparent,
+        labelColor: BenTokens.cyanBright,
+        unselectedLabelColor: BenTokens.muted,
+        labelStyle: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+          letterSpacing: .1,
+        ),
+        unselectedLabelStyle: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: .05,
+        ),
+        indicatorSize: TabBarIndicatorSize.label,
+      ),
       cardTheme: CardThemeData(
         color: surface,
         surfaceTintColor: Colors.transparent,
