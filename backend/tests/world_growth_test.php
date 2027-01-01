@@ -77,6 +77,72 @@ growth_expect(count($followFeed)===1,'Following a place did not surface its near
 growth_expect(($followFeed[0]['place_name']??'')==='Sahil Parkı','Followed-place feed lost its place context.');
 growth_expect(!array_key_exists('lat',$followFeed[0]) && !array_key_exists('lng',$followFeed[0]),'Followed-place feed exposed precise memory coordinates.');
 growth_expect(ben_world_growth_followed_places_feed($pdo,2)===[],'Followed-place feed leaked across accounts.');
+
+// A new public, locationed memory notifies each non-blocked follower of the
+// nearest matching place once. The notification trigger queues FCM delivery
+// for active device tokens without including precise coordinates in the text.
+ben_world_growth_save_place($pdo,2,$placeA,'world_place_follows');
+ben_world_growth_save_place($pdo,3,$placeA,'world_place_follows');
+$pdo->prepare('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(3,1)')
+  ->execute();
+$pdo->prepare(
+  "INSERT INTO notification_devices(
+    user_id,device_id,platform,label,push_token,enabled
+  ) VALUES(?,?,?,?,?,1)"
+)->execute([
+  2,
+  'growth-fcm-installation-0002',
+  'android',
+  'Growth test device',
+  'fcm-growth-test-token-0123456789abcdef',
+]);
+$memory->execute([
+  1,'New followed-place memory','',41.00825,28.97845,
+  'public','post','memory',$now,
+]);
+$followedPlaceMemoryId = (int)$pdo->lastInsertId();
+$createdPlaceNotifications = ben_world_growth_notify_followed_place_memory(
+  $pdo,$followedPlaceMemoryId
+);
+growth_expect($createdPlaceNotifications===1,'A new public place memory did not notify its eligible follower exactly once.');
+$placeNotificationQuery = $pdo->prepare(
+  "SELECT id,text,target_type,target_id,actor_user_id
+   FROM notifications
+   WHERE user_id=2 AND type='place_memory' AND target_id=?"
+);
+$placeNotificationQuery->execute([$followedPlaceMemoryId]);
+$placeNotification = $placeNotificationQuery->fetch(PDO::FETCH_ASSOC);
+growth_expect(is_array($placeNotification),'Followed-place notification was not created for the follower.');
+growth_expect(($placeNotification['target_type']??'')==='memory' &&
+  (int)($placeNotification['target_id']??0)===$followedPlaceMemoryId &&
+  (int)($placeNotification['actor_user_id']??0)===1,
+  'Followed-place notification lost its memory destination or actor.');
+growth_expect(str_contains((string)$placeNotification['text'],'Sahil Parkı') &&
+  !str_contains((string)$placeNotification['text'],'41.00825') &&
+  !str_contains((string)$placeNotification['text'],'28.97845'),
+  'Followed-place notification did not use place context safely.');
+growth_expect((int)$pdo->query(
+  "SELECT COUNT(*) FROM notifications WHERE user_id=1 AND type='place_memory' AND target_id=".$followedPlaceMemoryId
+)->fetchColumn()===0,'The memory owner received their own place-follow notification.');
+growth_expect((int)$pdo->query(
+  "SELECT COUNT(*) FROM notifications WHERE user_id=3 AND type='place_memory' AND target_id=".$followedPlaceMemoryId
+)->fetchColumn()===0,'A blocked account received a followed-place notification.');
+growth_expect((int)$pdo->query(
+  "SELECT COUNT(*) FROM notification_push_outbox WHERE notification_id=".(int)$placeNotification['id']." AND status='pending'"
+)->fetchColumn()===1,'A followed-place push notification was not queued for the active device.');
+growth_expect(ben_world_growth_notify_followed_place_memory(
+  $pdo,$followedPlaceMemoryId
+)===0,'Retrying the same memory created a duplicate place notification.');
+growth_expect((int)$pdo->query(
+  "SELECT COUNT(*) FROM notifications WHERE user_id=2 AND type='place_memory' AND target_id=".$followedPlaceMemoryId
+)->fetchColumn()===1,'Idempotent place notification handling created duplicates.');
+$privateMemoryId = (int)$pdo->query(
+  "SELECT id FROM memories WHERE user_id=2 AND privacy='private' ORDER BY id LIMIT 1"
+)->fetchColumn();
+growth_expect(ben_world_growth_notify_followed_place_memory(
+  $pdo,$privateMemoryId
+)===0,'A private memory generated followed-place notifications.');
+
 $placeKey = ben_world_growth_place_list($pdo,1,'world_place_saves')[0]['place_key'];
 ben_world_growth_remove_place($pdo,1,'world_place_saves',$placeKey);
 growth_expect(ben_world_growth_place_list($pdo,1,'world_place_saves')===[],'Saved place removal failed.');
