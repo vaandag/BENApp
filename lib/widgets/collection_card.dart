@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../models/memory_collection.dart';
+import 'ben_surface.dart';
 
 class CollectionCard extends StatelessWidget {
   final MemoryCollection collection;
@@ -24,18 +25,15 @@ class CollectionCard extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     return Material(
-      color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(22),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(BenTokens.radiusLg),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: .55),
-            ),
+        borderRadius: BorderRadius.circular(BenTokens.radiusLg),
+        child: BenSurface(
+          padding: const EdgeInsets.all(BenTokens.space4),
+          radius: const BorderRadius.all(
+            Radius.circular(BenTokens.radiusLg),
           ),
           child: Row(
             children: [
