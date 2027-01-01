@@ -750,8 +750,6 @@ class _PublicMemoryTile extends StatelessWidget {
 
   Widget _fallback() {
     return Container(
-      width: double.infinity,
-      height: double.infinity,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
