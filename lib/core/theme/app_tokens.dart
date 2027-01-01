@@ -37,6 +37,11 @@ class BenTokens {
   static const profileOverlaySurface = Color(0x99142629);
   static const overlayHeavy = Color(0xCC000000);
   static const overlayPill = Color(0xE6091117);
+  static const scrimLow = Color(0x08000000);
+  static const scrimMedium = Color(0x44000000);
+  static const scrimSoft = Color(0x22000000);
+  static const scrimStrong = Color(0x77000000);
+  static const scrimShadow = Color(0x66000000);
 
   // Private journal palette: a deliberate warm-paper treatment within BEN.
   static const journalPaper = Color(0xFFF0E8D8);
