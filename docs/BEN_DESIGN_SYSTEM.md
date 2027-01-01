@@ -12,6 +12,7 @@ The purpose of this document is to keep every BEN screen visually coherent. A ne
 - `lib/widgets/ben_app_bar.dart` is the standard page header.
 - `lib/widgets/ben_secondary_bottom_nav.dart` is the shared five-item BEN navigation used by ordinary secondary routes.
 - `lib/widgets/ben_surface.dart` provides reusable BEN surfaces, section titles, and icon buttons.
+- `lib/widgets/ben_state_panel.dart` provides the standard empty/error state layout and recoverable retry action.
 - `lib/widgets/ben_button.dart` provides standard primary, secondary, ghost, and danger actions.
 - `lib/core/navigation/ben_page_transitions.dart` and the BEN navigation helpers own page transitions and navigation conventions.
 
@@ -76,6 +77,7 @@ Before implementing a new destination:
 - Use `BenTokens`, the app theme, `BenSurface`, `BenSectionTitle`, and `BenButton` before creating a new component.
 - Use semantic color tokens instead of hard-coded brand colors.
 - Reuse the established spacing, radius, typography, and motion scales.
+- Use `BenStatePanel` for empty and recoverable error states so their surface, spacing, typography, and retry action remain consistent.
 - Preserve existing navigation, content behavior, accessibility semantics, and loading/error/empty states.
 - Add a reusable component to `lib/widgets` only when it solves a pattern shared by more than one feature. Keep feature-specific content in its feature module.
 
@@ -95,7 +97,8 @@ The contract currently checks that:
 - only the documented Scaffold owners are exempt;
 - the BEN theme uses the canonical palette;
 - the shared shell supplies its standard app bar and bottom navigation;
-- a focused page can explicitly hide the secondary navigation.
+- a focused page can explicitly hide the secondary navigation;
+- the shared state panel is built on `BenSurface` and its retry action works.
 
 The repository quality workflow also runs `flutter analyze` and the full `flutter test` suite. A UI change is not considered verified until the quality workflow for the latest branch head completes successfully.
 
