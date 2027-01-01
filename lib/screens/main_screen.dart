@@ -191,6 +191,7 @@ class _MainScreenState
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _startMessageUnreadPolling();
+      unawaited(_pushNotifications.refreshRegistration());
       unawaited(_syncPendingMemories());
       unawaited(_loadUnreadNotifications());
       unawaited(_loadUnreadMessages());
