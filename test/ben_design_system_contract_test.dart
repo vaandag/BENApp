@@ -80,8 +80,6 @@ void main() {
           'Global five-tab application shell owns its own navigation.',
       'lib/screens/home_screen.dart':
           'Home is embedded inside MainScreen; another shell would nest navigation.',
-      'lib/screens/ben_3d_map_screen.dart':
-          'Immersive map renderer owns the map canvas and floating overlays.',
       'lib/screens/ben_particle_splash_screen.dart':
           'Standalone animated brand splash.',
       'lib/screens/ben_splash_screen.dart':
@@ -95,8 +93,6 @@ void main() {
     const screenShellExceptions = <String, String>{
       'lib/screens/main_screen.dart':
           'Global tab host owns the top-level application navigation.',
-      'lib/screens/ben_3d_map_screen.dart':
-          'Immersive map canvas owns its viewport and floating controls.',
       'lib/screens/ben_particle_splash_screen.dart':
           'Standalone animated startup experience.',
       'lib/screens/ben_splash_screen.dart':
@@ -104,7 +100,7 @@ void main() {
       'lib/screens/splash_screen.dart':
           'Legacy standalone startup experience pending cleanup.',
       'lib/screens/map_screen.dart':
-          'Deprecated legacy map compatibility widget; the app host uses the active map surface.',
+          'Primary normal FlutterMap tab surface is hosted by MainScreen, not a standalone page route.',
       'lib/screens/memory_detail_screen.dart':
           'Compatibility delegate that forwards the destination to MemoryFullscreenViewer.',
       'lib/screens/clan_activities_screen.dart':
