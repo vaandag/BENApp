@@ -3,7 +3,7 @@ import '../widgets/ben_app_bar.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
-import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 class CreatorEarningsScreen extends StatefulWidget {
   final EconomyRepositoryContract economyRepository;
@@ -60,7 +60,7 @@ class _CreatorEarningsScreenState extends State<CreatorEarningsScreen> {
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    return Scaffold(
+    return BENPageScaffold(
       backgroundColor: BenTokens.night,
       appBar: BENAppBar(
         backgroundColor: BenTokens.night,
@@ -77,7 +77,6 @@ class _CreatorEarningsScreenState extends State<CreatorEarningsScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: const BENSecondaryBottomNav(),
       body: _loading && _summary == null
           ? const Center(
               child: CircularProgressIndicator(color: BenTokens.cyan),
