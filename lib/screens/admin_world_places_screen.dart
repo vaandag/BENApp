@@ -7,6 +7,7 @@ import '../features/world/domain/world_map_featured_places_repository_contract.d
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_state_panel.dart';
 
 class AdminWorldPlacesScreen extends StatefulWidget {
   const AdminWorldPlacesScreen({
@@ -550,30 +551,21 @@ class _AdminWorldPlacesScreenState extends State<AdminWorldPlacesScreen> {
         side: BorderSide(color: color.withValues(alpha: .2)),
       );
 
-  Widget _emptyPanel() => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: BenTokens.panel,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: BenTokens.line),
-        ),
-        child: const Text(
-          'Henüz özel harita noktası yok.',
-          style: TextStyle(color: BenTokens.muted),
-        ),
+  Widget _emptyPanel() => const BenStatePanel(
+        icon: Icons.place_outlined,
+        title: 'Henüz özel harita noktası yok.',
+        message: 'Yeni öne çıkan yerler burada listelenecek.',
+        compact: true,
       );
 
-  Widget _errorPanel(String message) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: BenTokens.panel,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: BenTokens.red.withValues(alpha: .3)),
-        ),
-        child: Text(
-          message,
-          style: const TextStyle(color: BenTokens.white, fontSize: 11),
-        ),
+  Widget _errorPanel(String message) => BenStatePanel(
+        icon: Icons.wifi_off_rounded,
+        title: 'Harita noktaları yüklenemedi.',
+        message: message,
+        actionLabel: 'Tekrar dene',
+        onAction: _load,
+        isError: true,
+        compact: true,
       );
 
   Widget _placeCard(Map<String, dynamic> item) {
