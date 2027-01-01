@@ -11,7 +11,7 @@ import '../core/theme/app_tokens.dart';
 /// use purpose-built surfaces such as BenTopBarSurface.
 class BENAppBar extends AppBar {
   BENAppBar({
-    super.key,
+    Key? key,
     Widget? leading,
     bool automaticallyImplyLeading = true,
     Widget? title,
@@ -38,6 +38,7 @@ class BENAppBar extends AppBar {
     Clip? clipBehavior,
     EdgeInsetsGeometry? actionsPadding,
   }) : super(
+          key: key,
           leading: leading,
           automaticallyImplyLeading: automaticallyImplyLeading,
           title: title,
