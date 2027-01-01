@@ -26,6 +26,10 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>remote-notification</string>
+		</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>BEN, anılarına gerçek konum eklemek ve haritada göstermek için konumunu kullanır.</string>
 		<key>NSLocalNetworkUsageDescription</key>
@@ -51,7 +55,7 @@
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>BEN, galerinden fotoğraf ve video anıları seçebilmek için fotoğraf arşivine erişir.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>BEN, video ve canlı yayın özelliklerinde ses kullanabilmek için mikrofonu kullanır.</string>
+		<string>BEN, video anıları kaydetmek ve ses eklemek için mikrofonu kullanır.</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>
