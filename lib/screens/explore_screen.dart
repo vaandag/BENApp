@@ -13,6 +13,7 @@ import '../models/memory.dart';
 import '../models/memory_filter.dart';
 import '../services/memory_repository.dart';
 import '../widgets/memory_card.dart';
+import '../widgets/ben_state_panel.dart';
 import '../widgets/memory_filter_sheet.dart';
 import 'collections_screen.dart';
 import 'memory_map_detail_screen.dart';
@@ -428,14 +429,29 @@ class _ExploreScreenState
 
   Widget _buildResults() {
     if (_results.isEmpty) {
-      return const Center(
-        child: Text(
-          'Anı bulunamadı',
-          style: TextStyle(
-            fontWeight:
-                FontWeight.w700,
-          ),
-        ),
+      final hasQuery = _searchController.text.trim().isNotEmpty;
+      final hasActiveFilter = !_filter.isEmpty;
+      return BenStatePanel(
+        icon: hasQuery
+            ? Icons.search_off_rounded
+            : Icons.explore_off_rounded,
+        title: 'Anı bulunamadı',
+        message: hasQuery
+            ? '“${_searchController.text.trim()}” aramasıyla eşleşen bir anı bulamadık.'
+            : hasActiveFilter
+                ? 'Seçtiğin filtrelerle eşleşen bir anı yok.'
+                : 'Keşfet alanında henüz gösterilebilecek anı bulunmuyor.',
+        actionLabel: hasQuery || hasActiveFilter
+            ? 'Aramayı temizle'
+            : null,
+        actionIcon: Icons.filter_alt_off_rounded,
+        onAction: () {
+          setState(() {
+            _filter = const MemoryFilter();
+            _searchController.clear();
+          });
+          _runQuery();
+        },
       );
     }
 
