@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/di/app_dependencies.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/world/domain/world_discovery_repository_contract.dart';
 import '../features/memories/domain/local_memory_visibility.dart';
 import '../features/messages/presentation/messages_screen.dart';
 import '../features/messages/domain/notification_destination.dart';
@@ -75,6 +76,7 @@ class _MainScreenState
   }
 
   bool _syncingPending = false;
+  final String _analyticsSessionId = DateTime.now().microsecondsSinceEpoch.toString();
   Timer? _messageUnreadTimer;
   late final PushNotificationService _pushNotifications;
   int _unreadNotifications = 0;
@@ -112,6 +114,7 @@ class _MainScreenState
     _phpRepository = widget.dependencies.memories;
     _pendingMemorySync = PendingMemorySync();
     _pushNotifications = PushNotificationService(api: widget.dependencies.api);
+    unawaited(_trackProductEvent('app_open', properties: {'surface': 'main'}));
     BENNavigationBridge.selectedTab.addListener(_onBridgeTabChanged);
     BENNavigationBridge.openCreate = _openMemoryMenu;
     WidgetsBinding.instance.addObserver(this);
@@ -137,6 +140,29 @@ class _MainScreenState
     _mapSearchFocusNode.dispose();
     _messagesSearchFocusNode.dispose();
     super.dispose();
+  }
+
+  Future<void> _trackProductEvent(
+    String eventName, {
+    Map<String, dynamic> properties = const <String, dynamic>{},
+  }) async {
+    final repository = widget.dependencies.world;
+    if (repository is! WorldDiscoveryRepositoryContract) return;
+    final platform = Platform.isIOS
+        ? 'ios'
+        : Platform.isAndroid
+            ? 'android'
+            : 'unknown';
+    try {
+      await repository.trackEvent(
+        eventName: eventName,
+        sessionId: _analyticsSessionId,
+        platform: platform,
+        properties: properties,
+      );
+    } catch (_) {
+      // Product analytics must never interrupt core app navigation or posting.
+    }
   }
 
   void _startMessageUnreadPolling() {
@@ -229,6 +255,7 @@ class _MainScreenState
   }
 
   Future<void> _openCollectionMemory(Memory memory) async {
+    unawaited(_trackProductEvent('memory_open', properties: {'surface': 'collection'}));
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => MemoryFullscreenViewer(
@@ -287,6 +314,7 @@ class _MainScreenState
   }
 
   Future<void> _openNotifications() async {
+    unawaited(_trackProductEvent('notification_open', properties: {'surface': 'notifications'}));
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => NotificationsScreen(
@@ -832,6 +860,10 @@ class _MainScreenState
     }
 
     await _pendingMemorySync.add(ownedMemory.id, userId: userId);
+    unawaited(_trackProductEvent('memory_publish', properties: {
+      'surface': 'composer',
+      'item_type': ownedMemory.type.name,
+    }));
     if (mounted && _activeUserId == userId) {
       setState(() {
         if (!_memories.any((existing) => existing.id == ownedMemory.id)) {
@@ -992,6 +1024,7 @@ class _MainScreenState
       onLoadMore: _loadMoreFeed,
       onCreate: _openMemoryMenu,
       onOpenMap: (memory) {
+        unawaited(_trackProductEvent('map_open', properties: {'surface': 'memory_action'}));
         setState(() {
           _mapFocusMemory = memory;
           _mapInitialized = true;
@@ -1116,6 +1149,7 @@ class _MainScreenState
     if (_selectedIndex == index) return;
 
     if (index == 3) unawaited(_loadUnreadMessages());
+    if (index == 1) unawaited(_trackProductEvent('map_open', properties: {'surface': 'tab'}));
     if (index != 1 && _mapSearchActive) _closeMapPlaceSearch();
 
     setState(() {
