@@ -530,6 +530,16 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
     return _asRows(result['items'], 'Takip edilen mekânlar yanıtı geçersiz.');
   }
 
+  bool _isLowercaseHex(String value, {required int minLength, required int maxLength}) {
+    if (value.length < minLength || value.length > maxLength) return false;
+    for (final unit in value.codeUnits) {
+      final digit = unit >= 48 && unit <= 57;
+      final letter = unit >= 97 && unit <= 102;
+      if (!digit && !letter) return false;
+    }
+    return true;
+  }
+
   Future<String> _saveOrFollowPlace({
     required String path,
     required String name,
@@ -555,62 +565,7 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
       'lng': longitude,
     }));
     final key = result['place_key']?.toString().trim() ?? '';
-    if (!RegExp(r'^[a-f0-9]{32,64}
-    double south,
-    double west,
-    double north,
-    double east,
-  ) {
-    if (!south.isFinite ||
-        !west.isFinite ||
-        !north.isFinite ||
-        !east.isFinite ||
-        south < -90 ||
-        north > 90 ||
-        south >= north ||
-        west < -180 ||
-        west > 180 ||
-        east < -180 ||
-        east > 180) {
-      throw ArgumentError('Harita görünüm sınırları geçersiz.');
-    }
-  }
-
-  List<Map<String, dynamic>> _asRows(
-    Object? value,
-    String errorMessage,
-  ) {
-    if (value is! List) throw FormatException(errorMessage);
-    return value
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-  }
-
-  Map<String, String> _coordinateQuery(double latitude, double longitude) => {
-        'lat': latitude.toStringAsFixed(6),
-        'lng': longitude.toStringAsFixed(6),
-      };
-
-  void _validateCoordinates(double latitude, double longitude) {
-    if (!latitude.isFinite ||
-        !longitude.isFinite ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180) {
-      throw ArgumentError('Geçerli enlem ve boylam gerekli.');
-    }
-  }
-
-  Map<String, dynamic> _asMap(dynamic value) {
-    if (value is! Map) {
-      throw const FormatException('BEN World sunucu yanıtı geçersiz.');
-    }
-    return Map<String, dynamic>.from(value);
-  }
-}
-).hasMatch(key)) {
+    if (!_isLowercaseHex(key, minLength: 32, maxLength: 64)) {
       throw const FormatException('Mekân kayıt kimliği döndürülmedi.');
     }
     return key;
@@ -624,13 +579,13 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
     required double latitude,
     required double longitude,
   }) => _saveOrFollowPlace(
-    path: 'places/save',
-    name: name,
-    displayName: displayName,
-    category: category,
-    latitude: latitude,
-    longitude: longitude,
-  );
+        path: 'places/save',
+        name: name,
+        displayName: displayName,
+        category: category,
+        latitude: latitude,
+        longitude: longitude,
+      );
 
   @override
   Future<String> followPlace({
@@ -640,13 +595,19 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
     required double latitude,
     required double longitude,
   }) => _saveOrFollowPlace(
-    path: 'places/follow',
-    name: name,
-    displayName: displayName,
-    category: category,
-    latitude: latitude,
-    longitude: longitude,
-  );
+        path: 'places/follow',
+        name: name,
+        displayName: displayName,
+        category: category,
+        latitude: latitude,
+        longitude: longitude,
+      );
+
+  void _validatePlaceKey(String key) {
+    if (!_isLowercaseHex(key, minLength: 32, maxLength: 64)) {
+      throw ArgumentError('Mekân kimliği geçersiz.');
+    }
+  }
 
   @override
   Future<void> removeSavedPlace(String placeKey) async {
@@ -660,67 +621,6 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
     await _api.delete('places/followed/$placeKey');
   }
 
-  void _validatePlaceKey(String key) {
-    if (!RegExp(r'^[a-f0-9]{32,64}
-    double south,
-    double west,
-    double north,
-    double east,
-  ) {
-    if (!south.isFinite ||
-        !west.isFinite ||
-        !north.isFinite ||
-        !east.isFinite ||
-        south < -90 ||
-        north > 90 ||
-        south >= north ||
-        west < -180 ||
-        west > 180 ||
-        east < -180 ||
-        east > 180) {
-      throw ArgumentError('Harita görünüm sınırları geçersiz.');
-    }
-  }
-
-  List<Map<String, dynamic>> _asRows(
-    Object? value,
-    String errorMessage,
-  ) {
-    if (value is! List) throw FormatException(errorMessage);
-    return value
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-  }
-
-  Map<String, String> _coordinateQuery(double latitude, double longitude) => {
-        'lat': latitude.toStringAsFixed(6),
-        'lng': longitude.toStringAsFixed(6),
-      };
-
-  void _validateCoordinates(double latitude, double longitude) {
-    if (!latitude.isFinite ||
-        !longitude.isFinite ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180) {
-      throw ArgumentError('Geçerli enlem ve boylam gerekli.');
-    }
-  }
-
-  Map<String, dynamic> _asMap(dynamic value) {
-    if (value is! Map) {
-      throw const FormatException('BEN World sunucu yanıtı geçersiz.');
-    }
-    return Map<String, dynamic>.from(value);
-  }
-}
-).hasMatch(key)) {
-      throw ArgumentError('Mekân kimliği geçersiz.');
-    }
-  }
-
   @override
   Future<void> followRegion({
     required String region,
@@ -729,62 +629,8 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
     final cleanRegion = region.trim();
     final cleanCountry = country.trim().toUpperCase();
     if (cleanRegion.isEmpty || cleanRegion.runes.length > 120 ||
-        !RegExp(r'^[A-Z]{2}
-    double south,
-    double west,
-    double north,
-    double east,
-  ) {
-    if (!south.isFinite ||
-        !west.isFinite ||
-        !north.isFinite ||
-        !east.isFinite ||
-        south < -90 ||
-        north > 90 ||
-        south >= north ||
-        west < -180 ||
-        west > 180 ||
-        east < -180 ||
-        east > 180) {
-      throw ArgumentError('Harita görünüm sınırları geçersiz.');
-    }
-  }
-
-  List<Map<String, dynamic>> _asRows(
-    Object? value,
-    String errorMessage,
-  ) {
-    if (value is! List) throw FormatException(errorMessage);
-    return value
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-  }
-
-  Map<String, String> _coordinateQuery(double latitude, double longitude) => {
-        'lat': latitude.toStringAsFixed(6),
-        'lng': longitude.toStringAsFixed(6),
-      };
-
-  void _validateCoordinates(double latitude, double longitude) {
-    if (!latitude.isFinite ||
-        !longitude.isFinite ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180) {
-      throw ArgumentError('Geçerli enlem ve boylam gerekli.');
-    }
-  }
-
-  Map<String, dynamic> _asMap(dynamic value) {
-    if (value is! Map) {
-      throw const FormatException('BEN World sunucu yanıtı geçersiz.');
-    }
-    return Map<String, dynamic>.from(value);
-  }
-}
-).hasMatch(cleanCountry)) {
+        cleanCountry.length != 2 ||
+        !cleanCountry.codeUnits.every((unit) => unit >= 65 && unit <= 90)) {
       throw ArgumentError('Bölge bilgisi geçersiz.');
     }
     await _api.post('regions/follow', body: {
@@ -801,62 +647,8 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
     final cleanRegion = region.trim();
     final cleanCountry = country.trim().toUpperCase();
     if (cleanRegion.isEmpty || cleanRegion.runes.length > 120 ||
-        !RegExp(r'^[A-Z]{2}
-    double south,
-    double west,
-    double north,
-    double east,
-  ) {
-    if (!south.isFinite ||
-        !west.isFinite ||
-        !north.isFinite ||
-        !east.isFinite ||
-        south < -90 ||
-        north > 90 ||
-        south >= north ||
-        west < -180 ||
-        west > 180 ||
-        east < -180 ||
-        east > 180) {
-      throw ArgumentError('Harita görünüm sınırları geçersiz.');
-    }
-  }
-
-  List<Map<String, dynamic>> _asRows(
-    Object? value,
-    String errorMessage,
-  ) {
-    if (value is! List) throw FormatException(errorMessage);
-    return value
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-  }
-
-  Map<String, String> _coordinateQuery(double latitude, double longitude) => {
-        'lat': latitude.toStringAsFixed(6),
-        'lng': longitude.toStringAsFixed(6),
-      };
-
-  void _validateCoordinates(double latitude, double longitude) {
-    if (!latitude.isFinite ||
-        !longitude.isFinite ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180) {
-      throw ArgumentError('Geçerli enlem ve boylam gerekli.');
-    }
-  }
-
-  Map<String, dynamic> _asMap(dynamic value) {
-    if (value is! Map) {
-      throw const FormatException('BEN World sunucu yanıtı geçersiz.');
-    }
-    return Map<String, dynamic>.from(value);
-  }
-}
-).hasMatch(cleanCountry)) {
+        cleanCountry.length != 2 ||
+        !cleanCountry.codeUnits.every((unit) => unit >= 65 && unit <= 90)) {
       throw ArgumentError('Bölge bilgisi geçersiz.');
     }
     await _api.post('regions/unfollow', body: {
@@ -884,62 +676,7 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
   @override
   Future<Map<String, dynamic>> getSharedCollection(String shareSlug) async {
     final slug = shareSlug.trim();
-    if (!RegExp(r'^[a-f0-9]{24}
-    double south,
-    double west,
-    double north,
-    double east,
-  ) {
-    if (!south.isFinite ||
-        !west.isFinite ||
-        !north.isFinite ||
-        !east.isFinite ||
-        south < -90 ||
-        north > 90 ||
-        south >= north ||
-        west < -180 ||
-        west > 180 ||
-        east < -180 ||
-        east > 180) {
-      throw ArgumentError('Harita görünüm sınırları geçersiz.');
-    }
-  }
-
-  List<Map<String, dynamic>> _asRows(
-    Object? value,
-    String errorMessage,
-  ) {
-    if (value is! List) throw FormatException(errorMessage);
-    return value
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-  }
-
-  Map<String, String> _coordinateQuery(double latitude, double longitude) => {
-        'lat': latitude.toStringAsFixed(6),
-        'lng': longitude.toStringAsFixed(6),
-      };
-
-  void _validateCoordinates(double latitude, double longitude) {
-    if (!latitude.isFinite ||
-        !longitude.isFinite ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180) {
-      throw ArgumentError('Geçerli enlem ve boylam gerekli.');
-    }
-  }
-
-  Map<String, dynamic> _asMap(dynamic value) {
-    if (value is! Map) {
-      throw const FormatException('BEN World sunucu yanıtı geçersiz.');
-    }
-    return Map<String, dynamic>.from(value);
-  }
-}
-).hasMatch(slug)) {
+    if (!_isLowercaseHex(slug, minLength: 24, maxLength: 24)) {
       throw ArgumentError('Koleksiyon paylaşım kodu geçersiz.');
     }
     return _asMap(await _api.get('collections/share/$slug'));
@@ -980,10 +717,10 @@ final class ApiWorldRepository implements WorldRepositoryContract, WorldDiscover
     Map<String, dynamic> properties = const {},
   }) async {
     const allowed = {
-      'app_open','map_open','region_open','region_follow','memory_open',
-      'memory_publish','profile_follow','place_save','place_follow',
-      'collection_public','collection_open','task_complete','event_rsvp',
-      'discovery_search','share_click','notification_open',
+      'app_open', 'map_open', 'region_open', 'region_follow', 'memory_open',
+      'memory_publish', 'profile_follow', 'place_save', 'place_follow',
+      'collection_public', 'collection_open', 'task_complete', 'event_rsvp',
+      'discovery_search', 'share_click', 'notification_open',
     };
     final cleanName = eventName.trim();
     if (!allowed.contains(cleanName)) {
