@@ -11,6 +11,7 @@ class BenStatePanel extends StatelessWidget {
     required this.title,
     required this.message,
     this.actionLabel,
+    this.actionIcon = Icons.refresh_rounded,
     this.onAction,
     this.isError = false,
     this.compact = false,
@@ -20,6 +21,7 @@ class BenStatePanel extends StatelessWidget {
   final String title;
   final String message;
   final String? actionLabel;
+  final IconData actionIcon;
   final VoidCallback? onAction;
   final bool isError;
   final bool compact;
@@ -80,7 +82,7 @@ class BenStatePanel extends StatelessWidget {
                   const SizedBox(height: BenTokens.space4),
                   OutlinedButton.icon(
                     onPressed: onAction,
-                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    icon: Icon(actionIcon, size: 17),
                     label: Text(actionLabel!),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: accent,
