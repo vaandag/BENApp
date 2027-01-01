@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 
@@ -56,7 +57,7 @@ class NotificationDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = _body;
-    return Scaffold(
+    return BENPageScaffold(
       appBar: BENAppBar(title: const Text('Bildirim')),
       bottomNavigationBar: const BENSecondaryBottomNav(),
       body: ListView(

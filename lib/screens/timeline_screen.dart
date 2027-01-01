@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
@@ -34,7 +35,7 @@ class TimelineScreen
     final groups =
         _groupByDate(memories);
 
-    return Scaffold(
+    return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor:
           const Color(0xFFFAFAF8),

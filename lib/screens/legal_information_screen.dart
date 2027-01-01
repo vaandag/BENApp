@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 enum LegalDocument { privacy, terms }
@@ -16,7 +17,7 @@ class LegalInformationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPrivacy = document == LegalDocument.privacy;
     final sections = isPrivacy ? _privacySections : _termsSections;
-    return Scaffold(
+    return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: BENAppBar(
         title: Text(isPrivacy ? 'Gizlilik politikası' : 'Kullanım koşulları'),
