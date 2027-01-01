@@ -9,6 +9,7 @@ class BenTokens {
   static const cyanBright = Color(0xFF63F3E5);
   static const cyanSoft = Color(0xFFA5FFF4);
   static const cyanDeep = Color(0xFF138F89);
+  static const messageOutgoingSurface = Color(0xFF164C4A);
   static const gold = Color(0xFFFFC857);
   static const goldBright = Color(0xFFFFDE91);
   static const red = Color(0xFFFF526B);
