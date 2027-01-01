@@ -49,5 +49,14 @@ function ben_connect_schema_migrations(): array {
     '015_notification_comment_targets' => [
       1 => 'ALTER TABLE notifications ADD COLUMN target_comment_id INTEGER',
     ],
+    '016_push_notification_tokens' => [
+      1 => 'ALTER TABLE notification_devices ADD COLUMN push_token TEXT',
+      2 => 'CREATE INDEX IF NOT EXISTS idx_notification_devices_push_token ON notification_devices(push_token)',
+    ],
+    '017_push_notification_outbox' => [
+      1 => "CREATE TABLE IF NOT EXISTS notification_push_outbox (notification_id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','delivered','skipped','failed')), attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, processed_at TEXT)",
+      2 => 'CREATE INDEX IF NOT EXISTS idx_notification_push_outbox_due ON notification_push_outbox(status,next_attempt_at,notification_id)',
+      3 => "CREATE TRIGGER IF NOT EXISTS trg_notifications_enqueue_push AFTER INSERT ON notifications WHEN EXISTS (SELECT 1 FROM notification_devices d WHERE d.user_id=NEW.user_id AND d.enabled=1 AND d.push_token IS NOT NULL AND d.push_token<>'') BEGIN INSERT OR IGNORE INTO notification_push_outbox(notification_id) VALUES(NEW.id); END",
+    ],
   ];
 }
