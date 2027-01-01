@@ -4,7 +4,7 @@ declare(strict_types=1);
 function ben_collection_fetch(PDO $pdo, int $userId, int $collectionId): ?array {
   $statement = $pdo->prepare(
     'SELECT c.id, c.user_id, c.name, c.description, c.is_favorite, c.legacy_id,
-            c.created_at, c.updated_at,
+            c.is_public, c.share_slug, c.created_at, c.updated_at,
             (SELECT COUNT(*) FROM memory_collection_items i WHERE i.collection_id=c.id) AS item_count
      FROM memory_collections c WHERE c.id=? AND c.user_id=?'
   );
@@ -14,6 +14,7 @@ function ben_collection_fetch(PDO $pdo, int $userId, int $collectionId): ?array 
   $row['id'] = (int)$row['id'];
   $row['user_id'] = (int)$row['user_id'];
   $row['is_favorite'] = (bool)$row['is_favorite'];
+  $row['is_public'] = (bool)$row['is_public'];
   $row['item_count'] = (int)$row['item_count'];
   return $row;
 }
@@ -32,6 +33,7 @@ function ben_collection_list(PDO $pdo, int $userId): array {
     $row['id'] = (int)$row['id'];
     $row['user_id'] = (int)$row['user_id'];
     $row['is_favorite'] = (bool)$row['is_favorite'];
+    $row['is_public'] = (bool)$row['is_public'];
     $row['item_count'] = (int)$row['item_count'];
   }
   unset($row);
