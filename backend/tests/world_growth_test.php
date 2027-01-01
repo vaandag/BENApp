@@ -47,9 +47,6 @@ growth_expect($feed['region']==='Beylikdüzü' && $feed['country']==='TR','Regio
 growth_expect(count($feed['memories'])===1 && (int)$feed['memories'][0]['user_id']===1,'Regional memory feed leaked private or out-of-region content.');
 growth_expect((int)$feed['memory_count']===1,'Regional memory count is incorrect.');
 growth_expect((int)$feed['visit_count']===1,'First region visit was not counted.');
-$pdo->prepare(
-  "INSERT INTO world_region_cache(lat_bucket,lng_bucket,region,country) VALUES(4130,2890,'Esenyurt','TR')"
-)->execute();
 $secondFeed = ben_world_growth_region_feed($pdo,1,['lat'=>41.30,'lng'=>28.90]);
 growth_expect($secondFeed['region']==='Esenyurt','Second cached region did not resolve.');
 $visitCount = (int)$pdo->query('SELECT COUNT(*) FROM world_region_visits WHERE user_id=1')->fetchColumn();
