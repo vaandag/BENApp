@@ -49,10 +49,14 @@ void main() {
 
 
   test('ordinary BEN routes must use the shared page shell', () {
-    // These routes intentionally own their Scaffold because they are not
-    // ordinary pushed pages: the global tab host, its embedded Home tab,
-    // the immersive map canvas, and the three splash implementations.
+    // Explicit Scaffold owners:
+    // - BENPageScaffold is the one shared implementation for ordinary routes.
+    // - MainScreen owns the global five-tab host; Home is embedded within it.
+    // - The immersive map renderer owns its canvas and floating overlays.
+    // - Splash screens are standalone launch experiences.
     const scaffoldExceptions = <String, String>{
+      'lib/widgets/ben_page_scaffold.dart':
+          'The shared page shell implementation owns the single Scaffold allowed for ordinary routes.',
       'lib/screens/main_screen.dart':
           'Global five-tab application shell owns its own navigation.',
       'lib/screens/home_screen.dart':
@@ -69,7 +73,7 @@ void main() {
     final rawScaffold = RegExp(r'\bScaffold\s*\(');
     final violations = <String>[];
 
-    for (final entity in Directory('lib/screens').listSync(
+    for (final entity in Directory('lib').listSync(
       recursive: true,
       followLinks: false,
     )) {
@@ -100,7 +104,7 @@ void main() {
     expect(
       violations,
       isEmpty,
-      reason: 'Ordinary BEN routes must use BENPageScaffold. '
+      reason: 'Ordinary routes and feature pages under lib must use BENPageScaffold. '
           'Keep raw Scaffold only for documented app-shell/immersive exceptions: '
           '${violations.join(', ')}',
     );
