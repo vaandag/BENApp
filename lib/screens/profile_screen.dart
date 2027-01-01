@@ -287,7 +287,6 @@ class _ProfileExperience extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
-  final EconomyRepositoryContract economyRepository;
   final ProgressionRepositoryContract progressionRepository;
   final int followers;
   final int followingCount;
@@ -312,7 +311,6 @@ class _ProfileExperience extends StatefulWidget {
     required this.mediaRepository,
     required this.connectRepository,
     required this.worldRepository,
-    required this.economyRepository,
     required this.progressionRepository,
     required this.followers,
     required this.followingCount,
@@ -1662,64 +1660,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   }
 }
 
-
-class _EconomyEntryCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _EconomyEntryCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: BenTokens.panel2.withValues(alpha: .88),
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 104),
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _teal.withValues(alpha: .13)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: _teal, size: 22),
-              const SizedBox(height: 9),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: _muted, fontSize: 10),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _MapAtmosphere extends StatelessWidget {
   const _MapAtmosphere();
