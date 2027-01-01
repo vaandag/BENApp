@@ -22,7 +22,7 @@ function ben_collection_fetch(PDO $pdo, int $userId, int $collectionId): ?array 
 function ben_collection_list(PDO $pdo, int $userId): array {
   $statement = $pdo->prepare(
     'SELECT c.id, c.user_id, c.name, c.description, c.is_favorite, c.legacy_id,
-            c.created_at, c.updated_at,
+            c.is_public, c.share_slug, c.created_at, c.updated_at,
             (SELECT COUNT(*) FROM memory_collection_items i WHERE i.collection_id=c.id) AS item_count
      FROM memory_collections c WHERE c.user_id=?
      ORDER BY c.is_favorite DESC, c.updated_at DESC, c.id DESC'
