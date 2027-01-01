@@ -47,6 +47,7 @@ Not every widget is a page. Bottom sheets, chat panels, tab contents, cards, and
 The following Scaffold owners are explicit exceptions in the current app:
 
 - `lib/widgets/ben_page_scaffold.dart`: the shared shell itself.
+- `lib/widgets/ben_memory_tree.dart`: dedicated full-screen memory-tree experience with its own immersive backdrop and focused header.
 - `lib/screens/main_screen.dart`: global five-tab application host.
 - `lib/screens/home_screen.dart`: embedded Home destination hosted by MainScreen.
 - `lib/screens/ben_3d_map_screen.dart`: immersive map canvas with its own overlays.
