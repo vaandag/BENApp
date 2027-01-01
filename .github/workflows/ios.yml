@@ -28,6 +28,8 @@ jobs:
         with:
           channel: stable
           cache: true
+          cache-key: ${{ runner.os }}-flutter-stable-3.50.4
+          cache-path: ${{ runner.tool_cache }}/flutter
 
       - name: Flutter version
         run: flutter --version
@@ -117,6 +119,8 @@ jobs:
         with:
           channel: stable
           cache: true
+          cache-key: ${{ runner.os }}-flutter-stable-3.50.4
+          cache-path: ${{ runner.tool_cache }}/flutter
 
       - name: Get dependencies
         run: flutter pub get
@@ -198,6 +202,8 @@ jobs:
         with:
           channel: stable
           cache: true
+          cache-key: ${{ runner.os }}-flutter-stable-3.50.4
+          cache-path: ${{ runner.tool_cache }}/flutter
 
       - name: Verify iOS build toolchain
         shell: bash
