@@ -26,7 +26,7 @@ import 'create_memory_screen.dart';
 import 'edit_memory_screen.dart';
 import 'journal_screen.dart';
 import 'home_screen.dart';
-import 'map_screen.dart';
+import 'ben_3d_map_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'notification_detail_screen.dart';
@@ -88,8 +88,8 @@ class _MainScreenState
   final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
   final FocusNode _messagesSearchFocusNode =
       FocusNode(debugLabel: 'ben-messages-search');
-  final GlobalKey<BenMapScreenState> _mapScreenKey =
-      GlobalKey<BenMapScreenState>(debugLabel: 'ben-world-map');
+  final GlobalKey<Ben3DMapScreenState> _mapScreenKey =
+      GlobalKey<Ben3DMapScreenState>(debugLabel: 'ben-world-map-3d');
 
   List<Memory> _memories = [];
   List<Memory> _connectionMemories = [];
@@ -154,7 +154,7 @@ class _MainScreenState
     setState(() {
       _selectedIndex = index;
       if (index != 1) _mapSearchActive = false;
-      if (index == 1) _mapInitialized = true;
+      if (index == 1 || index == 4) _mapInitialized = true;
     });
   }
 
@@ -972,23 +972,25 @@ class _MainScreenState
       },
     );
 
-    // BEN's primary map is the stable FlutterMap experience. It owns real
-    // memory pins, location, event deep-links and place search.
+    // There is exactly one native MapLibre view. The profile displays this
+    // same live surface below its UI instead of creating a second map instance.
     final mapSurface = _mapInitialized
-        ? MapScreen(
+        ? Ben3DMapScreen(
             key: _mapScreenKey,
             memories: _memories,
-            focusMemory: _mapFocusMemory,
-            mediaRepository: widget.dependencies.media,
-            memoryRepository: widget.dependencies.memories,
+            worldRepository: widget.dependencies.world,
             socialRepository: widget.dependencies.social,
+                  mediaRepository: widget.dependencies.media,
+            memoryRepository: widget.dependencies.memories,
             connectRepository: widget.dependencies.connect,
             trustRepository: widget.dependencies.trust,
-            worldRepository: widget.dependencies.world,
+            focusMemory: _mapFocusMemory,
+            embedded: true,
+            profilePreview: _selectedIndex == 4,
+            onDelete: _deleteMemory,
+            onRefresh: _refreshMemories,
           )
-        : const SizedBox.shrink(
-            key: PageStorageKey('ben-world-map-placeholder'),
-          );
+        : const SizedBox.shrink(key: PageStorageKey('ben-world-map-placeholder'));
 
     final messagesPage = MessagesScreen(
       key: const PageStorageKey('ben-messages'),
@@ -1022,7 +1024,7 @@ class _MainScreenState
       onOpenCollections: () => unawaited(_openCollections()),
       onDeleteMemory: _deleteMemory,
       onRefreshMemories: _refreshMemories,
-      useLiveMapBackground: false,
+      useLiveMapBackground: true,
     );
 
     return Scaffold(
@@ -1046,9 +1048,9 @@ class _MainScreenState
                       children: [
                         if (_mapInitialized)
                           Offstage(
-                            offstage: _selectedIndex != 1,
+                            offstage: _selectedIndex != 1 && _selectedIndex != 4,
                             child: TickerMode(
-                              enabled: _selectedIndex == 1,
+                              enabled: _selectedIndex == 1 || _selectedIndex == 4,
                               child: mapSurface,
                             ),
                           ),
