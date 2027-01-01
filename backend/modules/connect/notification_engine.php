@@ -75,6 +75,13 @@ function ben_notification_base64url(string $value): string {
   return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
 }
 
+function ben_notification_push_preview(string $value, int $limit = 180): string {
+  if (preg_match('/^.{0,' . max(1, $limit) . '}/us', $value, $match) === 1) {
+    return $match[0];
+  }
+  return substr($value, 0, max(1, $limit));
+}
+
 function ben_notification_http_post(
   string $url,
   string $content,
@@ -169,17 +176,18 @@ function ben_notification_fcm_send(
   string $platform
 ): array {
   $projectId = rawurlencode((string)$account['project_id']);
+  $text = ben_notification_push_preview((string)($notification['text'] ?? ''), 180);
   $data = [
     'notification_id' => (string)$notification['id'],
     'type' => (string)($notification['type'] ?? ''),
-    'text' => (string)($notification['text'] ?? ''),
+    'text' => $text,
     'target_type' => (string)($notification['target_type'] ?? ''),
     'target_id' => (string)($notification['target_id'] ?? ''),
     'actor_user_id' => (string)($notification['actor_user_id'] ?? ''),
     'target_comment_id' => (string)($notification['target_comment_id'] ?? ''),
   ];
   $title = 'BEN';
-  $body = trim((string)($notification['text'] ?? ''));
+  $body = trim($text);
   if ($body === '') $body = 'Yeni bir bildirimin var.';
   $message = [
     'message' => [
