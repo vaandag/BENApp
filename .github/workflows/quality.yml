@@ -99,6 +99,7 @@ jobs:
         run: php backend/tests/notifications_test.php
       - name: PHP progression
         run: php backend/tests/progression_test.php
+      # Retired wallet/live endpoints stay disabled; historical DB migrations remain compatible.
       - name: PHP schema migrations
         run: php backend/tests/schema_migration_test.php
       - name: PHP social search
