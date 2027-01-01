@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 import '../core/theme/app_tokens.dart';
 import '../services/location_service.dart';
 import '../features/world/domain/world_repository_contract.dart';
@@ -141,7 +142,7 @@ class _CommunityScreenState extends State<CommunityScreen>
 
   @override Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
+    return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       appBar: BENAppBar(title: const Text('BEN Topluluk', style: TextStyle(fontWeight: FontWeight.w900)), bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Bölgesel Sohbet'), Tab(text: 'Klanlar')])),

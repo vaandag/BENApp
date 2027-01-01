@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/collections/domain/collection_repository_contract.dart';
@@ -169,7 +170,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
+    return BENPageScaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: BENAppBar(

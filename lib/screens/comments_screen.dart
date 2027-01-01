@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/social/domain/comment_focus_order.dart';
@@ -462,7 +463,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       appBar: BENAppBar(
