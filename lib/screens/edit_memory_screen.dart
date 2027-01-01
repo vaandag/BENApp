@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/ben_top_bar_surface.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
@@ -110,6 +111,9 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
     final dark = theme.brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
+      // Keep the persistent BEN navigation available while editing so this
+      // route still feels like part of the app shell, not a detached window.
+      bottomNavigationBar: const BENSecondaryBottomNav(),
       body: SafeArea(
         child: Column(
           children: [

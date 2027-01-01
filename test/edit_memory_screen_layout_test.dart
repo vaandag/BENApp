@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Anıyı düzenle'), findsOneWidget);
     expect(find.text('Kaydet'), findsOneWidget);
     expect(find.text('Değişiklikleri kaydet'), findsNothing);
-    expect(find.byType(BENSecondaryBottomNav), findsNothing);
+    expect(find.byType(BENSecondaryBottomNav), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

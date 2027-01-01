@@ -1571,10 +1571,14 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                                   PopupMenuButton<String>(
                                     tooltip: 'Gönderi seçenekleri',
                                     padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints.tightFor(
-                                      width: 34,
-                                      height: 34,
+                                    // Menu constraints apply to the popup itself,
+                                    // not the compact trigger in the author chip.
+                                    constraints: const BoxConstraints(
+                                      minWidth: 156,
+                                      maxWidth: 220,
                                     ),
+                                    position: PopupMenuPosition.under,
+                                    offset: const Offset(0, 6),
                                     iconSize: 20,
                                     color: BenTokens.panel,
                                     icon: const Icon(
