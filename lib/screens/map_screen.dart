@@ -146,8 +146,6 @@ class BenMapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  TextEditingController get searchController => placeSearchController;
-
   void openPlaceSearch() {
     if (!mounted) return;
     setState(() {
@@ -886,6 +884,58 @@ class BenMapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             ),
           ],
         ),
+        if (_placeSearchExpanded &&
+            (_placeSearchRunning || _placeSearchNotice != null))
+          Positioned(
+            top: 112,
+            left: 16,
+            right: 16,
+            child: SafeArea(
+              bottom: false,
+              child: Material(
+                color: BenTokens.panel.withValues(alpha: .96),
+                borderRadius: BorderRadius.circular(BenTokens.radiusMd),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BenTokens.space3,
+                    vertical: BenTokens.space3,
+                  ),
+                  child: Row(
+                    children: [
+                      if (_placeSearchRunning)
+                        const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: BenTokens.cyan,
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.place_outlined,
+                          color: BenTokens.cyan,
+                          size: 18,
+                        ),
+                      const SizedBox(width: BenTokens.space2),
+                      Expanded(
+                        child: Text(
+                          _placeSearchNotice ?? 'Yerler aranıyor…',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: BenTokens.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         Positioned(
           top: 12,
           left: 14,
