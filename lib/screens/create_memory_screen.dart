@@ -4,6 +4,7 @@ import 'dart:io';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -446,7 +447,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
+    return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
       appBar: BENAppBar(

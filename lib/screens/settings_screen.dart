@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../core/theme/app_tokens.dart';
 
@@ -166,7 +167,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
+    return BENPageScaffold(
       appBar: BENAppBar(
         title: const Text(
           'Ayarlar',
