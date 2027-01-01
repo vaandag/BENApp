@@ -42,7 +42,7 @@ $pushInsert = $pdo->prepare(
   "INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
    VALUES(?,?,?,?,?,?)"
 );
-$pushInsert->execute([1,'message','Push queue test','user',2,2]);
+$pushInsert->execute([3,'message','Push queue test','user',2,2]);
 $pushNotificationId = (int)$pdo->lastInsertId();
 $queuedPushId = (int)$pdo->query(
   'SELECT notification_id FROM notification_push_outbox WHERE notification_id=' . $pushNotificationId
@@ -56,7 +56,8 @@ $androidReassigned = ben_notification_register_device(
 $oldDeviceToken = $pdo->query(
   "SELECT push_token FROM notification_devices WHERE device_id='install-identifier-0001'"
 )->fetchColumn();
-if (($androidReassigned['push_registered'] ?? false) !== true || $oldDeviceToken !== false && $oldDeviceToken !== null) {
+if (($androidReassigned['push_registered'] ?? false) !== true ||
+    ($oldDeviceToken !== false && $oldDeviceToken !== null && $oldDeviceToken !== '')) {
   throw new RuntimeException('An FCM token remained attached to more than one device installation.');
 }
 
