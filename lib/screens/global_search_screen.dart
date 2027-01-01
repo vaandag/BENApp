@@ -13,6 +13,7 @@ import '../features/intelligence/domain/discovery_search_service.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/world/domain/world_discovery_repository_contract.dart';
 import '../models/memory.dart';
 import '../services/auth_service.dart';
 import 'memory_fullscreen_viewer.dart';
@@ -25,6 +26,7 @@ class GlobalSearchScreen extends StatefulWidget {
   final DiscoverySearchService discoverySearch;
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
+  final WorldDiscoveryRepositoryContract? discoveryRepository;
   final int unreadNotificationCount;
   final ValueChanged<int>? onSelectFeedTab;
   final VoidCallback? onOpenNotifications;
@@ -37,6 +39,7 @@ class GlobalSearchScreen extends StatefulWidget {
     required this.discoverySearch,
     required this.mediaRepository,
     required this.connectRepository,
+    this.discoveryRepository,
     this.unreadNotificationCount = 0,
     this.onSelectFeedTab,
     this.onOpenNotifications,
@@ -249,6 +252,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               memoryRepository: _memoryRepository,
               mediaRepository: widget.mediaRepository,
               connectRepository: widget.connectRepository,
+              discoveryRepository: widget.discoveryRepository,
             ))),
           );
         },
