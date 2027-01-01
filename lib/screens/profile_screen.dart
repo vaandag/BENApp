@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -3559,7 +3560,8 @@ class _BioEditorPageState extends State<_BioEditorPage> {
       0xFF606060,
     ];
 
-    return Scaffold(
+    return BENPageScaffold(
+      showBottomNavigation: false,
       backgroundColor: _night,
       appBar: BENAppBar(
         backgroundColor: _panel,
