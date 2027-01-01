@@ -232,7 +232,7 @@ class _JournalEntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final preview = (memory.text ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
     return Material(
-      color: const BenTokens.journalPaper,
+      color: BenTokens.journalPaper,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -241,7 +241,7 @@ class _JournalEntryTile extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const BenTokens.journalPaperBorder),
+            border: Border.all(color: BenTokens.journalPaperBorder),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,15 +354,15 @@ class _JournalEntryReaderScreenState extends State<JournalEntryReaderScreen> {
           Container(
             padding: const EdgeInsets.fromLTRB(22, 25, 22, 30),
             decoration: BoxDecoration(
-              color: const BenTokens.journalPaper,
+              color: BenTokens.journalPaper,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const BenTokens.journalPaperBorder),
+              border: Border.all(color: BenTokens.journalPaperBorder),
               boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 24, offset: Offset(0, 12))],
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_memory.title?.trim().isNotEmpty == true ? _memory.title!.trim() : 'Başlıksız kayıt', style: const TextStyle(color: BenTokens.journalInk, fontFamily: 'serif', fontSize: 30, height: 1.12, fontWeight: FontWeight.w700, letterSpacing: -.4)),
               const SizedBox(height: 18),
-              Container(height: 1, color: const BenTokens.journalDivider),
+              Container(height: 1, color: BenTokens.journalDivider),
               const SizedBox(height: 19),
               SelectableText(_memory.text ?? '', style: const TextStyle(color: Color(0xFF38342D), fontFamily: 'serif', fontSize: 17, height: 1.85)),
             ]),
