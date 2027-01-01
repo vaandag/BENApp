@@ -24,6 +24,7 @@ import '../features/media/domain/media_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
 import '../features/world/domain/world_discovery_repository_contract.dart';
+import '../features/world/domain/world_discovery_repository_contract.dart';
 import 'world_discovery_hub_screen.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_map_featured_places_repository_contract.dart';
@@ -736,6 +737,9 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                               : null,
                           worldEventsRepository: widget.worldRepository is WorldMapEventsRepositoryContract
                               ? widget.worldRepository as WorldMapEventsRepositoryContract
+                              : null,
+                          growthRepository: widget.worldRepository is WorldDiscoveryRepositoryContract
+                              ? widget.worldRepository as WorldDiscoveryRepositoryContract
                               : null,
                         ),
                       ),
