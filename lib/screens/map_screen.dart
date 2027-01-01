@@ -181,8 +181,11 @@ class BenMapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       return;
     }
 
-    final searchRepository = widget.worldRepository;
-    if (searchRepository is! WorldPlaceSearchRepositoryContract) {
+    final searchRepository =
+        widget.worldRepository is WorldPlaceSearchRepositoryContract
+            ? widget.worldRepository as WorldPlaceSearchRepositoryContract
+            : null;
+    if (searchRepository == null) {
       setState(() {
         _placeSearchRunning = false;
         _placeSearchNotice = 'Yer arama şu anda kullanılamıyor.';
@@ -280,8 +283,12 @@ class BenMapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   }
 
   Future<void> openWorldEvent(int eventId) async {
-    final repository = widget.worldRepository;
-    if (eventId <= 0 || repository is! WorldMapEventsRepositoryContract) {
+    if (eventId <= 0) return;
+    final repository =
+        widget.worldRepository is WorldMapEventsRepositoryContract
+            ? widget.worldRepository as WorldMapEventsRepositoryContract
+            : null;
+    if (repository == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
