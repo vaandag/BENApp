@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_state_panel.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -164,18 +165,21 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
               child: CircularProgressIndicator(),
             ))
           else if (_error != null)
-            ListTile(
-              title: const Text('Engellenen kişiler yüklenemedi'),
-              subtitle: Text(_error!),
-              trailing: IconButton(
-                onPressed: _load,
-                icon: const Icon(Icons.refresh_rounded),
-              ),
+            BenStatePanel(
+              icon: Icons.shield_outlined,
+              title: 'Engellenen kişiler yüklenemedi.',
+              message: _error!,
+              actionLabel: 'Tekrar dene',
+              onAction: _load,
+              isError: true,
+              compact: true,
             )
           else if (_blocked.isEmpty)
-            const ListTile(
-              leading: Icon(Icons.shield_outlined),
-              title: Text('Henüz engellediğin biri yok.'),
+            const BenStatePanel(
+              icon: Icons.shield_outlined,
+              title: 'Henüz engellediğin biri yok.',
+              message: 'Engellediğin hesaplar bu alanda listelenir.',
+              compact: true,
             )
           else
             ..._blocked.map((user) {
