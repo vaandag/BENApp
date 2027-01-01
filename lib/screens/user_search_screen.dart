@@ -729,8 +729,6 @@ class _PublicMemoryTile extends StatelessWidget {
     if (memory.photo != null) {
       return Image.file(
         memory.photo!,
-        width: double.infinity,
-        height: double.infinity,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _fallback(),
       );
@@ -742,8 +740,6 @@ class _PublicMemoryTile extends StatelessWidget {
       return Image.network(
         request.uri.toString(),
         headers: request.headers,
-        width: double.infinity,
-        height: double.infinity,
         fit: BoxFit.cover,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => _fallback(),
