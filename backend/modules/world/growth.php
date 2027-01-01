@@ -227,6 +227,53 @@ function ben_world_growth_remove_place(PDO $pdo, int $userId, string $table, str
     ->execute([$userId, $placeKey]);
 }
 
+function ben_world_growth_followed_places_feed(PDO $pdo, int $userId, int $limit = 100): array {
+  $limit = max(1, min(100, $limit));
+  $places = ben_world_growth_place_list($pdo, $userId, 'world_place_follows');
+  $items = [];
+  $nearby = $pdo->prepare(
+    "SELECT m.id,m.user_id,m.title,m.body,m.media_type,m.media_url,
+      m.post_type,m.created_at,u.username,u.avatar_url
+     FROM memories m
+     JOIN users u ON u.id=m.user_id
+     WHERE m.entry_format='post' AND m.privacy='public'
+       AND (m.expires_at IS NULL OR m.expires_at>CURRENT_TIMESTAMP)
+       AND m.lat BETWEEN ? AND ? AND m.lng BETWEEN ? AND ?
+       AND NOT EXISTS(
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=? AND b.blocked_id=m.user_id)
+            OR (b.blocker_id=m.user_id AND b.blocked_id=?)
+       )
+     ORDER BY m.created_at DESC,m.id DESC LIMIT 5"
+  );
+
+  foreach (array_slice($places, 0, 100) as $place) {
+    $latitude = (float)$place['lat'];
+    $longitude = (float)$place['lng'];
+    $radius = 0.003;
+    $nearby->execute([
+      max(-90, $latitude - $radius),
+      min(90, $latitude + $radius),
+      max(-180, $longitude - $radius),
+      min(180, $longitude + $radius),
+      $userId,
+      $userId,
+    ]);
+    foreach ($nearby->fetchAll(PDO::FETCH_ASSOC) ?: [] as $memory) {
+      $memory['place_key'] = (string)$place['place_key'];
+      $memory['place_name'] = (string)$place['name'];
+      $items[] = $memory;
+      if (count($items) >= $limit) break 2;
+    }
+  }
+
+  usort($items, static function (array $left, array $right): int {
+    $dateOrder = strcmp((string)$right['created_at'], (string)$left['created_at']);
+    return $dateOrder !== 0 ? $dateOrder : ((int)$right['id'] <=> (int)$left['id']);
+  });
+  return $items;
+}
+
 function ben_world_growth_follow_region(PDO $pdo, int $userId, array $input, bool $follow): void {
   $region = trim((string)($input['region'] ?? ''));
   $country = strtoupper(trim((string)($input['country'] ?? 'TR')));
@@ -455,6 +502,18 @@ function ben_dispatch_world_growth_routes(
     } catch (DomainException $error) {
       ben_error($error->getMessage(),(int)$error->getCode() ?: 422,'INVALID_REGION_FOLLOW');
     }
+  }
+
+  if ($path === 'places/followed/feed' && $method === 'GET') {
+    $userId = ben_require_user_id($pdo);
+    ben_json([
+      'ok' => true,
+      'items' => ben_world_growth_followed_places_feed(
+        $pdo,
+        $userId,
+        (int)($query['limit'] ?? 100)
+      ),
+    ]);
   }
 
   if ($path === 'places/saved' && $method === 'GET') {
