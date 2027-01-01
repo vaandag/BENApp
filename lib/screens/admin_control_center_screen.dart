@@ -8,6 +8,7 @@ import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_map_featured_places_repository_contract.dart';
 import '../features/world/domain/world_map_events_repository_contract.dart';
+import '../features/world/domain/world_discovery_repository_contract.dart';
 import '../services/auth_service.dart';
 import 'admin_announcement_history_screen.dart';
 import 'admin_map_ads_screen.dart';
@@ -26,6 +27,7 @@ class AdminControlCenterScreen extends StatefulWidget {
     this.placeSearchRepository,
     this.featuredPlacesRepository,
     this.worldEventsRepository,
+    this.growthRepository,
   });
 
   final TrustRepositoryContract trustRepository;
@@ -33,6 +35,7 @@ class AdminControlCenterScreen extends StatefulWidget {
   final WorldPlaceSearchRepositoryContract? placeSearchRepository;
   final WorldMapFeaturedPlacesRepositoryContract? featuredPlacesRepository;
   final WorldMapEventsRepositoryContract? worldEventsRepository;
+  final WorldDiscoveryRepositoryContract? growthRepository;
 
   @override
   State<AdminControlCenterScreen> createState() =>
@@ -61,6 +64,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
     _AdminSection('Moderasyon', Icons.shield_outlined),
     _AdminSection('Duyurular', Icons.campaign_outlined),
     _AdminSection('Etkinlikler', Icons.event_available_rounded),
+    _AdminSection('Ölçüm', Icons.insights_rounded),
   ];
 
   @override
@@ -276,6 +280,10 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
             )
           else
             const _AdminWorldEventsUnavailable(),
+          if (widget.growthRepository != null)
+            _GrowthAnalyticsScreen(repository: widget.growthRepository!)
+          else
+            const _AdminGrowthUnavailable(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -518,6 +526,15 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
           ),
           const SizedBox(height: 9),
           _ActionTile(
+            icon: Icons.insights_rounded,
+            color: BenTokens.cyan,
+            title: 'Ürün ölçümleri ve geri dönüş',
+            subtitle: 'Aktivasyon hunisi, D1/D7/D30 geri dönüş ve keşif olaylarını incele.',
+            onTap: () => _selectSection(7),
+          ),
+          const SizedBox(height: 9),
+          const SizedBox(height: 9),
+          _ActionTile(
             icon: Icons.shield_moon_rounded,
             color: BenTokens.redBright,
             title: 'Topluluk güvenliği',
@@ -584,6 +601,235 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
           ],
         ),
       );
+}
+
+
+class _AdminGrowthUnavailable extends StatelessWidget {
+  const _AdminGrowthUnavailable();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Ürün ölçüm servisi bu API yapılandırmasında kullanılamıyor.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: BenTokens.muted),
+          ),
+        ),
+      );
+}
+
+class _GrowthAnalyticsScreen extends StatefulWidget {
+  const _GrowthAnalyticsScreen({required this.repository});
+
+  final WorldDiscoveryRepositoryContract repository;
+
+  @override
+  State<_GrowthAnalyticsScreen> createState() => _GrowthAnalyticsScreenState();
+}
+
+class _GrowthAnalyticsScreenState extends State<_GrowthAnalyticsScreen> {
+  late Future<Map<String, dynamic>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.repository.getGrowthMetrics(days: 30);
+  }
+
+  void _refresh() {
+    setState(() => _future = widget.repository.getGrowthMetrics(days: 30));
+  }
+
+  Map<String, dynamic> _map(Object? value) =>
+      value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+
+  String _number(Object? value) {
+    final parsed = num.tryParse(value?.toString() ?? '');
+    return parsed?.toInt().toString() ?? '0';
+  }
+
+  String _percent(Object? value) {
+    final parsed = num.tryParse(value?.toString() ?? '') ?? 0;
+    return (parsed * 100).toStringAsFixed(1) + '%';
+  }
+
+  Widget _metric(String title, String value, IconData icon) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: BenTokens.panel,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: BenTokens.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: BenTokens.cyan, size: 19),
+              const SizedBox(height: 9),
+              Text(value, style: const TextStyle(
+                color: BenTokens.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+              )),
+              const SizedBox(height: 3),
+              Text(title, style: const TextStyle(
+                color: BenTokens.muted,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              )),
+            ],
+          ),
+        ),
+      );
+
+  Widget _retentionCard(String title, Map<String, dynamic> value) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: BenTokens.panel,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: BenTokens.line),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: Text(title, style: const TextStyle(
+              color: BenTokens.white,
+              fontWeight: FontWeight.w900,
+            ))),
+            Text(
+              _percent(value['rate']),
+              style: const TextStyle(
+                color: BenTokens.cyan,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              _number(value['returned_users']) + '/' + _number(value['cohort_users']),
+              style: const TextStyle(color: BenTokens.muted, fontSize: 10),
+            ),
+          ],
+        ),
+      );
+
+  Widget _funnelRow(String title, Object? value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Expanded(child: Text(title, style: const TextStyle(color: BenTokens.white, fontSize: 12))),
+            Text(_number(value), style: const TextStyle(
+              color: BenTokens.cyan,
+              fontWeight: FontWeight.w900,
+            )),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(color: BenTokens.cyan));
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.query_stats_rounded, color: BenTokens.muted, size: 38),
+              const SizedBox(height: 12),
+              const Text('Ürün ölçümleri yüklenemedi.', textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+              FilledButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Yeniden dene')),
+            ]),
+          ));
+        }
+
+        final result = snapshot.data!;
+        final summary = _map(result['summary']);
+        final funnel = _map(result['funnel']);
+        final retention = _map(result['retention']);
+        final events = result['events'] is List
+            ? (result['events'] as List).whereType<Map>().map(_map).toList()
+            : <Map<String, dynamic>>[];
+
+        return RefreshIndicator(
+          onRefresh: () async => _refresh(),
+          color: BenTokens.cyan,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Row(children: [
+                const Expanded(child: Text('Son 30 gün', style: TextStyle(
+                  color: BenTokens.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ))),
+                IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                _metric('Olay', _number(summary['events']), Icons.bolt_rounded),
+                const SizedBox(width: 8),
+                _metric('Aktif hesap', _number(summary['active_users']), Icons.people_alt_rounded),
+                const SizedBox(width: 8),
+                _metric('Açılış yapan', _number(summary['app_open_users']), Icons.open_in_new_rounded),
+              ]),
+              const SizedBox(height: 22),
+              const Text('GERİ DÖNÜŞ', style: TextStyle(color: BenTokens.cyan, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 9),
+              _retentionCard('D1 — ertesi gün', _map(retention['d1'])),
+              const SizedBox(height: 8),
+              _retentionCard('D7 — 7. gün', _map(retention['d7'])),
+              const SizedBox(height: 8),
+              _retentionCard('D30 — 30. gün', _map(retention['d30'])),
+              const SizedBox(height: 22),
+              const Text('KEŞİF HUNİSİ', style: TextStyle(color: BenTokens.cyan, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 9),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: BenTokens.panel,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: BenTokens.line),
+                ),
+                child: Column(children: [
+                  _funnelRow('Uygulamayı açan', funnel['opened']),
+                  _funnelRow('Haritayı açan', funnel['map_opened']),
+                  _funnelRow('Bölge keşfeden', funnel['region_opened']),
+                  _funnelRow('Mekân kaydeden', funnel['saved_place']),
+                  _funnelRow('Anı yayınlayan', funnel['published_memory']),
+                ]),
+              ),
+              const SizedBox(height: 22),
+              const Text('EN ÇOK KULLANILAN EYLEMLER', style: TextStyle(color: BenTokens.cyan, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 9),
+              ...events.map((event) => Container(
+                margin: const EdgeInsets.only(bottom: 7),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BenTokens.panel,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: BenTokens.line),
+                ),
+                child: Row(children: [
+                  Expanded(child: Text(event['event_name']?.toString() ?? 'event', style: const TextStyle(color: BenTokens.white, fontWeight: FontWeight.w700, fontSize: 11))),
+                  Text(_number(event['total']), style: const TextStyle(color: BenTokens.cyan, fontWeight: FontWeight.w900)),
+                  const SizedBox(width: 12),
+                  Text(_number(event['users']) + ' hesap', style: const TextStyle(color: BenTokens.muted, fontSize: 10)),
+                ]),
+              )),
+              const SizedBox(height: 20),
+              const Text('Bu veriler BEN uygulamasındaki izinli, toplulaştırılmış ürün olaylarından hesaplanır. Kesin konum ve özel mesaj içerikleri ölçüm olaylarına alınmaz.', style: TextStyle(color: BenTokens.muted, fontSize: 10, height: 1.4)),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 class _AdminWorldPlacesUnavailable extends StatelessWidget {
