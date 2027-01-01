@@ -34,6 +34,65 @@ void main() {
     );
   });
 
+
+  test('ordinary BEN routes must use the shared page shell', () {
+    // These routes intentionally own their Scaffold because they are not
+    // ordinary pushed pages: the global tab host, its embedded Home tab,
+    // the immersive map canvas, and the three splash implementations.
+    const scaffoldExceptions = <String, String>{
+      'lib/screens/main_screen.dart':
+          'Global five-tab application shell owns its own navigation.',
+      'lib/screens/home_screen.dart':
+          'Home is embedded inside MainScreen; another shell would nest navigation.',
+      'lib/screens/ben_3d_map_screen.dart':
+          'Immersive map renderer owns the map canvas and floating overlays.',
+      'lib/screens/ben_particle_splash_screen.dart':
+          'Standalone animated brand splash.',
+      'lib/screens/ben_splash_screen.dart':
+          'Standalone brand splash.',
+      'lib/screens/splash_screen.dart':
+          'Standalone legacy splash pending cleanup.',
+    };
+    final rawScaffold = RegExp(r'\\bScaffold\\s*\\(');
+    final violations = <String>[];
+
+    for (final entity in Directory('lib/screens').listSync(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final path = entity.path.replaceAll('\\\\', '/');
+      final source = entity.readAsStringSync();
+      final count = rawScaffold.allMatches(source).length;
+      if (count == 0) continue;
+
+      if (!scaffoldExceptions.containsKey(path)) {
+        violations.add('$path ($count raw Scaffold constructors)');
+      }
+    }
+
+    for (final entry in scaffoldExceptions.entries) {
+      final file = File(entry.key);
+      expect(file.existsSync(), isTrue,
+          reason: 'Review or remove obsolete shell exception: ${entry.key}');
+      if (file.existsSync()) {
+        expect(
+          rawScaffold.allMatches(file.readAsStringSync()).length,
+          1,
+          reason: '${entry.key}: ${entry.value}',
+        );
+      }
+    }
+
+    expect(
+      violations,
+      isEmpty,
+      reason: 'Ordinary BEN routes must use BENPageScaffold. '
+          'Keep raw Scaffold only for documented app-shell/immersive exceptions: '
+          '${violations.join(', ')}',
+    );
+  });
+
   testWidgets('BEN page scaffold supplies shared app bar and bottom navigation',
       (tester) async {
     await tester.pumpWidget(
