@@ -265,6 +265,9 @@ class _MainScreenState
           onOpenMemory: _openCollectionMemory,
           userId: userId,
           localMemoryRepository: _repository,
+          discoveryRepository: widget.dependencies.world is WorldDiscoveryRepositoryContract
+              ? widget.dependencies.world as WorldDiscoveryRepositoryContract
+              : null,
         ),
       ),
     );
