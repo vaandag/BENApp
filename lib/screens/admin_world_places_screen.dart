@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/world/domain/world_map_featured_places_repository_contract.dart';
@@ -280,7 +281,8 @@ class _AdminWorldPlacesScreenState extends State<AdminWorldPlacesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => BENPageScaffold(
+      showBottomNavigation: widget.showBenBottomNav,
         backgroundColor: BenTokens.night,
         bottomNavigationBar:
             widget.showBenBottomNav ? const BENSecondaryBottomNav() : null,

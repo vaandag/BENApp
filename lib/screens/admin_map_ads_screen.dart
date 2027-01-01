@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
@@ -121,7 +122,7 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
     _ => 'Taslak',
   };
 
-  @override Widget build(BuildContext context)=>Scaffold(
+  @override Widget build(BuildContext context)=>BENPageScaffold(
     bottomNavigationBar:widget.showBenBottomNav?const BENSecondaryBottomNav():null,
     appBar:BENAppBar(title:const Text('Harita reklamları',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),
     body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(14),children:[

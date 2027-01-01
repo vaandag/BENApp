@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/media/domain/media_repository_contract.dart';
@@ -73,7 +74,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return BENPageScaffold(
       appBar: BENAppBar(title: const Text('Kullanıcıları bul')),
       bottomNavigationBar: const BENSecondaryBottomNav(),
       body: Padding(
@@ -232,13 +233,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (_busy) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const BENPageScaffold(body: Center(child: CircularProgressIndicator()));
     }
     final user = _user ?? <String, dynamic>{};
     final name = '${user['username'] ?? 'BEN'}';
     final initial = name.isEmpty ? 'B' : name.substring(0, 1).toUpperCase();
 
-    return Scaffold(
+    return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: BENAppBar(
         title: Text('@$name'),
