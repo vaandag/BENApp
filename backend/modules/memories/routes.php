@@ -409,6 +409,9 @@ if ($path === 'memories/map-density' && $method === 'GET') {
     if ($exists->fetchColumn()) { $s=$pdo->prepare("DELETE FROM $table WHERE memory_id=? AND user_id=?"); $s->execute([$memoryId,$userId]); $active=false; }
     else { $s=$pdo->prepare("INSERT INTO $table(memory_id,user_id) VALUES(?,?)"); $s->execute([$memoryId,$userId]); $active=true; if ($m[2]==='like') { $owner=$pdo->prepare('SELECT user_id FROM memories WHERE id=?'); $owner->execute([$memoryId]); $to=(int)$owner->fetchColumn(); if ($to && $to!==$userId) { $who=$pdo->prepare('SELECT username FROM users WHERE id=?'); $who->execute([$userId]); $name=(string)$who->fetchColumn(); $pdo->prepare("INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)")->execute([$to,'like',$name.' anını beğendi.','memory',$memoryId,$userId]); } } }
     $count=$pdo->prepare("SELECT COUNT(*) FROM $table WHERE memory_id=?"); $count->execute([$memoryId]);
+    if ($m[2] === 'like' && $active && function_exists('ben_notification_try_dispatch_inline')) {
+      ben_notification_try_dispatch_inline($pdo, 1);
+    }
     echo json_encode(['ok'=>true,'active'=>$active,'count'=>(int)$count->fetchColumn()]); exit;
   }
 }
