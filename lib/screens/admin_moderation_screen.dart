@@ -5,6 +5,7 @@ import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../core/theme/app_tokens.dart';
 import 'package:video_player/video_player.dart';
 
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -780,7 +781,7 @@ class _AdminAnnouncementComposerState
               ),
               const Text(
                 'Göndermeden önce alıcı ve mesaj önizlemesi gösterilir.',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: BenTokens.muted),
               ),
             ],
           ),
