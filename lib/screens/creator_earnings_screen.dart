@@ -5,6 +5,7 @@ import '../core/theme/app_tokens.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../widgets/ben_page_scaffold.dart';
 import '../widgets/ben_surface.dart';
+import '../widgets/ben_state_panel.dart';
 
 class CreatorEarningsScreen extends StatefulWidget {
   final EconomyRepositoryContract economyRepository;
@@ -346,52 +347,23 @@ class _CreatorEarningsScreenState extends State<CreatorEarningsScreen> {
     );
   }
 
-  Widget _emptyState() => BenSurface(
-        padding: const EdgeInsets.all(BenTokens.space6),
-        radius: const BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
-        child: const Column(
-          children: [
-            Icon(Icons.card_giftcard_rounded, color: BenTokens.cyan, size: 30),
-            SizedBox(height: 8),
-            Text(
-              'Henüz hediye kaydın yok',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Canlı yayınlarında aldığın hediyeler burada listelenir.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white54, fontSize: 11),
-            ),
-          ],
-        ),
+  Widget _emptyState() => const BenStatePanel(
+        icon: Icons.card_giftcard_rounded,
+        title: 'Henüz hediye kaydın yok',
+        message: 'Canlı yayınlarında aldığın hediyeler burada listelenir.',
+        compact: true,
       );
 
-  Widget _errorCard(String message) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: BenTokens.panel2,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: BenTokens.danger.withValues(alpha: .45)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(color: Colors.white70, fontSize: 11),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Tekrar dene',
-              onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh_rounded, color: BenTokens.cyan),
-            ),
-          ],
+  Widget _errorCard(String message) => Padding(
+        padding: const EdgeInsets.only(bottom: BenTokens.space3),
+        child: BenStatePanel(
+          icon: Icons.error_outline_rounded,
+          title: 'Kazanç kayıtları yüklenemedi.',
+          message: message,
+          actionLabel: 'Tekrar dene',
+          onAction: _loading ? null : _load,
+          isError: true,
+          compact: true,
         ),
       );
 
