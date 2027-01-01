@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/world/domain/world_map_featured_places_repository_contract.dart';
@@ -283,7 +284,7 @@ class _AdminWorldPlacesScreenState extends State<AdminWorldPlacesScreen> {
         backgroundColor: BenTokens.night,
         bottomNavigationBar:
             widget.showBenBottomNav ? const BENSecondaryBottomNav() : null,
-        appBar: AppBar(
+        appBar: BENAppBar(
           backgroundColor: BenTokens.night,
           title: const Text(
             'BEN World mekânları',

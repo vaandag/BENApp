@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -65,7 +66,7 @@ class _AdminAnnouncementHistoryScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       bottomNavigationBar: widget.showBenBottomNav ? const BENSecondaryBottomNav() : null,
-      appBar: AppBar(
+      appBar: BENAppBar(
         title: const Text(
           'Duyuru geçmişi',
           style: TextStyle(fontWeight: FontWeight.w900),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -168,7 +169,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
     if (!_isAdmin) {
       return Scaffold(
         backgroundColor: BenTokens.night,
-        appBar: AppBar(title: const Text('Yönetim erişimi')),
+        appBar: BENAppBar(title: const Text('Yönetim erişimi')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(28),
@@ -201,7 +202,7 @@ class _AdminControlCenterScreenState extends State<AdminControlCenterScreen> {
     return Scaffold(
       backgroundColor: BenTokens.night,
       appBar: _selectedIndex == 0
-          ? AppBar(
+          ? BENAppBar(
               backgroundColor: BenTokens.night,
               titleSpacing: 18,
               title: const Column(

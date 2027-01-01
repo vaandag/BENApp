@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/world/domain/world_place.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
@@ -122,7 +123,7 @@ class _AdminMapAdsScreenState extends State<AdminMapAdsScreen>{
 
   @override Widget build(BuildContext context)=>Scaffold(
     bottomNavigationBar:widget.showBenBottomNav?const BENSecondaryBottomNav():null,
-    appBar:AppBar(title:const Text('Harita reklamları',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),
+    appBar:BENAppBar(title:const Text('Harita reklamları',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh_rounded))]),
     body:RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(14),children:[
       Card(child:ExpansionTile(
         leading:const Icon(Icons.add_business_rounded,color:Color(0xFF24CBBB)),

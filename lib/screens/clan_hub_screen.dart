@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/social/domain/social_repository_contract.dart';
@@ -852,7 +853,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       length: tabs.length,
       child: Scaffold(
       backgroundColor: BenTokens.night,
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: BenTokens.night,
         title: Text(
           clan?['name']?.toString() ?? 'Klan',

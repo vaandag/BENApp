@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/collections/domain/collection_repository_contract.dart';
@@ -317,7 +318,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,

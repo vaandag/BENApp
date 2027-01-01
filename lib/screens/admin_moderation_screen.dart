@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import 'package:video_player/video_player.dart';
 
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -305,7 +306,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       bottomNavigationBar: widget.showBenBottomNav ? const BENSecondaryBottomNav() : null,
-      appBar: AppBar(
+      appBar: BENAppBar(
         title: const Text('İçerik moderasyonu',
             style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [

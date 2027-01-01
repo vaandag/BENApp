@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
@@ -61,7 +62,7 @@ class _CreatorEarningsScreenState extends State<CreatorEarningsScreen> {
     final items = _items;
     return Scaffold(
       backgroundColor: BenTokens.night,
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: BenTokens.night,
         foregroundColor: Colors.white,
         title: const Text(

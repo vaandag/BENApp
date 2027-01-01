@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -214,7 +215,7 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
     return Scaffold(
       backgroundColor: BenTokens.night,
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: BenTokens.night,
         foregroundColor: Colors.white,
         title: const Text(
