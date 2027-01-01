@@ -708,11 +708,13 @@ class _PublicMemoryTile extends StatelessWidget {
   final Memory memory;
   final MediaRepositoryContract mediaRepository;
   final VoidCallback onTap;
+  final bool isStory;
 
   const _PublicMemoryTile({
     required this.memory,
     required this.mediaRepository,
     required this.onTap,
+    this.isStory = false,
   });
 
   IconData get _icon => switch (memory.type) {
@@ -724,32 +726,56 @@ class _PublicMemoryTile extends StatelessWidget {
       };
 
   Widget _preview(BuildContext context) {
-    final url = memory.mediaUrl;
-    if (memory.type == MemoryType.photo &&
-        url != null &&
-        url.contains('/media/')) {
+    if (memory.photo != null) {
+      return Image.file(
+        memory.photo!,
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallback(),
+      );
+    }
+
+    final url = memory.mediaUrl?.trim() ?? '';
+    if (memory.type == MemoryType.photo && url.isNotEmpty) {
       final request = mediaRepository.resolveProtectedMedia(url);
       return Image.network(
         request.uri.toString(),
         headers: request.headers,
-        width: 64,
-        height: 64,
+        width: double.infinity,
+        height: double.infinity,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _fallback(context),
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => _fallback(),
       );
     }
-    return _fallback(context);
+    return _fallback();
   }
 
-  Widget _fallback(BuildContext context) => Container(
-        width: 64,
-        height: 64,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
+  Widget _fallback() {
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            BenTokens.panel2,
+            BenTokens.navy,
+            BenTokens.ink,
+          ],
         ),
-        child: Icon(_icon, size: 26),
-      );
+      ),
+      child: Center(
+        child: Icon(
+          _icon,
+          size: 42,
+          color: BenTokens.cyan.withValues(alpha: .82),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -762,52 +788,168 @@ class _PublicMemoryTile extends StatelessWidget {
     final subtitle = body.isNotEmpty
         ? body
         : memory.hasLocation
-            ? 'Konumlu anı'
+            ? 'Konumlu paylaşım'
             : 'BEN dünyasından bir iz';
-    final date = '${memory.createdAt.day.toString().padLeft(2, '0')}.${memory.createdAt.month.toString().padLeft(2, '0')}.${memory.createdAt.year}';
+    final date =
+        '${memory.createdAt.day.toString().padLeft(2, '0')}.${memory.createdAt.month.toString().padLeft(2, '0')}.${memory.createdAt.year}';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: _preview(context),
+        borderRadius: BorderRadius.circular(19),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                BenTokens.panel2,
+                BenTokens.panel,
+                BenTokens.ink,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(
+              color: BenTokens.cyan.withValues(alpha: .22),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .18),
+                blurRadius: 13,
+                offset: const Offset(0, 6),
               ),
-              const SizedBox(width: 12),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _preview(context),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0x22000000),
+                            Color(0x00000000),
+                            Color(0x99000000),
+                          ],
+                          stops: [0, .38, 1],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (isStory ? BenTokens.cyan : BenTokens.gold)
+                              .withValues(alpha: .90),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          isStory ? 'STORY' : 'ANI',
+                          style: const TextStyle(
+                            color: BenTokens.ink,
+                            fontSize: 8,
+                            letterSpacing: .55,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: Container(
+                        width: 25,
+                        height: 25,
+                        decoration: BoxDecoration(
+                          color: BenTokens.ink.withValues(alpha: .72),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: BenTokens.cyan.withValues(alpha: .35),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_outward_rounded,
+                          color: BenTokens.cyanBright,
+                          size: 13,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 8,
+                      bottom: 9,
+                      child: Text(
+                        date,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w800,
+                          shadows: [
+                            Shadow(color: Colors.black54, blurRadius: 5),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .65),
+                      style: const TextStyle(
+                        color: BenTokens.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      date,
-                      style: Theme.of(context).textTheme.bodySmall,
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        if (memory.hasLocation) ...[
+                          const Icon(
+                            Icons.location_on_rounded,
+                            color: BenTokens.cyan,
+                            size: 11,
+                          ),
+                          const SizedBox(width: 3),
+                        ],
+                        Expanded(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: BenTokens.white.withValues(alpha: .62),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded),
             ],
           ),
         ),
@@ -816,15 +958,160 @@ class _PublicMemoryTile extends StatelessWidget {
   }
 }
 
-class _ProfileEmptyTile extends StatelessWidget {
-  final String text;
-  const _ProfileEmptyTile({required this.text});
+class _PublicSectionHeading extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final int count;
+  final IconData icon;
+
+  const _PublicSectionHeading({
+    required this.title,
+    required this.subtitle,
+    required this.count,
+    required this.icon,
+  });
 
   @override
-  Widget build(BuildContext context) => ListTile(
-        leading: const Icon(Icons.auto_stories_outlined),
-        title: Text(text),
-      );
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: BenTokens.cyan.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: BenTokens.cyan.withValues(alpha: .24),
+            ),
+          ),
+          child: Icon(icon, color: BenTokens.cyanBright, size: 19),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: BenTokens.white,
+                  fontSize: 13,
+                  letterSpacing: .55,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: BenTokens.muted,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          constraints: const BoxConstraints(minWidth: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+            color: BenTokens.panel2,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: BenTokens.cyan.withValues(alpha: .18),
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            '$count',
+            style: const TextStyle(
+              color: BenTokens.cyanBright,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PublicAvatarFallback extends StatelessWidget {
+  final String initial;
+
+  const _PublicAvatarFallback({required this.initial});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: BenTokens.panel2,
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: BenTokens.cyanBright,
+          fontSize: 34,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileEmptyTile extends StatelessWidget {
+  final String text;
+  final bool loading;
+
+  const _ProfileEmptyTile({
+    required this.text,
+    this.loading = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+      decoration: BoxDecoration(
+        color: BenTokens.panel.withValues(alpha: .78),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: BenTokens.cyan.withValues(alpha: .16),
+        ),
+      ),
+      child: Column(
+        children: [
+          if (loading)
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: BenTokens.cyan,
+              ),
+            )
+          else
+            const Icon(
+              Icons.auto_stories_outlined,
+              color: BenTokens.cyan,
+              size: 27,
+            ),
+          const SizedBox(height: 9),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: BenTokens.muted,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Stat extends StatelessWidget {
@@ -835,16 +1122,41 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        Text(
-          label,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .55),
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .045),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: .085),
           ),
         ),
-      ],
+        child: Column(
+          children: [
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: BenTokens.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                color: BenTokens.muted,
+                fontSize: 8,
+                letterSpacing: .55,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
