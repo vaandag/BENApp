@@ -38,6 +38,16 @@ $storedPushToken = $pdo->query("SELECT push_token FROM notification_devices WHER
 if ($storedPushToken !== $testPushToken) {
   throw new RuntimeException('The registered FCM token was not stored on its device installation.');
 }
+$androidReassigned = ben_notification_register_device(
+  $pdo, 3, 'install-identifier-0003', 'android', 'Replacement device', $testPushToken
+);
+$oldDeviceToken = $pdo->query(
+  "SELECT push_token FROM notification_devices WHERE device_id='install-identifier-0001'"
+)->fetchColumn();
+if (($androidReassigned['push_registered'] ?? false) !== true ||
+    ($oldDeviceToken !== false && $oldDeviceToken !== null && $oldDeviceToken !== '')) {
+  throw new RuntimeException('An FCM token remained attached to more than one device installation.');
+}
 $pushInsert = $pdo->prepare(
   "INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id)
    VALUES(?,?,?,?,?,?)"
@@ -49,16 +59,6 @@ $queuedPushId = (int)$pdo->query(
 )->fetchColumn();
 if ($queuedPushId !== $pushNotificationId) {
   throw new RuntimeException('A notification for an installed device was not queued for remote push delivery.');
-}
-$androidReassigned = ben_notification_register_device(
-  $pdo, 3, 'install-identifier-0003', 'android', 'Replacement device', $testPushToken
-);
-$oldDeviceToken = $pdo->query(
-  "SELECT push_token FROM notification_devices WHERE device_id='install-identifier-0001'"
-)->fetchColumn();
-if (($androidReassigned['push_registered'] ?? false) !== true ||
-    ($oldDeviceToken !== false && $oldDeviceToken !== null && $oldDeviceToken !== '')) {
-  throw new RuntimeException('An FCM token remained attached to more than one device installation.');
 }
 
 $feed = ben_notification_feed($pdo, 1, 0, 2);
