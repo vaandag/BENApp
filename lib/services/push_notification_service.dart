@@ -32,7 +32,9 @@ final class PushNotificationService {
   static const String _deviceIdKey = 'ben_push_device_id';
 
   final ApiClient _api;
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  FirebaseMessaging? _messagingInstance;
+  FirebaseMessaging get _messaging =>
+      _messagingInstance ??= FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
@@ -168,7 +170,7 @@ final class PushNotificationService {
 
   Future<void> _initializeLocalNotifications() async {
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('ben_notification_icon'),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -262,7 +264,6 @@ final class PushNotificationService {
         importance: Importance.max,
         priority: Priority.high,
         playSound: true,
-        icon: '@mipmap/ic_launcher',
       ),
     );
     await _localNotifications.show(
