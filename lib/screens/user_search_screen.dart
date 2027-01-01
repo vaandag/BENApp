@@ -192,6 +192,7 @@ class PublicProfileScreen extends StatefulWidget {
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
   final WorldDiscoveryRepositoryContract? discoveryRepository;
+  final ValueChanged<Memory>? onOpenMemoryMap;
 
   const PublicProfileScreen({
     super.key,
@@ -202,6 +203,7 @@ class PublicProfileScreen extends StatefulWidget {
     required this.mediaRepository,
     required this.connectRepository,
     this.discoveryRepository,
+    this.onOpenMemoryMap,
   });
 
   @override
@@ -296,8 +298,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final bio = user['bio']?.toString().trim() ?? '';
     final stories = _memories.where((memory) => memory.isStory).toList();
     final posts = _memories.where((memory) => !memory.isStory).toList();
+    // The public map footprint is strictly limited to public, located
+    // memories. Follower-only and private coordinates never enter this view.
+    final publicLocationMemories = _memories
+        .where((item) => item.privacy == 'public' && item.hasLocation)
+        .toList(growable: false);
     final locationGroups = <String, List<Memory>>{};
-    for (final memory in posts.where((item) => item.hasLocation)) {
+    for (final memory in publicLocationMemories) {
       final latCell = (memory.latitude! * 100).round();
       final lngCell = (memory.longitude! * 100).round();
       final key = latCell.toString() + ':' + lngCell.toString();
@@ -663,7 +670,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             const SizedBox(height: 26),
             _PublicSectionHeading(
               title: 'HARİTA İZİ',
-              subtitle: locationEntries.length.toString() + ' farklı konumda ' + locationEntries.fold<int>(0, (sum, group) => sum + group.length).toString() + ' anı',
+              subtitle: locationEntries.length.toString() + ' farklı konumda ' + locationEntries.fold<int>(0, (sum, group) => sum + group.length).toString() + ' herkese açık anı · Dokun, 3D haritada aç',
               count: locationEntries.length,
               icon: Icons.public_rounded,
             ),
@@ -690,7 +697,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       borderRadius: BorderRadius.circular(18),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(18),
-                        onTap: () => _openPublicMemory(sample),
+                        onTap: () => _openMemoryOnWorldMap(sample),
                         child: Padding(
                           padding: const EdgeInsets.all(13),
                           child: Column(
@@ -706,7 +713,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                               const Spacer(),
                               Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                               const SizedBox(height: 3),
-                              Text('Anıyı aç', style: TextStyle(color: BenTokens.white.withValues(alpha: .55), fontSize: 9)),
+                              Row(children: [
+                                const Icon(Icons.view_in_ar_rounded, color: BenTokens.cyan, size: 13),
+                                const SizedBox(width: 4),
+                                Text('3D haritada gör', style: TextStyle(color: BenTokens.white.withValues(alpha: .68), fontSize: 9, fontWeight: FontWeight.w700)),
+                              ]),
                             ],
                           ),
                         ),
@@ -757,6 +768,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         ],
       ),
     );
+  }
+
+  void _openMemoryOnWorldMap(Memory memory) {
+    final openMap = widget.onOpenMemoryMap;
+    if (openMap != null) {
+      openMap(memory);
+      return;
+    }
+    _openPublicMemory(memory);
   }
 
   void _openPublicMemory(Memory memory) {
