@@ -23,6 +23,8 @@ import '../features/identity/domain/identity_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
+import '../features/world/domain/world_discovery_repository_contract.dart';
+import 'world_discovery_hub_screen.dart';
 import '../features/world/domain/world_place_search_repository_contract.dart';
 import '../features/world/domain/world_map_featured_places_repository_contract.dart';
 import '../features/world/domain/world_map_events_repository_contract.dart';
@@ -675,6 +677,35 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                         worldRepository: widget.worldRepository,
                         connectRepository: widget.connectRepository,
                         socialRepository: widget.socialRepository,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                tileColor: BenTokens.profileOverlaySurface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: _teal.withValues(alpha: .10)),
+                ),
+                leading: const Icon(Icons.travel_explore_rounded, color: _teal),
+                title: const Text('BEN WORLD Keşif', style: TextStyle(color: _white, fontWeight: FontWeight.w900)),
+                subtitle: const Text(
+                  'Bölgeler · mekânlar · paylaşılan listeler · görevler',
+                  style: TextStyle(color: _muted),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  final repository = widget.worldRepository;
+                  if (repository is! WorldDiscoveryRepositoryContract) {
+                    _snack('BEN WORLD keşif hizmeti şu anda kullanılamıyor.');
+                    return;
+                  }
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => WorldDiscoveryHubScreen(
+                        worldRepository: widget.worldRepository,
+                        discoveryRepository: repository,
                       ),
                     ),
                   );
