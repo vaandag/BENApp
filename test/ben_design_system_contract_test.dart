@@ -28,16 +28,21 @@ void main() {
   test('the primary BEN map stays on the normal FlutterMap path', () {
     final mainSource = File('lib/screens/main_screen.dart').readAsStringSync();
     final mapSource = File('lib/screens/map_screen.dart').readAsStringSync();
+    final entrypoint = File('lib/main.dart').readAsStringSync();
+    final dependencies = File('pubspec.yaml').readAsStringSync();
 
     expect(mainSource, contains("import 'map_screen.dart';"));
     expect(mainSource, contains('MapScreen('));
-    expect(mainSource, isNot(contains("import 'ben_3d_map_screen.dart';")));
+    expect(mainSource, isNot(contains("ben_3d_map_screen.dart")));
     expect(mainSource, isNot(contains('Ben3DMapScreen(')));
     expect(mapSource, contains('FlutterMap('));
     expect(mapSource, contains('Future<void> openWorldEvent(int eventId)'));
     expect(mapSource, contains('void openPlaceSearch()'));
     expect(mapSource, contains('void submitPlaceSearch()'));
     expect(mapSource, contains('void closePlaceSearch()'));
+    expect(entrypoint, isNot(contains('maplibre_gl')));
+    expect(dependencies, isNot(contains('maplibre_gl:')));
+    expect(File('lib/screens/ben_3d_map_screen.dart').existsSync(), isFalse);
   });
 
   test('production screens do not create raw Flutter AppBars', () {
