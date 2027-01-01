@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../models/memory.dart';
-import '../screens/memory_detail_screen.dart';
+import '../core/theme/app_tokens.dart';
 import '../features/media/domain/media_repository_contract.dart';
-import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
+import '../models/memory.dart';
+import '../screens/memory_detail_screen.dart';
+import 'ben_surface.dart';
 
-class MemoryTimelineGroup
-    extends StatelessWidget {
+class MemoryTimelineGroup extends StatelessWidget {
   final DateTime date;
   final List<Memory> memories;
   final MediaRepositoryContract mediaRepository;
@@ -32,32 +33,25 @@ class MemoryTimelineGroup
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment:
-          CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding:
-              const EdgeInsets.only(
-            left: 4,
-            bottom: 12,
+          padding: const EdgeInsets.only(
+            left: BenTokens.space1,
+            bottom: BenTokens.space3,
           ),
           child: Text(
             _dateTitle(date),
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight:
-                  FontWeight.w800,
-            ),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
           ),
         ),
         ...memories.map(
           (memory) => Padding(
-            padding:
-                const EdgeInsets.only(
-              bottom: 12,
-            ),
-            child:
-                _TimelineMemoryCard(
+            padding: const EdgeInsets.only(bottom: BenTokens.space3),
+            child: _TimelineMemoryCard(
               memory: memory,
               mediaRepository: mediaRepository,
               socialRepository: socialRepository,
@@ -67,16 +61,12 @@ class MemoryTimelineGroup
             ),
           ),
         ),
-        const SizedBox(
-          height: 8,
-        ),
+        const SizedBox(height: BenTokens.space2),
       ],
     );
   }
 
-  String _dateTitle(
-    DateTime date,
-  ) {
+  String _dateTitle(DateTime date) {
     const months = [
       'Ocak',
       'Şubat',
@@ -92,14 +82,11 @@ class MemoryTimelineGroup
       'Aralık',
     ];
 
-    return '${date.day} '
-        '${months[date.month - 1]} '
-        '${date.year}';
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 }
 
-class _TimelineMemoryCard
-    extends StatelessWidget {
+class _TimelineMemoryCard extends StatelessWidget {
   final Memory memory;
   final MediaRepositoryContract mediaRepository;
   final SocialRepositoryContract socialRepository;
@@ -119,18 +106,15 @@ class _TimelineMemoryCard
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius:
-          BorderRadius.circular(20),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(BenTokens.radiusLg),
       child: InkWell(
-        borderRadius:
-            BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(BenTokens.radiusLg),
         onTap: () {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) =>
-                  MemoryDetailScreen(
+              builder: (_) => MemoryDetailScreen(
                 memory: memory,
                 socialRepository: socialRepository,
                 mediaRepository: mediaRepository,
@@ -141,74 +125,44 @@ class _TimelineMemoryCard
             ),
           );
         },
-        child: Container(
-          padding:
-              const EdgeInsets.all(13),
-          decoration:
-              BoxDecoration(
-            borderRadius:
-                BorderRadius.circular(
-              20,
-            ),
-            border: Border.all(
-              color:
-                  Colors.grey.shade200,
-            ),
+        child: BenSurface(
+          padding: const EdgeInsets.all(BenTokens.space3),
+          radius: const BorderRadius.all(
+            Radius.circular(BenTokens.radiusLg),
           ),
           child: Row(
             children: [
               _preview(),
-              const SizedBox(
-                width: 13,
-              ),
+              const SizedBox(width: BenTokens.space3),
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment
-                          .start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      memory.title ??
-                          _typeTitle(
-                            memory.type,
-                          ),
+                      memory.title ?? _typeTitle(memory.type),
                       maxLines: 1,
-                      overflow:
-                          TextOverflow
-                              .ellipsis,
-                      style:
-                          const TextStyle(
-                        fontWeight:
-                            FontWeight.w800,
-                      ),
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                     ),
-                    const SizedBox(
-                      height: 5,
-                    ),
+                    const SizedBox(height: BenTokens.space1),
                     Text(
                       '${memory.createdAt.hour.toString().padLeft(2, '0')}:'
                       '${memory.createdAt.minute.toString().padLeft(2, '0')}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors
-                            .grey.shade500,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: BenTokens.muted,
+                          ),
                     ),
                     if (memory.hasText) ...[
-                      const SizedBox(
-                        height: 6,
-                      ),
+                      const SizedBox(height: BenTokens.space2),
                       Text(
                         memory.text!,
                         maxLines: 2,
-                        overflow:
-                            TextOverflow
-                                .ellipsis,
-                        style:
-                            const TextStyle(
-                          fontSize: 13,
-                          height: 1.35,
-                        ),
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              height: 1.35,
+                            ),
                       ),
                     ],
                   ],
@@ -216,26 +170,20 @@ class _TimelineMemoryCard
               ),
               if (memory.isPinned)
                 const Padding(
-                  padding:
-                      EdgeInsets.only(
-                    left: 6,
-                  ),
+                  padding: EdgeInsets.only(left: BenTokens.space2),
                   child: Icon(
-                    Icons
-                        .push_pin_rounded,
+                    Icons.push_pin_rounded,
                     size: 18,
+                    color: BenTokens.gold,
                   ),
                 ),
               if (memory.isFavorite)
                 const Padding(
-                  padding:
-                      EdgeInsets.only(
-                    left: 6,
-                  ),
+                  padding: EdgeInsets.only(left: BenTokens.space2),
                   child: Icon(
-                    Icons
-                        .favorite_rounded,
+                    Icons.favorite_rounded,
                     size: 18,
+                    color: BenTokens.danger,
                   ),
                 ),
             ],
@@ -248,8 +196,7 @@ class _TimelineMemoryCard
   Widget _preview() {
     if (memory.hasPhoto) {
       return ClipRRect(
-        borderRadius:
-            BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(BenTokens.radiusSm),
         child: Image.file(
           memory.photo!,
           width: 74,
@@ -259,64 +206,39 @@ class _TimelineMemoryCard
       );
     }
 
-    IconData icon;
-
-    switch (memory.type) {
-      case MemoryType.photo:
-        icon =
-            Icons.photo_outlined;
-        break;
-      case MemoryType.video:
-        icon =
-            Icons.videocam_outlined;
-        break;
-      case MemoryType.text:
-        icon =
-            Icons.edit_outlined;
-        break;
-      case MemoryType.music:
-        icon =
-            Icons.music_note_outlined;
-        break;
-      case MemoryType.location:
-        icon =
-            Icons
-                .location_on_outlined;
-        break;
-    }
+    final icon = switch (memory.type) {
+      MemoryType.photo => Icons.photo_outlined,
+      MemoryType.video => Icons.videocam_outlined,
+      MemoryType.text => Icons.edit_outlined,
+      MemoryType.music => Icons.music_note_outlined,
+      MemoryType.location => Icons.location_on_outlined,
+    };
 
     return Container(
       width: 74,
       height: 74,
       decoration: BoxDecoration(
-        color:
-            const Color(0xFFF1F6F3),
-        borderRadius:
-            BorderRadius.circular(14),
+        color: BenTokens.panel2,
+        borderRadius: BorderRadius.circular(BenTokens.radiusSm),
+        border: Border.all(
+          color: BenTokens.cyan.withValues(alpha: .18),
+        ),
       ),
       child: Icon(
         icon,
         size: 30,
-        color:
-            const Color(0xFF142D28),
+        color: BenTokens.cyanBright,
       ),
     );
   }
 
-  String _typeTitle(
-    MemoryType type,
-  ) {
-    switch (type) {
-      case MemoryType.photo:
-        return 'Fotoğraf anısı';
-      case MemoryType.video:
-        return 'Video anısı';
-      case MemoryType.text:
-        return 'Yazı anısı';
-      case MemoryType.music:
-        return 'Müzik anısı';
-      case MemoryType.location:
-        return 'Konum anısı';
-    }
+  String _typeTitle(MemoryType type) {
+    return switch (type) {
+      MemoryType.photo => 'Fotoğraf anısı',
+      MemoryType.video => 'Video anısı',
+      MemoryType.text => 'Yazı anısı',
+      MemoryType.music => 'Müzik anısı',
+      MemoryType.location => 'Konum anısı',
+    };
   }
 }
