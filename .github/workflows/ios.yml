@@ -219,17 +219,17 @@ jobs:
           fi
           echo "iOS SDK: $IOS_SDK_VERSION"
 
-          XCODE_VERSION="$("$XCODEBUILD" -version | awk '/^Xcode / {print $2; exit}')"
-          python3 - "$XCODE_VERSION" <<'PY'
+          SWIFT_VERSION="$(swift --version | awk '/Apple Swift version/ {print $4; exit}')"
+          python3 - "$SWIFT_VERSION" <<'PY'
           import sys
 
-          version = tuple(int(part) for part in sys.argv[1].split(".")[:2])
-          if version < (26, 2):
+          version = tuple(int(part) for part in sys.argv[1].split(".")[:3])
+          if version < (6, 2, 3):
               raise SystemExit(
-                  f"Firebase Apple SDK requires Xcode 26.2 or newer; found {sys.argv[1]}."
+                  f"Firebase Apple SDK requires Swift 6.2.3 or newer (Xcode 26.2+); found {sys.argv[1]}."
               )
           PY
-          echo "Xcode version: $XCODE_VERSION"
+          echo "Swift compiler version: $SWIFT_VERSION"
           echo "Xcode build tool is present: $XCODEBUILD"
 
       - name: Flutter version
