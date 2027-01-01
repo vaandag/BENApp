@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
@@ -127,7 +128,7 @@ class _JournalScreenState extends State<JournalScreen> {
     return Scaffold(
       backgroundColor: BenTokens.night,
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: BenTokens.night,
         surfaceTintColor: Colors.transparent,
         title: const Text('BEN Günlük', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -329,7 +330,7 @@ class _JournalEntryReaderScreenState extends State<JournalEntryReaderScreen> {
     return Scaffold(
       backgroundColor: BenTokens.night,
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: BenTokens.night,
         surfaceTintColor: Colors.transparent,
         title: const Text('Günlük kaydı', style: TextStyle(fontWeight: FontWeight.w900)),

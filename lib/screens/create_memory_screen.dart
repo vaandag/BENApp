@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/theme/app_tokens.dart';
@@ -448,7 +449,7 @@ class _CreateMemoryScreenState extends State<CreateMemoryScreen> {
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
-      appBar: AppBar(
+      appBar: BENAppBar(
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor: dark ? BenTokens.night : BenTokens.paper,

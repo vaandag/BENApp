@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/social/domain/comment_focus_order.dart';
@@ -464,7 +465,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
-      appBar: AppBar(
+      appBar: BENAppBar(
         leading: IconButton(onPressed: _close, icon: const Icon(Icons.arrow_back_rounded)),
         backgroundColor: Colors.transparent,
         elevation: 0,

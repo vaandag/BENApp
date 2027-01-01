@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/media/domain/media_repository_contract.dart';
@@ -73,7 +74,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Kullanıcıları bul')),
+      appBar: BENAppBar(title: const Text('Kullanıcıları bul')),
       bottomNavigationBar: const BENSecondaryBottomNav(),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -239,7 +240,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
 
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      appBar: AppBar(
+      appBar: BENAppBar(
         title: Text('@$name'),
         actions: [
           if (AuthService.currentUser?.id != widget.userId)

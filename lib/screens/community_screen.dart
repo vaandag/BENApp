@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import '../core/theme/app_tokens.dart';
 import '../services/location_service.dart';
 import '../features/world/domain/world_repository_contract.dart';
@@ -143,7 +144,7 @@ class _CommunityScreenState extends State<CommunityScreen>
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: dark ? BenTokens.night : BenTokens.paper,
-      appBar: AppBar(title: const Text('BEN Topluluk', style: TextStyle(fontWeight: FontWeight.w900)), bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Bölgesel Sohbet'), Tab(text: 'Klanlar')])),
+      appBar: BENAppBar(title: const Text('BEN Topluluk', style: TextStyle(fontWeight: FontWeight.w900)), bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Bölgesel Sohbet'), Tab(text: 'Klanlar')])),
       body: TabBarView(controller: _tabs, children: [_chat(), ClanHubScreen(repository: widget.socialRepository)]),
     );
   }

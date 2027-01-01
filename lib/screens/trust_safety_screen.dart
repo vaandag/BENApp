@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -114,7 +115,7 @@ class _TrustSafetyScreenState extends State<TrustSafetyScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      appBar: AppBar(title: const Text('Güvenlik ve gizlilik')),
+      appBar: BENAppBar(title: const Text('Güvenlik ve gizlilik')),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(

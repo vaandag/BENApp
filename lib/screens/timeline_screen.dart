@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
@@ -37,7 +38,7 @@ class TimelineScreen
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor:
           const Color(0xFFFAFAF8),
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor:
             const Color(0xFFFAFAF8),
         surfaceTintColor:

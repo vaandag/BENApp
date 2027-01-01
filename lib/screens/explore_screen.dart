@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -518,7 +519,7 @@ class _FallbackMemoryDetail
   Widget build(BuildContext context) {
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      appBar: AppBar(
+      appBar: BENAppBar(
         title: const Text('Anı'),
       ),
       body: Center(

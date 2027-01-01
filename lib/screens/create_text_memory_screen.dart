@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../core/theme/app_tokens.dart';
@@ -55,7 +56,7 @@ class _CreateTextMemoryScreenState
     return Scaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor:
             Colors.transparent,
