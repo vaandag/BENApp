@@ -10,6 +10,7 @@ import '../models/memory_collection.dart';
 import '../services/memory_repository.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../widgets/collection_card.dart';
+import '../widgets/ben_state_panel.dart';
 import 'collection_detail_screen.dart';
 
 class CollectionsScreen extends StatefulWidget {
@@ -341,27 +342,21 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.cloud_off_rounded, color: BenTokens.cyan, size: 38),
-                        const SizedBox(height: 14),
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: _load,
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Yeniden dene'),
-                        ),
-                      ],
-                    ),
-                  ),
+              ? BenStatePanel(
+                  icon: Icons.cloud_off_rounded,
+                  title: 'Koleksiyonlar yüklenemedi.',
+                  message: _error!,
+                  actionLabel: 'Yeniden dene',
+                  onAction: _load,
+                  isError: true,
                 )
               : _collections.isEmpty
-                  ? const _EmptyCollections()
+                  ? const BenStatePanel(
+                      icon: Icons.folder_outlined,
+                      title: 'Henüz koleksiyon yok',
+                      message:
+                          'Anılarını şehir, dönem veya tema başlıklarıyla düzenlemek için ilk koleksiyonunu oluştur.',
+                    )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
                       itemCount: _collections.length,
@@ -381,43 +376,3 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
   }
 }
 
-class _EmptyCollections extends StatelessWidget {
-  const _EmptyCollections();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 82,
-              height: 82,
-              decoration: BoxDecoration(
-                color: dark ? BenTokens.panel2 : BenTokens.paper,
-                borderRadius: BorderRadius.circular(26),
-              ),
-              child: const Icon(Icons.folder_outlined, size: 38, color: BenTokens.cyan),
-            ),
-            const SizedBox(height: 20),
-            const Text('Henüz koleksiyon yok',
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Text(
-              'Anılarını şehir, dönem veya tema gibi başlıklarla düzenlemek için ilk koleksiyonunu oluştur.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: theme.colorScheme.onSurface.withValues(alpha: .58),
-                height: 1.45,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
