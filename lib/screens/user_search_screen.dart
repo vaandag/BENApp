@@ -289,6 +289,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final bio = user['bio']?.toString().trim() ?? '';
     final stories = _memories.where((memory) => memory.isStory).toList();
     final posts = _memories.where((memory) => !memory.isStory).toList();
+    final locationGroups = <String, List<Memory>>{};
+    for (final memory in posts.where((item) => item.hasLocation)) {
+      final latCell = (memory.latitude! * 100).round();
+      final lngCell = (memory.longitude! * 100).round();
+      final key = latCell.toString() + ':' + lngCell.toString();
+      locationGroups.putIfAbsent(key, () => <Memory>[]).add(memory);
+    }
+    final locationEntries = locationGroups.values.toList(growable: false);
     final isOwnProfile = AuthService.currentUser?.id == widget.userId;
     final xp = int.tryParse('${user['xp'] ?? 0}') ?? 0;
 
@@ -644,6 +652,64 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 },
               ),
             ),
+          if (locationEntries.isNotEmpty) ...[
+            const SizedBox(height: 26),
+            _PublicSectionHeading(
+              title: 'HARİTA İZİ',
+              subtitle: locationEntries.length.toString() + ' farklı konumda ' + locationEntries.fold<int>(0, (sum, group) => sum + group.length).toString() + ' anı',
+              count: locationEntries.length,
+              icon: Icons.public_rounded,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 112,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(right: 2),
+                itemCount: locationEntries.length > 12 ? 12 : locationEntries.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final group = locationEntries[index];
+                  final sample = group.first;
+                  final title = sample.title?.trim().isNotEmpty == true
+                      ? sample.title!.trim()
+                      : (sample.description?.trim().isNotEmpty == true
+                          ? sample.description!.trim()
+                          : 'Konum anısı');
+                  return SizedBox(
+                    width: 196,
+                    child: Material(
+                      color: BenTokens.panel,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => _openPublicMemory(sample),
+                        child: Padding(
+                          padding: const EdgeInsets.all(13),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                const Icon(Icons.location_on_rounded, color: BenTokens.cyan, size: 18),
+                                const SizedBox(width: 6),
+                                Text('Konum izi ' + (index + 1).toString(), style: const TextStyle(color: BenTokens.cyan, fontSize: 10, fontWeight: FontWeight.w900)),
+                                const Spacer(),
+                                Text(group.length.toString() + ' anı', style: const TextStyle(color: BenTokens.muted, fontSize: 9)),
+                              ]),
+                              const Spacer(),
+                              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                              const SizedBox(height: 3),
+                              Text('Anıyı aç', style: TextStyle(color: BenTokens.white.withValues(alpha: .55), fontSize: 9)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
           const SizedBox(height: 26),
           _PublicSectionHeading(
             title: 'ANILAR',
