@@ -29,7 +29,7 @@ This is the working source of truth for implementation and verification. It sepa
 - Keep search in the top BEN bar rather than introducing a second permanent search field.
 
 ### Notifications and social navigation
-- Exact memory/comment notification routing and reply focus are implemented. Real APNs/FCM delivery and device-level tap verification remain.
+- Exact memory/comment notification routing and reply focus are implemented. FCM/APNs device-token registration, server notification outbox, retry worker and OS notification tap routing are now wired; Firebase/APNs account configuration and physical-device delivery verification remain.
 - Confirm comment and reply notifications open the precise comment, not only the parent memory.
 - Ensure profile, collection, feed, and map cards all open the same canonical memory viewer.
 - Verify collection detail deep links, late offline-memory reconciliation, and server-owned item counts on two separate devices.
@@ -45,10 +45,10 @@ This is the working source of truth for implementation and verification. It sepa
 - Audit persistent bottom navigation and safe-area behavior across full-screen/detail routes.
 - Compare iOS and Android logo, typography, profile/map surfaces, and create flow on devices.
 - Verify accessibility labels, focus order, dynamic text sizing, loading/empty/error states, and offline draft resync.
-- Live host studio, viewer and WebRTC lifecycle code are retained but dormant; live broadcasting is not exposed or required in BEN V1.
+- Live host/viewer/studio screens and the Flutter WebRTC dependency are removed from BEN V1. Server live endpoints remain disabled by default for compatibility and future re-evaluation.
 - PHP live-session, live-chat, ICE, gift and creator-earnings routes are also server-disabled by default (`HTTP 410 LIVE_FEATURE_DISABLED`); only a future explicit `BEN_LIVE_BROADCASTING_ENABLED=1` opt-in can reactivate them.
 - Direct-message history uses backward-compatible cursor paging: first page is the latest 50 messages; scrolling to the top fetches older `before_id` pages, preserves the visible scroll anchor, and merges incoming refreshes without discarding already loaded history. Verify a long conversation on iOS and Android.
-- Live broadcast, host studio, viewer, live chat and live gifts are deferred beyond BEN V1. Native APNs/FCM delivery for ordinary app notifications remains a separate release task.
+- Live broadcast, host studio, viewer, live chat and live gifts are deferred beyond BEN V1. Ordinary notifications now use FCM/APNs push delivery; Firebase client settings, service-account credentials, Apple APNs key, deployment worker and real-device acceptance remain release gates.
 
 
 ### Store release gates
@@ -58,8 +58,8 @@ This is the working source of truth for implementation and verification. It sepa
 - Public privacy/terms pages still contain authoring placeholders. Do not publish them until the operator, contact, data processors, retention/deletion, and legal text are completed and reviewed.
 - In-app password-confirmed account deletion and Trust report/block/admin queue exist. A public web deletion page now exists at `https://api.bicanem.store/account-deletion.html`; it sends a short-lived, single-use email code and calls the same account-data cleanup after confirmation. Deploy to the API public root, configure Resend, test the public HTTPS URL, and enter it in Play Console.
 - Shared Trust pre-publication text filtering is wired to memory, profile, comment, direct-message, live/regional chat, clan and clan-activity text. Its production term list is an operator-owned `BEN_MODERATION_BLOCKED_TERMS_JSON` setting; `BEN_MODERATION_REQUIRED` defaults to fail-closed. CI/local test runs explicitly bypass the production gate. Image/video moderation, timely human response, published support contact, user appeals and escalation operations are still incomplete App Store UGC gates.
-- Remote APNs/FCM push, Resend credentials/email acceptance, production backend deployment/backup/restore, and current iPhone/Android acceptance remain release gates. TURN/SFU and live-stream tests are deferred beyond V1.
-- Coin top-up UI exists, but the backend intentionally returns purchases_enabled=false and rejects purchase verification with HTTP 503 until Apple/Google server verification is configured. Real-money top-ups/refund/revocation are not part of the first release unless that verification work is completed and sandbox-tested.
+- Firebase/APNs credentials and real-device push acceptance, Resend credentials/email acceptance, production backend deployment/backup/restore, and current iPhone/Android acceptance remain release gates. TURN/SFU and live-stream tests are deferred beyond V1.
+- The wallet screen and in-app purchase plugin are removed from BEN V1. Backend coin purchase verification remains fail-closed (`purchases_enabled=false`, HTTP 503) for possible future use; real-money top-ups/refund/revocation are not part of the first release.
 
 ### Module integration and ownership
 - Progression has its own typed Flutter repository and API adapter; Profile, badge details and Anı Ağacı read from the Progression contract. The existing /rank path remains backward-compatible.
