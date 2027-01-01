@@ -28,7 +28,7 @@ import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../models/memory.dart';
-import 'ben_3d_map_screen.dart';
+
 import 'memory_fullscreen_viewer.dart';
 import 'edit_memory_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
@@ -552,25 +552,7 @@ class _HomeScreenState extends State<HomeScreen>
   void _openMemoryMap(BuildContext context, _FeedMemory item) {
     final memory = item.memory;
     if (memory == null || !memory.hasLocation) return;
-    if (widget.onOpenMap != null) {
-      widget.onOpenMap!(memory);
-      return;
-    }
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Ben3DMapScreen(
-          memories: widget.memories,
-          worldRepository: widget.worldRepository,
-          socialRepository: widget.socialRepository,
-          mediaRepository: widget.mediaRepository,
-          memoryRepository: widget.memoryRepository,
-          connectRepository: widget.connectRepository,
-          trustRepository: widget.trustRepository,
-          focusMemory: memory,
-        ),
-      ),
-    );
+    widget.onOpenMap?.call(memory);
   }
 
   Future<void> _shareMemory(BuildContext context, _FeedMemory item) async {
