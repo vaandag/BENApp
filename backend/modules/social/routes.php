@@ -119,6 +119,9 @@ if ($path === 'follow' && $method === 'POST') {
     $e=$pdo->prepare('SELECT 1 FROM follows WHERE follower_id=? AND following_id=?'); $e->execute([$from,$to]);
     if ($e->fetchColumn()) { $s=$pdo->prepare('DELETE FROM follows WHERE follower_id=? AND following_id=?'); $s->execute([$from,$to]); $active=false; }
     else { $s=$pdo->prepare('INSERT INTO follows(follower_id,following_id) VALUES(?,?)'); $s->execute([$from,$to]); $active=true; $n=$pdo->prepare("INSERT INTO notifications(user_id,type,text,target_type,target_id,actor_user_id) VALUES(?,?,?,?,?,?)"); $who=$pdo->prepare('SELECT username FROM users WHERE id=?'); $who->execute([$from]); $name=(string)$who->fetchColumn(); $n->execute([$to,'follow',$name.' seni takip etti.','user',$from,$from]); }
+    if ($active && function_exists('ben_notification_try_dispatch_inline')) {
+      ben_notification_try_dispatch_inline($pdo, 1);
+    }
     echo json_encode(['ok'=>true,'active'=>$active]); exit;
   }
 }
