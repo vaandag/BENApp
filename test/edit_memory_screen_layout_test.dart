@@ -5,7 +5,8 @@ import 'package:benapp/features/memories/domain/memory_repository_contract.dart'
 import 'package:benapp/models/memory.dart';
 import 'package:benapp/screens/edit_memory_screen.dart';
 import 'package:benapp/widgets/ben_secondary_bottom_nav.dart';
-import 'package:benapp/widgets/ben_top_bar_surface.dart';
+import 'package:benapp/widgets/ben_app_bar.dart';
+import 'package:benapp/widgets/ben_page_scaffold.dart';
 
 class _UnusedMemoryRepository implements MemoryRepositoryContract {
   @override
@@ -37,7 +38,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(BenTopBarSurface), findsOneWidget);
+    expect(find.byType(BENPageScaffold), findsOneWidget);
+    expect(find.byType(BENAppBar), findsOneWidget);
     expect(find.text('Anıyı düzenle'), findsOneWidget);
     expect(find.text('Kaydet'), findsOneWidget);
     expect(find.text('Değişiklikleri kaydet'), findsNothing);

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/ben_secondary_bottom_nav.dart';
-import '../widgets/ben_top_bar_surface.dart';
+import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../services/memory_repository.dart';
@@ -109,86 +109,54 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      // Keep the persistent BEN navigation available while editing so this
-      // route still feels like part of the app shell, not a detached window.
-      bottomNavigationBar: const BENSecondaryBottomNav(),
-      body: SafeArea(
-        child: Column(
-          children: [
-            BenTopBarSurface(
+    return BENPageScaffold(
+      appBar: BENAppBar(
+        leading: IconButton(
+          tooltip: 'Geri',
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: BenTokens.cyanBright,
+            size: 21,
+          ),
+        ),
+        title: Text(
+          widget.memory.isJournalEntry
+              ? 'Günlük kaydını düzenle'
+              : 'Anıyı düzenle',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: _saving ? null : _save,
+            style: TextButton.styleFrom(
+              foregroundColor: BenTokens.cyanBright,
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Geri',
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 40,
-                      height: 44,
-                    ),
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).maybePop(),
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: BenTokens.white,
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      widget.memory.isJournalEntry
-                          ? 'Günlük kaydını düzenle'
-                          : 'Anıyı düzenle',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: BenTokens.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -.2,
-                      ),
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: _saving ? null : _save,
-                    style: TextButton.styleFrom(
-                      foregroundColor: BenTokens.cyanBright,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    icon: _saving
-                        ? const SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: BenTokens.cyanBright,
-                            ),
-                          )
-                        : const Icon(Icons.check_rounded, size: 17),
-                    label: Text(
-                      _saving ? 'Kaydediliyor' : 'Kaydet',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
-            Expanded(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
-                  children: [
+            icon: _saving
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: BenTokens.cyanBright,
+                    ),
+                  )
+                : const Icon(Icons.check_rounded, size: 17),
+            label: Text(_saving ? 'Kaydediliyor' : 'Kaydet'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+            children: [
             if (!widget.memory.isJournalEntry) Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -330,11 +298,8 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
                 color: theme.colorScheme.onSurface.withValues(alpha: .55),
               ),
             ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
