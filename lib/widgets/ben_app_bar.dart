@@ -6,9 +6,9 @@ import '../core/theme/app_tokens.dart';
 
 /// The only standard AppBar implementation allowed in BEN screens.
 ///
-/// Keeps every ordinary route aligned to the app-wide glass, cyan edge,
-/// typography and spacing rules. Full-screen map/media experiences can still
-/// use purpose-built surfaces such as BenTopBarSurface.
+/// Keeps every ordinary route aligned to the same rounded glass capsule,
+/// cyan edge, typography and icon language used by the BEN primary header.
+/// Full-screen map/media experiences can still use BenTopBarSurface.
 class BENAppBar extends AppBar {
   BENAppBar({
     Key? key,
@@ -51,16 +51,13 @@ class BENAppBar extends AppBar {
           elevation: 0,
           scrolledUnderElevation: 0,
           shadowColor: Colors.transparent,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(
-              bottom: Radius.circular(BenTokens.radiusLg),
-            ),
-            side: BorderSide(color: Color(0x3325D6C8), width: .8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
           ),
           iconTheme: iconTheme ??
-              const IconThemeData(color: BenTokens.cyanBright, size: 21),
+              const IconThemeData(color: BenTokens.white, size: 21),
           actionsIconTheme: actionsIconTheme ??
-              const IconThemeData(color: BenTokens.cyanBright, size: 21),
+              const IconThemeData(color: BenTokens.white, size: 21),
           primary: primary,
           centerTitle: false,
           excludeHeaderSemantics: excludeHeaderSemantics,
@@ -86,9 +83,7 @@ class _BENAppBarGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(
-        bottom: Radius.circular(BenTokens.radiusLg),
-      ),
+      borderRadius: BorderRadius.circular(20),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: DecoratedBox(
@@ -98,12 +93,18 @@ class _BENAppBarGlass extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [BenTokens.panel, BenTokens.navy, BenTokens.ink],
             ),
-            border: Border(
-              bottom: BorderSide(
-                color: BenTokens.cyan.withValues(alpha: .22),
-                width: .8,
-              ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: BenTokens.cyan.withValues(alpha: .22),
+              width: .8,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .16),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
         ),
       ),
