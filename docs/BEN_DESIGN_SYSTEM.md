@@ -95,6 +95,8 @@ The contract currently checks that:
 
 - production code does not construct raw Flutter AppBars;
 - every standalone screen under `lib/screens/` uses the shared page shell or an explicit embedded/immersive exception;
+- the main navigation mounts the normal `MapScreen`/`FlutterMap` path, not `Ben3DMapScreen`;
+- the normal map keeps its event deep-link and place-search entry points;
 - ordinary routes across the entire `lib/` tree use the shared page shell;
 - only the documented Scaffold owners are exempt;
 - the BEN theme uses the canonical palette;
