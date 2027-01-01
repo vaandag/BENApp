@@ -50,6 +50,11 @@ function ben_memories_schema_migrations(): array {
             ON memories(lat, lng, id DESC)
             WHERE entry_format = 'post' AND lat IS NOT NULL AND lng IS NOT NULL",
     ],
+    '035_public_collections' => [
+      1 => 'ALTER TABLE memory_collections ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0',
+      2 => 'ALTER TABLE memory_collections ADD COLUMN share_slug TEXT NULL',
+      3 => 'CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_collections_share_slug ON memory_collections(share_slug) WHERE share_slug IS NOT NULL',
+    ],
   ];
 }
 
