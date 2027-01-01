@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../services/auth_service.dart';
@@ -84,7 +85,7 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
     return Scaffold(
       backgroundColor: BenTokens.night,
       appBar: _showForm
-          ? AppBar(
+          ? BENAppBar(
               backgroundColor: Colors.transparent,
               foregroundColor: Colors.white,
               elevation: 0,

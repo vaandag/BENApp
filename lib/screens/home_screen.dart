@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import '../services/auth_service.dart';
 
 import 'package:flutter/material.dart';
+import '../widgets/ben_app_bar.dart';
 import 'package:flutter/rendering.dart';
 import 'package:video_player/video_player.dart';
 import 'package:just_audio/just_audio.dart';
@@ -2968,7 +2969,7 @@ class _TextMemoryShareScreenState extends State<_TextMemoryShareScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF091216),
-      appBar: AppBar(
+      appBar: BENAppBar(
         backgroundColor: const Color(0xFF091216),
         surfaceTintColor: Colors.transparent,
         title: const Text(
