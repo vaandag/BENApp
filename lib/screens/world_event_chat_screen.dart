@@ -171,7 +171,7 @@ class _WorldEventChatSheetState extends State<WorldEventChatSheet>
           decoration: const BoxDecoration(
             color: BenTokens.night,
             borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-            border: Border(top: BorderSide(color: Color(0x5538D9D0))),
+            border: Border(top: BorderSide(color: BenTokens.cyan.withValues(alpha: .33))),
           ),
           child: Column(
             children: [
@@ -407,7 +407,7 @@ class _WorldEventChatSheetState extends State<WorldEventChatSheet>
           child: Container(
             padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
             decoration: BoxDecoration(
-              color: isMine ? const Color(0xFF164C4A) : BenTokens.panel,
+              color: isMine ? BenTokens.messageOutgoingSurface : BenTokens.panel,
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(16),
                 topRight: const Radius.circular(16),
