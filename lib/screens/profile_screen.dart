@@ -3065,7 +3065,7 @@ class _PinCard extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0x11000000), BenTokens.scrimStrong],
+                            colors: [BenTokens.scrimFaint, BenTokens.scrimStrong],
                           ),
                         ),
                       ),
