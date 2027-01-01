@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
 import '../widgets/ben_state_panel.dart';
+import '../widgets/ben_surface.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/social/domain/social_repository_contract.dart';
@@ -460,21 +461,17 @@ class _ClanTile extends StatelessWidget {
     final isPending = status == 'pending';
 
     return Material(
-      color: BenTokens.panel,
-      borderRadius: BorderRadius.circular(18),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(BenTokens.radiusMd),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isMember
-                  ? BenTokens.cyan.withValues(alpha: .36)
-                  : BenTokens.line,
-            ),
+        borderRadius: BorderRadius.circular(BenTokens.radiusMd),
+        child: BenSurface(
+          padding: const EdgeInsets.all(BenTokens.space3),
+          radius: const BorderRadius.all(
+            Radius.circular(BenTokens.radiusMd),
           ),
+          highlighted: isMember,
           child: Row(
             children: [
               Container(
