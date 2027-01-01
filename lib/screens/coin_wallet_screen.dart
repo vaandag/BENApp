@@ -11,6 +11,7 @@ import '../features/economy/domain/economy_repository_contract.dart';
 import '../features/identity/domain/ben_user.dart';
 import '../services/auth_service.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_surface.dart';
 
 class CoinWalletScreen extends StatefulWidget {
   final EconomyRepositoryContract economyRepository;
@@ -367,15 +368,17 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
         _storeAvailable &&
         product != null &&
         !_buying;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: BenTokens.panel.withValues(alpha: .88),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: Colors.white.withValues(alpha: .08)),
-      ),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BenTokens.space2),
+      child: BenSurface(
+        padding: const EdgeInsets.symmetric(
+          horizontal: BenTokens.space3,
+          vertical: BenTokens.space3,
+        ),
+        radius: const BorderRadius.all(
+          Radius.circular(BenTokens.radiusMd),
+        ),
+        child: Row(
         children: [
           Container(
             width: 42,
@@ -429,6 +432,7 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
             child: Text(_purchasesEnabled ? 'YÜKLE' : 'KAPALI'),
           ),
         ],
+      ),
       ),
     );
   }
