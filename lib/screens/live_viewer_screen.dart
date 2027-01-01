@@ -11,6 +11,7 @@ import '../features/trust/domain/trust_repository_contract.dart';
 import '../services/trust_safety_actions.dart';
 import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_page_scaffold.dart';
 import '../widgets/live_chat_panel.dart';
 
 class LiveViewerScreen extends StatefulWidget {
@@ -598,7 +599,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen> with WidgetsBinding
           await _leave();
           if (context.mounted) Navigator.pop(context);
         },
-        child: Scaffold(
+        child: BENPageScaffold(
           backgroundColor: Colors.black,
           bottomNavigationBar: BENSecondaryBottomNav(
             onSelect: (index) async {

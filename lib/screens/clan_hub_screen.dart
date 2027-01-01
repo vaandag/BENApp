@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
+import '../widgets/ben_page_scaffold.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/social/domain/social_repository_contract.dart';
@@ -851,7 +852,8 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
 
     return DefaultTabController(
       length: tabs.length,
-      child: Scaffold(
+      child: BENPageScaffold(
+      showBottomNavigation: false,
       backgroundColor: BenTokens.night,
       appBar: BENAppBar(
         backgroundColor: BenTokens.night,

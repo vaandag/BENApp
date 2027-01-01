@@ -5,6 +5,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/rendering.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_page_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
@@ -787,7 +788,7 @@ class _MemoryFullscreenViewerState extends State<MemoryFullscreenViewer> {
   @override
   Widget build(BuildContext context) {
     final memory = _memory;
-    return Scaffold(
+    return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       backgroundColor: Colors.black,
       body: Stack(
