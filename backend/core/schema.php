@@ -6,6 +6,7 @@ require_once __DIR__ . '/../modules/memories/migrations.php';
 require_once __DIR__ . '/../modules/social/migrations.php';
 require_once __DIR__ . '/../modules/connect/migrations.php';
 require_once __DIR__ . '/../modules/trust/migrations.php';
+require_once __DIR__ . '/../modules/economy/migrations.php';
 require_once __DIR__ . '/../modules/world/migrations.php';
 
 function ben_schema_column_exists(PDO $pdo, string $table, string $column): bool {
@@ -33,6 +34,7 @@ function ben_schema_migrations(): array {
     ben_social_schema_migrations(),
     ben_connect_schema_migrations(),
     ben_trust_schema_migrations(),
+    ben_economy_schema_migrations(),
     ben_world_schema_migrations(),
   ];
 
