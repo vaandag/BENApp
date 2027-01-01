@@ -256,10 +256,7 @@ jobs:
         run: |
           set -euo pipefail
           cd ios
-          xcodebuild -resolvePackageDependencies \\
-            -project Runner.xcodeproj \\
-            -scheme Runner
-
+          xcodebuild -resolvePackageDependencies -project Runner.xcodeproj -scheme Runner
       - name: Validate production HTTPS API URL
         id: api
         shell: bash
