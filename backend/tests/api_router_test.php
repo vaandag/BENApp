@@ -25,16 +25,10 @@ function ben_dispatch_social_comment_routes(PDO $pdo, string $path, string $meth
 function ben_dispatch_connect_routes(PDO $pdo, string $path, string $method, array $input, array $query, array $post): void {
   ben_router_record(__FUNCTION__, func_get_args());
 }
-function ben_dispatch_connect_live_routes(PDO $pdo, string $path, string $method, array $input, array $query): void {
-  ben_router_record(__FUNCTION__, func_get_args());
-}
 function ben_dispatch_connect_aux_routes(PDO $pdo, string $path, string $method, array $input, array $query): void {
   ben_router_record(__FUNCTION__, func_get_args());
 }
 function ben_dispatch_connect_admin_routes(PDO $pdo, string $path, string $method, array $input, array $query): void {
-  ben_router_record(__FUNCTION__, func_get_args());
-}
-function ben_dispatch_economy_routes(PDO $pdo, string $path, string $method, array $input, array $query): void {
   ben_router_record(__FUNCTION__, func_get_args());
 }
 function ben_dispatch_media_upload_routes(PDO $pdo, string $path, string $method, array $input): void {
@@ -61,10 +55,8 @@ $expected = [
   'ben_dispatch_social_routes',
   'ben_dispatch_social_comment_routes',
   'ben_dispatch_connect_routes',
-  'ben_dispatch_connect_live_routes',
   'ben_dispatch_connect_aux_routes',
   'ben_dispatch_connect_admin_routes',
-  'ben_dispatch_economy_routes',
   'ben_dispatch_media_upload_routes',
   'ben_dispatch_world_routes',
 ];
@@ -76,6 +68,9 @@ if ($actual !== $expected) {
 $memoryArgs = $GLOBALS['ben_router_calls'][1][1];
 if ($memoryArgs[4] !== $query || $memoryArgs[5] !== $mediaDir) {
   throw new RuntimeException('Memory dispatcher did not receive its query and media directory.');
+}
+if (function_exists('ben_dispatch_connect_live_routes') || function_exists('ben_dispatch_economy_routes')) {
+  throw new RuntimeException('Removed live/economy route dispatchers are still loaded.');
 }
 if (!function_exists('ben_dispatch_progression_routes')) {
   throw new RuntimeException('Progression dispatcher was not loaded by the API router.');

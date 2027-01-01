@@ -6,7 +6,7 @@ import 'package:benapp/widgets/ben_sliding_top_bar.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('shared BEN top bar fits compact phone widths without overflow',
+  testWidgets('three-item BEN top bar fits compact phone widths without overflow',
       (tester) async {
     tester.view.physicalSize = const Size(320, 720);
     tester.view.devicePixelRatio = 1;
@@ -18,7 +18,6 @@ void main() {
         home: Scaffold(
           body: BenSlidingTopBar(
             selectedItem: BenSlidingTopBarItem.discover,
-            unreadNotificationCount: 123,
             onSelected: (_) {},
           ),
         ),
@@ -32,6 +31,6 @@ void main() {
     expect(find.textContaining('Takip'), findsOneWidget);
     
     expect(find.text('Ara'), findsOneWidget);
-    expect(find.text('Bildirimler'), findsOneWidget);
+    expect(find.text('Bildirimler'), findsNothing);
   });
 }
