@@ -255,7 +255,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               mediaRepository: widget.mediaRepository,
               connectRepository: widget.connectRepository,
               discoveryRepository: widget.discoveryRepository,
-              onOpenMemoryMap: widget.onOpenMemoryMap,
+              onOpenMemoryMap: widget.onOpenMemoryMap == null
+                  ? null
+                  : (memory) {
+                      Navigator.of(context).pop();
+                      widget.onOpenMemoryMap!(memory);
+                    },
             ))),
           );
         },
