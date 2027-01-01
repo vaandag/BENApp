@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_surface.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
@@ -591,9 +592,11 @@ class _ActivityCard extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: BenTokens.panel, borderRadius: BorderRadius.circular(17), border: Border.all(color: BenTokens.cyan.withValues(alpha: .14))),
+  Widget build(BuildContext context) => BenSurface(
+        padding: const EdgeInsets.all(BenTokens.space3),
+        radius: const BorderRadius.all(
+          Radius.circular(BenTokens.radiusMd),
+        ),
         child: child,
       );
 }
