@@ -3,6 +3,7 @@ import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
 
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_state_panel.dart';
 import '../features/world/domain/world_map_events_repository_contract.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 
@@ -333,13 +334,22 @@ class _AdminWorldEventsScreenState extends State<AdminWorldEventsScreen> {
                 ),
               )
             else if (_error != null)
-              _messagePanel(_error!, icon: Icons.wifi_off_rounded)
+              BenStatePanel(
+                icon: Icons.wifi_off_rounded,
+                title: 'Etkinlik önerileri yüklenemedi.',
+                message: _error!,
+                actionLabel: 'Tekrar dene',
+                onAction: _load,
+                isError: true,
+              )
             else if (_items.isEmpty)
-              _messagePanel(
-                _status == 'pending'
-                    ? 'İnceleme bekleyen etkinlik önerisi bulunmuyor.'
-                    : 'Bu durumda görüntülenecek etkinlik bulunmuyor.',
+              BenStatePanel(
                 icon: Icons.event_busy_outlined,
+                title: _status == 'pending'
+                    ? 'İnceleme bekleyen etkinlik önerisi yok.'
+                    : 'Bu durumda etkinlik bulunmuyor.',
+                message: 'Yeni öneriler bu listede görünecek.',
+                compact: true,
               )
             else
               for (final item in _items) _eventCard(item),
@@ -549,28 +559,5 @@ class _AdminWorldEventsScreenState extends State<AdminWorldEventsScreen> {
         ),
       );
 
-  Widget _messagePanel(String message, {required IconData icon}) => Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: BenTokens.panel,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: BenTokens.line),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: BenTokens.muted, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(
-                  color: BenTokens.muted,
-                  fontSize: 11,
-                  height: 1.4,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+
 }
