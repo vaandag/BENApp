@@ -249,6 +249,17 @@ jobs:
       - name: Generate approved BEN launcher icons
         run: dart run flutter_launcher_icons
 
+      # Resolve Swift packages in a dedicated step before Flutter invokes xcodebuild.
+      # This isolates transient Git/Metal cache contention from the actual app build.
+      - name: Resolve iOS Swift packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ios
+          xcodebuild -resolvePackageDependencies \\
+            -project Runner.xcodeproj \\
+            -scheme Runner
+
       - name: Validate production HTTPS API URL
         id: api
         shell: bash
