@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../core/theme/app_tokens.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
@@ -135,7 +136,7 @@ class _AdminAnnouncementHistoryScreenState
                                       children: [
                                         const Icon(
                                           Icons.campaign_rounded,
-                                          color: Color(0xFF35D5C2),
+                                          color: BenTokens.cyan,
                                         ),
                                         const SizedBox(width: 9),
                                         Expanded(
