@@ -96,7 +96,12 @@ function ben_toggle_comment_like(PDO $pdo, int $commentId, int $userId): array {
     $count->execute([$commentId]);
     $result = ['active' => $active, 'count' => (int)$count->fetchColumn()];
 
-    if ($ownsTransaction) $pdo->commit();
+    if ($ownsTransaction) {
+      $pdo->commit();
+      if (function_exists('ben_notification_try_dispatch_inline')) {
+        ben_notification_try_dispatch_inline($pdo, 1);
+      }
+    }
     return $result;
   } catch (Throwable $error) {
     if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
