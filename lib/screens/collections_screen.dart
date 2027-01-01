@@ -5,6 +5,7 @@ import '../widgets/ben_page_scaffold.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/collections/domain/collection_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/world/domain/world_discovery_repository_contract.dart';
 import '../models/memory.dart';
 import '../models/memory_collection.dart';
 import '../services/memory_repository.dart';
@@ -19,6 +20,7 @@ class CollectionsScreen extends StatefulWidget {
   final int? userId;
   final Future<void> Function(Memory memory)? onOpenMemory;
   final MemoryRepository? localMemoryRepository;
+  final WorldDiscoveryRepositoryContract? discoveryRepository;
 
   const CollectionsScreen({
     super.key,
@@ -27,6 +29,7 @@ class CollectionsScreen extends StatefulWidget {
     this.userId,
     this.onOpenMemory,
     this.localMemoryRepository,
+    this.discoveryRepository,
   });
 
   @override
@@ -263,6 +266,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           memoryRepository: memories,
           userId: userId,
           onOpenMemory: widget.onOpenMemory ?? (_) async {},
+          discoveryRepository: widget.discoveryRepository,
         ),
       ),
     );
