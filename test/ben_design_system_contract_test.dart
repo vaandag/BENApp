@@ -72,6 +72,57 @@ void main() {
       'lib/screens/splash_screen.dart':
           'Standalone legacy splash pending cleanup.',
     };
+    // Every standalone screen module must opt into the shared shell. The
+    // exceptions below are embedded panels, compatibility delegates, or
+    // deliberately immersive app experiences rather than ordinary routes.
+    const screenShellExceptions = <String, String>{
+      'lib/screens/main_screen.dart':
+          'Global tab host owns the top-level application navigation.',
+      'lib/screens/ben_3d_map_screen.dart':
+          'Immersive map canvas owns its viewport and floating controls.',
+      'lib/screens/ben_particle_splash_screen.dart':
+          'Standalone animated startup experience.',
+      'lib/screens/ben_splash_screen.dart':
+          'Standalone animated startup experience.',
+      'lib/screens/splash_screen.dart':
+          'Legacy standalone startup experience pending cleanup.',
+      'lib/screens/map_screen.dart':
+          'Deprecated legacy map compatibility widget; the app host uses the active map surface.',
+      'lib/screens/memory_detail_screen.dart':
+          'Compatibility delegate that forwards the destination to MemoryFullscreenViewer.',
+      'lib/screens/clan_activities_screen.dart':
+          'Clan activities panel is embedded inside ClanHub and must not create a nested shell.',
+      'lib/screens/world_event_chat_screen.dart':
+          'Event-scoped chat is a bottom-sheet panel, not a page route.',
+    };
+    final screenShellViolations = <String>[];
+    for (final entity in Directory('lib/screens').listSync(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final path = entity.path.replaceAll(Platform.pathSeparator, '/');
+      final source = entity.readAsStringSync();
+      if (!source.contains('BENPageScaffold(') &&
+          !screenShellExceptions.containsKey(path)) {
+        screenShellViolations.add(path);
+      }
+    }
+    for (final entry in screenShellExceptions.entries) {
+      expect(
+        File(entry.key).existsSync(),
+        isTrue,
+        reason: 'Review or remove obsolete screen-shell exception: ${entry.key}',
+      );
+    }
+    expect(
+      screenShellViolations,
+      isEmpty,
+      reason: 'Every standalone screen must use BENPageScaffold. Embedded, '
+          'compatibility and immersive experiences require an explicit '
+          'documented exception: ${screenShellViolations.join(', ')}',
+    );
+
     final rawScaffold = RegExp(r'\bScaffold\s*\(');
     final violations = <String>[];
 
