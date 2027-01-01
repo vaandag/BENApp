@@ -5,6 +5,7 @@ on:
     branches:
       - ui/ben-design-system-v1
       - benapp-connect-realtime-resilience
+      - cleanup/ben-v1-no-wallet-no-live-push-only
   workflow_dispatch:
 
 concurrency:
@@ -51,8 +52,6 @@ jobs:
 
       - name: PHP API router
         run: php backend/tests/api_router_test.php
-      - name: PHP live broadcast disabled for V1
-        run: php backend/tests/live_v1_disabled_test.php
       - name: PHP account deletion
         run: php backend/tests/account_deletion_test.php
 
@@ -74,20 +73,10 @@ jobs:
         run: php backend/tests/admin_notifications_test.php
       - name: PHP admin report context
         run: php backend/tests/admin_report_context_test.php
-      - name: PHP coin transactions
-        run: php backend/tests/coins_test.php
       - name: PHP comments
         run: php backend/tests/comments_test.php
       - name: PHP collections
         run: php backend/tests/collections_test.php
-      - name: PHP live chat
-        run: php backend/tests/live_chat_test.php
-      - name: PHP live sessions
-        run: php backend/tests/live_sessions_test.php
-      - name: PHP live signal delivery
-        run: php backend/tests/live_signal_delivery_test.php
-      - name: PHP live ICE configuration
-        run: php backend/tests/live_ice_config_test.php
       - name: PHP media access
         run: php backend/tests/media_access_test.php
       - name: PHP media MIME
@@ -106,7 +95,7 @@ jobs:
         run: php backend/tests/memory_map_density_test.php
       - name: PHP messaging
         run: php backend/tests/messaging_test.php
-      - name: PHP notifications
+      - name: PHP push device registration and outbox
         run: php backend/tests/notifications_test.php
       - name: PHP progression
         run: php backend/tests/progression_test.php
