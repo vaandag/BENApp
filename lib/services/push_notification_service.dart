@@ -108,6 +108,16 @@ final class PushNotificationService {
         return;
       }
 
+      // Install the refresh listener before APNs readiness checks so a token
+      // created slightly later can still be registered without relaunching BEN.
+      _deviceId = await _getOrCreateDeviceId();
+      _tokenRefreshSubscription = _messaging.onTokenRefresh.listen(
+        (token) => unawaited(_registerToken(token)),
+        onError: (Object error) {
+          debugPrint('BEN push token refresh failed: ${error.runtimeType}');
+        },
+      );
+
       if (Platform.isIOS) {
         // APNs registration can complete after Firebase Messaging is ready.
         // Wait briefly rather than requesting an FCM token too early.
@@ -123,18 +133,9 @@ final class PushNotificationService {
         }
       }
 
-      _deviceId = await _getOrCreateDeviceId();
-      _tokenRefreshSubscription = _messaging.onTokenRefresh.listen(
-        (token) => unawaited(_registerToken(token)),
-        onError: (Object error) {
-          debugPrint('BEN push token refresh failed: ${error.runtimeType}');
-        },
-      );
-
       final token = await _messaging.getToken();
       if (token != null && token.isNotEmpty) {
         await _registerToken(token);
-        _enabled = true;
       }
 
       final initialMessage = await _messaging.getInitialMessage();
@@ -218,6 +219,18 @@ final class PushNotificationService {
       _enabled = true;
     } catch (error) {
       debugPrint('BEN push device registration failed: ${error.runtimeType}');
+    }
+  }
+
+  Future<void> refreshRegistration() async {
+    if (!_initialized || Firebase.apps.isEmpty || _deviceId == null) return;
+    try {
+      final token = await _messaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        await _registerToken(token);
+      }
+    } catch (error) {
+      debugPrint('BEN push registration refresh failed: ${error.runtimeType}');
     }
   }
 
