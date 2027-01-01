@@ -35,6 +35,7 @@ class _WorldDiscoveryHubScreenState extends State<WorldDiscoveryHubScreen>
   Map<String, dynamic>? _region;
   List<Map<String, dynamic>> _savedPlaces = const [];
   List<Map<String, dynamic>> _followedPlaces = const [];
+  List<Map<String, dynamic>> _followedPlaceFeed = const [];
   List<Map<String, dynamic>> _followedRegions = const [];
   List<Map<String, dynamic>> _publicCollections = const [];
   List<Map<String, dynamic>> _tasks = const [];
@@ -131,12 +132,14 @@ class _WorldDiscoveryHubScreenState extends State<WorldDiscoveryHubScreen>
         widget.discoveryRepository.listSavedPlaces(),
         widget.discoveryRepository.listFollowedPlaces(),
         widget.discoveryRepository.listFollowedRegions(),
+        widget.discoveryRepository.listFollowedPlacesFeed(limit: 100),
       ]);
       if (!mounted) return;
       setState(() {
         _savedPlaces = results[0];
         _followedPlaces = results[1];
         _followedRegions = results[2];
+        _followedPlaceFeed = results[3];
         _loadingPlaces = false;
       });
     } catch (_) {
@@ -207,6 +210,11 @@ class _WorldDiscoveryHubScreenState extends State<WorldDiscoveryHubScreen>
         });
       }
     }
+  }
+
+  Future<void> _openRegionForPlace(WorldPlace place) async {
+    _tabs.animateTo(0);
+    await _loadRegionAt(place.latitude, place.longitude);
   }
 
   Future<void> _savePlace(WorldPlace place) async {
@@ -503,6 +511,15 @@ class _WorldDiscoveryHubScreenState extends State<WorldDiscoveryHubScreen>
               const SizedBox(width: 8),
               Expanded(child: FilledButton.tonalIcon(onPressed: _working ? null : () => _followPlace(place), icon: const Icon(Icons.notifications_active_outlined, size: 16), label: const Text('Takip et'))),
             ]),
+            const SizedBox(height: 7),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _working ? null : () => _openRegionForPlace(place),
+                icon: const Icon(Icons.travel_explore_rounded, size: 16),
+                label: const Text('Bu bölgeyi keşfet'),
+              ),
+            ),
           ]))),
         _sectionTitle('Kaydedilen mekânlar', 'Daha sonra gitmek istediklerin', icon: Icons.bookmarks_rounded),
         if (_loadingPlaces)
@@ -516,6 +533,26 @@ class _WorldDiscoveryHubScreenState extends State<WorldDiscoveryHubScreen>
           _panel(child: const Text('Henüz bir mekânı takip etmiyorsun.', style: TextStyle(color: BenTokens.muted)))
         else
           ..._followedPlaces.map((place) => _placeListTile(place, saved: false)),
+        _sectionTitle('Takip ettiğin mekânlarda yeni', 'Bu yerlerin çevresinde paylaşılan herkese açık anılar', icon: Icons.auto_awesome_rounded),
+        if (_loadingPlaces)
+          const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
+        else if (_followedPlaceFeed.isEmpty)
+          _panel(child: const Text('Takip ettiğin mekânların çevresinde yeni bir herkese açık anı yok.', style: TextStyle(color: BenTokens.muted)))
+        else
+          ..._followedPlaceFeed.map((memory) => _panel(child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const CircleAvatar(backgroundColor: BenTokens.panel2, child: Icon(Icons.place_rounded, color: BenTokens.cyan)),
+            title: Text(memory['title']?.toString().trim().isNotEmpty == true
+                ? memory['title'].toString()
+                : 'Yeni anı'),
+            subtitle: Text(
+              (memory['place_name']?.toString() ?? 'Takip edilen mekân') +
+              ' · @' + (memory['username']?.toString() ?? 'BEN') +
+              ' · ' + (memory['created_at']?.toString() ?? ''),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ))),
         _sectionTitle('Takip ettiğin bölgeler', 'Yeni paylaşımları keşfet', icon: Icons.location_city_rounded),
         if (!_loadingPlaces && _followedRegions.isEmpty)
           _panel(child: const Text('Henüz bölge takip etmiyorsun.', style: TextStyle(color: BenTokens.muted)))
