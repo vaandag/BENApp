@@ -13,6 +13,7 @@ import '../models/memory.dart';
 import '../services/auth_service.dart';
 import '../services/memory_repository.dart';
 import '../services/pending_memory_sync.dart';
+import '../services/push_notification_service.dart';
 import '../widgets/memory_menu.dart';
 import '../widgets/ben_brand_header.dart';
 import '../widgets/ben_header_action.dart';
@@ -76,7 +77,8 @@ class _MainScreenState
   }
 
   bool _syncingPending = false;
-  Timer? _notificationTimer;
+  Timer? _messageUnreadTimer;
+  late final PushNotificationService _pushNotifications;
   int _unreadNotifications = 0;
   int _unreadMessages = 0;
 
@@ -112,18 +114,26 @@ class _MainScreenState
     _repository = widget.dependencies.localMemoryRepository;
     _phpRepository = widget.dependencies.memories;
     _pendingMemorySync = PendingMemorySync();
+    _pushNotifications = PushNotificationService(api: widget.dependencies.api);
     BENNavigationBridge.selectedTab.addListener(_onBridgeTabChanged);
     BENNavigationBridge.openCreate = _openMemoryMenu;
     WidgetsBinding.instance.addObserver(this);
     _loadMemories();
     _loadUnreadNotifications();
     _loadUnreadMessages();
-    _startNotificationPolling();
+    _startMessageUnreadPolling();
+    unawaited(
+      _pushNotifications.initialize(
+        onOpened: _handlePushNotificationOpened,
+        onReceived: _handlePushNotificationReceived,
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _notificationTimer?.cancel();
+    _messageUnreadTimer?.cancel();
+    unawaited(_pushNotifications.dispose());
     BENNavigationBridge.selectedTab.removeListener(_onBridgeTabChanged);
     if (BENNavigationBridge.openCreate == _openMemoryMenu) BENNavigationBridge.openCreate = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -132,19 +142,38 @@ class _MainScreenState
     super.dispose();
   }
 
-  void _startNotificationPolling() {
-    _notificationTimer?.cancel();
+  void _startMessageUnreadPolling() {
+    _messageUnreadTimer?.cancel();
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-      _notificationTimer = null;
+      _messageUnreadTimer = null;
       return;
     }
-    _notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    // This timer refreshes only the inbox badge. Notification delivery itself
+    // is handled by FCM/APNs and no longer depends on foreground polling.
+    _messageUnreadTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-        unawaited(_loadUnreadNotifications());
         unawaited(_loadUnreadMessages());
       }
     });
+  }
+
+  void _handlePushNotificationReceived() {
+    if (!mounted) return;
+    unawaited(_loadUnreadNotifications());
+    unawaited(_loadUnreadMessages());
+  }
+
+  void _handlePushNotificationOpened(Map<String, dynamic> notification) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_openNotificationDestination(notification));
+    });
+  }
+
+  Future<void> _logoutFromProfile() async {
+    await _pushNotifications.unregisterDevice();
+    if (!mounted) return;
+    widget.onLogout();
   }
 
   void _onBridgeTabChanged() {
@@ -161,13 +190,13 @@ class _MainScreenState
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _startNotificationPolling();
+      _startMessageUnreadPolling();
       unawaited(_syncPendingMemories());
       unawaited(_loadUnreadNotifications());
       unawaited(_loadUnreadMessages());
     } else {
-      _notificationTimer?.cancel();
-      _notificationTimer = null;
+      _messageUnreadTimer?.cancel();
+      _messageUnreadTimer = null;
     }
   }
 
@@ -1011,7 +1040,7 @@ class _MainScreenState
       connectRepository: widget.dependencies.connect,
       worldRepository: widget.dependencies.world,
       progressionRepository: widget.dependencies.progression,
-      onLogout: widget.onLogout,
+      onLogout: _logoutFromProfile,
       onOpenMap: () {
         setState(() {
           _mapInitialized = true;
