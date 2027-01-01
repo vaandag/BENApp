@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_state_panel.dart';
 import '../core/theme/app_tokens.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -85,34 +86,28 @@ class _AdminAnnouncementHistoryScreenState
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.history_rounded, size: 38),
-                        const SizedBox(height: 10),
-                        const Text('Duyuru geçmişi yüklenemedi.'),
-                        const SizedBox(height: 8),
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: _load,
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Tekrar dene'),
-                        ),
-                      ],
-                    ),
-                  ),
+              ? BenStatePanel(
+                  icon: Icons.history_rounded,
+                  title: 'Duyuru geçmişi yüklenemedi.',
+                  message: _error!,
+                  actionLabel: 'Tekrar dene',
+                  onAction: _load,
+                  isError: true,
                 )
               : RefreshIndicator(
                   onRefresh: _load,
                   child: _items.isEmpty
                       ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
                           children: const [
-                            SizedBox(height: 170),
-                            Center(child: Text('Henüz gönderilmiş duyuru yok.')),
+                            SizedBox(height: BenTokens.space16),
+                            BenStatePanel(
+                              icon: Icons.campaign_outlined,
+                              title: 'Henüz gönderilmiş duyuru yok.',
+                              message:
+                                  'Gönderdiğin duyurular burada tek bir geçmişte listelenecek.',
+                              compact: true,
+                            ),
                           ],
                         )
                       : ListView.separated(
