@@ -179,7 +179,7 @@ jobs:
     name: Build unsigned iOS IPA for SideStore
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/ui/ben-design-system-v1'
     needs: test
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
 
     steps:
       - name: Checkout
@@ -218,6 +218,18 @@ jobs:
             exit 1
           fi
           echo "iOS SDK: $IOS_SDK_VERSION"
+
+          XCODE_VERSION="$("$XCODEBUILD" -version | awk '/^Xcode / {print $2; exit}')"
+          python3 - "$XCODE_VERSION" <<'PY'
+          import sys
+
+          version = tuple(int(part) for part in sys.argv[1].split(".")[:2])
+          if version < (26, 2):
+              raise SystemExit(
+                  f"Firebase Apple SDK requires Xcode 26.2 or newer; found {sys.argv[1]}."
+              )
+          PY
+          echo "Xcode version: $XCODE_VERSION"
           echo "Xcode build tool is present: $XCODEBUILD"
 
       - name: Flutter version
