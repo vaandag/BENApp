@@ -186,10 +186,22 @@ jobs:
         env:
           BEN_API_URL: ${{ steps.api.outputs.api_url }}
           BEN_MAPTILER_KEY: ${{ secrets.BEN_MAPTILER_KEY }}
+          BEN_FIREBASE_API_KEY: ${{ secrets.BEN_FIREBASE_API_KEY }}
+          BEN_FIREBASE_PROJECT_ID: ${{ secrets.BEN_FIREBASE_PROJECT_ID }}
+          BEN_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.BEN_FIREBASE_MESSAGING_SENDER_ID }}
+          BEN_FIREBASE_ANDROID_APP_ID: ${{ secrets.BEN_FIREBASE_ANDROID_APP_ID }}
+          BEN_FIREBASE_IOS_APP_ID: ${{ secrets.BEN_FIREBASE_IOS_APP_ID }}
+          BEN_FIREBASE_IOS_BUNDLE_ID: ${{ secrets.BEN_FIREBASE_IOS_BUNDLE_ID }}
         run: |
           flutter build appbundle --release \
             --dart-define=BEN_API_URL="$BEN_API_URL" \
-            --dart-define=BEN_MAPTILER_KEY="$BEN_MAPTILER_KEY"
+            --dart-define=BEN_MAPTILER_KEY="$BEN_MAPTILER_KEY" \\
+            --dart-define=BEN_FIREBASE_API_KEY="$BEN_FIREBASE_API_KEY" \\
+            --dart-define=BEN_FIREBASE_PROJECT_ID="$BEN_FIREBASE_PROJECT_ID" \\
+            --dart-define=BEN_FIREBASE_MESSAGING_SENDER_ID="$BEN_FIREBASE_MESSAGING_SENDER_ID" \\
+            --dart-define=BEN_FIREBASE_ANDROID_APP_ID="$BEN_FIREBASE_ANDROID_APP_ID" \\
+            --dart-define=BEN_FIREBASE_IOS_APP_ID="$BEN_FIREBASE_IOS_APP_ID" \\
+            --dart-define=BEN_FIREBASE_IOS_BUNDLE_ID="$BEN_FIREBASE_IOS_BUNDLE_ID"
 
       - name: Verify signed bundle and write checksum
         shell: bash
