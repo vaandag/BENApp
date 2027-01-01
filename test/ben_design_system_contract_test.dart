@@ -53,7 +53,7 @@ void main() {
       'lib/screens/splash_screen.dart':
           'Standalone legacy splash pending cleanup.',
     };
-    final rawScaffold = RegExp(r'\\bScaffold\\s*\\(');
+    final rawScaffold = RegExp(r'\bScaffold\s*\(');
     final violations = <String>[];
 
     for (final entity in Directory('lib/screens').listSync(
@@ -61,7 +61,7 @@ void main() {
       followLinks: false,
     )) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
-      final path = entity.path.replaceAll('\\\\', '/');
+      final path = entity.path.replaceAll(Platform.pathSeparator, '/');
       final source = entity.readAsStringSync();
       final count = rawScaffold.allMatches(source).length;
       if (count == 0) continue;
