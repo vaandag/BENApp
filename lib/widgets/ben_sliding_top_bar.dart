@@ -238,108 +238,111 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
           Expanded(
             child: widget.showFeedSections
                 ? LayoutBuilder(
-              builder: (context, constraints) {
-                final widths = _segmentWidths(constraints.maxWidth);
-                final centers = _segmentCenters(widths);
+                    builder: (context, constraints) {
+                      final widths = _segmentWidths(constraints.maxWidth);
+                      final centers = _segmentCenters(widths);
 
-                return SizedBox(
-                  height: 40,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onHorizontalDragStart: (_) {
-                      _selectionRequest++;
-                      _positionController.stop();
-                    },
-                    onHorizontalDragUpdate: (details) =>
-                        _onDragUpdate(details, centers),
-                    onHorizontalDragEnd: (details) =>
-                        _onDragEnd(details, centers),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .035),
-                              borderRadius: BorderRadius.circular(13),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: .045),
+                      return SizedBox(
+                        height: 40,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onHorizontalDragStart: (_) {
+                            _selectionRequest++;
+                            _positionController.stop();
+                          },
+                          onHorizontalDragUpdate: (details) =>
+                              _onDragUpdate(details, centers),
+                          onHorizontalDragEnd: (details) =>
+                              _onDragEnd(details, centers),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned.fill(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: .035),
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: .045),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                              AnimatedBuilder(
+                                animation: Listenable.merge([
+                                  _positionController,
+                                  _stretchController,
+                                ]),
+                                builder: (context, child) {
+                                  final position = _positionController.value
+                                      .clamp(0.0, _lastIndex)
+                                      .toDouble();
+                                  final lower = position.floor().clamp(0, 3);
+                                  final upper = (lower + 1).clamp(0, 3);
+                                  final fraction = position - lower;
+                                  final center = centers[lower] +
+                                      (centers[upper] - centers[lower]) *
+                                          fraction;
+                                  final baseWidth = widths[lower] +
+                                      (widths[upper] - widths[lower]) *
+                                          fraction;
+                                  final width = baseWidth * _stretch.value;
+                                  final left = (center - width / 2)
+                                      .clamp(0.0, constraints.maxWidth - width)
+                                      .toDouble();
+
+                                  return Positioned(
+                                    left: left,
+                                    top: 1,
+                                    bottom: 1,
+                                    width: width,
+                                    child: child!,
+                                  );
+                                },
+                                child: const _BenSlidingThumb(),
+                              ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    flex: _segmentFlex[0],
+                                    child: _segment(
+                                      item: BenSlidingTopBarItem.discover,
+                                      label: 'Keşfet',
+                                      icon: Icons.explore_rounded,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: _segmentFlex[1],
+                                    child: _segment(
+                                      item: BenSlidingTopBarItem.following,
+                                      label: 'Takip\nettiklerimiz',
+                                      semanticsLabel: 'Takip ettiklerimiz',
+                                      icon: Icons.people_alt_rounded,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: _segmentFlex[2],
+                                    child: _segment(
+                                      item: BenSlidingTopBarItem.search,
+                                      label: 'Ara',
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: _segmentFlex[3],
+                                    child: _segment(
+                                      item: BenSlidingTopBarItem.notifications,
+                                      label: 'Bildirimler',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        AnimatedBuilder(
-                          animation: Listenable.merge([
-                            _positionController,
-                            _stretchController,
-                          ]),
-                          builder: (context, child) {
-                            final position = _positionController.value
-                                .clamp(0.0, _lastIndex)
-                                .toDouble();
-                            final lower = position.floor().clamp(0, 3);
-                            final upper = (lower + 1).clamp(0, 3);
-                            final fraction = position - lower;
-                            final center = centers[lower] +
-                                (centers[upper] - centers[lower]) * fraction;
-                            final baseWidth = widths[lower] +
-                                (widths[upper] - widths[lower]) * fraction;
-                            final width = baseWidth * _stretch.value;
-                            final left = (center - width / 2)
-                                .clamp(0.0, constraints.maxWidth - width)
-                                .toDouble();
-
-                            return Positioned(
-                              left: left,
-                              top: 1,
-                              bottom: 1,
-                              width: width,
-                              child: child!,
-                            );
-                          },
-                          child: const _BenSlidingThumb(),
-                        ),
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: _segmentFlex[0],
-                              child: _segment(
-                                item: BenSlidingTopBarItem.discover,
-                                label: 'Keşfet',
-                                icon: Icons.explore_rounded,
-                              ),
-                            ),
-                            Expanded(
-                              flex: _segmentFlex[1],
-                              child: _segment(
-                                item: BenSlidingTopBarItem.following,
-                                label: 'Takip\nettiklerimiz',
-                                semanticsLabel: 'Takip ettiklerimiz',
-                                icon: Icons.people_alt_rounded,
-                              ),
-                            ),
-                            Expanded(
-                              flex: _segmentFlex[2],
-                              child: _segment(
-                                item: BenSlidingTopBarItem.search,
-                                label: 'Ara',
-                              ),
-                            ),
-                            Expanded(
-                              flex: _segmentFlex[3],
-                              child: _segment(
-                                item: BenSlidingTopBarItem.notifications,
-                                label: 'Bildirimler',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
+                      );
+                    },
+                  )
                 : Row(
                     children: [
                       Expanded(
