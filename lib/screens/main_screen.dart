@@ -303,6 +303,26 @@ class _MainScreenState
     );
   }
 
+  void _openPublicMemoryOnWorldMap(Memory memory) {
+    // Close the profile and its parent discovery/notifications page, then
+    // focus BEN's existing single MapLibre surface on the public memory.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
+    if (navigator.canPop()) navigator.pop();
+    if (!mounted) return;
+
+    unawaited(_trackProductEvent(
+      'map_open',
+      properties: {'surface': 'public_profile_footprint'},
+    ));
+    setState(() {
+      _mapFocusMemory = memory;
+      _mapInitialized = true;
+      _selectedIndex = 1;
+    });
+    BENNavigationBridge.select(1);
+  }
+
   void _selectHomeFeedTab(int index) {
     if (!mounted || index < 0 || index > 1) return;
     if (_homeFeedTab == index && _selectedIndex == 0) return;
@@ -393,6 +413,7 @@ class _MainScreenState
               discoveryRepository: widget.dependencies.world is WorldDiscoveryRepositoryContract
                   ? widget.dependencies.world as WorldDiscoveryRepositoryContract
                   : null,
+              onOpenMemoryMap: _openPublicMemoryOnWorldMap,
             ),
           ),
         );
@@ -1310,6 +1331,7 @@ class _MainScreenState
           unreadNotificationCount: _unreadNotifications,
           onSelectFeedTab: _selectHomeFeedTab,
           onOpenNotifications: () => unawaited(_openNotifications()),
+          onOpenMemoryMap: _openPublicMemoryOnWorldMap,
         ),
       ),
     );
