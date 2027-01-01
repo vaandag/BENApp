@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../core/theme/app_tokens.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
@@ -37,14 +38,7 @@ class TimelineScreen
 
     return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
-      backgroundColor:
-          const Color(0xFFFAFAF8),
       appBar: BENAppBar(
-        backgroundColor:
-            const Color(0xFFFAFAF8),
-        surfaceTintColor:
-            Colors.transparent,
-        elevation: 0,
         title: const Text(
           'Zaman Çizelgesi',
           style: TextStyle(
@@ -67,10 +61,10 @@ class TimelineScreen
               padding:
                   const EdgeInsets
                       .fromLTRB(
-                16,
-                12,
-                16,
-                40,
+                BenTokens.space4,
+                BenTokens.space3,
+                BenTokens.space4,
+                BenTokens.space10,
               ),
               itemCount:
                   groups.length,
