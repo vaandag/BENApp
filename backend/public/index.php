@@ -13,7 +13,6 @@ require __DIR__ . '/lib/messaging.php';
 require __DIR__ . '/lib/admin_notifications.php';
 require __DIR__ . '/lib/live_sessions.php';
 require __DIR__ . '/lib/live_chat.php';
-require __DIR__ . '/lib/notifications.php';
 require __DIR__ . '/lib/notification_engine.php';
 require __DIR__ . '/lib/coins.php';
 require __DIR__ . '/lib/memories.php';
