@@ -663,7 +663,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
               const SizedBox(height: 8),
               ListTile(
-                tileColor: const BenTokens.profileOverlaySurface,
+                tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
@@ -689,7 +689,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
               if (_isAdmin)
                 ListTile(
-                tileColor: const BenTokens.profileOverlaySurface,
+                tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
@@ -719,7 +719,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   },
                 ),
               ListTile(
-                tileColor: const BenTokens.profileOverlaySurface,
+                tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
@@ -745,7 +745,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 },
               ),
               ListTile(
-                tileColor: const BenTokens.profileOverlaySurface,
+                tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
@@ -773,7 +773,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: const BenTokens.profileOverlaySurface,
+                  color: BenTokens.profileOverlaySurface,
                   borderRadius: BorderRadius.circular(15),
                   border: Border.all(color: _teal.withValues(alpha: .14)),
                 ),
@@ -807,7 +807,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
               ),
               const SizedBox(height: 14),
               ListTile(
-                tileColor: const BenTokens.profileOverlaySurface,
+                tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
@@ -820,7 +820,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 },
               ),
               ListTile(
-                tileColor: const BenTokens.profileOverlaySurface,
+                tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
@@ -840,7 +840,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 },
               ),
               ListTile(
-                tileColor: const BenTokens.profileOverlaySurface,
+                tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
@@ -857,7 +857,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                 },
               ),
               ListTile(
-                tileColor: const BenTokens.profileOverlaySurface,
+                tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: BorderSide(color: _teal.withValues(alpha: .10)),
@@ -943,7 +943,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const BenTokens.danger,
+              backgroundColor: BenTokens.danger,
               foregroundColor: Colors.white,
             ),
             onPressed: () {
@@ -1806,7 +1806,7 @@ class _CosmicAtmospherePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final nebulae = [
       (Offset(size.width * .18, size.height * .24), size.width * .43,
-          const BenTokens.cyanDeep.withValues(alpha: .075)),
+          BenTokens.cyanDeep.withValues(alpha: .075)),
       (Offset(size.width * .86, size.height * .47), size.width * .38,
           BenTokens.cyanDeep.withValues(alpha: .055)),
       (Offset(size.width * .58, size.height * .82), size.width * .32,
@@ -1826,7 +1826,7 @@ class _CosmicAtmospherePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
     final orbitGold = Paint()
-      ..color = const BenTokens.gold.withValues(alpha: .045)
+      ..color = BenTokens.gold.withValues(alpha: .045)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.7;
 
@@ -1872,7 +1872,7 @@ class _CosmicAtmospherePainter extends CustomPainter {
       canvas.drawCircle(center, radius, paint);
       if (radius > .95) {
         final glint = Paint()
-          ..color = const BenTokens.cyanBright.withValues(alpha: star.$4 * .38)
+          ..color = BenTokens.cyanBright.withValues(alpha: star.$4 * .38)
           ..strokeWidth = .55
           ..strokeCap = StrokeCap.round;
         canvas.drawLine(
@@ -2500,7 +2500,7 @@ class _ArchiveMemoryCard extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const BenTokens.overlayPill,
+                            color: BenTokens.overlayPill,
                             borderRadius: BorderRadius.circular(99),
                             border: Border.all(
                               color: accent.withValues(alpha: .52),
@@ -3129,7 +3129,7 @@ class _MiniTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: const BenTokens.overlayHeavy,
+        color: BenTokens.overlayHeavy,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _teal.withValues(alpha: .35)),
       ),
