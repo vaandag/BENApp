@@ -4,6 +4,7 @@ import '../widgets/ben_app_bar.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/economy/domain/economy_repository_contract.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_surface.dart';
 
 class CreatorEarningsScreen extends StatefulWidget {
   final EconomyRepositoryContract economyRepository;
@@ -237,13 +238,9 @@ class _CreatorEarningsScreenState extends State<CreatorEarningsScreen> {
     IconData icon, {
     bool fullWidth = false,
   }) {
-    final child = Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: BenTokens.panel,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: BenTokens.line),
-      ),
+    final child = BenSurface(
+      padding: const EdgeInsets.all(BenTokens.space3),
+      radius: const BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
       child: Row(
         children: [
           Icon(icon, color: BenTokens.cyan, size: 19),
@@ -283,15 +280,15 @@ class _CreatorEarningsScreenState extends State<CreatorEarningsScreen> {
     final sender = item['sender_username']?.toString().trim();
     final status = _statusName(item['status']?.toString() ?? '');
     final date = _formatDate(item['created_at']?.toString());
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-      decoration: BoxDecoration(
-        color: BenTokens.panel,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: BenTokens.line),
-      ),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BenTokens.space2),
+      child: BenSurface(
+        padding: const EdgeInsets.symmetric(
+          horizontal: BenTokens.space3,
+          vertical: BenTokens.space3,
+        ),
+        radius: const BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
+        child: Row(
         children: [
           Container(
             width: 39,
@@ -345,16 +342,13 @@ class _CreatorEarningsScreenState extends State<CreatorEarningsScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
-  Widget _emptyState() => Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          color: BenTokens.panel,
-          borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: BenTokens.line),
-        ),
+  Widget _emptyState() => BenSurface(
+        padding: const EdgeInsets.all(BenTokens.space6),
+        radius: const BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
         child: const Column(
           children: [
             Icon(Icons.card_giftcard_rounded, color: BenTokens.cyan, size: 30),
