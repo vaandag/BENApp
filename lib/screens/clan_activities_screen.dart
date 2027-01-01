@@ -806,7 +806,15 @@ class _ActivitySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(color: BenTokens.night, borderRadius: BorderRadius.vertical(top: Radius.circular(23)), border: Border(top: BorderSide(color: Color(0x5538D9D0)))),
+        decoration: BoxDecoration(
+          color: BenTokens.night,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(BenTokens.radiusLg),
+          ),
+          border: Border(
+            top: BorderSide(color: BenTokens.cyan.withValues(alpha: .33)),
+          ),
+        ),
         child: SafeArea(
           top: false,
           child: Padding(
