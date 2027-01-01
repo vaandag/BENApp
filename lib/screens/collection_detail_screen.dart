@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
 
 import '../core/theme/app_tokens.dart';
 import '../features/collections/domain/collection_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
+import '../features/world/domain/world_discovery_repository_contract.dart';
 import '../models/memory.dart';
 import '../models/memory_collection.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -13,6 +15,7 @@ class CollectionDetailScreen extends StatefulWidget {
   final MemoryCollection collection;
   final CollectionRepositoryContract collectionRepository;
   final MemoryRepositoryContract memoryRepository;
+  final WorldDiscoveryRepositoryContract? discoveryRepository;
   final int userId;
   final Future<void> Function(Memory memory) onOpenMemory;
 
@@ -21,6 +24,7 @@ class CollectionDetailScreen extends StatefulWidget {
     required this.collection,
     required this.collectionRepository,
     required this.memoryRepository,
+    this.discoveryRepository,
     required this.userId,
     required this.onOpenMemory,
   });
@@ -65,6 +69,44 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
         _loading = false;
         _error = 'Bu koleksiyonun anıları yüklenemedi.';
       });
+    }
+  }
+
+  Future<void> _togglePublic() async {
+    final repository = widget.discoveryRepository;
+    if (repository == null || _busy) {
+      _showMessage('Paylaşım hizmeti şu anda kullanılamıyor.');
+      return;
+    }
+    final next = !_collection.isPublic;
+    setState(() => _busy = true);
+    try {
+      final slug = await repository.setCollectionPublic(
+        collectionId: _collection.id,
+        isPublic: next,
+      );
+      if (!mounted) return;
+      setState(() {
+        _collection = _collection.copyWith(
+          isPublic: next,
+          shareSlug: slug,
+          clearShareSlug: !next,
+        );
+      });
+      if (next && slug != null) {
+        await Clipboard.setData(ClipboardData(text: slug));
+        await repository.trackEvent(
+          eventName: 'collection_public',
+          properties: {'surface': 'collection_detail'},
+        );
+        _showMessage('Koleksiyon herkese açıldı. Paylaşım kodu kopyalandı: ' + slug);
+      } else {
+        _showMessage('Koleksiyon artık özel.');
+      }
+    } catch (_) {
+      if (mounted) _showMessage('Koleksiyon görünürlüğü değiştirilemedi.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -184,6 +226,12 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
+          if (widget.discoveryRepository != null)
+            IconButton(
+              tooltip: _collection.isPublic ? 'Paylaşımı kapat' : 'Koleksiyonu paylaş',
+              onPressed: _busy ? null : _togglePublic,
+              icon: Icon(_collection.isPublic ? Icons.public_rounded : Icons.share_outlined),
+            ),
           IconButton(
             tooltip: 'Yenile',
             onPressed: _loading || _busy ? null : _load,
