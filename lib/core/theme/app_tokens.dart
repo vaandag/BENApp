@@ -41,6 +41,7 @@ class BenTokens {
   static const scrimMedium = Color(0x44000000);
   static const scrimSoft = Color(0x22000000);
   static const scrimStrong = Color(0x77000000);
+  static const scrimFaint = Color(0x11000000);
   static const scrimShadow = Color(0x66000000);
 
   // Private journal palette: a deliberate warm-paper treatment within BEN.
