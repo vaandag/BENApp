@@ -21,9 +21,10 @@ BEN_TURN_URLS=turn:turn.example.com:3478?transport=udp,turns:turn.example.com:53
 BEN_TURN_SHARED_SECRET=REPLACE_WITH_COTURN_SHARED_SECRET
 BEN_RESEND_API_KEY=re_REPLACE_WITH_RESEND_API_KEY
 BEN_MAIL_FROM="BEN <noreply@example.com>"
+BEN_FCM_SERVICE_ACCOUNT_JSON_BASE64=BASE64_ENCODED_FIREBASE_SERVICE_ACCOUNT_JSON
 ```
 
-Use the actual coturn endpoints and secret from the TURN provider. Verify the sender domain with Resend before setting `BEN_MAIL_FROM`. Never copy actual credentials into the repository, issue tracker, app bundle or support chat.
+Use the actual coturn endpoints and secret from the TURN provider. Verify the sender domain with Resend before setting `BEN_MAIL_FROM`. Never copy actual credentials into the repository, issue tracker, app bundle or support chat. The FCM service-account JSON must be base64-encoded and remain server-side; it is never a Flutter build define. See `backend/FCM_PUSH_DEPLOYMENT.md` for the Firebase/APNs setup.
 
 ## Pass secrets through systemd and PHP-FPM
 
