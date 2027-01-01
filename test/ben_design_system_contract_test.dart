@@ -39,7 +39,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: BENPageScaffold(
-          appBar: const BENAppBar(
+          appBar: BENAppBar(
             title: Text('BEN sayfa standardı'),
           ),
           body: const SizedBox.expand(),
