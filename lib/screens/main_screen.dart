@@ -387,6 +387,9 @@ class _MainScreenState
               memoryRepository: widget.dependencies.memories,
               mediaRepository: widget.dependencies.media,
               connectRepository: widget.dependencies.connect,
+              discoveryRepository: widget.dependencies.world is WorldDiscoveryRepositoryContract
+                  ? widget.dependencies.world as WorldDiscoveryRepositoryContract
+                  : null,
             ),
           ),
         );
@@ -1298,6 +1301,9 @@ class _MainScreenState
           discoverySearch: widget.dependencies.discoverySearch,
           mediaRepository: widget.dependencies.media,
           connectRepository: widget.dependencies.connect,
+          discoveryRepository: widget.dependencies.world is WorldDiscoveryRepositoryContract
+              ? widget.dependencies.world as WorldDiscoveryRepositoryContract
+              : null,
           unreadNotificationCount: _unreadNotifications,
           onSelectFeedTab: _selectHomeFeedTab,
           onOpenNotifications: () => unawaited(_openNotifications()),
