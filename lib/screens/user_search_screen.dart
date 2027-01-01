@@ -773,6 +773,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   void _openMemoryOnWorldMap(Memory memory) {
     final openMap = widget.onOpenMemoryMap;
     if (openMap != null) {
+      Navigator.of(context).pop();
       openMap(memory);
       return;
     }
