@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Yayıncı kazançları alınamadı'), findsOneWidget);
-    expect(find.byTooltip('Tekrar dene'), findsOneWidget);
+    expect(find.text('Tekrar dene'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -700));
     await tester.pumpAndSettle();
     expect(find.text('Henüz hediye kaydın yok'), findsOneWidget);
