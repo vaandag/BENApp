@@ -1225,6 +1225,7 @@ class _MainScreenState
     return BenSlidingTopBar(
       selectedItem: selectedFeedItem,
       unreadNotificationCount: _unreadNotifications,
+      showFeedSections: _selectedIndex == 0,
       onSelected: (item) {
         switch (item) {
           case BenSlidingTopBarItem.discover:
