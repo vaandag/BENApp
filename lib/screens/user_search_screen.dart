@@ -14,6 +14,7 @@ import '../services/trust_safety_actions.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
+import '../features/world/domain/world_discovery_repository_contract.dart';
 
 class UserSearchScreen extends StatefulWidget {
   final SocialRepositoryContract repository;
@@ -190,6 +191,7 @@ class PublicProfileScreen extends StatefulWidget {
   final MemoryRepositoryContract memoryRepository;
   final MediaRepositoryContract mediaRepository;
   final ConnectRepositoryContract connectRepository;
+  final WorldDiscoveryRepositoryContract? discoveryRepository;
 
   const PublicProfileScreen({
     super.key,
@@ -199,6 +201,7 @@ class PublicProfileScreen extends StatefulWidget {
     required this.memoryRepository,
     required this.mediaRepository,
     required this.connectRepository,
+    this.discoveryRepository,
   });
 
   @override
@@ -270,6 +273,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       if (!mounted) return;
       setState(() => _following = data['active'] == true);
       await _load();
+      await widget.discoveryRepository?.trackEvent(
+        eventName: 'profile_follow',
+        properties: {'surface': 'public_profile'},
+      );
     } catch (_) {}
   }
 
