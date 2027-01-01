@@ -84,7 +84,7 @@ if ($summary['xp'] !== $expectedXp ||
 
 $badges = [];
 foreach ($summary['badges'] as $badge) $badges[$badge['id']] = $badge;
-if (count($badges) !== 12 ||
+if (count($badges) !== 13 ||
     $summary['total_badges'] !== 13 ||
     $badges['first_memory']['earned'] !== true ||
     $badges['first_story']['earned'] !== true ||
