@@ -5,6 +5,7 @@ require_once __DIR__ . '/region_service.php';
 require_once __DIR__ . '/map_ads.php';
 require_once __DIR__ . '/featured_places.php';
 require_once __DIR__ . '/events.php';
+require_once __DIR__ . '/growth.php';
 
 /**
  * Dispatch BEN World region, place-search, event and sponsored map routes.
@@ -16,6 +17,7 @@ function ben_dispatch_world_routes(
   array $query,
   array $input = []
 ): void {
+  ben_dispatch_world_growth_routes($pdo, $path, $method, $query, $input);
   ben_dispatch_world_event_routes($pdo, $path, $method, $input, $query);
 
   if ($path === 'map/ads' && $method === 'GET') {
