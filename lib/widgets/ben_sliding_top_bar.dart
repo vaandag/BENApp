@@ -21,6 +21,7 @@ class BenSlidingTopBar extends StatefulWidget {
   final BenSlidingTopBarItem selectedItem;
   final ValueChanged<BenSlidingTopBarItem> onSelected;
   final int unreadNotificationCount;
+  final bool showFeedSections;
   final VoidCallback? onBack;
 
   const BenSlidingTopBar({
@@ -28,6 +29,7 @@ class BenSlidingTopBar extends StatefulWidget {
     required this.selectedItem,
     required this.onSelected,
     this.unreadNotificationCount = 0,
+    this.showFeedSections = true,
     this.onBack,
   });
 
@@ -234,7 +236,8 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
           ),
           const SizedBox(width: 5),
           Expanded(
-            child: LayoutBuilder(
+            child: widget.showFeedSections
+                ? LayoutBuilder(
               builder: (context, constraints) {
                 final widths = _segmentWidths(constraints.maxWidth);
                 final centers = _segmentCenters(widths);
@@ -337,6 +340,24 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
                 );
               },
             ),
+                : Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: _segment(
+                          item: BenSlidingTopBarItem.search,
+                          label: 'Ara',
+                        ),
+                      ),
+                      Expanded(
+                        flex: 4,
+                        child: _segment(
+                          item: BenSlidingTopBarItem.notifications,
+                          label: 'Bildirimler',
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ],
       ),
@@ -352,7 +373,7 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
     return AnimatedBuilder(
       animation: _positionController,
       builder: (context, _) {
-        final selected =
+        final selected = widget.showFeedSections &&
             _positionController.value.round().clamp(0, 3) == item.index;
         final color = selected
             ? BenTokens.white
@@ -440,7 +461,14 @@ class _BenSlidingTopBarState extends State<BenSlidingTopBar>
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () => _onItemTap(item),
+              onTap: () {
+                if (widget.showFeedSections) {
+                  _onItemTap(item);
+                } else if (item == BenSlidingTopBarItem.search ||
+                    item == BenSlidingTopBarItem.notifications) {
+                  widget.onSelected(item);
+                }
+              },
               borderRadius: BorderRadius.circular(12),
               splashColor: BenTokens.cyan.withValues(alpha: .12),
               highlightColor: BenTokens.cyan.withValues(alpha: .05),
