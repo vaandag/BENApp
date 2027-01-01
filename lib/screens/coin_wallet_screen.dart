@@ -465,20 +465,24 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
   }
 
   Widget _statusCard(String message, {required bool warning}) => Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: BenTokens.space3),
+        padding: const EdgeInsets.all(BenTokens.space3),
         decoration: BoxDecoration(
-          color: (warning ? Colors.orangeAccent : BenTokens.cyan)
+          color: (warning ? BenTokens.gold : BenTokens.cyan)
               .withValues(alpha: .10),
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(BenTokens.radiusMd),
           border: Border.all(
-            color: (warning ? Colors.orangeAccent : BenTokens.cyan)
+            color: (warning ? BenTokens.gold : BenTokens.cyan)
                 .withValues(alpha: .24),
           ),
         ),
         child: Text(
           message,
-          style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
+          style: const TextStyle(
+            color: BenTokens.muted,
+            fontSize: 11,
+            height: 1.4,
+          ),
         ),
       );
 }
