@@ -39,6 +39,8 @@ $expectedVersions = [
   '031_world_map_clan_event_spatial_index',
   '032_world_events',
   '033_world_event_chat_reminders',
+  '034_push_notification_tokens',
+  '035_push_notification_outbox',
 ];
 $plan = ben_schema_migrations();
 if (array_keys($plan) !== $expectedVersions) {
