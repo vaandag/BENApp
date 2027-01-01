@@ -298,9 +298,10 @@ class BenMapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       }
       return;
     }
+    final eventsRepository = repository as WorldMapEventsRepositoryContract;
 
     try {
-      final event = await repository.getWorldEvent(eventId);
+      final event = await eventsRepository.getWorldEvent(eventId);
       if (!mounted) return;
       final latitude = double.tryParse(
         event['latitude']?.toString() ?? event['lat']?.toString() ?? '',
@@ -399,7 +400,7 @@ class BenMapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                                 ? title!
                                 : 'BEN WORLD etkinliği',
                             currentUserId: userId,
-                            repository: repository,
+                            repository: eventsRepository,
                             trustRepository: widget.trustRepository,
                           ),
                         );
