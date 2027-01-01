@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_state_panel.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/media/domain/media_repository_contract.dart';
@@ -38,6 +39,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   final TextEditingController _controller = TextEditingController();
   List<Map<String, dynamic>> _users = [];
   bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
@@ -48,10 +50,16 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   Future<void> _search() async {
     final query = _controller.text.trim();
     if (query.isEmpty) {
-      setState(() => _users = []);
+      setState(() {
+        _users = [];
+        _error = null;
+      });
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final list = await _socialRepository.searchUsers(query);
       if (!mounted) return;
@@ -60,7 +68,12 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
             .toList();
       });
     } catch (_) {
-      if (mounted) setState(() => _users = []);
+      if (mounted) {
+        setState(() {
+          _users = [];
+          _error = 'Kullanıcı araması tamamlanamadı. Yeniden dene.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -97,41 +110,70 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
             Expanded(
               child: _busy
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView.builder(
-                      itemCount: _users.length,
-                      itemBuilder: (context, index) {
-                        final user = _users[index];
-                        final username = '${user['username'] ?? ''}';
-                        final initial = username.isEmpty
-                            ? '?'
-                            : username.substring(0, 1).toUpperCase();
-                        final id = int.tryParse('${user['id']}') ?? 0;
-                        return ListTile(
-                          leading: CircleAvatar(child: Text(initial)),
-                          title: Text(
-                            '@$username',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          subtitle: Text('Sv. ${user['xp'] ?? 0} XP'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: id <= 0
-                              ? null
-                              : () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => PublicProfileScreen(
-                                        userId: id,
-                                        repository: _socialRepository,
-                                        trustRepository: widget.trustRepository,
-                                        memoryRepository: widget.memoryRepository,
-                                        mediaRepository: widget.mediaRepository,
-                                        connectRepository: widget.connectRepository,
-                                      ),
+                  : _error != null
+                      ? BenStatePanel(
+                          icon: Icons.wifi_off_rounded,
+                          title: 'Arama yapılamadı',
+                          message: _error!,
+                          actionLabel: 'Tekrar dene',
+                          onAction: _search,
+                          isError: true,
+                          compact: true,
+                        )
+                      : _users.isEmpty
+                          ? BenStatePanel(
+                              icon: _controller.text.trim().isEmpty
+                                  ? Icons.person_search_rounded
+                                  : Icons.search_off_rounded,
+                              title: _controller.text.trim().isEmpty
+                                  ? 'Kullanıcıları keşfet'
+                                  : 'Eşleşen kullanıcı bulunamadı',
+                              message: _controller.text.trim().isEmpty
+                                  ? 'Bir kullanıcı adı yazarak BEN topluluğunda arama yap.'
+                                  : 'Başka bir kullanıcı adı deneyebilirsin.',
+                              compact: true,
+                            )
+                          : ListView.builder(
+                              itemCount: _users.length,
+                              itemBuilder: (context, index) {
+                                final user = _users[index];
+                                final username = '${user['username'] ?? ''}';
+                                final initial = username.isEmpty
+                                    ? '?'
+                                    : username.substring(0, 1).toUpperCase();
+                                final id = int.tryParse('${user['id']}') ?? 0;
+                                return ListTile(
+                                  leading: CircleAvatar(child: Text(initial)),
+                                  title: Text(
+                                    '@$username',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                        );
-                      },
-                    ),
+                                  subtitle: Text('Sv. ${user['xp'] ?? 0} XP'),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: id <= 0
+                                      ? null
+                                      : () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => PublicProfileScreen(
+                                                userId: id,
+                                                repository: _socialRepository,
+                                                trustRepository:
+                                                    widget.trustRepository,
+                                                memoryRepository:
+                                                    widget.memoryRepository,
+                                                mediaRepository:
+                                                    widget.mediaRepository,
+                                                connectRepository:
+                                                    widget.connectRepository,
+                                              ),
+                                            ),
+                                          ),
+                                );
+                              },
+                            ),
             ),
           ],
         ),
