@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -13,12 +14,16 @@ import '../features/social/domain/social_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/world/domain/world_repository_contract.dart';
+import '../features/world/domain/world_map_events_repository_contract.dart';
+import '../features/world/domain/world_place_search_repository_contract.dart';
+import '../features/world/domain/world_place.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../core/navigation/ben_routes.dart';
 import 'memory_fullscreen_viewer.dart';
-import 'ben_3d_map_screen.dart';
 import '../models/memory.dart';
 import '../services/location_service.dart';
+import '../services/auth_service.dart';
+import 'world_event_chat_screen.dart';
 
 Widget _benDarkTileBuilder(BuildContext _, Widget tileWidget, TileImage __) {
   return ColorFiltered(
@@ -32,12 +37,7 @@ Widget _benDarkTileBuilder(BuildContext _, Widget tileWidget, TileImage __) {
   );
 }
 
-/// Legacy 2D map implementation retained only for compatibility.
-///
-/// BEN's main navigation uses the single MapLibre 3D surface in
-/// [Ben3DMapScreen]. This deprecated FlutterMap implementation is not part of
-/// the active five-tab navigation and must not be introduced into new flows.
-@Deprecated('BEN uses Ben3DMapScreen as its primary and only map surface.')
+/// BEN WORLD's primary, stable map experience built on FlutterMap.
 class MapScreen extends StatefulWidget {
   final List<Memory> memories;
   final Memory? focusMemory;
@@ -61,13 +61,21 @@ class MapScreen extends StatefulWidget {
   });
 
   @override
-  State<MapScreen> createState() => _MapScreenState();
+  State<MapScreen> createState() => BenMapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
+class BenMapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   final MapController _controller = MapController();
   final LocationService _locationService = LocationService();
+  final TextEditingController placeSearchController = TextEditingController();
   late final AnimationController _pulse;
+
+  bool _placeSearchRunning = false;
+  bool _placeSearchExpanded = false;
+  String? _placeSearchNotice;
+  int _placeSearchRequestId = 0;
+  LatLng? _pendingMapTarget;
+  double? _pendingMapZoom;
 
   String? _expandedClusterKey;
   bool _mapReady = false;
@@ -131,9 +139,282 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _placeSearchRequestId++;
+    placeSearchController.dispose();
     _pulse.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  TextEditingController get searchController => placeSearchController;
+
+  void openPlaceSearch() {
+    if (!mounted) return;
+    setState(() {
+      _placeSearchExpanded = true;
+      _placeSearchNotice = null;
+    });
+  }
+
+  void submitPlaceSearch() {
+    if (!mounted) return;
+    unawaited(_searchPlaces());
+  }
+
+  void closePlaceSearch() {
+    if (!mounted) return;
+    _placeSearchRequestId++;
+    placeSearchController.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _placeSearchExpanded = false;
+      _placeSearchRunning = false;
+      _placeSearchNotice = null;
+    });
+  }
+
+  Future<void> _searchPlaces() async {
+    final query = placeSearchController.text.trim();
+    if (query.length < 3) {
+      setState(() {
+        _placeSearchRunning = false;
+        _placeSearchNotice = 'Arama için en az 3 karakter yaz.';
+      });
+      return;
+    }
+
+    final searchRepository = widget.worldRepository;
+    if (searchRepository is! WorldPlaceSearchRepositoryContract) {
+      setState(() {
+        _placeSearchRunning = false;
+        _placeSearchNotice = 'Yer arama şu anda kullanılamıyor.';
+      });
+      return;
+    }
+
+    final requestId = ++_placeSearchRequestId;
+    setState(() {
+      _placeSearchRunning = true;
+      _placeSearchNotice = null;
+    });
+
+    try {
+      final results = await searchRepository.searchPlaces(query, limit: 8);
+      if (!mounted || requestId != _placeSearchRequestId) return;
+      setState(() {
+        _placeSearchRunning = false;
+        _placeSearchNotice = results.isEmpty
+            ? 'Bu aramayla eşleşen bir yer bulunamadı.'
+            : null;
+      });
+      if (results.isEmpty) return;
+
+      final selected = await showModalBottomSheet<WorldPlace>(
+        context: context,
+        backgroundColor: BenTokens.panel,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(
+                title: Text(
+                  'Haritada göster',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+                subtitle: Text('Bir konum seç'),
+              ),
+              for (final place in results)
+                ListTile(
+                  leading: const Icon(
+                    Icons.place_outlined,
+                    color: BenTokens.cyan,
+                  ),
+                  title: Text(place.name),
+                  subtitle: Text(
+                    place.displayName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, place),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (selected == null || !mounted || requestId != _placeSearchRequestId) {
+        return;
+      }
+      _moveTo(
+        LatLng(selected.latitude, selected.longitude),
+        15.4,
+      );
+      setState(() {
+        _placeSearchNotice = selected.displayName;
+      });
+    } catch (error) {
+      if (!mounted || requestId != _placeSearchRequestId) return;
+      setState(() {
+        _placeSearchRunning = false;
+        _placeSearchNotice = 'Yer araması tamamlanamadı. Yeniden dene.';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Yer araması başarısız: $error')),
+      );
+    }
+  }
+
+  void _moveTo(LatLng target, double zoom) {
+    if (!_isValidCoordinate(target.latitude, target.longitude)) return;
+    _center = target;
+    _currentZoom = zoom;
+    if (_mapReady) {
+      try {
+        _controller.move(target, zoom);
+      } catch (_) {
+        _pendingMapTarget = target;
+        _pendingMapZoom = zoom;
+      }
+    } else {
+      _pendingMapTarget = target;
+      _pendingMapZoom = zoom;
+    }
+  }
+
+  Future<void> openWorldEvent(int eventId) async {
+    final repository = widget.worldRepository;
+    if (eventId <= 0 || repository is! WorldMapEventsRepositoryContract) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Etkinlik bilgisi şu anda açılamıyor.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      final event = await repository.getWorldEvent(eventId);
+      if (!mounted) return;
+      final latitude = double.tryParse(
+        event['latitude']?.toString() ?? event['lat']?.toString() ?? '',
+      );
+      final longitude = double.tryParse(
+        event['longitude']?.toString() ?? event['lng']?.toString() ?? '',
+      );
+      if (latitude != null &&
+          longitude != null &&
+          _isValidCoordinate(latitude, longitude)) {
+        _moveTo(LatLng(latitude, longitude), math.max(_currentZoom, 15.2));
+      }
+
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: BenTokens.panel,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheetContext) {
+          final title = event['title']?.toString().trim();
+          final location = event['location_name']?.toString().trim();
+          final description = event['description']?.toString().trim();
+          final startsAt = event['starts_at']?.toString();
+          final endsAt = event['ends_at']?.toString();
+          final userId = AuthService.currentUser?.id ?? 0;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title?.isNotEmpty == true ? title! : 'BEN WORLD etkinliği',
+                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                        color: BenTokens.white,
+                        fontWeight: FontWeight.w900,
+                      ),
+                ),
+                if (location?.isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.place_outlined,
+                        color: BenTokens.cyan,
+                        size: 17,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          location!,
+                          style: const TextStyle(color: BenTokens.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (startsAt?.isNotEmpty == true) ...[
+                  const SizedBox(height: 7),
+                  Text(
+                    [
+                      startsAt,
+                      if (endsAt?.isNotEmpty == true) endsAt,
+                    ].join(' · '),
+                    style: const TextStyle(
+                      color: BenTokens.muted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+                if (description?.isNotEmpty == true) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    description!,
+                    style: const TextStyle(
+                      color: BenTokens.white,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+                if (userId > 0) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          useSafeArea: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (_) => WorldEventChatSheet(
+                            eventId: eventId,
+                            eventTitle: title?.isNotEmpty == true
+                                ? title!
+                                : 'BEN WORLD etkinliği',
+                            currentUserId: userId,
+                            repository: repository,
+                            trustRepository: widget.trustRepository,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.forum_outlined),
+                      label: const Text('Etkinlik sohbetini aç'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Etkinlik açılamadı: $error')),
+      );
+    }
   }
 
   List<_MapPin> get _pins {
@@ -524,7 +805,16 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             minZoom: 3.2,
             maxZoom: 19,
             interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
-            onMapReady: () => _mapReady = true,
+            onMapReady: () {
+              _mapReady = true;
+              final pendingTarget = _pendingMapTarget;
+              final pendingZoom = _pendingMapZoom;
+              if (pendingTarget != null && pendingZoom != null) {
+                _pendingMapTarget = null;
+                _pendingMapZoom = null;
+                _controller.move(pendingTarget, pendingZoom);
+              }
+            },
             onMapEvent: (event) {
               final nextZoom = event.camera.zoom;
               final nextCenter = event.camera.center;
@@ -606,24 +896,20 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               children: [
                 _MapHeader(
                   count: pins.length,
-                  nearbyCount: suggestion == null ? 0 : _pins.where((p) => _distanceKm(_userLocation ?? _center, LatLng(p.latitude, p.longitude)) < 2.5).length,
+                  nearbyCount: suggestion == null
+                      ? 0
+                      : _pins
+                          .where(
+                            (p) =>
+                                _distanceKm(
+                                  _userLocation ?? _center,
+                                  LatLng(p.latitude, p.longitude),
+                                ) <
+                                2.5,
+                          )
+                          .length,
                   locating: _locating,
-                  show3D: true,
                   onLocate: _locateMe,
-                  onOpen3D: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => Ben3DMapScreen(
-                        memories: widget.memories,
-                        worldRepository: widget.worldRepository,
-                        socialRepository: widget.socialRepository,
-                        mediaRepository: widget.mediaRepository,
-                        memoryRepository: widget.memoryRepository,
-                        connectRepository: widget.connectRepository,
-                        trustRepository: widget.trustRepository,
-                      ),
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 9),
                 _MapFilters(selected: _filter, onChanged: (value) => setState(() { _filter = value; _selectedPin = null; _expandedClusterKey = null; })),
@@ -784,10 +1070,13 @@ class _MapHeader extends StatelessWidget {
   final int count;
   final int nearbyCount;
   final bool locating;
-  final bool show3D;
   final VoidCallback onLocate;
-  final VoidCallback onOpen3D;
-  const _MapHeader({required this.count, required this.nearbyCount, required this.locating, required this.show3D, required this.onLocate, required this.onOpen3D});
+  const _MapHeader({
+    required this.count,
+    required this.nearbyCount,
+    required this.locating,
+    required this.onLocate,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -804,10 +1093,6 @@ class _MapHeader extends StatelessWidget {
             ]),
           ),
         ),
-        if (show3D) ...[
-          const SizedBox(width: 8),
-          Material(color: BenTokens.cyan.withValues(alpha: .96), shape: const CircleBorder(), child: IconButton(tooltip: '3D Dünya', onPressed: onOpen3D, icon: const Icon(Icons.threed_rotation_rounded, color: Color(0xFF07110F)))),
-        ],
         const SizedBox(width: 6),
         Material(color: const Color(0xE90E211E), shape: const CircleBorder(), child: IconButton(color: BenTokens.cyan, onPressed: locating ? null : onLocate, icon: locating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: BenTokens.cyan)) : const Icon(Icons.my_location_rounded))),
       ],
