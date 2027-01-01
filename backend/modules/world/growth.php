@@ -274,6 +274,122 @@ function ben_world_growth_followed_places_feed(PDO $pdo, int $userId, int $limit
   return $items;
 }
 
+
+/**
+ * Notify accounts that follow the place nearest to a newly published public
+ * memory. Notifications are deduplicated per recipient/memory and never carry
+ * the memory's precise coordinates.
+ */
+function ben_world_growth_notify_followed_place_memory(PDO $pdo, int $memoryId): int {
+  if ($memoryId <= 0) return 0;
+
+  $memoryQuery = $pdo->prepare(
+    "SELECT m.id,m.user_id,m.privacy,m.entry_format,m.post_type,m.lat,m.lng,
+            m.expires_at,u.username
+     FROM memories m
+     JOIN users u ON u.id=m.user_id
+     WHERE m.id=? LIMIT 1"
+  );
+  $memoryQuery->execute([$memoryId]);
+  $memory = $memoryQuery->fetch(PDO::FETCH_ASSOC);
+  if (!is_array($memory) ||
+      (string)($memory['privacy'] ?? '') !== 'public' ||
+      (string)($memory['entry_format'] ?? '') !== 'post' ||
+      !in_array((string)($memory['post_type'] ?? ''), ['memory','story'], true) ||
+      $memory['lat'] === null || $memory['lng'] === null ||
+      ($memory['expires_at'] !== null &&
+       trim((string)$memory['expires_at']) !== '' &&
+       strtotime((string)$memory['expires_at']) <= time())) {
+    return 0;
+  }
+
+  $ownerId = (int)$memory['user_id'];
+  $latitude = (float)$memory['lat'];
+  $longitude = (float)$memory['lng'];
+  if ($ownerId <= 0 || !is_finite($latitude) || !is_finite($longitude) ||
+      $latitude < -90 || $latitude > 90 ||
+      $longitude < -180 || $longitude > 180) {
+    return 0;
+  }
+
+  // Match the same ~300 m discovery envelope used by the followed-place feed.
+  $radius = 0.003;
+  $placeQuery = $pdo->prepare(
+    "SELECT f.user_id,f.name,f.lat,f.lng
+     FROM world_place_follows f
+     WHERE f.user_id<>?
+       AND f.lat BETWEEN ? AND ?
+       AND f.lng BETWEEN ? AND ?
+       AND NOT EXISTS(
+         SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id=f.user_id AND b.blocked_id=?)
+            OR (b.blocker_id=? AND b.blocked_id=f.user_id)
+       )
+     ORDER BY f.user_id,f.created_at DESC,f.id DESC"
+  );
+  $placeQuery->execute([
+    $ownerId,
+    max(-90, $latitude - $radius),
+    min(90, $latitude + $radius),
+    max(-180, $longitude - $radius),
+    min(180, $longitude + $radius),
+    $ownerId,
+    $ownerId,
+  ]);
+
+  // One account can follow several overlapping places. Keep only its nearest
+  // matching place so a single memory creates one notification for that user.
+  $recipients = [];
+  $longitudeScale = max(0.01, cos(deg2rad($latitude)));
+  foreach ($placeQuery->fetchAll(PDO::FETCH_ASSOC) ?: [] as $place) {
+    $recipientId = (int)($place['user_id'] ?? 0);
+    $placeLat = (float)($place['lat'] ?? 0);
+    $placeLng = (float)($place['lng'] ?? 0);
+    if ($recipientId <= 0 || $recipientId === $ownerId ||
+        !is_finite($placeLat) || !is_finite($placeLng)) {
+      continue;
+    }
+    $latDelta = $placeLat - $latitude;
+    $lngDelta = ($placeLng - $longitude) * $longitudeScale;
+    $distance = ($latDelta * $latDelta) + ($lngDelta * $lngDelta);
+    if (!isset($recipients[$recipientId]) ||
+        $distance < $recipients[$recipientId]['distance']) {
+      $recipients[$recipientId] = [
+        'name' => trim((string)($place['name'] ?? 'takip ettiğin mekân')),
+        'distance' => $distance,
+      ];
+    }
+  }
+
+  if ($recipients === []) return 0;
+
+  $ownerName = trim((string)($memory['username'] ?? 'Bir BEN kullanıcısı'));
+  if ($ownerName === '') $ownerName = 'Bir BEN kullanıcısı';
+  $insert = $pdo->prepare(
+    "INSERT OR IGNORE INTO notifications(
+       user_id,type,text,target_type,target_id,actor_user_id
+     ) VALUES(?,?,?,?,?,?)"
+  );
+  $created = 0;
+  foreach ($recipients as $recipientId => $recipient) {
+    $placeName = trim((string)$recipient['name']);
+    if ($placeName === '') $placeName = 'takip ettiğin mekân';
+    $message = $ownerName . ', takip ettiğin ' . $placeName .
+      ' yakınlarında yeni bir herkese açık anı paylaştı.';
+    $insert->execute([
+      (int)$recipientId,
+      'place_memory',
+      $message,
+      'memory',
+      $memoryId,
+      $ownerId,
+    ]);
+    $created += $insert->rowCount() > 0 ? 1 : 0;
+  }
+
+  return $created;
+}
+
 function ben_world_growth_follow_region(PDO $pdo, int $userId, array $input, bool $follow): void {
   $region = trim((string)($input['region'] ?? ''));
   $country = strtoupper(trim((string)($input['country'] ?? 'TR')));
