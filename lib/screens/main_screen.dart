@@ -82,7 +82,6 @@ class _MainScreenState
 
   int _selectedIndex = 0;
   int _homeFeedTab = 0;
-  int _feedHeaderRevision = 0;
   bool _mapInitialized = false;
   bool _mapSearchActive = false;
   final FocusNode _mapSearchFocusNode = FocusNode(debugLabel: 'ben-map-search');
@@ -296,7 +295,6 @@ class _MainScreenState
         ),
       ),
     );
-    if (mounted) setState(() => _feedHeaderRevision++);
     await _loadUnreadNotifications();
   }
 
@@ -1268,7 +1266,6 @@ class _MainScreenState
         ),
       ),
     );
-    if (mounted) setState(() => _feedHeaderRevision++);
   }
 
 
