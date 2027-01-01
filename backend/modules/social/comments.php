@@ -194,7 +194,12 @@ function ben_create_comment(PDO $pdo, int $memoryId, int $userId, string $body, 
       ]);
     }
 
-    if ($ownsTransaction) $pdo->commit();
+    if ($ownsTransaction) {
+      $pdo->commit();
+      if (function_exists('ben_notification_try_dispatch_inline')) {
+        ben_notification_try_dispatch_inline($pdo, 1);
+      }
+    }
     return $commentId;
   } catch (Throwable $error) {
     if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
