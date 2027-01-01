@@ -1277,11 +1277,10 @@ class _MainScreenState
           discoverySearch: widget.dependencies.discoverySearch,
           mediaRepository: widget.dependencies.media,
           connectRepository: widget.dependencies.connect,
-            onSelectFeedTab: _selectHomeFeedTab,
-            ),
+          onSelectFeedTab: _selectHomeFeedTab,
+        ),
       ),
     );
-    if (mounted) setState(() => _feedHeaderRevision++);
   }
 
 
