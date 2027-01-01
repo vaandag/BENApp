@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
 import '../widgets/ben_state_panel.dart';
+import '../core/theme/app_tokens.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../features/media/domain/media_repository_contract.dart';
@@ -275,19 +276,31 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (_busy) {
-      return const BENPageScaffold(body: Center(child: CircularProgressIndicator()));
+      return const BENPageScaffold(
+        bottomNavigationBar: BENSecondaryBottomNav(),
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
+
     final user = _user ?? <String, dynamic>{};
     final name = '${user['username'] ?? 'BEN'}';
     final initial = name.isEmpty ? 'B' : name.substring(0, 1).toUpperCase();
+    final avatarUrl = user['avatar_url']?.toString().trim() ?? '';
+    final bio = user['bio']?.toString().trim() ?? '';
+    final stories = _memories.where((memory) => memory.isStory).toList();
+    final posts = _memories.where((memory) => !memory.isStory).toList();
+    final isOwnProfile = AuthService.currentUser?.id == widget.userId;
+    final xp = int.tryParse('${user['xp'] ?? 0}') ?? 0;
 
     return BENPageScaffold(
       bottomNavigationBar: const BENSecondaryBottomNav(),
       appBar: BENAppBar(
         title: Text('@$name'),
         actions: [
-          if (AuthService.currentUser?.id != widget.userId)
+          if (!isOwnProfile)
             PopupMenuButton<String>(
+              tooltip: 'Profil seçenekleri',
+              icon: const Icon(Icons.more_horiz_rounded),
               onSelected: (value) {
                 if (value == 'report') {
                   TrustSafetyActions.report(
@@ -306,173 +319,389 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 }
               },
               itemBuilder: (_) => const [
-                PopupMenuItem(value: 'report', child: Text('Şikâyet et')),
-                PopupMenuItem(value: 'block', child: Text('Engelle')),
+                PopupMenuItem(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      Icon(Icons.flag_outlined, size: 18),
+                      SizedBox(width: 9),
+                      Text('Şikâyet et'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'block',
+                  child: Row(
+                    children: [
+                      Icon(Icons.block_rounded, size: 18),
+                      SizedBox(width: 9),
+                      Text('Engelle'),
+                    ],
+                  ),
+                ),
               ],
             ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 34),
         children: [
-          Center(
-            child: CircleAvatar(
-              radius: 46,
-              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: (user['avatar_url']?.toString().trim().isNotEmpty == true)
-                  ? ClipOval(
-                      child: Image.network(
-                        '${user['avatar_url']}',
-                        width: 92,
-                        height: 92,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Text(
-                          initial,
-                          style: const TextStyle(fontSize: 32),
-                        ),
+          Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  BenTokens.panel,
+                  BenTokens.navy,
+                  BenTokens.ink,
+                ],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: BenTokens.cyan.withValues(alpha: .34),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: BenTokens.cyan.withValues(alpha: .09),
+                  blurRadius: 26,
+                  offset: const Offset(0, 10),
+                ),
+                ...BenTokens.softShadow(true),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(27),
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: -72,
+                    right: -46,
+                    child: Container(
+                      width: 190,
+                      height: 190,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: BenTokens.cyan.withValues(alpha: .07),
                       ),
-                    )
-                  : Text(initial, style: const TextStyle(fontSize: 32)),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Center(
-            child: Text(
-              '@$name',
-              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
-            ),
-          ),
-          if ('${user['bio'] ?? ''}'.trim().isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Center(
-              child: Text(
-                '${user['bio']}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .68),
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _Stat('${user['followers'] ?? 0}', 'Takipçi'),
-              _Stat('${user['following'] ?? 0}', 'Takip'),
-              _Stat('${user['xp'] ?? 0}', 'XP'),
-            ],
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: AuthService.currentUser?.id == widget.userId ? null : _follow,
-            icon: Icon(
-              _following ? Icons.check_rounded : Icons.person_add_alt_1_rounded,
-            ),
-            label: Text(_following ? 'Takip ediliyor' : 'Takip et'),
-          ),
-          const SizedBox(height: 28),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'AN • STORY',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-              ),
-              Text(
-                '${_memories.where((memory) => memory.isStory).length}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .55),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (_loadingMemories)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(18),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else if (_memories.where((memory) => memory.isStory).isEmpty)
-            const _ProfileEmptyTile(text: 'Şu anda aktif bir Story yok.')
-          else
-            ..._memories
-                .where((memory) => memory.isStory)
-                .take(12)
-                .map((memory) => _PublicMemoryTile(
-                      memory: memory,
-                      mediaRepository: widget.mediaRepository,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => MemoryFullscreenViewer(
-                            memory: memory,
-                            memories: _memories,
-                            socialRepository: _socialRepository,
-                            mediaRepository: widget.mediaRepository,
-                            memoryRepository: _memoryRepository,
-                            connectRepository: widget.connectRepository,
-                            trustRepository: widget.trustRepository,
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -92,
+                    left: -62,
+                    child: Container(
+                      width: 190,
+                      height: 190,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: BenTokens.violet.withValues(alpha: .055),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 19, 18, 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 94,
+                              height: 94,
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    BenTokens.cyanBright,
+                                    BenTokens.cyan,
+                                    BenTokens.violet,
+                                  ],
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: BenTokens.cyan.withValues(alpha: .28),
+                                    blurRadius: 20,
+                                    spreadRadius: 1,
+                                  ),
+                                ],
+                              ),
+                              child: ClipOval(
+                                child: avatarUrl.isNotEmpty
+                                    ? Image.network(
+                                        avatarUrl,
+                                        width: 88,
+                                        height: 88,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            _PublicAvatarFallback(initial: initial),
+                                      )
+                                    : _PublicAvatarFallback(initial: initial),
+                              ),
+                            ),
+                            const SizedBox(width: 15),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: BenTokens.cyan.withValues(alpha: .12),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: BenTokens.cyan.withValues(alpha: .25),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'BEN DÜNYASI',
+                                      style: TextStyle(
+                                        color: BenTokens.cyanBright,
+                                        fontSize: 8,
+                                        letterSpacing: .9,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '@$name',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: BenTokens.white,
+                                      fontSize: 21,
+                                      height: 1.05,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -.55,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: BenTokens.gold.withValues(alpha: .10),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: BenTokens.gold.withValues(alpha: .25),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.bolt_rounded,
+                                          color: BenTokens.goldBright,
+                                          size: 13,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '$xp XP',
+                                          style: const TextStyle(
+                                            color: BenTokens.goldBright,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          bio.isNotEmpty ? bio : 'Henüz bir biyografi eklenmemiş.',
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: bio.isNotEmpty
+                                ? BenTokens.white.withValues(alpha: .88)
+                                : BenTokens.muted,
+                            fontSize: 12.5,
+                            height: 1.45,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
-                    )),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'BEN AĞACI • KALICI ANILAR',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-              ),
-              Text(
-                '${_memories.where((memory) => !memory.isStory).length}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .55),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (_loadingMemories)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(18),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else if (_memories.where((memory) => !memory.isStory).isEmpty)
-            const _ProfileEmptyTile(text: 'Bu kullanıcı henüz kalıcı anı paylaşmadı.')
-          else
-            ..._memories
-                .where((memory) => !memory.isStory)
-                .take(30)
-                .map((memory) => _PublicMemoryTile(
-                      memory: memory,
-                      mediaRepository: widget.mediaRepository,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => MemoryFullscreenViewer(
-                            memory: memory,
-                            memories: _memories,
-                            socialRepository: _socialRepository,
-                            mediaRepository: widget.mediaRepository,
-                            memoryRepository: _memoryRepository,
-                            connectRepository: widget.connectRepository,
-                            trustRepository: widget.trustRepository,
+                        const SizedBox(height: 17),
+                        Row(
+                          children: [
+                            _Stat(
+                              '${user['followers'] ?? 0}',
+                              'TAKİPÇİ',
+                            ),
+                            const SizedBox(width: 8),
+                            _Stat(
+                              '${user['following'] ?? 0}',
+                              'TAKİP',
+                            ),
+                            const SizedBox(width: 8),
+                            _Stat(
+                              '${_memories.length}',
+                              'PAYLAŞIM',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 15),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 47,
+                          child: FilledButton.icon(
+                            onPressed: isOwnProfile ? null : _follow,
+                            icon: Icon(
+                              _following
+                                  ? Icons.check_circle_rounded
+                                  : Icons.person_add_alt_1_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              isOwnProfile
+                                  ? 'Kendi profilin'
+                                  : _following
+                                      ? 'Takip ediliyor'
+                                      : 'Takip et',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _following
+                                  ? BenTokens.panel2
+                                  : BenTokens.cyan,
+                              foregroundColor: _following
+                                  ? BenTokens.cyanBright
+                                  : BenTokens.ink,
+                              disabledBackgroundColor:
+                                  BenTokens.panel2.withValues(alpha: .7),
+                              disabledForegroundColor: BenTokens.muted,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(15),
+                                side: BorderSide(
+                                  color: BenTokens.cyan.withValues(
+                                    alpha: _following ? .32 : .0,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    )),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 25),
+          _PublicSectionHeading(
+            title: 'STORY',
+            subtitle: '24 saatlik paylaşımlar',
+            count: stories.length,
+            icon: Icons.bolt_rounded,
+          ),
+          const SizedBox(height: 12),
+          if (_loadingMemories)
+            const _ProfileEmptyTile(
+              text: 'Paylaşımlar yükleniyor…',
+              loading: true,
+            )
+          else if (stories.isEmpty)
+            const _ProfileEmptyTile(
+              text: 'Henüz görüntülenebilir bir Story yok.',
+            )
+          else
+            SizedBox(
+              height: 205,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(right: 2),
+                itemCount: stories.length > 20 ? 20 : stories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 11),
+                itemBuilder: (context, index) {
+                  final memory = stories[index];
+                  return SizedBox(
+                    width: 148,
+                    child: _PublicMemoryTile(
+                      memory: memory,
+                      mediaRepository: widget.mediaRepository,
+                      isStory: true,
+                      onTap: () => _openPublicMemory(memory),
+                    ),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 26),
+          _PublicSectionHeading(
+            title: 'ANILAR',
+            subtitle: 'Haritada bıraktığı izler',
+            count: posts.length,
+            icon: Icons.auto_awesome_rounded,
+          ),
+          const SizedBox(height: 12),
+          if (_loadingMemories)
+            const _ProfileEmptyTile(
+              text: 'Anılar yükleniyor…',
+              loading: true,
+            )
+          else if (posts.isEmpty)
+            const _ProfileEmptyTile(
+              text: 'Bu kullanıcı henüz kalıcı anı paylaşmadı.',
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: posts.length > 60 ? 60 : posts.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 11,
+                mainAxisSpacing: 12,
+                childAspectRatio: .79,
+              ),
+              itemBuilder: (context, index) {
+                final memory = posts[index];
+                return _PublicMemoryTile(
+                  memory: memory,
+                  mediaRepository: widget.mediaRepository,
+                  onTap: () => _openPublicMemory(memory),
+                );
+              },
+            ),
         ],
       ),
     );
   }
+
+  void _openPublicMemory(Memory memory) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MemoryFullscreenViewer(
+          memory: memory,
+          memories: _memories,
+          socialRepository: _socialRepository,
+          mediaRepository: widget.mediaRepository,
+          memoryRepository: _memoryRepository,
+          connectRepository: widget.connectRepository,
+          trustRepository: _trustRepository,
+        ),
+      ),
+    );
+  }
+
 }
 
 class _PublicMemoryTile extends StatelessWidget {
