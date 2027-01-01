@@ -33,6 +33,24 @@ class BenTokens {
   static const danger = Color(0xFFFF526B);
   static const success = Color(0xFF25D6C8);
 
+  // Shared translucent UI surfaces.
+  static const profileOverlaySurface = Color(0x99142629);
+  static const overlayHeavy = Color(0xCC000000);
+  static const overlayPill = Color(0xE6091117);
+
+  // Private journal palette: a deliberate warm-paper treatment within BEN.
+  static const journalPaper = Color(0xFFF0E8D8);
+  static const journalPaperBorder = Color(0xFFD6C8AE);
+  static const journalPaperRaised = Color(0xFFE1D3B8);
+  static const journalInk = Color(0xFF28251F);
+  static const journalText = Color(0xFF6D675D);
+  static const journalGold = Color(0xFF8B7048);
+  static const journalBright = Color(0xFFFFF4DF);
+  static const journalDivider = Color(0xFFD5C5A8);
+  static const journalBackdropTop = Color(0xFF202B34);
+  static const journalBackdropBottom = Color(0xFF111B24);
+  static const journalMuted = Color(0xFFB9C2C5);
+
   static const radiusSm = 12.0;
   static const radiusMd = 18.0;
   static const radiusLg = 22.0;
