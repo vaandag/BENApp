@@ -69,7 +69,7 @@ The live WebRTC API exposes `GET /api/live/ice-servers`. STUN discovery works wi
 
 See [LIVE_TURN_SETUP.md](LIVE_TURN_SETUP.md) for the Coturn service, TLS, firewall and hosting environment configuration. A TURN service still has to be provisioned on the hosting infrastructure and the two environment variables set there before the API reports `turn_available: true`.
 
-## Notification destinations
+## Remote push notifications (FCM + APNs)\n\nThe Flutter app registers an FCM token per signed-in device. Android receives FCM notifications directly; iOS receives them through Firebase Cloud Messaging backed by the Apple Push Notification service. The PHP API stores tokens, queues notification events in an outbox and retries transient failures. Configure the Firebase client settings, server service-account credential, Apple APNs authentication key and scheduled worker before expecting real device delivery. Follow [FCM_PUSH_DEPLOYMENT.md](FCM_PUSH_DEPLOYMENT.md) for the exact setup and acceptance checklist.\n\n## Notification destinations
 
 Inbox notifications carry an explicit destination in `target_type` and
 `target_id`. Follow notifications open the actor's public profile; memory
