@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
 import '../core/theme/app_tokens.dart';
+import '../widgets/ben_state_panel.dart';
 import 'package:video_player/video_player.dart';
 
 import '../features/trust/domain/trust_repository_contract.dart';
@@ -401,39 +402,30 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.lock_outline, size: 36),
-                              const SizedBox(height: 10),
-                              Text(
-                                _section == 'reports'
-                                    ? 'Şikâyet kayıtları yüklenemedi.'
-                                    : 'Medya inceleme kuyruğu yüklenemedi.',
-                                style: const TextStyle(fontWeight: FontWeight.w800),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(_error!, textAlign: TextAlign.center),
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                onPressed: _load,
-                                icon: const Icon(Icons.refresh_rounded),
-                                label: const Text('Tekrar dene'),
-                              ),
-                            ],
-                          ),
-                        ),
+                    ? BenStatePanel(
+                        icon: Icons.lock_outline_rounded,
+                        title: _section == 'reports'
+                            ? 'Şikâyet kayıtları yüklenemedi.'
+                            : 'Medya inceleme kuyruğu yüklenemedi.',
+                        message: _error!,
+                        actionLabel: 'Tekrar dene',
+                        onAction: _load,
+                        isError: true,
                       )
                     : _items.isEmpty
-                        ? Center(
-                            child: Text(
-                              _section == 'reports'
-                                  ? (_status == 'open' ? 'Bekleyen şikâyet yok.' : 'Bu bölümde kayıt yok.')
-                                  : (_mediaStatus == 'review' ? 'İnceleme bekleyen medya yok.' : 'Bu bölümde medya kaydı yok.'),
-                            ),
+                        ? BenStatePanel(
+                            icon: _section == 'reports'
+                                ? Icons.inbox_outlined
+                                : Icons.perm_media_outlined,
+                            title: _section == 'reports'
+                                ? (_status == 'open'
+                                    ? 'Bekleyen şikâyet yok.'
+                                    : 'Bu bölümde kayıt yok.')
+                                : (_mediaStatus == 'review'
+                                    ? 'İnceleme bekleyen medya yok.'
+                                    : 'Bu bölümde medya kaydı yok.'),
+                            message: 'Yeni kayıtlar geldiğinde burada listelenecek.',
+                            compact: true,
                           )
                         : RefreshIndicator(
                             onRefresh: _load,
