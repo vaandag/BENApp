@@ -69,7 +69,12 @@ function ben_send_message(PDO $pdo, int $senderId, int $receiverId, string $body
       $senderId,
     ]);
 
-    if ($ownsTransaction) $pdo->commit();
+    if ($ownsTransaction) {
+      $pdo->commit();
+      if (function_exists('ben_notification_try_dispatch_inline')) {
+        ben_notification_try_dispatch_inline($pdo, 1);
+      }
+    }
     return $messageId;
   } catch (Throwable $error) {
     if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
