@@ -126,14 +126,15 @@ if ($path === 'messages/conversations' && $method === 'GET') {
       $pdo, $uid,
       (string)($input['device_id'] ?? ''),
       (string)($input['platform'] ?? ''),
-      (string)($input['label'] ?? '')
+      (string)($input['label'] ?? ''),
+      isset($input['push_token']) ? (string)$input['push_token'] : null
     ));
   }
   if ($path === 'notifications/devices/unregister' && $method === 'POST') {
     $uid = ben_require_user_id($pdo);
     $deviceId = trim((string)($input['device_id'] ?? ''));
     if ($deviceId === '') ben_error('Cihaz kimliği gerekli.', 422, 'INVALID_DEVICE_ID');
-    $statement = $pdo->prepare('UPDATE notification_devices SET enabled=0 WHERE user_id=? AND device_id=?');
+    $statement = $pdo->prepare('UPDATE notification_devices SET enabled=0,push_token=NULL WHERE user_id=? AND device_id=?');
     $statement->execute([$uid, $deviceId]);
     ben_ok(['unregistered' => $statement->rowCount() > 0]);
   }
