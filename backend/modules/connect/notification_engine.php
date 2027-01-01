@@ -322,6 +322,14 @@ function ben_notification_dispatch_pending(PDO $pdo, int $limit = 1): array {
   return ['configured' => true, 'sent' => $sent, 'failed' => $failed];
 }
 
+function ben_notification_try_dispatch_inline(PDO $pdo, int $limit = 1): void {
+  try {
+    ben_notification_dispatch_pending($pdo, $limit);
+  } catch (Throwable $error) {
+    error_log('[BEN PUSH] Inline dispatch failed: ' . get_class($error));
+  }
+}
+
 /**
  * Recover destination IDs for older notifications only when the originating
  * event can be matched uniquely by actor, recipient and its stored event time.
