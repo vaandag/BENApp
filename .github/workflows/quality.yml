@@ -134,6 +134,8 @@ jobs:
         run: php backend/tests/world_routes_test.php
       - name: PHP World place search
         run: php backend/tests/world_place_search_test.php
+      - name: PHP BEN World growth features
+        run: php backend/tests/world_growth_test.php
 
       - name: Flutter analyze
         run: flutter analyze --no-fatal-infos
