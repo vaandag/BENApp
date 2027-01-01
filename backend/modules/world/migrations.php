@@ -62,6 +62,48 @@ function ben_world_schema_migrations(): array {
       5 => 'CREATE INDEX IF NOT EXISTS idx_world_events_organizer ON world_events(organizer_id,created_at DESC)',
       6 => 'CREATE INDEX IF NOT EXISTS idx_world_event_attendees_user ON world_event_attendees(user_id,updated_at DESC)',
     ],
+    '034_world_growth_features' => [
+      1 => "CREATE TABLE IF NOT EXISTS world_place_saves (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,place_key TEXT NOT NULL,
+        name TEXT NOT NULL,display_name TEXT NOT NULL,category TEXT NOT NULL DEFAULT 'place',
+        lat REAL NOT NULL,lng REAL NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id,place_key),FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )",
+      2 => 'CREATE INDEX IF NOT EXISTS idx_world_place_saves_user_created ON world_place_saves(user_id,created_at DESC)',
+      3 => "CREATE TABLE IF NOT EXISTS world_place_follows (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,place_key TEXT NOT NULL,
+        name TEXT NOT NULL,display_name TEXT NOT NULL,category TEXT NOT NULL DEFAULT 'place',
+        lat REAL NOT NULL,lng REAL NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id,place_key),FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )",
+      4 => 'CREATE INDEX IF NOT EXISTS idx_world_place_follows_user_created ON world_place_follows(user_id,created_at DESC)',
+      5 => "CREATE TABLE IF NOT EXISTS world_region_follows (
+        user_id INTEGER NOT NULL,region_key TEXT NOT NULL,region_name TEXT NOT NULL,
+        country TEXT NOT NULL DEFAULT 'TR',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(user_id,region_key),FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )",
+      6 => "CREATE TABLE IF NOT EXISTS world_region_visits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,region_key TEXT NOT NULL,
+        region_name TEXT NOT NULL,country TEXT NOT NULL DEFAULT 'TR',
+        last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,visit_count INTEGER NOT NULL DEFAULT 1,
+        UNIQUE(user_id,region_key),FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )",
+      7 => 'CREATE INDEX IF NOT EXISTS idx_world_region_visits_user_seen ON world_region_visits(user_id,last_seen_at DESC)',
+      8 => "CREATE TABLE IF NOT EXISTS world_discovery_task_completions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,task_key TEXT NOT NULL,
+        task_date TEXT NOT NULL,xp_awarded INTEGER NOT NULL DEFAULT 0,
+        completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,task_key,task_date),
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )",
+      9 => 'CREATE INDEX IF NOT EXISTS idx_world_discovery_tasks_user_date ON world_discovery_task_completions(user_id,task_date DESC)',
+      10 => "CREATE TABLE IF NOT EXISTS ben_product_analytics (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NULL,event_name TEXT NOT NULL,
+        session_id TEXT NULL,platform TEXT NOT NULL DEFAULT 'unknown',properties_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )",
+      11 => 'CREATE INDEX IF NOT EXISTS idx_ben_product_analytics_date_event ON ben_product_analytics(created_at,event_name)',
+      12 => 'CREATE INDEX IF NOT EXISTS idx_ben_product_analytics_user_date ON ben_product_analytics(user_id,created_at)',
+    ],
     '033_world_event_chat_reminders' => [
       1 => "CREATE TABLE IF NOT EXISTS world_event_chat_messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
