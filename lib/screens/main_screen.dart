@@ -146,15 +146,18 @@ class _MainScreenState
     String eventName, {
     Map<String, dynamic> properties = const <String, dynamic>{},
   }) async {
-    final repository = widget.dependencies.world;
-    if (repository is! WorldDiscoveryRepositoryContract) return;
+    final WorldDiscoveryRepositoryContract? discoveryRepository =
+        widget.dependencies.world is WorldDiscoveryRepositoryContract
+            ? widget.dependencies.world as WorldDiscoveryRepositoryContract
+            : null;
+    if (discoveryRepository == null) return;
     final platform = Platform.isIOS
         ? 'ios'
         : Platform.isAndroid
             ? 'android'
             : 'unknown';
     try {
-      await repository.trackEvent(
+      await discoveryRepository.trackEvent(
         eventName: eventName,
         sessionId: _analyticsSessionId,
         platform: platform,
