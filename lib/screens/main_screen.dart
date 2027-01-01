@@ -304,11 +304,8 @@ class _MainScreenState
   }
 
   void _openPublicMemoryOnWorldMap(Memory memory) {
-    // Close the profile and its parent discovery/notifications page, then
-    // focus BEN's existing single MapLibre surface on the public memory.
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) navigator.pop();
-    if (navigator.canPop()) navigator.pop();
+    // The profile and optional search route close themselves before this
+    // callback. Keep the app's existing single MapLibre surface unchanged.
     if (!mounted) return;
 
     unawaited(_trackProductEvent(
