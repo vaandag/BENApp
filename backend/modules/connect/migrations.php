@@ -58,5 +58,8 @@ function ben_connect_schema_migrations(): array {
       2 => 'CREATE INDEX IF NOT EXISTS idx_notification_push_outbox_due ON notification_push_outbox(status,next_attempt_at,notification_id)',
       3 => "CREATE TRIGGER IF NOT EXISTS trg_notifications_enqueue_push AFTER INSERT ON notifications WHEN EXISTS (SELECT 1 FROM notification_devices d WHERE d.user_id=NEW.user_id AND d.enabled=1 AND d.push_token IS NOT NULL AND d.push_token<>'') BEGIN INSERT OR IGNORE INTO notification_push_outbox(notification_id) VALUES(NEW.id); END",
     ],
+    '036_followed_place_memory_notifications' => [
+      1 => "CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_unique_place_memory ON notifications(user_id,target_id,actor_user_id) WHERE type='place_memory' AND target_type='memory'",
+    ],
   ];
 }
