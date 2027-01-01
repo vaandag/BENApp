@@ -72,11 +72,32 @@ class AppTheme {
       highlightColor: BenTokens.cyan.withValues(alpha: .04),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
-        foregroundColor: foreground,
+        foregroundColor: BenTokens.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: 64,
         centerTitle: false,
-        titleTextStyle: TextStyle(color: foreground, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -.2),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(BenTokens.radiusLg),
+          ),
+          side: BorderSide(color: Color(0x3325D6C8), width: .8),
+        ),
+        iconTheme: const IconThemeData(
+          color: BenTokens.cyanBright,
+          size: 21,
+        ),
+        actionsIconTheme: const IconThemeData(
+          color: BenTokens.cyanBright,
+          size: 21,
+        ),
+        titleTextStyle: const TextStyle(
+          color: BenTokens.white,
+          fontSize: 16,
+          fontWeight: FontWeight.w900,
+          letterSpacing: -.25,
+        ),
       ),
       cardTheme: CardThemeData(
         color: surface,
