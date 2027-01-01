@@ -2163,7 +2163,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                                 mediaRepository: widget.mediaRepository,
                                 count: _visibleDiscoveryCount,
                                 openingAll: _worldGalleryOpening,
-                                placeName: _selectedPlaceName,
+                                placeName: _selectedPlaceName ?? _currentRegionLabel,
                                 onOpenAll: _openViewportGallery,
                                 onSelect: (memory) => _selectMemory(
                                   memory.id,
@@ -9191,35 +9191,37 @@ class _NearbyMemoriesShelf extends StatelessWidget {
   });
 
   Widget _thumbnail(Memory memory) {
+    Widget content;
     if (memory.photo != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.file(
-          memory.photo!,
-          width: 48,
-          height: 58,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _placeholder(memory),
-        ),
+      content = Image.file(
+        memory.photo!,
+        width: 70,
+        height: 72,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _placeholder(memory),
       );
-    }
-    final mediaUrl = memory.mediaUrl?.trim() ?? '';
-    if (memory.type == MemoryType.photo && mediaUrl.isNotEmpty) {
-      final protected = mediaRepository.resolveProtectedMedia(mediaUrl);
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.network(
+    } else {
+      final mediaUrl = memory.mediaUrl?.trim() ?? '';
+      if (memory.type == MemoryType.photo && mediaUrl.isNotEmpty) {
+        final protected = mediaRepository.resolveProtectedMedia(mediaUrl);
+        content = Image.network(
           protected.uri.toString(),
           headers: protected.headers,
-          width: 48,
-          height: 58,
+          width: 70,
+          height: 72,
           fit: BoxFit.cover,
           filterQuality: FilterQuality.medium,
           errorBuilder: (_, __, ___) => _placeholder(memory),
-        ),
-      );
+        );
+      } else {
+        content = _placeholder(memory);
+      }
     }
-    return _placeholder(memory);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(13),
+      child: SizedBox(width: 70, height: 72, child: content),
+    );
   }
 
   Widget _placeholder(Memory memory) {
@@ -9231,206 +9233,307 @@ class _NearbyMemoriesShelf extends StatelessWidget {
       MemoryType.location => Icons.place_rounded,
     };
     return Container(
-      width: 48,
-      height: 58,
+      width: 70,
+      height: 72,
       decoration: BoxDecoration(
-        color: BenTokens.cyan.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            BenTokens.cyan.withValues(alpha: .20),
+            BenTokens.panel2,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: BenTokens.cyan.withValues(alpha: .24)),
       ),
-      child: Icon(icon, color: BenTokens.cyan, size: 23),
+      child: Icon(icon, color: BenTokens.cyanBright, size: 29),
     );
   }
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: const Color(0xF20A1218),
-        borderRadius: BorderRadius.circular(22),
-        elevation: 16,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.explore_rounded,
-                    color: BenTokens.cyan,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 7),
-                  Text(
-                    placeName?.trim().isNotEmpty == true
-                        ? '${placeName!.toUpperCase()} / KEŞFET'
-                        : 'BU BÖLGEDE KEŞFET',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .65,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '$count anı',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .62),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  TextButton.icon(
-                    onPressed: openingAll ? null : onOpenAll,
-                    icon: openingAll
-                        ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.7, color: BenTokens.cyan))
-                        : const Icon(Icons.grid_view_rounded, size: 12),
-                    label: Text(openingAll ? 'Açılıyor' : 'Tümünü gör'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: BenTokens.cyan,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      minimumSize: const Size(0, 28),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 9),
-              SizedBox(
-                height: 78,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: memories.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final memory = memories[index];
-                    final title = memory.title?.trim().isNotEmpty == true
-                        ? memory.title!.trim()
-                        : memory.hasText
-                            ? memory.text!.trim()
-                            : 'BEN Anısı';
-                    final owner =
-                        memory.ownerUsername?.trim().isNotEmpty == true
-                            ? '@${memory.ownerUsername!.trim()}'
-                            : 'Yakınlarda paylaşıldı';
+  Widget build(BuildContext context) {
+    final area = placeName?.trim();
 
-                    return Material(
-                      color: BenTokens.panel2,
-                      borderRadius: BorderRadius.circular(15),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(15),
-                        onTap: () => onSelect(memory),
-                        child: Container(
-                          width: 198,
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(15),
-                            border: Border.all(
-                              color: BenTokens.cyan.withValues(alpha: .16),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              _thumbnail(memory),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 3,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: (memory.isStory
-                                                    ? BenTokens.cyan
-                                                    : BenTokens.gold)
-                                                .withValues(alpha: .12),
-                                            borderRadius: BorderRadius.circular(99),
-                                          ),
-                                          child: Text(
-                                            memory.isStory ? 'STORY' : 'KALICI',
-                                            style: TextStyle(
-                                              color: memory.isStory
-                                                  ? BenTokens.cyan
-                                                  : BenTokens.gold,
-                                              fontSize: 7,
-                                              letterSpacing: .35,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            owner,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: Colors.white.withValues(
-                                                alpha: .58,
-                                              ),
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    const Row(
-                                      children: [
-                                        Text(
-                                          'Anıyı keşfet',
-                                          style: TextStyle(
-                                            color: BenTokens.cyan,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        SizedBox(width: 3),
-                                        Icon(
-                                          Icons.arrow_forward_rounded,
-                                          color: BenTokens.cyan,
-                                          size: 11,
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xF2122730),
+              Color(0xF208151C),
+              Color(0xF2050B10),
             ],
           ),
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(
+            color: BenTokens.cyan.withValues(alpha: .34),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .38),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+            BoxShadow(
+              color: BenTokens.cyan.withValues(alpha: .08),
+              blurRadius: 20,
+              spreadRadius: 1,
+            ),
+          ],
         ),
-      );
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: BenTokens.cyan.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: BenTokens.cyan.withValues(alpha: .30),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.explore_rounded,
+                    color: BenTokens.cyanBright,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        area?.isNotEmpty == true
+                            ? area!
+                            : 'Bu bölgede keşfet',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          height: 1.1,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -.1,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        area?.isNotEmpty == true
+                            ? 'Bu konumda paylaşılan anılar'
+                            : 'Yakın çevrenden paylaşımlar',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .63),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: BenTokens.cyan.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: BenTokens.cyan.withValues(alpha: .28),
+                    ),
+                  ),
+                  child: Text(
+                    '$count anı',
+                    style: const TextStyle(
+                      color: BenTokens.cyanBright,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                TextButton(
+                  onPressed: openingAll ? null : onOpenAll,
+                  style: TextButton.styleFrom(
+                    foregroundColor: BenTokens.cyanBright,
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                    minimumSize: const Size(0, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  child: openingAll
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.8,
+                            color: BenTokens.cyan,
+                          ),
+                        )
+                      : const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Tümünü gör'),
+                            SizedBox(width: 3),
+                            Icon(Icons.arrow_forward_rounded, size: 13),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 11),
+            SizedBox(
+              height: 88,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: memories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 9),
+                itemBuilder: (context, index) {
+                  final memory = memories[index];
+                  final title = memory.title?.trim().isNotEmpty == true
+                      ? memory.title!.trim()
+                      : memory.hasText
+                          ? memory.text!.trim()
+                          : 'BEN Anısı';
+                  final owner =
+                      memory.ownerUsername?.trim().isNotEmpty == true
+                          ? '@${memory.ownerUsername!.trim()}'
+                          : 'Yakınlarda paylaşıldı';
+
+                  return Material(
+                    color: BenTokens.panel2,
+                    borderRadius: BorderRadius.circular(17),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(17),
+                      onTap: () => onSelect(memory),
+                      child: Container(
+                        width: 226,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(17),
+                          border: Border.all(
+                            color: BenTokens.cyan.withValues(alpha: .22),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            _thumbnail(memory),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11.5,
+                                      height: 1.12,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: (memory.isStory
+                                                  ? BenTokens.cyan
+                                                  : BenTokens.gold)
+                                              .withValues(alpha: .13),
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                        ),
+                                        child: Text(
+                                          memory.isStory ? 'STORY' : 'KALICI',
+                                          style: TextStyle(
+                                            color: memory.isStory
+                                                ? BenTokens.cyanBright
+                                                : BenTokens.goldBright,
+                                            fontSize: 7,
+                                            letterSpacing: .35,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          owner,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: .62,
+                                            ),
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  const Row(
+                                    children: [
+                                      Text(
+                                        'Anıyı aç',
+                                        style: TextStyle(
+                                          color: BenTokens.cyanBright,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                      SizedBox(width: 3),
+                                      Icon(
+                                        Icons.arrow_forward_rounded,
+                                        color: BenTokens.cyanBright,
+                                        size: 11,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _WorldHint extends StatelessWidget {
