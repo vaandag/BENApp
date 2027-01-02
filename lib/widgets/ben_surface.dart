@@ -10,6 +10,7 @@ class BenSurface extends StatelessWidget {
   final BorderRadiusGeometry radius;
   final bool highlighted;
   final bool glass;
+  final BoxDecoration? customDecoration;
 
   const BenSurface({
     super.key,
@@ -20,6 +21,7 @@ class BenSurface extends StatelessWidget {
     ),
     this.highlighted = false,
     this.glass = false,
+    this.customDecoration,
   });
 
   @override
@@ -30,7 +32,7 @@ class BenSurface extends StatelessWidget {
     final borderColor = highlighted
         ? BenTokens.cyan.withValues(alpha: .62)
         : (dark ? BenTokens.cyan.withValues(alpha: .18) : BenTokens.glassBorderLight);
-    final decoration = BoxDecoration(
+    final decoration = customDecoration ?? BoxDecoration(
       gradient: dark
           ? LinearGradient(
               begin: Alignment.topLeft,
