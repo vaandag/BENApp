@@ -11,7 +11,7 @@ The purpose of this document is to keep every BEN screen visually coherent. A ne
 - `lib/widgets/ben_page_scaffold.dart` is the only page-shell implementation for ordinary pushed routes.
 - `lib/widgets/ben_app_bar.dart` is the standard page header.
 - `lib/widgets/ben_secondary_bottom_nav.dart` is the shared five-item BEN navigation used by ordinary secondary routes.
-- `lib/widgets/ben_surface.dart` provides reusable BEN surfaces, section titles, and icon buttons.
+- `lib/widgets/ben_surface.dart` provides reusable BEN surfaces, section titles, and icon buttons. `BenSurface.customDecoration` may preserve a legitimate feature-specific card treatment while keeping shared padding, geometry and clipping ownership in one component.
 - `lib/widgets/ben_state_panel.dart` provides shared empty, unavailable, and recoverable-error states with contextual actions.
 - `lib/widgets/ben_state_panel.dart` provides the standard empty/error state layout and recoverable retry action.
 - `lib/widgets/ben_button.dart` provides standard primary, secondary, ghost, and danger actions.
