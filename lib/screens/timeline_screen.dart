@@ -6,6 +6,7 @@ import '../core/theme/app_tokens.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../models/memory.dart';
 import '../widgets/memory_timeline_group.dart';
+import '../widgets/ben_state_panel.dart';
 import '../features/media/domain/media_repository_contract.dart';
 import '../features/social/domain/social_repository_contract.dart';
 import '../features/memories/domain/memory_repository_contract.dart';
@@ -48,14 +49,10 @@ class TimelineScreen
         ),
       ),
       body: groups.isEmpty
-          ? const Center(
-              child: Text(
-                'Henüz zaman çizelgende anı yok.',
-                style: TextStyle(
-                  fontWeight:
-                      FontWeight.w600,
-                ),
-              ),
+          ? const BenStatePanel(
+              icon: Icons.timeline_rounded,
+              title: 'Zaman çizelgen henüz boş',
+              message: 'Paylaştığın anılar tarih sırasıyla burada bir araya gelecek.',
             )
           : ListView.builder(
               padding:
