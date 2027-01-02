@@ -633,7 +633,7 @@ class _ClanPill extends StatelessWidget {
           label,
           style: TextStyle(
             color: color,
-            fontSize: 7,
+            fontSize: 9,
             letterSpacing: .3,
             fontWeight: FontWeight.w900,
           ),
@@ -1012,11 +1012,13 @@ class _ClanDetailHeader extends StatelessWidget {
     final members = _asInt(clan['member_count']);
     final policy = clan['join_policy']?.toString() ?? 'open';
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 12, 14, 9),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(21),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 9),
+      child: BenSurface(
+        padding: const EdgeInsets.all(16),
+        radius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
+        customDecoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1043,6 +1045,8 @@ class _ClanDetailHeader extends StatelessWidget {
               children: [
                 Text(
                   clan['name']?.toString() ?? 'BEN Klanı',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 15,
@@ -1084,6 +1088,7 @@ class _ClanDetailHeader extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -1097,30 +1102,56 @@ class _ClanAboutPanel extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(18, 15, 18, 24),
         children: [
-          const Text(
-            'Klan hakkında',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            clan['description']?.toString().isNotEmpty == true
-                ? clan['description'].toString()
-                : 'Bu klan ortak ilgi alanları etrafında bir araya geliyor.',
-            style: const TextStyle(
-              color: Colors.white70,
-              height: 1.5,
-              fontSize: 12,
+          BenSurface(
+            padding: const EdgeInsets.all(BenTokens.space4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Klan hakkında',
+                  style: TextStyle(
+                    color: BenTokens.white,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: BenTokens.space2),
+                Text(
+                  clan['description']?.toString().isNotEmpty == true
+                      ? clan['description'].toString()
+                      : 'Bu klan ortak ilgi alanları etrafında bir araya geliyor.',
+                  style: const TextStyle(
+                    color: BenTokens.white,
+                    height: 1.5,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 18),
-          const Text(
-            'Klan düzeni',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 7),
-          const Text(
-            'Üyeler klan sohbetinde iletişim kurabilir. Kurucu ve yöneticiler katılım isteklerini yönetebilir.',
-            style: TextStyle(color: Colors.white60, height: 1.45, fontSize: 11),
+          const SizedBox(height: BenTokens.space3),
+          const BenSurface(
+            padding: EdgeInsets.all(BenTokens.space4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Klan düzeni',
+                  style: TextStyle(
+                    color: BenTokens.white,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: BenTokens.space2),
+                Text(
+                  'Üyeler klan sohbetinde iletişim kurabilir. Kurucu ve yöneticiler katılım isteklerini yönetebilir.',
+                  style: TextStyle(
+                    color: BenTokens.muted,
+                    height: 1.45,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       );
