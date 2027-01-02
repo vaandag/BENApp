@@ -1336,33 +1336,372 @@ class _MainScreenState
     required IconData icon,
     bool active = false,
   }) {
-    final foreground = active ? BenTokens.ink : BenTokens.white;
     return Container(
-      constraints: const BoxConstraints(minHeight: 36),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: active ? BenTokens.cyan : Colors.white.withValues(alpha: .055),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white.withValues(alpha: .045),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: active ? BenTokens.cyan : BenTokens.cyan.withValues(alpha: .16),
+          color: active
+              ? BenTokens.cyan.withValues(alpha: .42)
+              : Colors.white.withValues(alpha: .085),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: foreground),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 10,
-              fontWeight: FontWeight.w900,
+          Icon(
+            icon,
+            size: 16,
+            color: active ? BenTokens.cyanBright : BenTokens.muted,
+          ),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: BenTokens.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
             ),
+          ),
+          const SizedBox(width: 3),
+          const Icon(
+            Icons.expand_more_rounded,
+            size: 15,
+            color: BenTokens.muted,
           ),
         ],
       ),
+    );
+  }
+
+  Widget _mapToolbarAction({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+    bool active = false,
+  }) {
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Material(
+        color: active
+            ? BenTokens.cyan.withValues(alpha: .13)
+            : Colors.white.withValues(alpha: .045),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onPressed,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: active
+                    ? BenTokens.cyan.withValues(alpha: .38)
+                    : Colors.white.withValues(alpha: .075),
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 19,
+              color: active ? BenTokens.cyanBright : BenTokens.white,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _mapContentSegment({
+    required String label,
+    required String value,
+    required String selectedValue,
+  }) {
+    final active = value == selectedValue;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: active,
+        label: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(11),
+            onTap: () {
+              _mapScreenKey.currentState?.setToolbarContentFilter(value);
+              if (mounted) setState(() {});
+            },
+            child: AnimatedContainer(
+              duration: BenTokens.motionFast,
+              curve: BenTokens.motionCurve,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+              decoration: BoxDecoration(
+                color: active ? BenTokens.cyan : Colors.transparent,
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: active
+                    ? [
+                        BoxShadow(
+                          color: BenTokens.cyan.withValues(alpha: .16),
+                          blurRadius: 10,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: active ? BenTokens.ink : BenTokens.muted,
+                  fontSize: 10.5,
+                  fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _mapFilterChoice({
+    required String label,
+    required String value,
+    required String selectedValue,
+    required ValueChanged<String> onSelected,
+  }) {
+    final selected = value == selectedValue;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(value),
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      labelStyle: TextStyle(
+        color: selected ? BenTokens.cyanBright : BenTokens.white,
+        fontSize: 11,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+      ),
+      backgroundColor: Colors.white.withValues(alpha: .045),
+      selectedColor: BenTokens.cyan.withValues(alpha: .16),
+      side: BorderSide(
+        color: selected
+            ? BenTokens.cyan.withValues(alpha: .55)
+            : Colors.white.withValues(alpha: .09),
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(13),
+      ),
+    );
+  }
+
+  Future<void> _showMapFilters() async {
+    final mapState = _mapScreenKey.currentState;
+    if (mapState == null) return;
+
+    var selectedContent = switch (mapState.toolbarContentFilter) {
+      'Story' => 'story',
+      'Kalıcı' => 'memory',
+      _ => 'all',
+    };
+    var selectedMedia = switch (mapState.toolbarMediaFilter) {
+      'Fotoğraf' => 'photo',
+      'Video' => 'video',
+      'Müzik' => 'music',
+      'Konum' => 'location',
+      'Yazı' => 'text',
+      _ => 'all',
+    };
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: BenTokens.panel,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        side: BorderSide(color: BenTokens.line),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            Widget sectionTitle(String title) => Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      color: BenTokens.muted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                );
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Harita filtreleri',
+                            style: TextStyle(
+                              color: BenTokens.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setSheetState(() {
+                            selectedContent = 'all';
+                            selectedMedia = 'all';
+                          }),
+                          child: const Text(
+                            'Temizle',
+                            style: TextStyle(
+                              color: BenTokens.cyanBright,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    sectionTitle('İÇERİK'),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 4,
+                      children: [
+                        _mapFilterChoice(
+                          label: 'Tümü',
+                          value: 'all',
+                          selectedValue: selectedContent,
+                          onSelected: (value) => setSheetState(
+                            () => selectedContent = value,
+                          ),
+                        ),
+                        _mapFilterChoice(
+                          label: 'Story',
+                          value: 'story',
+                          selectedValue: selectedContent,
+                          onSelected: (value) => setSheetState(
+                            () => selectedContent = value,
+                          ),
+                        ),
+                        _mapFilterChoice(
+                          label: 'Kalıcı anılar',
+                          value: 'memory',
+                          selectedValue: selectedContent,
+                          onSelected: (value) => setSheetState(
+                            () => selectedContent = value,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    sectionTitle('MEDYA TÜRÜ'),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 4,
+                      children: [
+                        _mapFilterChoice(
+                          label: 'Tümü',
+                          value: 'all',
+                          selectedValue: selectedMedia,
+                          onSelected: (value) => setSheetState(
+                            () => selectedMedia = value,
+                          ),
+                        ),
+                        _mapFilterChoice(
+                          label: 'Fotoğraf',
+                          value: 'photo',
+                          selectedValue: selectedMedia,
+                          onSelected: (value) => setSheetState(
+                            () => selectedMedia = value,
+                          ),
+                        ),
+                        _mapFilterChoice(
+                          label: 'Video',
+                          value: 'video',
+                          selectedValue: selectedMedia,
+                          onSelected: (value) => setSheetState(
+                            () => selectedMedia = value,
+                          ),
+                        ),
+                        _mapFilterChoice(
+                          label: 'Müzik',
+                          value: 'music',
+                          selectedValue: selectedMedia,
+                          onSelected: (value) => setSheetState(
+                            () => selectedMedia = value,
+                          ),
+                        ),
+                        _mapFilterChoice(
+                          label: 'Konum',
+                          value: 'location',
+                          selectedValue: selectedMedia,
+                          onSelected: (value) => setSheetState(
+                            () => selectedMedia = value,
+                          ),
+                        ),
+                        _mapFilterChoice(
+                          label: 'Yazı',
+                          value: 'text',
+                          selectedValue: selectedMedia,
+                          onSelected: (value) => setSheetState(
+                            () => selectedMedia = value,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: FilledButton(
+                        onPressed: () {
+                          mapState.setToolbarContentFilter(selectedContent);
+                          mapState.setToolbarMediaFilter(selectedMedia);
+                          Navigator.of(sheetContext).pop();
+                          if (mounted) setState(() {});
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: BenTokens.cyan,
+                          foregroundColor: BenTokens.ink,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Filtreleri uygula',
+                          style: TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -1373,114 +1712,191 @@ class _MainScreenState
     final placeLabel = mapState?.toolbarLocationLabel;
     final streetMode = mapState?.toolbarStreetMode ?? false;
     final layersCustomized = mapState?.toolbarLayersCustomized ?? false;
+    final selectedContent = switch (contentLabel) {
+      'Story' => 'story',
+      'Kalıcı' => 'memory',
+      _ => 'all',
+    };
+    final filtersActive =
+        contentLabel != 'Tümü' || mediaLabel != 'Tür';
 
     return BenTopBarSurface(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(
+      height: 94,
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _topBarBrand(),
-          const SizedBox(width: 2),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Haritada yer ara',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _openMapPlaceSearch,
-                    icon: const Icon(Icons.search_rounded, size: 20),
-                  ),
-                  if (placeLabel?.trim().isNotEmpty == true)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => _mapScreenKey.currentState
-                            ?.openLocationOverviewFromToolbar(),
-                        child: _toolbarChip(
-                          label: placeLabel!,
-                          icon: Icons.location_on_rounded,
-                          active: true,
-                        ),
+          SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                _topBarBrand(),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => mapState?.openLocationOverviewFromToolbar(),
+                      child: _toolbarChip(
+                        label: placeLabel?.trim().isNotEmpty == true
+                            ? placeLabel!
+                            : 'Bölgeyi keşfet',
+                        icon: Icons.location_on_rounded,
+                        active: true,
                       ),
                     ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Anı türünü filtrele',
-                    onSelected: (value) {
-                      _mapScreenKey.currentState?.setToolbarContentFilter(value);
-                      if (mounted) setState(() {});
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'all', child: Text('Tüm içerikler')),
-                      PopupMenuItem(value: 'story', child: Text('Story')),
-                      PopupMenuItem(value: 'memory', child: Text('Kalıcı anılar')),
-                    ],
-                    child: _toolbarChip(
-                      label: contentLabel,
-                      icon: Icons.auto_awesome_mosaic_rounded,
-                      active: contentLabel != 'Tümü',
+                  ),
+                ),
+                const SizedBox(width: 5),
+                _mapToolbarAction(
+                  tooltip: 'Haritada yer ara',
+                  icon: Icons.search_rounded,
+                  onPressed: _openMapPlaceSearch,
+                ),
+                const SizedBox(width: 5),
+                _mapToolbarAction(
+                  tooltip: 'Harita filtreleri',
+                  icon: Icons.tune_rounded,
+                  active: filtersActive,
+                  onPressed: _showMapFilters,
+                ),
+                const SizedBox(width: 5),
+                _mapToolbarAction(
+                  tooltip: 'Konumuma git',
+                  icon: Icons.my_location_rounded,
+                  onPressed: () async {
+                    await mapState?.locateUserFromToolbar();
+                  },
+                ),
+                const SizedBox(width: 5),
+                PopupMenuButton<String>(
+                  tooltip: 'Diğer harita araçları',
+                  padding: EdgeInsets.zero,
+                  onSelected: (value) async {
+                    switch (value) {
+                      case 'layers':
+                        mapState?.openMapLayersFromToolbar();
+                        break;
+                      case 'street':
+                        await mapState?.toggleStreetModeFromToolbar();
+                        if (mounted) setState(() {});
+                        break;
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'layers',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.layers_outlined,
+                            size: 18,
+                            color: layersCustomized
+                                ? BenTokens.cyan
+                                : BenTokens.muted,
+                          ),
+                          const SizedBox(width: 10),
+                          const Text('Harita katmanları'),
+                        ],
+                      ),
                     ),
-                  ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Medya türünü filtrele',
-                    onSelected: (value) {
-                      _mapScreenKey.currentState?.setToolbarMediaFilter(value);
-                      if (mounted) setState(() {});
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'all', child: Text('Tüm medya')),
-                      PopupMenuItem(value: 'photo', child: Text('Fotoğraf')),
-                      PopupMenuItem(value: 'video', child: Text('Video')),
-                      PopupMenuItem(value: 'music', child: Text('Müzik')),
-                      PopupMenuItem(value: 'location', child: Text('Konum')),
-                      PopupMenuItem(value: 'text', child: Text('Yazı')),
-                    ],
-                    child: _toolbarChip(
-                      label: mediaLabel,
-                      icon: Icons.filter_alt_rounded,
-                      active: mediaLabel != 'Tür',
+                    PopupMenuItem(
+                      value: 'street',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.directions_walk_rounded,
+                            size: 18,
+                            color: streetMode
+                                ? BenTokens.cyan
+                                : BenTokens.muted,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            streetMode
+                                ? 'Sokak keşfini kapat'
+                                : 'Sokak keşfini aç',
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Harita katmanları',
-                    visualDensity: VisualDensity.compact,
-                    color: layersCustomized ? BenTokens.cyan : BenTokens.white,
-                    onPressed: () => _mapScreenKey.currentState
-                        ?.openMapLayersFromToolbar(),
-                    icon: const Icon(Icons.layers_rounded, size: 20),
-                  ),
-                  IconButton(
-                    tooltip: streetMode
-                        ? 'Sokak keşfini kapat'
-                        : 'Sokak keşfini aç',
-                    visualDensity: VisualDensity.compact,
-                    color: streetMode ? BenTokens.cyan : BenTokens.white,
-                    onPressed: () async {
-                      await _mapScreenKey.currentState
-                          ?.toggleStreetModeFromToolbar();
-                      if (mounted) setState(() {});
-                    },
-                    icon: Icon(
-                      streetMode
-                          ? Icons.explore_rounded
-                          : Icons.directions_walk_rounded,
+                  ],
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: streetMode || layersCustomized
+                          ? BenTokens.cyan.withValues(alpha: .13)
+                          : Colors.white.withValues(alpha: .045),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: streetMode || layersCustomized
+                            ? BenTokens.cyan.withValues(alpha: .38)
+                            : Colors.white.withValues(alpha: .075),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.more_horiz_rounded,
                       size: 20,
+                      color: streetMode || layersCustomized
+                          ? BenTokens.cyanBright
+                          : BenTokens.white,
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Konumuma git',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () async {
-                      await _mapScreenKey.currentState?.locateUserFromToolbar();
-                    },
-                    icon: const Icon(Icons.my_location_rounded, size: 19),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(left: 2, right: 8),
+                child: Text(
+                  'GÖSTER',
+                  style: TextStyle(
+                    color: BenTokens.muted,
+                    fontSize: 8,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .8,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Container(
+                  height: 34,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .045),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: .07),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      _mapContentSegment(
+                        label: 'Tümü',
+                        value: 'all',
+                        selectedValue: selectedContent,
+                      ),
+                      _mapContentSegment(
+                        label: 'Story',
+                        value: 'story',
+                        selectedValue: selectedContent,
+                      ),
+                      _mapContentSegment(
+                        label: 'Kalıcı',
+                        value: 'memory',
+                        selectedValue: selectedContent,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1489,40 +1905,53 @@ class _MainScreenState
 
   Widget _profileSectionChip(String label, int section, IconData icon) {
     final active = _profileSection == section;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+    return Expanded(
       child: Semantics(
         button: true,
         selected: active,
         label: label,
         child: Material(
-          color: active ? BenTokens.cyan.withValues(alpha: .18) : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
+          color: Colors.transparent,
           child: InkWell(
             key: ValueKey('ben-profile-topbar-$section'),
             borderRadius: BorderRadius.circular(11),
             onTap: () => setState(() => _profileSection = section),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            child: AnimatedContainer(
+              duration: BenTokens.motionFast,
+              curve: BenTokens.motionCurve,
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
               decoration: BoxDecoration(
+                color: active
+                    ? BenTokens.cyan.withValues(alpha: .15)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
                   color: active
-                      ? BenTokens.cyan.withValues(alpha: .42)
-                      : Colors.white.withValues(alpha: .06),
+                      ? BenTokens.cyan.withValues(alpha: .36)
+                      : Colors.transparent,
                 ),
               ),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 14, color: active ? BenTokens.cyanBright : BenTokens.muted),
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: active ? BenTokens.cyanBright : BenTokens.muted,
+                  ),
                   const SizedBox(width: 4),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: active ? BenTokens.white : BenTokens.muted,
-                      fontSize: 9,
-                      fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: active ? BenTokens.white : BenTokens.muted,
+                        fontSize: 10.5,
+                        fontWeight:
+                            active ? FontWeight.w900 : FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -1536,54 +1965,116 @@ class _MainScreenState
 
   Widget _profileTopBar() {
     return BenTopBarSurface(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Row(
         children: [
           _topBarBrand(),
+          const SizedBox(width: 7),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            child: Container(
+              height: 46,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .045),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .075),
+                ),
+              ),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _profileSectionChip('Anılar', 0, Icons.auto_awesome_mosaic_rounded),
-                  _profileSectionChip('Harita', 1, Icons.public_rounded),
-                  _profileSectionChip('Gelişim', 2, Icons.insights_rounded),
+                  _profileSectionChip(
+                    'Anılar',
+                    0,
+                    Icons.auto_awesome_mosaic_rounded,
+                  ),
+                  _profileSectionChip(
+                    'Harita',
+                    1,
+                    Icons.public_rounded,
+                  ),
+                  _profileSectionChip(
+                    'Gelişim',
+                    2,
+                    Icons.insights_rounded,
+                  ),
                 ],
               ),
             ),
           ),
+          const SizedBox(width: 5),
           PopupMenuButton<String>(
             tooltip: 'Profil işlemleri',
+            padding: EdgeInsets.zero,
             onSelected: (value) {
               switch (value) {
                 case 'edit':
                   _profileScreenKey.currentState?.startEditing();
                   break;
                 case 'share':
-                  unawaited(_profileScreenKey.currentState?.shareProfile() ?? Future<void>.value());
+                  unawaited(
+                    _profileScreenKey.currentState?.shareProfile() ??
+                        Future<void>.value(),
+                  );
                   break;
                 case 'settings':
-                  unawaited(_profileScreenKey.currentState?.showProfileOptions() ?? Future<void>.value());
+                  unawaited(
+                    _profileScreenKey.currentState?.showProfileOptions() ??
+                        Future<void>.value(),
+                  );
                   break;
               }
             },
             itemBuilder: (_) => const [
               PopupMenuItem(
                 value: 'edit',
-                child: Row(children: [Icon(Icons.edit_outlined, size: 18), SizedBox(width: 8), Text('Profili düzenle')]),
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Text('Profili düzenle'),
+                  ],
+                ),
               ),
               PopupMenuItem(
                 value: 'share',
-                child: Row(children: [Icon(Icons.share_outlined, size: 18), SizedBox(width: 8), Text('Profili paylaş')]),
+                child: Row(
+                  children: [
+                    Icon(Icons.share_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Text('Profili paylaş'),
+                  ],
+                ),
               ),
               PopupMenuItem(
                 value: 'settings',
-                child: Row(children: [Icon(Icons.settings_outlined, size: 18), SizedBox(width: 8), Text('Profil ayarları')]),
+                child: Row(
+                  children: [
+                    Icon(Icons.settings_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Text('Profil ayarları'),
+                  ],
+                ),
               ),
             ],
-            icon: const Icon(Icons.more_horiz_rounded, color: BenTokens.white),
+            child: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .045),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .075),
+                ),
+              ),
+              child: const Icon(
+                Icons.more_horiz_rounded,
+                color: BenTokens.white,
+                size: 20,
+              ),
+            ),
           ),
         ],
       ),
