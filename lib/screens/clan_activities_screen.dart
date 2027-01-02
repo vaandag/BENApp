@@ -357,7 +357,7 @@ class _ModeChip extends StatelessWidget {
               children: [
                 Icon(icon, size: 14, color: selected ? BenTokens.cyan : Colors.white54),
                 const SizedBox(width: 5),
-                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? BenTokens.cyan : Colors.white60, fontSize: 9, fontWeight: FontWeight.w900))),
+                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? BenTokens.cyan : Colors.white60, fontSize: 10, fontWeight: FontWeight.w900))),
               ],
             ),
           ),
@@ -407,7 +407,7 @@ class _EventCard extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(start == null ? '—' : _monthName(start.month), style: const TextStyle(color: BenTokens.cyan, fontSize: 8, fontWeight: FontWeight.w900)),
+                    Text(start == null ? '—' : _monthName(start.month), style: const TextStyle(color: BenTokens.cyan, fontSize: 9, fontWeight: FontWeight.w900)),
                     Text(start == null ? '–' : start.day.toString(), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
                   ],
                 ),
@@ -419,7 +419,7 @@ class _EventCard extends StatelessWidget {
                   children: [
                     Text(event['title']?.toString() ?? 'Klan etkinliği', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 4),
-                    Text(start == null ? 'Tarih belirlenmedi' : _formatDate(start) + ' · ' + _formatTime(start) + (end == null ? '' : '–' + _formatTime(end)), style: const TextStyle(color: Colors.white60, fontSize: 9, fontWeight: FontWeight.w600)),
+                    Text(start == null ? 'Tarih belirlenmedi' : _formatDate(start) + ' · ' + _formatTime(start) + (end == null ? '' : '–' + _formatTime(end)), style: const TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -439,7 +439,7 @@ class _EventCard extends StatelessWidget {
               Expanded(child: Text(event['location_name']?.toString() ?? 'Buluşma noktası', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
               const Icon(Icons.map_outlined, color: BenTokens.cyan, size: 14),
               const SizedBox(width: 4),
-              const Text('Konum kaydedildi', style: TextStyle(color: BenTokens.cyan, fontSize: 8, fontWeight: FontWeight.w900)),
+              const Text('Konum kaydedildi', style: TextStyle(color: BenTokens.cyan, fontSize: 9, fontWeight: FontWeight.w900)),
             ],
           ),
           const SizedBox(height: 9),
@@ -447,9 +447,9 @@ class _EventCard extends StatelessWidget {
             children: [
               const Icon(Icons.people_alt_outlined, color: Colors.white54, size: 14),
               const SizedBox(width: 5),
-              Text(capacity == null ? going.toString() + ' katılımcı' : going.toString() + ' / ' + capacity.toString() + ' kişi', style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w700)),
+              Text(capacity == null ? going.toString() + ' katılımcı' : going.toString() + ' / ' + capacity.toString() + ' kişi', style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700)),
               const Spacer(),
-              if (attended > 0) Text(attended.toString() + ' katılım onaylandı', style: const TextStyle(color: BenTokens.cyan, fontSize: 8, fontWeight: FontWeight.w800)),
+              if (attended > 0) Text(attended.toString() + ' katılım onaylandı', style: const TextStyle(color: BenTokens.cyan, fontSize: 9, fontWeight: FontWeight.w800)),
             ],
           ),
           if (isManager && started) ...[
@@ -531,7 +531,7 @@ class _MissionCard extends StatelessWidget {
               const Icon(Icons.schedule_rounded, color: Colors.white54, size: 13),
               const SizedBox(width: 5),
               Expanded(child: Text('Son gün: ' + _formatDate(_parseDate(mission['ends_at']) ?? DateTime.now()), style: const TextStyle(color: Colors.white60, fontSize: 9))),
-              Text(_missionStatus(status), style: TextStyle(color: status == 'completed' ? BenTokens.cyan : Colors.white54, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7)),
+              Text(_missionStatus(status), style: TextStyle(color: status == 'completed' ? BenTokens.cyan : Colors.white54, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7)),
             ],
           ),
           if (location.isNotEmpty) ...[
@@ -540,7 +540,7 @@ class _MissionCard extends StatelessWidget {
               const Icon(Icons.location_on_outlined, color: BenTokens.cyan, size: 14),
               const SizedBox(width: 5),
               Expanded(child: Text(location, style: const TextStyle(color: Colors.white70, fontSize: 9))),
-              const Text('250 m hedef alanı', style: TextStyle(color: BenTokens.cyan, fontSize: 8, fontWeight: FontWeight.w800)),
+              const Text('250 m hedef alanı', style: TextStyle(color: BenTokens.cyan, fontSize: 9, fontWeight: FontWeight.w800)),
             ]),
           ],
           if (active) ...[
@@ -582,7 +582,7 @@ class _ActionChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(99),
             border: Border.all(color: selected ? BenTokens.cyan.withValues(alpha: .4) : Colors.white12),
           ),
-          child: Text(label, style: TextStyle(color: selected ? BenTokens.cyan : Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+          child: Text(label, style: TextStyle(color: selected ? BenTokens.cyan : Colors.white70, fontSize: 10, fontWeight: FontWeight.w800)),
         ),
       );
 }
