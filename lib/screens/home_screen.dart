@@ -1413,9 +1413,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
     final cardRadius = widget.immersive
         ? BorderRadius.zero
         : const BorderRadius.all(Radius.circular(BenTokens.radiusXl));
-    return ClipRRect(
-      borderRadius: cardRadius,
-      child: BenSurface(
+    return BenSurface(
         padding: EdgeInsets.zero,
         radius: cardRadius,
         customDecoration: widget.immersive
@@ -1446,9 +1444,11 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                   ),
                 ],
               ),
-        child: Column(
-          children: [
-            Expanded(
+        child: ClipRRect(
+          borderRadius: cardRadius,
+          child: Column(
+            children: [
+              Expanded(
               child: GestureDetector(
                 onTap: widget.onOpen,
                 child: Stack(
