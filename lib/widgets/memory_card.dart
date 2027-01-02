@@ -28,9 +28,7 @@ class MemoryCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
-          child: BenSurface(
+        child: BenSurface(
             padding: EdgeInsets.zero,
             radius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
             customDecoration: BoxDecoration(
@@ -54,14 +52,16 @@ class MemoryCard extends StatelessWidget {
               ),
             ],
           ),
-            child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
-            children: [
-              _buildPreview(context),
-              _buildFooter(context),
-            ],
-          ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildPreview(context),
+                  _buildFooter(context),
+                ],
+              ),
+            ),
           ),
         ),
       ),
