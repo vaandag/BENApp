@@ -204,7 +204,35 @@ class AppTheme {
         backgroundColor: dark ? BenTokens.panel2 : BenTokens.ink,
         contentTextStyle: const TextStyle(color: BenTokens.white, fontSize: 12, fontWeight: FontWeight.w600),
       ),
-      dividerTheme: DividerThemeData(color: outline),
+      listTileTheme: ListTileThemeData(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: BenTokens.space4,
+          vertical: BenTokens.space2,
+        ),
+        minVerticalPadding: BenTokens.space2,
+        iconColor: BenTokens.cyan,
+        textColor: foreground,
+        selectedColor: BenTokens.cyanBright,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(BenTokens.radiusMd),
+        ),
+        titleTextStyle: textTheme.titleMedium?.copyWith(
+          color: foreground,
+          fontWeight: FontWeight.w700,
+        ),
+        subtitleTextStyle: textTheme.bodySmall?.copyWith(
+          color: BenTokens.muted,
+          height: 1.4,
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: BenTokens.cyan,
+      ),
+      dividerTheme: DividerThemeData(
+        color: outline,
+        thickness: BenTokens.borderHairline,
+        space: BenTokens.space4,
+      ),
     );
   }
 }
