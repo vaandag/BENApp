@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_surface.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/memory.dart';
 import '../services/memory_repository.dart';
@@ -108,7 +109,6 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     return BENPageScaffold(
       appBar: BENAppBar(
         leading: IconButton(
@@ -157,15 +157,8 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
             children: [
-            if (!widget.memory.isJournalEntry) Container(
+            if (!widget.memory.isJournalEntry) BenSurface(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: dark ? BenTokens.panel : Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: .18),
-                ),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -238,15 +231,8 @@ class _EditMemoryScreenState extends State<EditMemoryScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            Container(
+            BenSurface(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: dark ? BenTokens.panel : Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: .18),
-                ),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
