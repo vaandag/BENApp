@@ -52,6 +52,49 @@ void main() {
     }
   });
 
+  test('listFollowers and listFollowing use the existing backend routes', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response(
+        jsonEncode([{'id': 12, 'username': 'ada', 'avatar_url': '/avatar.jpg'}]),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = ApiClient(client: client, baseUrl: 'https://api.example.test/api');
+    try {
+      final repository = ApiSocialRepository(api);
+      final followers = await repository.listFollowers(4);
+      final following = await repository.listFollowing(4);
+      expect(followers.single['username'], 'ada');
+      expect(following.single['id'], 12);
+      expect(requests.map((request) => request.url.path).toList(), [
+        '/api/users/followers',
+        '/api/users/following',
+      ]);
+      expect(
+        requests.every((request) => request.url.queryParameters['user_id'] == '4'),
+        isTrue,
+      );
+    } finally {
+      await api.close();
+    }
+  });
+
+  test('relationship lists reject invalid user IDs', () async {
+    final api = ApiClient(
+      client: MockClient((_) async => http.Response('[]', 200)),
+      baseUrl: 'https://api.example.test/api',
+    );
+    try {
+      await expectLater(ApiSocialRepository(api).listFollowers(0), throwsArgumentError);
+      await expectLater(ApiSocialRepository(api).listFollowing(-1), throwsArgumentError);
+    } finally {
+      await api.close();
+    }
+  });
+
   test('followUser preserves the existing follow payload', () async {
     final client = MockClient((request) async {
       expect(request.method, 'POST');

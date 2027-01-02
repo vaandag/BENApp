@@ -33,6 +33,29 @@ final class ApiSocialRepository implements SocialRepositoryContract {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> listFollowers(int userId) =>
+      _listRelationshipUsers('users/followers', userId);
+
+  @override
+  Future<List<Map<String, dynamic>>> listFollowing(int userId) =>
+      _listRelationshipUsers('users/following', userId);
+
+  Future<List<Map<String, dynamic>>> _listRelationshipUsers(
+    String endpoint,
+    int userId,
+  ) async {
+    if (userId <= 0) throw ArgumentError('Geçerli kullanıcı kimliği gerekli.');
+    final result = await _api.get(endpoint, query: {'user_id': '$userId'});
+    if (result is! List) {
+      throw const FormatException('Takip listesi geçersiz biçimde döndü.');
+    }
+    return result
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
   Future<Map<String, dynamic>> updateOwnProfile({
     required String username,
     required String bio,

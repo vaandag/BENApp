@@ -184,6 +184,28 @@ void main() {
     expect(home, contains('semanticLabel:'));
   });
 
+  test('primary top bar exposes map tools and profile sections by context', () {
+    final main = File('lib/screens/main_screen.dart').readAsStringSync();
+    final map = File('lib/screens/ben_3d_map_screen.dart').readAsStringSync();
+    final profile = File('lib/screens/profile_screen.dart').readAsStringSync();
+
+    expect(main, contains('Widget _mapTopBar()'));
+    expect(main, contains('Widget _profileTopBar()'));
+    expect(main, contains('_selectedIndex == 1) return _mapTopBar()'));
+    expect(main, contains('_selectedIndex == 4) return _profileTopBar()'));
+    expect(main, contains("_profileSectionChip('Anılar'"));
+    expect(main, contains("_profileSectionChip('Harita'"));
+    expect(main, contains("_profileSectionChip('Gelişim'"));
+    expect(map, contains('setToolbarContentFilter'));
+    expect(map, contains('openMapLayersFromToolbar'));
+    expect(map, contains('toggleStreetModeFromToolbar'));
+    expect(map, contains('locateUserFromToolbar'));
+    expect(profile, isNot(contains('_profileSectionSelector')));
+    expect(profile, contains('_showConnections(showFollowers: true)'));
+    expect(profile, contains('_showConnections(showFollowers: false)'));
+    expect(profile, isNot(contains('GÖRÜNÜM')));
+  });
+
   testWidgets('BEN surface respects compact width and large text scaling',
       (tester) async {
     tester.view.physicalSize = const Size(320, 720);

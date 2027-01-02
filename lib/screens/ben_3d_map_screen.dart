@@ -272,6 +272,69 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
         _MapMediaFilter.text => 'text',
       };
 
+  String get toolbarContentFilter => switch (_contentFilter) {
+        _MapContentFilter.all => 'Tümü',
+        _MapContentFilter.stories => 'Story',
+        _MapContentFilter.memories => 'Kalıcı',
+      };
+
+  String get toolbarMediaFilter => switch (_mediaFilter) {
+        _MapMediaFilter.all => 'Tür',
+        _MapMediaFilter.photo => 'Fotoğraf',
+        _MapMediaFilter.video => 'Video',
+        _MapMediaFilter.music => 'Müzik',
+        _MapMediaFilter.location => 'Konum',
+        _MapMediaFilter.text => 'Yazı',
+      };
+
+  String? get toolbarLocationLabel =>
+      _selectedPlaceName?.trim().isNotEmpty == true
+          ? _selectedPlaceName
+          : _currentRegionLabel;
+
+  bool get toolbarStreetMode => _streetMode;
+
+  bool get toolbarLayersCustomized =>
+      !_showMemoryLayer ||
+      !_showSponsoredLayer ||
+      !_showFeaturedPlaceLayer ||
+      !_showCommunityEventLayer;
+
+  void setToolbarContentFilter(String value) {
+    final filter = switch (value) {
+      'story' => _MapContentFilter.stories,
+      'memory' => _MapContentFilter.memories,
+      _ => _MapContentFilter.all,
+    };
+    _setContentFilter(filter);
+  }
+
+  void setToolbarMediaFilter(String value) {
+    final filter = switch (value) {
+      'photo' => _MapMediaFilter.photo,
+      'video' => _MapMediaFilter.video,
+      'music' => _MapMediaFilter.music,
+      'location' => _MapMediaFilter.location,
+      'text' => _MapMediaFilter.text,
+      _ => _MapMediaFilter.all,
+    };
+    _setMediaFilter(filter);
+  }
+
+  void openMapLayersFromToolbar() => _showMapLayersSheet();
+
+  void openLocationOverviewFromToolbar() {
+    if (_selectedPlaceName?.trim().isNotEmpty == true) {
+      unawaited(_openSelectedPlaceOverview());
+    } else {
+      unawaited(_openCityOverview());
+    }
+  }
+
+  Future<void> toggleStreetModeFromToolbar() => _toggleStreetMode();
+
+  Future<void> locateUserFromToolbar() => _locateUser();
+
   List<Memory> get _mapMemories => widget.profilePreview
       ? _locatedMemories
       : switch (_contentFilter) {
@@ -2058,9 +2121,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             )
-          else
+          else if (!widget.embedded)
             Positioned(
-              top: widget.embedded ? 14 : 76,
+              top: 76,
               right: 14,
               child: SafeArea(
                 top: false,
@@ -2071,9 +2134,9 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             ),
-          if (!widget.profilePreview)
+          if (!widget.profilePreview && !widget.embedded)
             Positioned(
-              top: widget.embedded ? 68 : 130,
+              top: 130,
               right: 14,
               child: SafeArea(
                 top: false,
@@ -2088,7 +2151,7 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
                 ),
               ),
             ),
-          if (!widget.profilePreview && !_placeSearchExpanded)
+          if (!widget.profilePreview && !widget.embedded && !_placeSearchExpanded)
             Positioned(
               left: 14,
               right: 68,

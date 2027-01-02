@@ -7,6 +7,10 @@ abstract interface class SocialRepositoryContract {
     int? viewerId,
   });
 
+  Future<List<Map<String, dynamic>>> listFollowers(int userId);
+
+  Future<List<Map<String, dynamic>>> listFollowing(int userId);
+
   Future<Map<String, dynamic>> followUser({
     required int followerId,
     required int followingId,

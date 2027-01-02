@@ -39,6 +39,7 @@ import 'community_screen.dart';
 import 'memory_detail_screen.dart';
 import 'admin_control_center_screen.dart';
 import 'trust_safety_screen.dart';
+import 'user_search_screen.dart';
 
 const _night = BenTokens.night;
 const _panel = BenTokens.panel;
@@ -70,6 +71,8 @@ class ProfileScreen extends StatefulWidget {
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
   final ProgressionRepositoryContract progressionRepository;
+  final int selectedSection;
+  final ValueChanged<int> onSectionChanged;
 
   const ProfileScreen({
     super.key,
@@ -92,13 +95,30 @@ class ProfileScreen extends StatefulWidget {
     required this.connectRepository,
     required this.worldRepository,
     required this.progressionRepository,
+    required this.selectedSection,
+    required this.onSectionChanged,
   });
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() => ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class ProfileScreenState extends State<ProfileScreen> {
+  final GlobalKey<_ProfileExperienceState> _experienceKey =
+      GlobalKey<_ProfileExperienceState>();
+
+  void selectSection(int section) =>
+      _experienceKey.currentState?.selectSection(section);
+
+  void startEditing() => _experienceKey.currentState?.startEditing();
+
+  Future<void> shareProfile() async {
+    await _experienceKey.currentState?.shareProfile();
+  }
+
+  Future<void> showProfileOptions() async {
+    await _experienceKey.currentState?.showProfileOptions();
+  }
   int followers = 0;
   int followingCount = 0;
   late final MemoryRepositoryContract _memoryRepository;
@@ -252,6 +272,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return _ProfileExperience(
+      key: _experienceKey,
       memories: _profileMemories,
       likedMemories: _likedMemories,
       memoryRepository: widget.memoryRepository,
@@ -262,6 +283,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       connectRepository: widget.connectRepository,
       worldRepository: widget.worldRepository,
       progressionRepository: widget.progressionRepository,
+      selectedSection: widget.selectedSection,
+      onSectionChanged: widget.onSectionChanged,
       followers: followers,
       followingCount: followingCount,
       onLogout: widget.onLogout,
@@ -291,6 +314,8 @@ class _ProfileExperience extends StatefulWidget {
   final ConnectRepositoryContract connectRepository;
   final WorldRepositoryContract worldRepository;
   final ProgressionRepositoryContract progressionRepository;
+  final int selectedSection;
+  final ValueChanged<int> onSectionChanged;
   final int followers;
   final int followingCount;
   final VoidCallback onLogout;
@@ -315,6 +340,8 @@ class _ProfileExperience extends StatefulWidget {
     required this.connectRepository,
     required this.worldRepository,
     required this.progressionRepository,
+    required this.selectedSection,
+    required this.onSectionChanged,
     required this.followers,
     required this.followingCount,
     required this.onLogout,
@@ -342,11 +369,23 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
   bool _editing = false;
   bool _isAdmin = false;
   bool _saving = false;
-  int _profileSection = 0;
   String _avatarPath = '';
   String _bio = '';
   String _bioFont = 'default';
   int _bioColor = 0xFFF4F4F4;
+
+  void selectSection(int section) {
+    if (section < 0 || section > 2 || section == widget.selectedSection) return;
+    widget.onSectionChanged(section);
+  }
+
+  void startEditing() {
+    if (mounted) setState(() => _editing = true);
+  }
+
+  Future<void> shareProfile() => _showProfileShareSheet();
+
+  Future<void> showProfileOptions() => _showProfileOptions();
 
   @override
   void initState() {
@@ -788,55 +827,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                   setState(() => _editing = true);
                 },
               ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 10, 16, 6),
-                child: Text(
-                  'GÖRÜNÜM',
-                  style: TextStyle(
-                    color: _tealSoft,
-                    fontSize: 10,
-                    letterSpacing: 1.5,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: BenTokens.profileOverlaySurface,
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: _teal.withValues(alpha: .14)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.dark_mode_rounded, color: _teal, size: 19),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Koyu BEN görünümü',
-                            style: TextStyle(
-                              color: _white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 12,
-                            ),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Harita, profil ve tüm ekranlarda tek tutarlı tema.',
-                            style: TextStyle(color: _muted, fontSize: 10),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.check_circle_rounded, color: _teal, size: 17),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
               ListTile(
                 tileColor: BenTokens.profileOverlaySurface,
                 shape: RoundedRectangleBorder(
@@ -1006,6 +996,32 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
     }
   }
 
+  Future<void> _showConnections({required bool showFollowers}) async {
+    final userId = widget.currentUserId;
+    if (userId == null || userId <= 0) {
+      _snack('Takip listesi için hesap bilgisi alınamadı.');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ProfileConnectionsSheet(
+        userId: userId,
+        showFollowers: showFollowers,
+        repository: widget.socialRepository,
+        trustRepository: widget.trustRepository,
+        memoryRepository: widget.memoryRepository,
+        mediaRepository: widget.mediaRepository,
+        connectRepository: widget.connectRepository,
+        discoveryRepository: widget.worldRepository is WorldDiscoveryRepositoryContract
+            ? widget.worldRepository as WorldDiscoveryRepositoryContract
+            : null,
+      ),
+    );
+  }
+
   Future<void> _showBadges() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -1062,99 +1078,6 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
       child: provider == null
           ? Icon(Icons.person_rounded, size: size * .55, color: _teal)
           : null,
-    );
-  }
-
-  Widget _profileSectionSelector() {
-    const labels = ['Anılar', 'Harita', 'Gelişim'];
-    const icons = [
-      Icons.auto_awesome_mosaic_rounded,
-      Icons.public_rounded,
-      Icons.insights_rounded,
-    ];
-    return Container(
-      height: 45,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: BenTokens.ink.withValues(alpha: .76),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: BenTokens.white.withValues(alpha: .065),
-        ),
-      ),
-      child: Row(
-        children: [
-          for (var index = 0; index < labels.length; index++)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: _profileSection == index,
-                label: labels[index],
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      if (_profileSection == index) return;
-                      setState(() => _profileSection = index);
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      decoration: BoxDecoration(
-                        gradient: _profileSection == index
-                            ? LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  BenTokens.cyan.withValues(alpha: .19),
-                                  BenTokens.cyan.withValues(alpha: .075),
-                                ],
-                              )
-                            : null,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _profileSection == index
-                              ? BenTokens.cyan.withValues(alpha: .25)
-                              : Colors.transparent,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            icons[index],
-                            size: 14,
-                            color: _profileSection == index
-                                ? BenTokens.cyanBright
-                                : BenTokens.muted,
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              labels[index],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: _profileSection == index
-                                    ? BenTokens.white
-                                    : BenTokens.muted,
-                                fontSize: 10,
-                                fontWeight: _profileSection == index
-                                    ? FontWeight.w900
-                                    : FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 
@@ -1526,15 +1449,20 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                               'KONUM',
                               onTap: widget.onOpenMap,
                             ),
-                            _ProfileMetric('${widget.followers}', 'TAKİPÇİ'),
-                            _ProfileMetric('${widget.followingCount}', 'TAKİP'),
+                            _ProfileMetric(
+                              '${widget.followers}',
+                              'TAKİPÇİ',
+                              onTap: () => _showConnections(showFollowers: true),
+                            ),
+                            _ProfileMetric(
+                              '${widget.followingCount}',
+                              'TAKİP',
+                              onTap: () => _showConnections(showFollowers: false),
+                            ),
                           ],
                         ),
 
-                        const SizedBox(height: 15),
-                        _profileSectionSelector(),
-                        const SizedBox(height: 14),
-                        if (_profileSection == 0) ...[
+                        if (widget.selectedSection == 0) ...[
 
                         const SizedBox(height: 12),
                         _MemoryTypeSummary(
@@ -1597,7 +1525,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                           progressionRepository: widget.progressionRepository,
                         ),
                         ],
-                        if (_profileSection == 1) ...[
+                        if (widget.selectedSection == 1) ...[
                         const SizedBox(height: 23),
                         _SectionHeading(
                           title: 'Anı rotaları',
@@ -1662,7 +1590,7 @@ class _ProfileExperienceState extends State<_ProfileExperience> {
                             ),
                           ),
                         ],
-                        if (_profileSection == 2) ...[
+                        if (widget.selectedSection == 2) ...[
                         const SizedBox(height: 23),
                         _SectionHeading(
                           title: 'Rozetler',
@@ -3976,3 +3904,215 @@ String _formatDate(DateTime date) {
   return '${date.day} ${months[date.month - 1]} ${date.year}';
 }
 
+
+
+class _ProfileConnectionsSheet extends StatefulWidget {
+  final int userId;
+  final bool showFollowers;
+  final SocialRepositoryContract repository;
+  final TrustRepositoryContract trustRepository;
+  final MemoryRepositoryContract memoryRepository;
+  final MediaRepositoryContract mediaRepository;
+  final ConnectRepositoryContract connectRepository;
+  final WorldDiscoveryRepositoryContract? discoveryRepository;
+
+  const _ProfileConnectionsSheet({
+    required this.userId,
+    required this.showFollowers,
+    required this.repository,
+    required this.trustRepository,
+    required this.memoryRepository,
+    required this.mediaRepository,
+    required this.connectRepository,
+    required this.discoveryRepository,
+  });
+
+  @override
+  State<_ProfileConnectionsSheet> createState() =>
+      _ProfileConnectionsSheetState();
+}
+
+class _ProfileConnectionsSheetState extends State<_ProfileConnectionsSheet> {
+  List<Map<String, dynamic>> _users = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final users = widget.showFollowers
+          ? await widget.repository.listFollowers(widget.userId)
+          : await widget.repository.listFollowing(widget.userId);
+      if (!mounted) return;
+      setState(() {
+        _users = users
+            .where((user) =>
+                (int.tryParse(user['id']?.toString() ?? '') ?? 0) > 0)
+            .toList(growable: false);
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Liste şu anda yüklenemedi. Yeniden deneyebilirsin.';
+      });
+    }
+  }
+
+  void _openProfile(int userId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PublicProfileScreen(
+          userId: userId,
+          repository: widget.repository,
+          trustRepository: widget.trustRepository,
+          memoryRepository: widget.memoryRepository,
+          mediaRepository: widget.mediaRepository,
+          connectRepository: widget.connectRepository,
+          discoveryRepository: widget.discoveryRepository,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.showFollowers ? 'Takipçiler' : 'Takip ettiklerim';
+    return SafeArea(
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .72,
+        ),
+        decoration: BoxDecoration(
+          color: BenTokens.panel,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
+          border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        color: BenTokens.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Yenile',
+                    onPressed: _loading ? null : _load,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: _loading
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(28),
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
+                  : _error != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(22),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _error!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: BenTokens.muted),
+                                ),
+                                const SizedBox(height: 10),
+                                TextButton.icon(
+                                  onPressed: _load,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text('Tekrar dene'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : _users.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(28),
+                                child: Text(
+                                  widget.showFollowers
+                                      ? 'Henüz takipçin yok.'
+                                      : 'Henüz takip ettiğin kimse yok.',
+                                  style: const TextStyle(color: BenTokens.muted),
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
+                              itemCount: _users.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 4),
+                              itemBuilder: (context, index) {
+                                final user = _users[index];
+                                final id = int.tryParse(user['id']?.toString() ?? '') ?? 0;
+                                final username = user['username']?.toString() ?? 'BEN';
+                                final avatar = user['avatar_url']?.toString() ?? '';
+                                final initial = username.isEmpty
+                                    ? 'B'
+                                    : username.substring(0, 1).toUpperCase();
+                                return ListTile(
+                                  key: ValueKey('profile-connection-$id'),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  leading: CircleAvatar(
+                                    backgroundColor: BenTokens.panel2,
+                                    backgroundImage: avatar.startsWith('http')
+                                        ? NetworkImage(avatar)
+                                        : null,
+                                    child: avatar.startsWith('http')
+                                        ? null
+                                        : Text(initial),
+                                  ),
+                                  title: Text(
+                                    '@$username',
+                                    style: const TextStyle(
+                                      color: BenTokens.white,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  trailing: const Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: BenTokens.cyan,
+                                  ),
+                                  onTap: id > 0 ? () => _openProfile(id) : null,
+                                );
+                              },
+                            ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
