@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_surface.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
 import '../core/theme/app_tokens.dart';
@@ -104,17 +105,8 @@ class _CreateTextMemoryScreenState
           22,
           24,
         ),
-        child: Container(
-          padding:
-              const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius:
-                BorderRadius.circular(24),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: .55),
-            ),
-          ),
+        child: BenSurface(
+          padding: const EdgeInsets.all(22),
           child: TextField(
             controller: _controller,
             autofocus: true,
