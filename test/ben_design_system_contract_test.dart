@@ -167,6 +167,70 @@ void main() {
     );
   });
 
+  test('feature card modules share the BEN surface foundation', () {
+    final profile = File('lib/screens/profile_screen.dart').readAsStringSync();
+    final world = File('lib/screens/world_discovery_hub_screen.dart').readAsStringSync();
+    final clans = File('lib/screens/clan_hub_screen.dart').readAsStringSync();
+    final activities = File('lib/screens/clan_activities_screen.dart').readAsStringSync();
+    final memoryCard = File('lib/widgets/memory_card.dart').readAsStringSync();
+    final home = File('lib/screens/home_screen.dart').readAsStringSync();
+
+    expect(profile, contains('BenSurface('));
+    expect(world, contains('BenSurface('));
+    expect(clans, contains('BenSurface('));
+    expect(activities, contains('BenSurface('));
+    expect(memoryCard, contains('BenSurface('));
+    expect(home, contains('BenSurface('));
+    expect(home, contains('semanticLabel:'));
+  });
+
+  testWidgets('BEN surface respects compact width and large text scaling',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: BenSurface(
+              radius: const BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
+              customDecoration: const BoxDecoration(
+                color: BenTokens.panel,
+                borderRadius: BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text('BEN World içerik kartı'),
+                  SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      Chip(label: Text('Profil')),
+                      Chip(label: Text('Kulüp etkinlikleri')),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BenSurface), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('BEN page shell can intentionally hide secondary navigation',
       (tester) async {
     await tester.pumpWidget(
