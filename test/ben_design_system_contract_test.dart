@@ -23,6 +23,8 @@ void main() {
     expect(theme.scaffoldBackgroundColor, BenTokens.night);
     expect(theme.colorScheme.surface, BenTokens.panel);
     expect(theme.colorScheme.onSurface, BenTokens.white);
+    expect(theme.listTileTheme.iconColor, BenTokens.cyan);
+    expect(theme.progressIndicatorTheme.color, BenTokens.cyan);
   });
 
   test('production screens do not create raw Flutter AppBars', () {
