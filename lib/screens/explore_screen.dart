@@ -569,7 +569,6 @@ class _SquareButton
       ),
     );
   }
-  }
 }
 
 class _QuickAction
