@@ -7,6 +7,7 @@ import '../models/memory.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/memories/domain/text_card_style.dart';
 import 'ben_text_card_frame.dart';
+import 'ben_surface.dart';
 
 class MemoryCard extends StatelessWidget {
   final Memory memory;
@@ -26,15 +27,19 @@ class MemoryCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-          decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
+          child: BenSurface(
+            padding: EdgeInsets.zero,
+            radius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
+            customDecoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [BenTokens.panel2, BenTokens.navy, BenTokens.night],
             ),
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
             border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
             boxShadow: [
               BoxShadow(
@@ -49,14 +54,14 @@ class MemoryCard extends StatelessWidget {
               ),
             ],
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
+            child: Column(
             crossAxisAlignment:
                 CrossAxisAlignment.start,
             children: [
               _buildPreview(context),
               _buildFooter(context),
             ],
+          ),
           ),
         ),
       ),
