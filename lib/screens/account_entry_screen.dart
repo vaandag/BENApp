@@ -115,9 +115,9 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
           children: [
             const BENLogo(size: 108),
             const SizedBox(height: 18),
-            const Text('BEN', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w900, letterSpacing: 2)),
+            const Text('BEN', style: TextStyle(color: BenTokens.white, fontSize: 36, fontWeight: FontWeight.w900, letterSpacing: 2)),
             const SizedBox(height: 8),
-            Text('İnsan • Zaman • Yer • Anı', style: TextStyle(color: Colors.white.withValues(alpha: .62), fontWeight: FontWeight.w600)),
+            Text('İnsan • Zaman • Yer • Anı', style: TextStyle(color: BenTokens.muted.withValues(alpha: .86), fontWeight: FontWeight.w600)),
             const SizedBox(height: 34),
             _EntryCard(
               icon: Icons.person_add_alt_1_rounded,
@@ -136,7 +136,7 @@ class _AccountEntryScreenState extends State<AccountEntryScreen> {
             Text(
               'BEN’e katılmak için hesap oluştur veya mevcut hesabınla giriş et.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.4),
+              style: TextStyle(color: BenTokens.muted, fontSize: 12, height: 1.4),
             ),
           ],
         ),
@@ -251,19 +251,19 @@ class _EntryCard extends StatelessWidget {
             padding: const EdgeInsets.all(17),
             child: Row(
               children: [
-                Container(width: 50, height: 50, decoration: const BoxDecoration(color: BenTokens.gold, shape: BoxShape.circle), child: Icon(icon, color: BenTokens.night, size: 25)),
+                Container(width: 50, height: 50, decoration: const BoxDecoration(color: BenTokens.cyan, shape: BoxShape.circle), child: Icon(icon, color: BenTokens.ink, size: 25)),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                      Text(title, style: const TextStyle(color: BenTokens.white, fontSize: 17, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 4),
-                      Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 12, height: 1.3)),
+                      Text(subtitle, style: TextStyle(color: BenTokens.muted, fontSize: 12, height: 1.3)),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                const Icon(Icons.chevron_right_rounded, color: BenTokens.muted),
               ],
             ),
           ),
