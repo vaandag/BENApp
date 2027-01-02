@@ -7,7 +7,6 @@ import '../widgets/ben_page_scaffold.dart';
 
 import '../features/media/domain/media_repository_contract.dart';
 import '../core/theme/app_tokens.dart';
-import '../widgets/ben_social_icons.dart';
 import '../widgets/ben_search_field.dart';
 import '../widgets/ben_surface.dart';
 import '../widgets/ben_state_panel.dart';
