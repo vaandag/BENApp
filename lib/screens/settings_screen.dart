@@ -181,13 +181,7 @@ class SettingsScreen extends StatelessWidget {
         children: [
           const BenSectionTitle(title: 'Görünüm'),
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: BenTokens.panel,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
-            ),
+          const BenSurface(
             child: const Row(
               children: [
                 Icon(Icons.dark_mode_rounded, color: BenTokens.cyan, size: 22),
@@ -221,15 +215,8 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          Container(
+          BenSurface(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: dark ? Colors.white10 : Colors.black12,
-              ),
-            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
