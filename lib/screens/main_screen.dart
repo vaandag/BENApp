@@ -1524,6 +1524,8 @@ class _MainScreenState
       _ => 'all',
     };
 
+    final streetMode = mapState.toolbarStreetMode;
+
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: BenTokens.panel,
@@ -1536,6 +1538,11 @@ class _MainScreenState
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
+            void applySelectedFilters() {
+              mapState.setToolbarContentFilter(selectedContent);
+              mapState.setToolbarMediaFilter(selectedMedia);
+            }
+
             Widget sectionTitle(String title) => Padding(
                   padding: const EdgeInsets.only(bottom: 9),
                   child: Text(
@@ -1671,14 +1678,79 @@ class _MainScreenState
                         ),
                       ],
                     ),
+                    const SizedBox(height: 20),
+                    sectionTitle('HARİTA ARAÇLARI'),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              applySelectedFilters();
+                              Navigator.of(sheetContext).pop();
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) {
+                                  mapState.openMapLayersFromToolbar();
+                                }
+                              });
+                            },
+                            icon: const Icon(Icons.layers_outlined, size: 17),
+                            label: const Text('Katmanlar'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: BenTokens.white,
+                              side: BorderSide(
+                                color: BenTokens.cyan.withValues(alpha: .32),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              applySelectedFilters();
+                              Navigator.of(sheetContext).pop();
+                              WidgetsBinding.instance.addPostFrameCallback((_) async {
+                                await mapState.toggleStreetModeFromToolbar();
+                                if (mounted) setState(() {});
+                              });
+                            },
+                            icon: Icon(
+                              Icons.directions_walk_rounded,
+                              size: 17,
+                              color: streetMode
+                                  ? BenTokens.cyanBright
+                                  : BenTokens.white,
+                            ),
+                            label: Text(
+                              streetMode ? 'Sokak modunu kapat' : 'Sokak keşfi',
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: BenTokens.white,
+                              side: BorderSide(
+                                color: streetMode
+                                    ? BenTokens.cyan.withValues(alpha: .48)
+                                    : Colors.white.withValues(alpha: .11),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 22),
                     SizedBox(
                       width: double.infinity,
                       height: 46,
                       child: FilledButton(
                         onPressed: () {
-                          mapState.setToolbarContentFilter(selectedContent);
-                          mapState.setToolbarMediaFilter(selectedMedia);
+                          applySelectedFilters();
                           Navigator.of(sheetContext).pop();
                           if (mounted) setState(() {});
                         },
@@ -1769,83 +1841,8 @@ class _MainScreenState
                     await mapState?.locateUserFromToolbar();
                   },
                 ),
-                const SizedBox(width: 5),
-                PopupMenuButton<String>(
-                  tooltip: 'Diğer harita araçları',
-                  padding: EdgeInsets.zero,
-                  onSelected: (value) async {
-                    switch (value) {
-                      case 'layers':
-                        mapState?.openMapLayersFromToolbar();
-                        break;
-                      case 'street':
-                        await mapState?.toggleStreetModeFromToolbar();
-                        if (mounted) setState(() {});
-                        break;
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'layers',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.layers_outlined,
-                            size: 18,
-                            color: layersCustomized
-                                ? BenTokens.cyan
-                                : BenTokens.muted,
-                          ),
-                          const SizedBox(width: 10),
-                          const Text('Harita katmanları'),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'street',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.directions_walk_rounded,
-                            size: 18,
-                            color: streetMode
-                                ? BenTokens.cyan
-                                : BenTokens.muted,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            streetMode
-                                ? 'Sokak keşfini kapat'
-                                : 'Sokak keşfini aç',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: streetMode || layersCustomized
-                          ? BenTokens.cyan.withValues(alpha: .13)
-                          : Colors.white.withValues(alpha: .045),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: streetMode || layersCustomized
-                            ? BenTokens.cyan.withValues(alpha: .38)
-                            : Colors.white.withValues(alpha: .075),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.more_horiz_rounded,
-                      size: 20,
-                      color: streetMode || layersCustomized
-                          ? BenTokens.cyanBright
-                          : BenTokens.white,
-                    ),
-                  ),
-                ),
+
+
               ],
             ),
           ),
