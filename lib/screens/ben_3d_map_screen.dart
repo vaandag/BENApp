@@ -61,6 +61,7 @@ class Ben3DMapScreen extends StatefulWidget {
   final bool embedded;
   final bool profilePreview;
   final Memory? focusMemory;
+  final int focusRequestId;
   final ValueChanged<Uint8List>? onPreviewImage;
   final Future<bool> Function(Memory memory)? onDelete;
   final Future<void> Function()? onRefresh;
@@ -77,6 +78,7 @@ class Ben3DMapScreen extends StatefulWidget {
     this.embedded = false,
     this.profilePreview = false,
     this.focusMemory,
+    this.focusRequestId = 0,
     this.onPreviewImage,
     this.onDelete,
     this.onRefresh,
@@ -1589,9 +1591,15 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
 
     final next = widget.focusMemory;
-    if (next != null && next.id != oldWidget.focusMemory?.id && next.hasLocation) {
+    final focusRequestChanged =
+        widget.focusRequestId != oldWidget.focusRequestId ||
+        next?.id != oldWidget.focusMemory?.id;
+    if (focusRequestChanged &&
+        next != null &&
+        next.hasLocation &&
+        !next.isExpired) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _selectMemory(next.id);
+        if (mounted) _focusRequestedMemory();
       });
     }
 
@@ -2568,6 +2576,17 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     } finally {
       _styleLoading = false;
       if (mounted) setState(() => _loading3D = false);
+      final focusedMemory = widget.focusMemory;
+      if (mounted &&
+          _styleReady &&
+          _isUsableController(controller) &&
+          focusedMemory != null &&
+          focusedMemory.hasLocation &&
+          !focusedMemory.isExpired) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusRequestedMemory();
+        });
+      }
       _schedulePreviewSnapshot(controller);
     }
   }
@@ -4506,13 +4525,24 @@ class Ben3DMapScreenState extends State<Ben3DMapScreen>
     }
   }
 
+  void _focusRequestedMemory() {
+    final memory = widget.focusMemory;
+    if (!_styleReady ||
+        memory == null ||
+        !memory.hasLocation ||
+        memory.isExpired) {
+      return;
+    }
+    _selectMemory(memory.id, fallbackMemory: memory);
+  }
+
   void _selectMemory(String memoryId, {Memory? fallbackMemory}) {
     final memory =
+        (fallbackMemory?.id == memoryId ? fallbackMemory : null) ??
         _locatedMemories.firstOrNullWhere((item) => item.id == memoryId) ??
         _visibleDiscoveryMemories.firstOrNullWhere(
           (item) => item.id == memoryId,
-        ) ??
-        (fallbackMemory?.id == memoryId ? fallbackMemory : null);
+        );
     final controller = _controller;
     final latitude = memory?.latitude;
     final longitude = memory?.longitude;
