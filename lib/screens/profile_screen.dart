@@ -330,6 +330,7 @@ class _ProfileExperience extends StatefulWidget {
   final Future<void> Function()? onRefreshMemories;
 
   const _ProfileExperience({
+    super.key,
     required this.memories,
     required this.likedMemories,
     required this.memoryRepository,
