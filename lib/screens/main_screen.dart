@@ -1726,7 +1726,7 @@ class _MainScreenState
                                   : BenTokens.white,
                             ),
                             label: Text(
-                              streetMode ? 'Sokak modunu kapat' : 'Sokak keşfi',
+                              streetMode ? 'Sokak açık' : 'Sokak keşfi',
                             ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: BenTokens.white,
@@ -1981,21 +1981,9 @@ class _MainScreenState
               ),
               child: Row(
                 children: [
-                  _profileSectionChip(
-                    'Anılar',
-                    0,
-                    Icons.auto_awesome_mosaic_rounded,
-                  ),
-                  _profileSectionChip(
-                    'Harita',
-                    1,
-                    Icons.public_rounded,
-                  ),
-                  _profileSectionChip(
-                    'Gelişim',
-                    2,
-                    Icons.insights_rounded,
-                  ),
+                  _profileSectionChip('Anılar', 0, Icons.auto_awesome_mosaic_rounded),
+                  _profileSectionChip('Harita', 1, Icons.public_rounded),
+                  _profileSectionChip('Gelişim', 2, Icons.insights_rounded),
                 ],
               ),
             ),
