@@ -95,6 +95,7 @@ class _MainScreenState
   List<Memory> _memories = [];
   List<Memory> _connectionMemories = [];
   Memory? _mapFocusMemory;
+  int _mapFocusRequestId = 0;
 
   static const int _feedPageSize = 30;
   int? _discoverBeforeId;
@@ -314,6 +315,7 @@ class _MainScreenState
     ));
     setState(() {
       _mapFocusMemory = memory;
+      _mapFocusRequestId++;
       _mapInitialized = true;
       _selectedIndex = 1;
     });
@@ -1051,6 +1053,7 @@ class _MainScreenState
         unawaited(_trackProductEvent('map_open', properties: {'surface': 'memory_action'}));
         setState(() {
           _mapFocusMemory = memory;
+          _mapFocusRequestId++;
           _mapInitialized = true;
           _selectedIndex = 1;
         });
@@ -1071,6 +1074,7 @@ class _MainScreenState
             connectRepository: widget.dependencies.connect,
             trustRepository: widget.dependencies.trust,
             focusMemory: _mapFocusMemory,
+            focusRequestId: _mapFocusRequestId,
             embedded: true,
             profilePreview: _selectedIndex == 4,
             onDelete: _deleteMemory,
