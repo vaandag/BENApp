@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
 import '../widgets/ben_state_panel.dart';
+import '../widgets/ben_search_field.dart';
+import '../widgets/ben_surface.dart';
 import '../core/theme/app_tokens.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
@@ -96,16 +98,14 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            TextField(
+            BenSearchField(
               controller: _controller,
               onSubmitted: (_) => _search(),
-              decoration: InputDecoration(
-                hintText: 'Kullanıcı ara',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(
-                  onPressed: _search,
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                ),
+              hintText: 'Kullanıcı ara',
+              suffixIcon: IconButton(
+                onPressed: _busy ? null : _search,
+                tooltip: 'Ara',
+                icon: const Icon(Icons.arrow_forward_rounded),
               ),
             ),
             const SizedBox(height: 16),
@@ -135,8 +135,11 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                   : 'Başka bir kullanıcı adı deneyebilirsin.',
                               compact: true,
                             )
-                          : ListView.builder(
+                          : ListView.separated(
+                              padding: const EdgeInsets.only(bottom: BenTokens.space4),
                               itemCount: _users.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: BenTokens.space2),
                               itemBuilder: (context, index) {
                                 final user = _users[index];
                                 final username = '${user['username'] ?? ''}';
@@ -144,8 +147,10 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                     ? '?'
                                     : username.substring(0, 1).toUpperCase();
                                 final id = int.tryParse('${user['id']}') ?? 0;
-                                return ListTile(
-                                  leading: CircleAvatar(child: Text(initial)),
+                                return BenSurface(
+                                  padding: EdgeInsets.zero,
+                                  child: ListTile(
+                                    leading: CircleAvatar(child: Text(initial)),
                                   title: Text(
                                     '@$username',
                                     style: const TextStyle(
@@ -173,6 +178,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                               ),
                                             ),
                                           ),
+                                  ),
                                 );
                               },
                             ),
