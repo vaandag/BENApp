@@ -166,8 +166,6 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-
     return BENPageScaffold(
       appBar: BENAppBar(
         title: const Text(
@@ -182,7 +180,7 @@ class SettingsScreen extends StatelessWidget {
           const BenSectionTitle(title: 'Görünüm'),
           const SizedBox(height: 10),
           const BenSurface(
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.dark_mode_rounded, color: BenTokens.cyan, size: 22),
                 SizedBox(width: 12),
