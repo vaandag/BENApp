@@ -1782,8 +1782,6 @@ class _MainScreenState
     final contentLabel = mapState?.toolbarContentFilter ?? 'Tümü';
     final mediaLabel = mapState?.toolbarMediaFilter ?? 'Tür';
     final placeLabel = mapState?.toolbarLocationLabel;
-    final streetMode = mapState?.toolbarStreetMode ?? false;
-    final layersCustomized = mapState?.toolbarLayersCustomized ?? false;
     final selectedContent = switch (contentLabel) {
       'Story' => 'story',
       'Kalıcı' => 'memory',
@@ -1841,8 +1839,6 @@ class _MainScreenState
                     await mapState?.locateUserFromToolbar();
                   },
                 ),
-
-
               ],
             ),
           ),
