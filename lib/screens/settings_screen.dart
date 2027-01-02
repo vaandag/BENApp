@@ -7,6 +7,7 @@ import '../widgets/ben_page_scaffold.dart';
 import '../core/theme/app_tokens.dart';
 
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_surface.dart';
 import '../features/trust/domain/trust_repository_contract.dart';
 import '../features/messages/domain/connect_repository_contract.dart';
 import '../features/identity/domain/identity_repository_contract.dart';
@@ -178,14 +179,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
-          const Text(
-            'Görünüm',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-              color: BenTokens.muted,
-            ),
-          ),
+          const BenSectionTitle(title: 'Görünüm'),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(16),
@@ -321,15 +315,20 @@ class _SettingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      leading: Icon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: Text(subtitle),
-      trailing: onTap == null
-          ? const Icon(Icons.info_outline_rounded, color: BenTokens.muted, size: 18)
-          : const Icon(Icons.chevron_right_rounded),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BenTokens.space2),
+      child: BenSurface(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          onTap: onTap,
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: Text(subtitle),
+          trailing: onTap == null
+              ? const Icon(Icons.info_outline_rounded, size: 18)
+              : const Icon(Icons.chevron_right_rounded),
+        ),
+      ),
     );
   }
 }
