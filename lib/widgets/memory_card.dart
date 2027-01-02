@@ -23,22 +23,28 @@ class MemoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const cardRadius = BorderRadius.all(
+      Radius.circular(BenTokens.radiusLg),
+    );
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
+        borderRadius: cardRadius,
         child: BenSurface(
-            padding: EdgeInsets.zero,
-            radius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
-            customDecoration: BoxDecoration(
+          padding: EdgeInsets.zero,
+          radius: cardRadius,
+          customDecoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [BenTokens.panel2, BenTokens.navy, BenTokens.night],
             ),
-            borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
-            border: Border.all(color: BenTokens.cyan.withValues(alpha: .18)),
+            borderRadius: cardRadius,
+            border: Border.all(
+              color: BenTokens.cyan.withValues(alpha: .18),
+            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: .24),
@@ -52,15 +58,14 @@ class MemoryCard extends StatelessWidget {
               ),
             ],
           ),
-            child: ClipRRect(
-              borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildPreview(context),
-                  _buildFooter(context),
-                ],
-              ),
+          child: ClipRRect(
+            borderRadius: cardRadius,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildPreview(context),
+                _buildFooter(context),
+              ],
             ),
           ),
         ),
