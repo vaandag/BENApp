@@ -114,7 +114,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
       backgroundColor: BenTokens.night,
       appBar: BENAppBar(
         backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
+        foregroundColor: BenTokens.white,
         elevation: 0,
         title: const Text('Şifre yenileme', style: TextStyle(fontWeight: FontWeight.w900)),
       ),
@@ -137,14 +137,14 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
               const SizedBox(height: 20),
               const Text(
                 'Hesabına yeniden eriş',
-                style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900),
+                style: TextStyle(color: BenTokens.white, fontSize: 25, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 8),
               Text(
                 _codeRequested
                     ? 'E-posta adresine gelen 8 haneli kodu ve yeni şifreni gir.'
                     : 'Kayıtlı e-posta adresine tek kullanımlık bir doğrulama kodu gönderelim.',
-                style: const TextStyle(color: Colors.white70, height: 1.5),
+                style: const TextStyle(color: BenTokens.muted, height: 1.5),
               ),
               const SizedBox(height: 24),
               TextField(
@@ -200,11 +200,11 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.red.withValues(alpha: .28)),
+                    color: BenTokens.danger.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(BenTokens.radiusMd),
+                    border: Border.all(color: BenTokens.danger.withValues(alpha: .28)),
                   ),
-                  child: Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB))),
+                  child: Text(_error!, style: const TextStyle(color: BenTokens.redBright)),
                 ),
               ],
               const SizedBox(height: 22),
