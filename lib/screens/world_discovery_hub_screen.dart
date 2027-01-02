@@ -9,6 +9,7 @@ import '../services/location_service.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
 import '../widgets/ben_secondary_bottom_nav.dart';
+import '../widgets/ben_surface.dart';
 
 /// Discovery workspace kept separate from the existing 3D BEN WORLD map.
 class WorldDiscoveryHubScreen extends StatefulWidget {
@@ -374,15 +375,20 @@ class _WorldDiscoveryHubScreenState extends State<WorldDiscoveryHubScreen>
   }
 
   Widget _panel({required Widget child}) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: BenTokens.panel,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: BenTokens.line),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      child: BenSurface(
+        padding: const EdgeInsets.all(14),
+        radius: const BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
+        customDecoration: BoxDecoration(
+          color: BenTokens.panel,
+          borderRadius: const BorderRadius.all(
+            Radius.circular(BenTokens.radiusMd),
+          ),
+          border: Border.all(color: BenTokens.line),
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 
