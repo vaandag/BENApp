@@ -24,6 +24,12 @@ final class _FakeSocialRepository implements SocialRepositoryContract {
       <String, dynamic>{'id': userId};
 
   @override
+  Future<List<Map<String, dynamic>>> listFollowers(int userId) async => const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> listFollowing(int userId) async => const [];
+
+  @override
   Future<Map<String, dynamic>> followUser({
     required int followerId,
     required int followingId,
