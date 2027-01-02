@@ -14,6 +14,7 @@ import '../models/memory_filter.dart';
 import '../services/memory_repository.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ben_state_panel.dart';
+import '../widgets/ben_search_field.dart';
 import '../widgets/memory_filter_sheet.dart';
 import 'collections_screen.dart';
 import 'memory_map_detail_screen.dart';
@@ -302,43 +303,10 @@ class _ExploreScreenState
           child: Row(
             children: [
               Expanded(
-                child: Container(
-                  height: 52,
-                  decoration:
-                      BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius:
-                        BorderRadius.circular(
-                      18,
-                    ),
-                    border: Border.all(
-                      color: theme.dividerColor.withValues(alpha: .25),
-                    ),
-                  ),
-                  child: TextField(
-                    controller:
-                        _searchController,
-                    onChanged: (_) {
-                      _runQuery();
-                    },
-                    decoration:
-                        InputDecoration(
-                      border:
-                          InputBorder.none,
-                      prefixIcon:
-                          const Icon(
-                        Icons
-                            .search_rounded,
-                      ),
-                      hintText:
-                          'Anılarını ara...',
-                      contentPadding:
-                          const EdgeInsets
-                              .symmetric(
-                        vertical: 15,
-                      ),
-                    ),
-                  ),
+                child: BenSearchField(
+                  controller: _searchController,
+                  onChanged: (_) => _runQuery(),
+                  hintText: 'Anılarını ara...',
                 ),
               ),
               const SizedBox(
@@ -495,6 +463,8 @@ class _ExploreScreenState
                             .favorite_rounded
                         : Icons
                             .favorite_border_rounded,
+                    active: memory.isFavorite,
+                    accent: BenTokens.danger,
                     onTap: () =>
                         _toggleFavorite(
                       memory,
@@ -509,6 +479,8 @@ class _ExploreScreenState
                             .push_pin_rounded
                         : Icons
                             .push_pin_outlined,
+                    active: memory.isPinned,
+                    accent: BenTokens.gold,
                     onTap: () =>
                         _togglePinned(
                       memory,
@@ -569,38 +541,34 @@ class _SquareButton
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final selected = active;
     return Material(
-      color: active
-          ? BenTokens.cyan
-          : theme.colorScheme.surface,
-      borderRadius:
-          BorderRadius.circular(18),
+      color: selected
+          ? BenTokens.cyan.withValues(alpha: .14)
+          : BenTokens.panel2,
+      borderRadius: BorderRadius.circular(BenTokens.radiusMd),
       child: InkWell(
         onTap: onTap,
-        borderRadius:
-            BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(BenTokens.radiusMd),
         child: Container(
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            borderRadius:
-                BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(BenTokens.radiusMd),
             border: Border.all(
-              color: active
-                  ? BenTokens.cyan
-                  : theme.dividerColor.withValues(alpha: .25),
+              color: selected
+                  ? BenTokens.cyan.withValues(alpha: .56)
+                  : BenTokens.line.withValues(alpha: .72),
             ),
           ),
           child: Icon(
             icon,
-            color: active
-                ? BenTokens.night
-                : theme.colorScheme.onSurface,
+            color: selected ? BenTokens.cyanBright : BenTokens.muted,
           ),
         ),
       ),
     );
+  }
   }
 }
 
@@ -635,36 +603,37 @@ class _QuickAction
   }
 }
 
-class _MiniAction
-    extends StatelessWidget {
+class _MiniAction extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
+  final bool active;
+  final Color accent;
 
   const _MiniAction({
     required this.icon,
     required this.onTap,
+    required this.active,
+    required this.accent,
   });
 
   @override
   Widget build(BuildContext context) {
+    final color = active ? accent : BenTokens.muted;
     return Material(
-      color: Colors.white,
-      shape:
-          const CircleBorder(),
-      elevation: 3,
+      color: BenTokens.panel.withValues(alpha: .96),
+      shape: const CircleBorder(),
       child: InkWell(
         onTap: onTap,
-        customBorder:
-            const CircleBorder(),
-        child: Padding(
-          padding:
-              const EdgeInsets.all(9),
-          child: Icon(
-            icon,
-            size: 19,
-            color:
-                BenTokens.panel,
+        customBorder: const CircleBorder(),
+        child: Container(
+          padding: const EdgeInsets.all(BenTokens.space3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: color.withValues(alpha: active ? .56 : .28),
+            ),
           ),
+          child: Icon(icon, size: 19, color: color),
         ),
       ),
     );
