@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -1995,11 +1996,12 @@ class _StatsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return BenSurface(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 13),
-      decoration: BoxDecoration(
+      radius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
+      customDecoration: BoxDecoration(
         color: BenTokens.panel,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
         border: Border.all(
           color: BenTokens.white.withValues(alpha: .065),
         ),
@@ -2019,23 +2021,28 @@ class _StatsPanel extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Column(
                       children: [
-                        Text(
-                          items[i].value,
-                          style: const TextStyle(
-                            color: _teal,
-                            fontSize: 21,
-                            height: 1.1,
-                            fontWeight: FontWeight.w900,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            items[i].value,
+                            style: const TextStyle(
+                              color: _teal,
+                              fontSize: 21,
+                              height: 1.1,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 5),
                         Text(
                           items[i].label,
                           textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: _tealSoft,
-                            fontSize: 9,
-                            letterSpacing: .65,
+                            fontSize: 10,
+                            letterSpacing: .35,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -2406,10 +2413,11 @@ class _ArchiveMemoryCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Container(
+        child: BenSurface(
           padding: const EdgeInsets.all(9),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+          radius: const BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
+          customDecoration: BoxDecoration(
+            borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusMd)),
             border: Border.all(color: accent.withValues(alpha: .20)),
           ),
           child: Row(
@@ -2539,15 +2547,16 @@ class _MemoryTypeSummary extends StatelessWidget {
     final storyRatio = total == 0 ? 0.0 : storyCount / total;
     final storyPercent = total == 0 ? 0 : (storyRatio * 100).round();
     final permanentPercent = total == 0 ? 0 : 100 - storyPercent;
-    return Container(
+    return BenSurface(
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
+      radius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
+      customDecoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [BenTokens.panel2, BenTokens.panel, BenTokens.night2],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusLg)),
         border: Border.all(color: BenTokens.cyan.withValues(alpha: .11)),
       ),
       child: Column(
@@ -2688,10 +2697,11 @@ class _MemoryTypeTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(15),
-        child: Container(
+        child: BenSurface(
           padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
+          radius: const BorderRadius.all(Radius.circular(BenTokens.radiusSm)),
+          customDecoration: BoxDecoration(
+            borderRadius: const BorderRadius.all(Radius.circular(BenTokens.radiusSm)),
             border: Border.all(color: color.withValues(alpha: .20)),
           ),
           child: Row(
