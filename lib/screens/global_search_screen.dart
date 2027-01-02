@@ -250,30 +250,43 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           return BenSurface(
             padding: EdgeInsets.zero,
             child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: BenTokens.cyan.withValues(alpha: .16),
-              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-              child: avatar.startsWith('http') ? null : Text(name.isEmpty ? 'B' : name.substring(0, 1).toUpperCase()),
-            ),
-            title: Text('@$name', style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('Sv. ${row['xp'] ?? 0} XP'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: id <= 0 ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(
-              userId: id,
-              repository: widget.socialRepository,
-              trustRepository: widget.trustRepository,
-              memoryRepository: _memoryRepository,
-              mediaRepository: widget.mediaRepository,
-              connectRepository: widget.connectRepository,
-              discoveryRepository: widget.discoveryRepository,
-              onOpenMemoryMap: widget.onOpenMemoryMap == null
+              leading: CircleAvatar(
+                backgroundColor: BenTokens.cyan.withValues(alpha: .16),
+                backgroundImage:
+                    avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http')
+                    ? null
+                    : Text(name.isEmpty ? 'B' : name.substring(0, 1).toUpperCase()),
+              ),
+              title: Text(
+                '@$name',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text('Sv. ${row['xp'] ?? 0} XP'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: id <= 0
                   ? null
-                  : (memory) {
-                      Navigator.of(context).pop();
-                      widget.onOpenMemoryMap!(memory);
-                    },
-            ))),
-          ),
+                  : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PublicProfileScreen(
+                            userId: id,
+                            repository: widget.socialRepository,
+                            trustRepository: widget.trustRepository,
+                            memoryRepository: _memoryRepository,
+                            mediaRepository: widget.mediaRepository,
+                            connectRepository: widget.connectRepository,
+                            discoveryRepository: widget.discoveryRepository,
+                            onOpenMemoryMap: widget.onOpenMemoryMap == null
+                                ? null
+                                : (memory) {
+                                    Navigator.of(context).pop();
+                                    widget.onOpenMemoryMap!(memory);
+                                  },
+                          ),
+                        ),
+                      ),
+            ),
           );
         },
       );
@@ -286,28 +299,50 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           final memory = _posts[index];
           final title = memory.title?.trim().isNotEmpty == true
               ? memory.title!
-              : memory.text?.trim().isNotEmpty == true ? memory.text! : 'Konum anısı';
+              : memory.text?.trim().isNotEmpty == true
+                  ? memory.text!
+                  : 'Konum anısı';
           final tags = memory.tags.map((tag) => '#$tag').join('  ');
           return BenSurface(
             padding: EdgeInsets.zero,
             child: ListTile(
-            leading: _MemorySearchThumb(memory: memory, mediaRepository: widget.mediaRepository),
-            title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text([
-              if (memory.ownerUsername?.isNotEmpty == true) '@${memory.ownerUsername}',
-              if (tags.isNotEmpty) tags,
-            ].join('  •  '), maxLines: 2, overflow: TextOverflow.ellipsis),
-            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MemoryFullscreenViewer(
-              memory: memory,
-              memories: _posts,
-              socialRepository: widget.socialRepository,
-              mediaRepository: widget.mediaRepository,
-              memoryRepository: _memoryRepository,
-              connectRepository: widget.connectRepository,
-              trustRepository: widget.trustRepository,
-            ))),
-          ),
+              leading: _MemorySearchThumb(
+                memory: memory,
+                mediaRepository: widget.mediaRepository,
+              ),
+              title: Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                [
+                  if (memory.ownerUsername?.isNotEmpty == true)
+                    '@${memory.ownerUsername}',
+                  if (tags.isNotEmpty) tags,
+                ].join('  •  '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 15,
+              ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MemoryFullscreenViewer(
+                    memory: memory,
+                    memories: _posts,
+                    socialRepository: widget.socialRepository,
+                    mediaRepository: widget.mediaRepository,
+                    memoryRepository: _memoryRepository,
+                    connectRepository: widget.connectRepository,
+                    trustRepository: widget.trustRepository,
+                  ),
+                ),
+              ),
+            ),
           );
         },
       );
