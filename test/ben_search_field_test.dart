@@ -33,6 +33,7 @@ void main() {
     expect(changedQuery, 'istanbul');
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
 
@@ -43,22 +44,24 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark(),
-        home: Scaffold(
-          body: Row(
-            children: [
-              BenSearchSegment(
-                label: 'Kişiler',
-                count: 3,
-                selected: selectedTab == 0,
-                onTap: () => selectedTab = 0,
-              ),
-              BenSearchSegment(
-                label: 'Anılar',
-                count: 8,
-                selected: selectedTab == 1,
-                onTap: () => selectedTab = 1,
-              ),
-            ],
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            body: Row(
+              children: [
+                BenSearchSegment(
+                  label: 'Kişiler',
+                  count: 3,
+                  selected: selectedTab == 0,
+                  onTap: () => setState(() => selectedTab = 0),
+                ),
+                BenSearchSegment(
+                  label: 'Anılar',
+                  count: 8,
+                  selected: selectedTab == 1,
+                  onTap: () => setState(() => selectedTab = 1),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -74,5 +77,6 @@ void main() {
 
     expect(selectedTab, 1);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
