@@ -287,7 +287,6 @@ class _ExploreScreenState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final hasActiveFilter = !_filter.isEmpty;
 
     return Column(
