@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ben_app_bar.dart';
 import '../widgets/ben_page_scaffold.dart';
+import '../widgets/ben_surface.dart';
 import 'package:flutter/rendering.dart';
 import 'package:video_player/video_player.dart';
 import 'package:just_audio/just_audio.dart';
@@ -1409,9 +1410,15 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
         ? (memory?.video ?? memory?.mediaUrl)?.trim()
         : null;
     final mediaActive = widget.isActive && TickerMode.of(context);
-    return Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: widget.immersive
+    final cardRadius = widget.immersive
+        ? BorderRadius.zero
+        : const BorderRadius.all(Radius.circular(BenTokens.radiusXl));
+    return ClipRRect(
+      borderRadius: cardRadius,
+      child: BenSurface(
+        padding: EdgeInsets.zero,
+        radius: cardRadius,
+        customDecoration: widget.immersive
             ? const BoxDecoration(color: Colors.black)
             : BoxDecoration(
                 gradient: const LinearGradient(
@@ -1419,7 +1426,7 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
                   end: Alignment.bottomRight,
                   colors: [BenTokens.panel, BenTokens.navy, BenTokens.night],
                 ),
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: cardRadius,
                 border: Border.all(color: BenTokens.cyan.withValues(alpha: .20)),
                 boxShadow: [
                   BoxShadow(
@@ -1766,7 +1773,8 @@ class _LiveMemoryCardState extends State<_LiveMemoryCard> {
             ),
           ],
         ),
-      );
+      ),
+    );
   }
 
 }
